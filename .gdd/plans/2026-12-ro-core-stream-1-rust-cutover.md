@@ -4,6 +4,8 @@ Plan: Ro-core-stream-1-rust-cutover
 > Status: Specifying
 > Idea: IDEA-2026-12-del-02-ro-core-rust-cutover
 > Created: 2026-12-02
+> Approved-by: Rodney Willis
+> Approved: 2026-12-02T05:07:04.279Z v1 sha256:5153e1dcc3a63694e71d188f48ae4ef745ccec6325a8b0be714f5c99186f3dce
 
 ## Concept
 
