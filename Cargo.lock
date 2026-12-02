@@ -692,6 +692,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ro-surfaces"
+version = "0.1.0"
+dependencies = [
+ "ro-store",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "rusqlite"
 version = "0.32.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

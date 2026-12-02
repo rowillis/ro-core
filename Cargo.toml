@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/*"]
+exclude = ["crates/ro-integration-tests"]
 
 [workspace.package]
 version = "0.1.0"

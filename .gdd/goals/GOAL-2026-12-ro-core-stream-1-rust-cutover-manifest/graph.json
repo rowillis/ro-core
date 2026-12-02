@@ -105,7 +105,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement SHA-256 manifest-owned surface manager and crate-local templates in ro-surfaces",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -118,10 +118,17 @@
           "Cargo.lock",
           "crates/ro-surfaces/**"
         ],
-        "plan_row": 459
+        "plan_row": 459,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented ro-surfaces crate with crate-local templates under crates/ro-surfaces/templates/, SHA-256 manifest ownership (.ro/surfaces-manifest.json), atomic preflight drift/unowned conflict refusal (surface_hash_drift, surface_unowned_conflict), closed-set surface target validation, symlink rejection, and TempDir integration tests.",
+          "scope": "in",
+          "at": "2026-12-02T12:18:03.583Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T12:18:15.645Z"
     },
     {
       "id": "WORK-0002",
@@ -169,6 +176,71 @@
       },
       "created_at": "2026-12-02T12:11:04.970Z",
       "updated_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "15 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/ro-surfaces/Cargo.toml",
+          "crates/ro-surfaces/src/error.rs",
+          "crates/ro-surfaces/src/lib.rs",
+          "crates/ro-surfaces/src/manager.rs",
+          "crates/ro-surfaces/src/manifest.rs",
+          "crates/ro-surfaces/src/templates.rs",
+          "crates/ro-surfaces/templates/commands/ro.md",
+          "crates/ro-surfaces/templates/github/copilot-instructions.md",
+          "crates/ro-surfaces/templates/skills/ro-goal/SKILL.md",
+          "crates/ro-surfaces/templates/skills/ro-plan/SKILL.md",
+          "crates/ro-surfaces/templates/skills/ro-run/SKILL.md",
+          "crates/ro-surfaces/templates/skills/ro/SKILL.md",
+          "crates/ro-surfaces/tests/surface_manager.rs"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "reused ro_store::atomic::{atomic_write_bytes, atomic_write_json, read_json, sha256_hex} from crates/ro-store/src/atomic.rs"
+        }
+      },
+      "created_at": "2026-12-02T12:18:03.583Z",
+      "updated_at": "2026-12-02T12:18:03.583Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "19df455952e940951dfbbf9ab9fca1a37aabfe455691c6d2d9283a695d644be0",
+        "summary": "./gdd surfaces check --json at repository root: ok=true, rendered=71, drift=[], orphans=[], nested=[] after crates/ro-surfaces and Cargo.toml/Cargo.lock changes.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T12:18:15.645Z",
+      "updated_at": "2026-12-02T12:18:15.645Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "19df455952e940951dfbbf9ab9fca1a37aabfe455691c6d2d9283a695d644be0",
+        "summary": "cargo test -p ro-surfaces --offline: TDD red->green (0/8 before impl; 9/9 passed, 0 warnings after) covering crates/ro-surfaces/templates/ packaging, TempDir .ro/surfaces-manifest.json SHA-256 sync/check, surface_hash_drift, surface_unowned_conflict, atomic v1->v2 upgrades, closed-set unknown_surface_target, manifest/path/case-collision validation, and symlink refusal.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T12:18:23.024Z",
+      "updated_at": "2026-12-02T12:18:23.024Z"
     }
   ],
   "edges": [
@@ -237,11 +309,35 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
       "relation": "derived_from",
       "created_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T12:18:03.583Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-02T12:18:03.583Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T12:18:15.645Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T12:18:23.024Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 1,
+    "EVD": 3,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
@@ -249,7 +345,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 2,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,
