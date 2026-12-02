@@ -184,7 +184,7 @@
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify ro-store lock contention WAL indexing suite-contracts round-trips and zip rejection in TempDir",
-      "status": "ready",
+      "status": "failed",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -198,7 +198,7 @@
         "plan_row": 448
       },
       "created_at": "2026-12-02T05:09:43.416Z",
-      "updated_at": "2026-12-02T05:09:43.416Z"
+      "updated_at": "2026-12-02T05:28:11.793Z"
     },
     {
       "id": "SRC-0001",
@@ -281,6 +281,121 @@
       },
       "created_at": "2026-12-02T05:24:22.183Z",
       "updated_at": "2026-12-02T05:24:22.183Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "JSONL event append is not crash-safe after a torn write: append_jsonl_event (crates/ro-store/src/atomic.rs:69-98) appends straight after an unterminated partial tail, so the next valid event is merged into a corrupt line; read_jsonl_events then refuses the whole log and RoIndex::rebuild_from_canonical (index.rs:359) fails for every goal, while the SQLite index still lists the merged event. No truncation/repair or trailing-newline guard exists anywhere in src. The SC-0003 test only shows a torn tail is detected on read, never that a subsequent append or rebuild survives it.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "JSONL event append is not crash-safe after a torn write: append_jsonl_event (crates/ro-store/src/atomic.rs:69-98) appends straight after an unterminated partial tail, so the next valid event is merged into a corrupt line; read_jsonl_events then refuses the whole log and RoIndex::rebuild_from_canonical (index.rs:359) fails for every goal, while the SQLite index still lists the merged event. No truncation/repair or trailing-newline guard exists anywhere in src. The SC-0003 test only shows a torn tail is detected on read, never that a subsequent append or rebuild survives it.",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0003 requires crash-safe JSONL event appends and clean index rebuild from canonical .ro/ files; one crash mid-append followed by any further append_event loses that event from the canonical log and makes rebuild_index fail permanently, so the criterion is not met and no test would catch it.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000020",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T05:27:48.318Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T05:27:48.318Z",
+      "updated_at": "2026-12-02T05:27:48.318Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "No test feeds a non-symlink special entry (FIFO, device, socket file-type bits) to the zip validator; the validate_entry_type branch that maps those modes to archive_symlink_forbidden (crates/ro-store/src/archive.rs:114-121) is unexercised. The symlink case is covered.",
+      "status": "pending",
+      "attributes": {
+        "classification": "risk",
+        "blocking": false,
+        "summary": "No test feeds a non-symlink special entry (FIFO, device, socket file-type bits) to the zip validator; the validate_entry_type branch that maps those modes to archive_symlink_forbidden (crates/ro-store/src/archive.rs:114-121) is unexercised. The symlink case is covered.",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0004 names symlinks/special entries; symlinks are tested and the special-entry code exists, so the criterion is plausibly met, but a regression in that branch would pass the suite. Non-blocking because the behavior is implemented; a crafted-mode test would close the gap.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000020",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T05:27:52.228Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T05:27:52.228Z",
+      "updated_at": "2026-12-02T05:27:52.228Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "independent_review fail for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "fail",
+        "subject_id": "WORK-0003",
+        "fingerprint": "08bdbef68574297be3f4df1dbc3b6b09443f2cc00e060a8d095a6a77efb41077",
+        "summary": "Static review of HEAD 94aa800 crates/ro-store/**; tests not run (cargo test -p ro-store and the test binary needed approval in this non-interactive run). SC-0001, SC-0002 and SC-0004 rejections each have a TempDir test. Fail: SC-0003 crash-safe JSONL append does not survive a torn tail (FIND-0001, blocking). Special-entry zip test gap: FIND-0002 (non-blocking).",
+        "references": [
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:28:11.793Z",
+      "updated_at": "2026-12-02T05:28:11.793Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "independent_review failure for WORK-0003",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Static review of HEAD 94aa800 crates/ro-store/**; tests not run (cargo test -p ro-store and the test binary needed approval in this non-interactive run). SC-0001, SC-0002 and SC-0004 rejections each have a TempDir test. Fail: SC-0003 crash-safe JSONL append does not survive a torn tail (FIND-0001, blocking). Special-entry zip test gap: FIND-0002 (non-blocking).",
+        "subject_id": "WORK-0003",
+        "evidence_id": "EVD-0003",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T05:28:11.793Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T05:28:11.793Z",
+      "updated_at": "2026-12-02T05:28:11.793Z"
     }
   ],
   "edges": [
@@ -397,12 +512,36 @@
       "target": "WORK-0002",
       "relation": "verifies",
       "created_at": "2026-12-02T05:24:22.183Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T05:27:48.318Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T05:27:48.318Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:28:11.793Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T05:28:11.793Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 3,
-    "FIND": 1,
+    "EVD": 4,
+    "FIND": 4,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
