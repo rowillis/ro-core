@@ -1695,7 +1695,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-02T15:47:05.786Z"
         },
-        "resolution": "Fixed crates/ro-core/src/migrate.rs: stage_ideas now imports GDD 32.1.3 .gdd/ideas/<ID>/idea.json dirs (failing closed on missing/malformed idea.json and mapping need -> description), stage_areas/stage_outcomes/stage_ideas/stage_plans map validate() errors to migration_source_invalid, and JSON plan status is validated against draft|approved|closed. Verified with migrate_from_gdd_imports_idea_directories_maps_validate_errors_and_checks_plan_status and CLI repo .gdd import."
+        "resolution": "Fixed crates/ro-core/src/migrate.rs: stage_ideas now imports GDD 32.1.3 .gdd/ideas/<ID>/idea.json dirs (failing closed on missing/malformed idea.json and mapping need -> description), stage_areas/stage_outcomes/stage_ideas/stage_plans map validate() errors to migration_source_invalid, and JSON plan status is validated against draft|approved|closed. Verified with migrate_from_gdd_imports_idea_directories_maps_validate_errors_and_checks_plan_status and CLI repo .gdd import.",
+        "independent_assessment": {
+          "finding_id": "FIND-0008",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Migrating any real GDD 32.1.3 repository (including this repo's .gdd/ideas/IDEA-2026-12-del-02-ro-core-rust-cutover/idea.json) or malformed area/outcome/idea/plan records directly exercises stage_ideas, stage_areas, stage_outcomes, and stage_plans under normal ro migrate-from-gdd usage.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": ".gdd/ideas/IDEA-2026-12-del-02-ro-core-rust-cutover/idea.json:1-8",
+                "input_origin": "This repository's own GDD 32.1.3 idea directory layout",
+                "expected": "Real 32.1.3 repos store ideas under .gdd/ideas/<ID>/idea.json with need and status:'open'.",
+                "observed": "Confirmed live directory layout at .gdd/ideas/IDEA-2026-12-del-02-ro-core-rust-cutover/idea.json."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-c4c044ec",
+            "rationale": "Silently dropping all 32.1.3 ideas, ignoring corrupt idea.json or invalid JSON plan statuses, and returning wrong error codes on validate() failures directly violates SC-0004 and O-c4c044ec's deterministic fail-closed legacy .gdd/ migration promise.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:513-565, 608-635",
+                "input_origin": "stage_ideas and stage_plans behavior under SC-0004",
+                "expected": "Ideas are imported cleanly and malformed records fail closed with migration_source_invalid before .ro/ is created.",
+                "observed": "Prior code skipped idea dirs, ignored JSON plan status, and leaked invalid_argument/schema_violation from validate()."
+              }
+            ]
+          },
+          "rationale": "Coder fixed all parts of FIND-0008 and independent inspection confirms the repair at HEAD: stage_ideas now reads .gdd/ideas/<ID>/idea.json directories (failing closed on missing or corrupt idea.json and mapping need -> description), every validate() call in stage_areas/stage_outcomes/stage_behaviors/stage_ideas/stage_plans/stage_goals maps errors to CoreError::MigrationSourceInvalid, and JSON plans strictly validate status against draft|approved|closed. Regression test migrate_from_gdd_imports_idea_directories_maps_validate_errors_and_checks_plan_status covers every clause and passed under controller gate EVD-0032.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/migrate.rs:428-430, 456-458, 513-565, 600-635; crates/ro-core/tests/ro_core_engine.rs:1002-1172",
+              "input_origin": "Independent inspection of repaired migrate.rs and FIND-0008 regression test at HEAD",
+              "expected": "Directory-layout ideas imported, corrupt/missing idea.json refused, validate() errors mapped to migration_source_invalid, and invalid JSON plan status refused.",
+              "observed": "All fixes present in migrate.rs and asserted in ro_core_engine.rs:1002-1172."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0032",
+              "input_origin": "Controller test run RUN-20261202T163639Z-70c4b1aa (dirty=false)",
+              "expected": "ro-core tests including FIND-0008 regression test pass.",
+              "observed": "T-82d6d2d9 passed with exit code 0."
+            }
+          ],
+          "transcript_fingerprint": "sha256:bc1b7249b8207d3528234ba1ef950a522379379177c2d8e85e12fd4c62222a13"
+        }
       },
       "created_at": "2026-12-02T15:40:52.736Z",
       "updated_at": "2026-12-02T15:47:05.786Z"
@@ -1766,7 +1815,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-02T15:59:37.607Z"
         },
-        "resolution": "Enforced CON-01 proof and ApprovalReceipt recording on area_confirm, outcome_confirm, and plan_approve in ro-core/ro-cli; replaced hardcoded NonInteractiveReader in RoEngine::verify_human_action with PlatformTtyReader (/dev/tty on Unix, CONIN$ on Windows when interactive; fail-closed on non-TTY) plus with_tty_reader; updated ro-cli parse_approval_submission and decide resolve to submit InteractiveTty when no --proof is passed. Verified by ro_core_engine (9 pass) and ro_cli_e2e (5 pass)."
+        "resolution": "Enforced CON-01 proof and ApprovalReceipt recording on area_confirm, outcome_confirm, and plan_approve in ro-core/ro-cli; replaced hardcoded NonInteractiveReader in RoEngine::verify_human_action with PlatformTtyReader (/dev/tty on Unix, CONIN$ on Windows when interactive; fail-closed on non-TTY) plus with_tty_reader; updated ro-cli parse_approval_submission and decide resolve to submit InteractiveTty when no --proof is passed. Verified by ro_core_engine (9 pass) and ro_cli_e2e (5 pass).",
+        "independent_assessment": {
+          "finding_id": "FIND-0009",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Confirming areas/outcomes, approving plans in Regulated mode, and running Solo-mode interactive commands in a terminal are standard daily ro CLI workflows.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:270-290, 330-350, 485-505, 1048-1077",
+                "input_origin": "Human-gated CLI subcommands for area confirm, outcome confirm, plan approve, and config pin",
+                "expected": "Standard CLI invocations enforce CON-01 proof in Regulated mode and interactive TTY confirmation in Solo mode.",
+                "observed": "Prior code bypassed CON-01 on area/outcome/plan and hardcoded NonInteractiveReader so Solo TTY confirmation always failed."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-c4c044ec",
+            "rationale": "Allowing unauthenticated confirmation/approval of areas, outcomes, and plans bypasses CON-01/SC-0003 human governance, while hardcoding NonInteractiveReader makes Solo-mode /dev/tty and CONIN$ confirmation impossible through the ro CLI.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:365-393, 430-458, 536-564, 1522-1540, 1714-1740",
+                "input_origin": "RoEngine human-gated mutators and verify_human_action",
+                "expected": "Every human-gated mutator verifies CON-01 proof and records ApprovalReceipt; Solo uses platform TTY when attached.",
+                "observed": "Verified CON-01 and PlatformTtyReader are now wired across engine and CLI."
+              }
+            ]
+          },
+          "rationale": "Coder's repair is independently verified at HEAD: area_confirm, outcome_confirm, and plan_approve in engine.rs and commands.rs now enforce CON-01 verification and return ApprovalReceipts; RoEngine::verify_human_action delegates to PlatformTtyReader (failing closed via NonInteractiveReader when !stdin.is_terminal(), otherwise invoking PosixTtyReader::dev_tty() on Unix or Win32ConinBackend on Windows) with an optional with_tty_reader seam; and parse_approval_submission submits InteractiveTty when no --proof/--proof-json is supplied. Dedicated engine, Regulated CLI, and live POSIX PTY CLI regression tests passed under controller gate EVD-0032.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/engine.rs:365-393, 430-458, 536-564, 1522-1540, 1714-1740; crates/ro-cli/src/commands.rs:270-290, 330-350, 485-505, 970-980, 1964-1989; crates/ro-core/tests/ro_core_engine.rs:1218-1350; crates/ro-cli/tests/ro_cli_e2e.rs:1949-2340",
+              "input_origin": "Independent inspection of CON-01 enforcement, PlatformTtyReader, and regression tests",
+              "expected": "All human-gated commands enforce CON-01 in Regulated mode and prompt live /dev/tty or CONIN$ in Solo mode while failing closed on non-TTY.",
+              "observed": "Verified in source and tested via mock console, Regulated CLI refusal/acceptance, and real POSIX PTY accept/decline/non-TTY CLI tests."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0032",
+              "input_origin": "Controller test run RUN-20261202T163639Z-70c4b1aa (dirty=false)",
+              "expected": "All FIND-0009 engine and real-PTY CLI tests pass.",
+              "observed": "T-82d6d2d9 passed with exit code 0."
+            }
+          ],
+          "transcript_fingerprint": "sha256:bc1b7249b8207d3528234ba1ef950a522379379177c2d8e85e12fd4c62222a13"
+        }
       },
       "created_at": "2026-12-02T15:40:52.736Z",
       "updated_at": "2026-12-02T15:59:37.607Z"
@@ -1835,7 +1933,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-02T16:04:34.521Z"
         },
-        "resolution": "RoEngine::audit now scans all deduplicated changed_paths for governs:/verifies: anchors (skipping non-UTF-8 files cleanly in scan_anchors_in_file), and extract_anchor_ids stops at word/marker/comment/semicolon/non-ID boundaries so IDs never bleed across governs: and verifies: on the same line. Verified by two new regression tests in crates/ro-core/tests/ro_core_engine.rs (11 passed, 0 failed)."
+        "resolution": "RoEngine::audit now scans all deduplicated changed_paths for governs:/verifies: anchors (skipping non-UTF-8 files cleanly in scan_anchors_in_file), and extract_anchor_ids stops at word/marker/comment/semicolon/non-ID boundaries so IDs never bleed across governs: and verifies: on the same line. Verified by two new regression tests in crates/ro-core/tests/ro_core_engine.rs (11 passed, 0 failed).",
+        "independent_assessment": {
+          "finding_id": "FIND-0010",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Standard Rust workspaces place implementation under src/ (matched by applies_to) and integration tests with verifies: anchors under tests/, and developers write multi-anchor comments on one line.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/ro_core_engine.rs:1354-1536",
+                "input_origin": "Separate src/lib.rs and tests/lib_test.rs layout and same-line governs:/verifies: comments",
+                "expected": "ro audit scans separate test files for verifies: anchors and keeps governs:/verifies: IDs separate.",
+                "observed": "Prior audit skipped scanning changed files outside applies_to and bled IDs across markers on the same line."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-c4c044ec",
+            "rationale": "Skipping verifies: anchors in separate test files causes valid goals to fail ro audit and ro close falsely, while cross-marker bleeding corrupts governs:/verifies: attribution, directly impairing SC-0002 and O-c4c044ec traceability.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1286-1345; crates/ro-core/src/traceability.rs:29-74",
+                "input_origin": "Traceability audit loop and anchor ID extractor",
+                "expected": "All changed files are scanned for governs:/verifies: anchors and marker segments stop at sibling markers, comment ends, and prose.",
+                "observed": "Both defects are resolved at HEAD."
+              }
+            ]
+          },
+          "rationale": "Coder's repair is independently verified at HEAD: RoEngine::audit now scans every deduplicated path in checked_paths (using safe_fs confinement and returning empty anchors on non-UTF-8 binaries) so verifies: anchors in separate test files are always collected, and extract_anchor_ids checks word boundaries, stops at governs:/verifies:/-->/*/;/non-ID tokens, and prevents cross-marker or prose bleeding. Both regression tests (find0010_audit_scans_verifies_anchors_in_separate_test_files and find0010_extract_anchor_ids_does_not_bleed_across_markers_or_comments) passed under controller gate EVD-0032.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/engine.rs:1286-1345; crates/ro-core/src/traceability.rs:29-97; crates/ro-core/tests/ro_core_engine.rs:1354-1536",
+              "input_origin": "Independent inspection of repaired audit loop, extract_anchor_ids, and FIND-0010 regression tests",
+              "expected": "Separate test files scanned, non-UTF-8 files handled safely, and zero ID bleeding across markers or comments.",
+              "observed": "Verified in engine.rs, traceability.rs, and both regression tests in ro_core_engine.rs."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0032",
+              "input_origin": "Controller test run RUN-20261202T163639Z-70c4b1aa (dirty=false)",
+              "expected": "FIND-0010 regression tests pass.",
+              "observed": "T-82d6d2d9 passed with exit code 0."
+            }
+          ],
+          "transcript_fingerprint": "sha256:bc1b7249b8207d3528234ba1ef950a522379379177c2d8e85e12fd4c62222a13"
+        }
       },
       "created_at": "2026-12-02T15:40:52.736Z",
       "updated_at": "2026-12-02T16:04:34.521Z"
@@ -1899,7 +2046,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-02T16:12:19.879Z"
         },
-        "resolution": "Replaced historical test_runs.iter().any(...) checks in RoEngine::next and RoEngine::goal_close with shared latest_test_run_issues and certification_issues helpers in crates/ro-core/src/engine.rs requiring latest test run and certification to be clean passes not stale relative to work updates (by timestamp and event order). Verified by goal_close_and_next_require_latest_clean_non_stale_test_run_and_cert in crates/ro-core/tests/ro_core_engine.rs."
+        "resolution": "Replaced historical test_runs.iter().any(...) checks in RoEngine::next and RoEngine::goal_close with shared latest_test_run_issues and certification_issues helpers in crates/ro-core/src/engine.rs requiring latest test run and certification to be clean passes not stale relative to work updates (by timestamp and event order). Verified by goal_close_and_next_require_latest_clean_non_stale_test_run_and_cert in crates/ro-core/tests/ro_core_engine.rs.",
+        "independent_assessment": {
+          "finding_id": "FIND-0011",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Re-running targeted tests after edits (and hitting a regression failure or dirty run) or completing an additional work item after an earlier passing test run is routine delivery flow.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/ro_core_engine.rs:1540-1703",
+                "input_origin": "Normal iterative work and test/certify sequence on a goal",
+                "expected": "A later failing/dirty test run or newer work completion invalidates earlier passing runs and certifications.",
+                "observed": "Prior code used detail.test_runs.iter().any(|r| r.passed && !r.dirty), letting stale or superseded passes satisfy close."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-c4c044ec",
+            "rationale": "Allowing ro close to mark a goal Satisfied when the latest test run failed, was dirty, or predated newer work items violates SC-0002's targeted-test close gate, CON-0002's gate-invariant parity, and O-c4c044ec.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:295-322, 1373-1386, 1592-1672",
+                "input_origin": "Close-gate and next-action test/certification freshness evaluation",
+                "expected": "Latest test run and certification must be clean passes newer than all work updates (by timestamp and event order).",
+                "observed": "latest_test_run_issues and certification_issues enforce both conditions in next and goal_close."
+              }
+            ]
+          },
+          "rationale": "Coder's repair is independently verified at HEAD: both RoEngine::next and RoEngine::goal_close now call shared helpers latest_test_run_issues and certification_issues, requiring detail.test_runs.last() and detail.certification to be clean passes (passed && !dirty / Pass && !dirty) that are not stale relative to work updates by either timestamp or event order (handling same-second updates). No historical iter().any(...) test-run check remains. Verified by goal_close_and_next_require_latest_clean_non_stale_test_run_and_cert under controller gate EVD-0032.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/engine.rs:295-322, 1373-1386, 1592-1672; crates/ro-core/tests/ro_core_engine.rs:1540-1703",
+              "input_origin": "Independent inspection of latest_test_run_issues, certification_issues, and FIND-0011 regression test",
+              "expected": "next and goal_close reject failing, dirty, or work-stale latest test runs and certifications.",
+              "observed": "Verified in engine.rs and tested across failing, dirty, and same-second WORK-0002 stale scenarios in ro_core_engine.rs."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0032",
+              "input_origin": "Controller test run RUN-20261202T163639Z-70c4b1aa (dirty=false)",
+              "expected": "FIND-0011 regression test passes.",
+              "observed": "T-82d6d2d9 passed with exit code 0."
+            }
+          ],
+          "transcript_fingerprint": "sha256:bc1b7249b8207d3528234ba1ef950a522379379177c2d8e85e12fd4c62222a13"
+        }
       },
       "created_at": "2026-12-02T15:40:52.736Z",
       "updated_at": "2026-12-02T16:12:19.879Z"
@@ -1961,7 +2157,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-02T16:24:02.743Z"
         },
-        "resolution": "Fixed ParsedArgs::parse (crates/ro-cli/src/args.rs) to parse --<bool>=true|false against BOOL_FLAGS before value options, refuse unrecognized options/short flags/invalid bools, and added ParsedArgs::validate across all 25 commands in crates/ro-cli/src/commands.rs to reject extra positionals, invalid flags/options, and unexpected passthrough. Updated run_cli (lib.rs) via detect_wants_json. Verified by args unit tests and find0012_strict_cli_arg_parsing_and_bool_flag_equals_values."
+        "resolution": "Fixed ParsedArgs::parse (crates/ro-cli/src/args.rs) to parse --<bool>=true|false against BOOL_FLAGS before value options, refuse unrecognized options/short flags/invalid bools, and added ParsedArgs::validate across all 25 commands in crates/ro-cli/src/commands.rs to reject extra positionals, invalid flags/options, and unexpected passthrough. Updated run_cli (lib.rs) via detect_wants_json. Verified by args unit tests and find0012_strict_cli_arg_parsing_and_bool_flag_equals_values.",
+        "independent_assessment": {
+          "finding_id": "FIND-0012",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "CLI users commonly supply --flag=true / --flag=false syntax (e.g. --dirty=true, --dry-run=true) or mistype flags and positionals during normal ro CLI usage.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/args.rs:10-324; crates/ro-cli/tests/ro_cli_e2e.rs:2344-2915",
+                "input_origin": "Standard CLI flag syntax and typo handling",
+                "expected": "--<bool>=true|false parses accurately and unknown flags/positionals return invalid_argument.",
+                "observed": "Prior parser swallowed unknown flags/positionals and misrouted --dirty=true and --dry-run=true into options so has_flag returned false."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-c4c044ec",
+            "rationale": "Silently recording --dirty=true as clean (dirty:false), executing --dry-run=true live, and exiting 0 on mistyped flags/positionals produces silent wrong answers on out-of-form CLI inputs and violates SC-0001 and O-c4c044ec.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/args.rs:96-324; crates/ro-cli/src/commands.rs:34-1930",
+                "input_origin": "Closed CLI argument validation across all 25 commands",
+                "expected": "Structured invalid_argument refusal on unknown/misplaced flags and positionals, and exact boolean parsing.",
+                "observed": "Verified across ParsedArgs::parse, detect_wants_json, and ParsedArgs::validate calls on every command handler."
+              }
+            ]
+          },
+          "rationale": "Coder's repair is independently verified at HEAD: ParsedArgs::parse now checks BOOL_FLAGS before KNOWN_OPTIONS for --key=value (parsing strictly true/false and updating flags plus json/help/version), rejects unknown long/short flags and empty keys with invalid_argument, run_cli uses detect_wants_json for pre-parse JSON error formatting, and every single one of the 25 command handlers in commands.rs calls ParsedArgs::validate enforcing closed positionals, options, flags, and passthrough boundaries. Verified by args unit tests and find0012_strict_cli_arg_parsing_and_bool_flag_equals_values under controller gate EVD-0032.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-cli/src/args.rs:10-435; crates/ro-cli/src/lib.rs:118-139; crates/ro-cli/src/commands.rs:34-1930; crates/ro-cli/tests/ro_cli_e2e.rs:2344-2915",
+              "input_origin": "Independent inspection of args.rs, lib.rs, all 25 handlers in commands.rs, and FIND-0012 tests",
+              "expected": "Closed flag/option/positional/passthrough enforcement and exact --<bool>=true|false handling across all commands.",
+              "observed": "All options in commands.rs match KNOWN_OPTIONS, all handlers call validate(), and all FIND-0012 repros are asserted."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0032",
+              "input_origin": "Controller test run RUN-20261202T163639Z-70c4b1aa (dirty=false)",
+              "expected": "ro-cli unit and e2e tests including FIND-0012 pass.",
+              "observed": "T-82d6d2d9 passed with exit code 0."
+            }
+          ],
+          "transcript_fingerprint": "sha256:bc1b7249b8207d3528234ba1ef950a522379379177c2d8e85e12fd4c62222a13"
+        }
       },
       "created_at": "2026-12-02T15:40:52.736Z",
       "updated_at": "2026-12-02T16:24:02.743Z"
@@ -2032,7 +2277,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-02T16:34:54.581Z"
         },
-        "resolution": "Delegated traceability path confinement to ro_store::safe_fs (resolve_workspace_rel_path, read_workspace_file_nofollow, normalize_relative_path) with backslash normalization, per-component symlink_metadata (dangling symlinks), and O_NOFOLLOW reads across handoff, work_done, audit/scan_anchors, config_pin/verify, and CLI config digest. Verified by find0013_path_confinement_rejects_dangling_symlinks_and_backslash_traversal and find0013_cli_refuses_dangling_symlink_and_backslash_traversal."
+        "resolution": "Delegated traceability path confinement to ro_store::safe_fs (resolve_workspace_rel_path, read_workspace_file_nofollow, normalize_relative_path) with backslash normalization, per-component symlink_metadata (dangling symlinks), and O_NOFOLLOW reads across handoff, work_done, audit/scan_anchors, config_pin/verify, and CLI config digest. Verified by find0013_path_confinement_rejects_dangling_symlinks_and_backslash_traversal and find0013_cli_refuses_dangling_symlink_and_backslash_traversal.",
+        "independent_assessment": {
+          "finding_id": "FIND-0013",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Workspaces with broken symlinks or Windows-style backslash paths in DEL-*@vN handoff manifests, work changed_paths, or config paths fall directly inside SC-0002 and CON-0007's path-confinement scope.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/ro_core_engine.rs:1706-1965; crates/ro-cli/tests/ro_cli_e2e.rs:2918-3081",
+                "input_origin": "Dangling symlink and backslash traversal paths in handoff, work_done, scan_anchors_in_file, and config commands",
+                "expected": "Rejected with handoff_capability_mismatch or path_outside_workspace.",
+                "observed": "Prior duplicated ensure_rel_path_within_workspace accepted dangling symlinks and POSIX backslash traversal."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-c4c044ec",
+            "rationale": "Letting workspace-escaping symlinks and backslash traversal bypass Handoff capability validation, anchor scanning, and config pinning undermines SC-0002, CON-0007, and O-c4c044ec workspace confinement while duplicating ro_store::safe_fs.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/safe_fs.rs:140-244; crates/ro-core/src/traceability.rs:76-123; crates/ro-core/src/handoff.rs:136-140",
+                "input_origin": "Delegation of workspace confinement from ro-core to ro_store::safe_fs",
+                "expected": "Single safe_fs source of truth rejecting backslashes, traversal, home/drive prefixes, and live/dangling symlinks via symlink_metadata and O_NOFOLLOW.",
+                "observed": "Duplicated logic removed; traceability.rs delegates directly to resolve_workspace_rel_path and read_workspace_file_nofollow."
+              }
+            ]
+          },
+          "rationale": "Coder's repair is independently verified at HEAD: crates/ro-core/src/traceability.rs removed its duplicated path check and now delegates to ro_store::safe_fs::{resolve_workspace_rel_path, read_workspace_file_nofollow}, normalizing backslashes and checking every path component via symlink_metadata (catching dangling symlinks) plus O_NOFOLLOW / FILE_FLAG_OPEN_REPARSE_POINT reads across handoff validation, work_done, audit/scan_anchors_in_file, config_pin/verify, and CLI config digest. Verified by find0013_* engine and CLI tests plus windows_fs under controller gates EVD-0032.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-store/src/safe_fs.rs:140-244; crates/ro-core/src/traceability.rs:76-123; crates/ro-core/src/engine.rs:780, 1299-1302, 1460, 1497-1500; crates/ro-cli/src/commands.rs:1030; crates/ro-core/tests/ro_core_engine.rs:1706-1965; crates/ro-cli/tests/ro_cli_e2e.rs:2918-3081",
+              "input_origin": "Independent inspection of safe_fs delegation and FIND-0013 regression tests",
+              "expected": "All workspace-relative paths confined via ro_store::safe_fs rejecting dangling symlinks and backslash traversal.",
+              "observed": "Verified across all callers and asserted in engine, CLI, and windows_fs tests."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0032",
+              "input_origin": "Controller test run RUN-20261202T163639Z-70c4b1aa (dirty=false)",
+              "expected": "ro-store, ro-core, ro-cli, and ro-integration-tests windows_fs pass.",
+              "observed": "T-1e9658ba and T-82d6d2d9 passed with exit code 0."
+            }
+          ],
+          "transcript_fingerprint": "sha256:bc1b7249b8207d3528234ba1ef950a522379379177c2d8e85e12fd4c62222a13"
+        }
       },
       "created_at": "2026-12-02T15:40:52.736Z",
       "updated_at": "2026-12-02T16:34:54.581Z"
@@ -2201,6 +2495,223 @@
       },
       "created_at": "2026-12-02T16:40:22.517Z",
       "updated_at": "2026-12-02T16:40:29.547Z"
+    },
+    {
+      "id": "FIND-0014",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust: `CON-0003` / [engine.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-core/src/engine.rs#L650-L734) and [config_pin.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-exec/src/config_pin.rs#L142): `RoEngine` mutators on `detail.json` perform read-modify-write without holding `self.store.lock_exclusive(...)` across the full read+write cycle, and `config_pin` writes `.ro/config-pins.json` via `ConfigPinStore::save_to_file` (`std::fs::write`, non-atomic) instead of `atomic_write_json`. Reproduce by running two concurrent `ro work add --goal GOAL-1 --title W1` / `W2` invocations against the same workspace and observing lost updates in `.ro/goals/GOAL-1/detail.json`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`CON-0003` / [engine.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-core/src/engine.rs#L650-L734) and [config_pin.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-exec/src/config_pin.rs#L142): `RoEngine` mutators on `detail.json` perform read-modify-write without holding `self.store.lock_exclusive(...)` across the full read+write cycle, and `config_pin` writes `.ro/config-pins.json` via `ConfigPinStore::save_to_file` (`std::fs::write`, non-atomic) instead of `atomic_write_json`. Reproduce by running two concurrent `ro work add --goal GOAL-1 --title W1` / `W2` invocations against the same workspace and observing lost updates in `.ro/goals/GOAL-1/detail.json`.",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+          "round": 1,
+          "transcript_fingerprint": "sha256:bc1b7249b8207d3528234ba1ef950a522379379177c2d8e85e12fd4c62222a13"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T16:46:52.797Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T16:46:52.797Z",
+      "updated_at": "2026-12-02T16:46:52.797Z"
+    },
+    {
+      "id": "FIND-0015",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust: `crates/ro-core/src/engine.rs` ([engine.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-core/src/engine.rs#L518-L591)): `goal_create` does not refuse an already-existing `goal_id` and silently overwrites `goal.json` and resets `detail.json`. Reproduce by running `ro goal create --id GOAL-1 --title First --outcome O-1 --provenance unlinked --owner rodney` twice and observing the first goal's work items and counters wiped.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`crates/ro-core/src/engine.rs` ([engine.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-core/src/engine.rs#L518-L591)): `goal_create` does not refuse an already-existing `goal_id` and silently overwrites `goal.json` and resets `detail.json`. Reproduce by running `ro goal create --id GOAL-1 --title First --outcome O-1 --provenance unlinked --owner rodney` twice and observing the first goal's work items and counters wiped.",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+          "round": 1,
+          "transcript_fingerprint": "sha256:bc1b7249b8207d3528234ba1ef950a522379379177c2d8e85e12fd4c62222a13"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T16:46:52.797Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T16:46:52.797Z",
+      "updated_at": "2026-12-02T16:46:52.797Z"
+    },
+    {
+      "id": "FIND-0016",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust: `crates/ro-core/src/migrate.rs` ([migrate.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-core/src/migrate.rs#L717-L741)): `stage_goals` treats GDD `32.1.3` `success_criterion` status `\"verified\"` as `satisfied: false` and only applies `goal.json`'s canonical `status` if a `\"goal\"` node exists in `graph.json`. Reproduce by running `ro migrate-from-gdd --workspace <tempdir> --source /Users/rodneywillis/development/ro-core-wt-s5/.gdd --json` and inspecting `.ro/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-shared/detail.json` (`criteria[*].satisfied == false`).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`crates/ro-core/src/migrate.rs` ([migrate.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-core/src/migrate.rs#L717-L741)): `stage_goals` treats GDD `32.1.3` `success_criterion` status `\"verified\"` as `satisfied: false` and only applies `goal.json`'s canonical `status` if a `\"goal\"` node exists in `graph.json`. Reproduce by running `ro migrate-from-gdd --workspace <tempdir> --source /Users/rodneywillis/development/ro-core-wt-s5/.gdd --json` and inspecting `.ro/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-shared/detail.json` (`criteria[*].satisfied == false`).",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+          "round": 1,
+          "transcript_fingerprint": "sha256:bc1b7249b8207d3528234ba1ef950a522379379177c2d8e85e12fd4c62222a13"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T16:46:52.797Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T16:46:52.797Z",
+      "updated_at": "2026-12-02T16:46:52.797Z"
+    },
+    {
+      "id": "FIND-0017",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust: `crates/ro-core/src/traceability.rs` ([traceability.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-core/src/traceability.rs#L126-L143)): `path_matches_pattern` returns `false` for recursive suffix globs such as `**/*.rs`. Reproduce by adding a behavior with `--applies-to \"**/*.rs\"` and running `ro behavior list --applies-to src/lib.rs --json` (returns empty list).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`crates/ro-core/src/traceability.rs` ([traceability.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-core/src/traceability.rs#L126-L143)): `path_matches_pattern` returns `false` for recursive suffix globs such as `**/*.rs`. Reproduce by adding a behavior with `--applies-to \"**/*.rs\"` and running `ro behavior list --applies-to src/lib.rs --json` (returns empty list).",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+          "round": 1,
+          "transcript_fingerprint": "sha256:bc1b7249b8207d3528234ba1ef950a522379379177c2d8e85e12fd4c62222a13"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T16:46:52.797Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T16:46:52.797Z",
+      "updated_at": "2026-12-02T16:46:52.797Z"
+    },
+    {
+      "id": "FIND-0018",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust: `crates/ro-cli/src/commands.rs` ([commands.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-cli/src/commands.rs#L250)) and [acp.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-cli/src/acp.rs#L333): `area add` lowercases the entire human stdout line (including the `AREA-*` ID and display name), and `execute_acp_run` silently falls back to a different harness rung when the requested `--harness` is not configured for `--role`. Reproduce with `ro area add --id AREA-Core --name \"Core Engine\"` (prints `area area-core (core engine) status=proposed`).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`crates/ro-cli/src/commands.rs` ([commands.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-cli/src/commands.rs#L250)) and [acp.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-cli/src/acp.rs#L333): `area add` lowercases the entire human stdout line (including the `AREA-*` ID and display name), and `execute_acp_run` silently falls back to a different harness rung when the requested `--harness` is not configured for `--role`. Reproduce with `ro area add --id AREA-Core --name \"Core Engine\"` (prints `area area-core (core engine) status=proposed`).",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+          "round": 1,
+          "transcript_fingerprint": "sha256:bc1b7249b8207d3528234ba1ef950a522379379177c2d8e85e12fd4c62222a13"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T16:46:52.797Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T16:46:52.797Z",
+      "updated_at": "2026-12-02T16:46:52.797Z"
+    },
+    {
+      "id": "FIND-0019",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust: `crates/ro-cli/src/commands.rs` ([commands.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-cli/src/commands.rs#L1254-L1303) and [commands.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-cli/src/commands.rs#L1345-L1394)): `ro test run` and `ro certify run` return exit code `0` with `\"ok\": true` even when the pinned test or certification subprocess exits non-zero (`passed: false` / `verdict: \"fail\"`). Reproduce with a pinned `.ro/tests.json` running `[\"/usr/bin/false\"]` and invoking `ro test run --goal GOAL-1 --config .ro/tests.json --json`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`crates/ro-cli/src/commands.rs` ([commands.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-cli/src/commands.rs#L1254-L1303) and [commands.rs](file:///Users/rodneywillis/development/ro-core-wt-s5/crates/ro-cli/src/commands.rs#L1345-L1394)): `ro test run` and `ro certify run` return exit code `0` with `\"ok\": true` even when the pinned test or certification subprocess exits non-zero (`passed: false` / `verdict: \"fail\"`). Reproduce with a pinned `.ro/tests.json` running `[\"/usr/bin/false\"]` and invoking `ro test run --goal GOAL-1 --config .ro/tests.json --json`.",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+          "round": 1,
+          "transcript_fingerprint": "sha256:bc1b7249b8207d3528234ba1ef950a522379379177c2d8e85e12fd4c62222a13"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T16:46:52.797Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T16:46:52.797Z",
+      "updated_at": "2026-12-02T16:46:52.797Z"
+    },
+    {
+      "id": "EVD-0033",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+        "fingerprint": "ef639ae59cdc85b420c6d3072db478e5a47ecbb192fe4d981b257ad00bad2b9f",
+        "summary": "Independent certification PASS (round 1, gemini-4-neon-high) across SC-0001..SC-0004, CON-0001..CON-0008, O-c4c044ec, repaired FIND-0008..0013, and clean-commit controller test gates T-82d6d2d9 and T-1e9658ba (EVD-0032).",
+        "references": [
+          ".gdd/reviews/GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust/cec2a1f0-e52c-4ec0-9806-65af2fb727d2.report.json"
+        ],
+        "admissible": true,
+        "producer": "gemini-4-neon-high",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "same",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:bc1b7249b8207d3528234ba1ef950a522379379177c2d8e85e12fd4c62222a13",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:bc1b7249b8207d3528234ba1ef950a522379379177c2d8e85e12fd4c62222a13",
+          "brief_fingerprint": "sha256:3486b5bc27789f31dcfb33dcdd662d8ad1ed490df31aef47c22887641980a05d",
+          "assessment_fingerprint": "10a18721338be4822356070e51efe08053e2c58deedb6ae1f246d6272a25a7e8",
+          "result": "certified",
+          "code_fingerprint": "85fc70080a3e23f6298afd7d1996e72d029dde72a0d18b7b74b9f87219dd21e6",
+          "contract_fingerprint": "6ab6f249daf5fcf3a23246371bdd45ef80ad24ed2b011ec589d6fcc866af91c0",
+          "receipt_event_id": "EVT-000119",
+          "receipt_fingerprint": "98548474af18c6103191cda62ce9ee9df81a886156e047e052bfc51a5436f2f3"
+        },
+        "notes": [
+          "Per [2026-12-ro-core-stream-1-rust-cutover.md](file:///Users/rodneywillis/development/ro-core-wt-s5/.gdd/plans/2026-12-ro-core-stream-1-rust-cutover.md#L413-L427), `crates/ro-mcp` and `ro mcp` are scoped to Slice 6 (`GOAL-2026-12-ro-core-stream-1-rust-cutover-capability`), not Slice 5; `CON-0007` and `CON-0008` were evaluated against Slice 5's `ro-core` and `ro-cli` obligations accordingly.",
+          "`crates/ro-cli/tests/ro_cli_e2e.rs:1011` comments `// 20. audit & 21. close & goal accept` but does not invoke `ro goal accept` via the CLI (`RoEngine::goal_accept` is tested directly in `crates/ro-core/tests/ro_core_engine.rs:303-344`).",
+          "`crates/ro-core/src/engine.rs:83, 1533-1545` derives a default `repo_id` from `repo_name` rather than the initial git root commit SHA when `--repo-id` is omitted, and `ro test run` / `ro certify run` take an explicit `--dirty` flag rather than inspecting git working-tree status.",
+          "Source files in `crates/ro-core/` and `crates/ro-cli/` are classified `per-file (not_splittable)` and covered by `.gdd/behaviors/B-0bf8e637.json`, `B-21f4df25.json`, and `B-51caa3af.json` via `applies_to` and `file_grain`; no inline `governs:`/`verifies:` comments are present on those Rust files, which does not change which behaviors `goal close` checks under per-file classification."
+        ]
+      },
+      "created_at": "2026-12-02T16:47:16.864Z",
+      "updated_at": "2026-12-02T16:47:16.864Z"
     }
   ],
   "edges": [
@@ -2557,12 +3068,18 @@
       "target": "SC-0002",
       "relation": "satisfies",
       "created_at": "2026-12-02T16:40:22.517Z"
+    },
+    {
+      "source": "EVD-0033",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+      "relation": "verifies",
+      "created_at": "2026-12-02T16:47:16.864Z"
     }
   ],
   "next_sequences": {
     "WORK": 5,
-    "EVD": 33,
-    "FIND": 14,
+    "EVD": 34,
+    "FIND": 20,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
