@@ -172,7 +172,7 @@
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify ro-exec zero-shell isolation config pinning endpoint trust and read-only allowlist",
-      "status": "ready",
+      "status": "failed",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -186,7 +186,7 @@
         "plan_row": 457
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T05:09:45.236Z"
+      "updated_at": "2026-12-02T08:06:20.451Z"
     },
     {
       "id": "SRC-0001",
@@ -351,6 +351,155 @@
       },
       "created_at": "2026-12-02T07:58:32.162Z",
       "updated_at": "2026-12-02T07:58:32.162Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "test fail for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0003",
+        "fingerprint": "d11e5bc8e95fe31a20e0596ccaa28bff95ae5ff4387725450eb3c6ef50fbd5ac",
+        "summary": "Advisor audit of crates/ro-exec at 6a9c7b23 (EVD-0004 exit-only pass on T-98331bde; surfaces check clean). SC-0002 & SC-0004 hold, but 3 blocking CON-03 defects fail verification: (1) ReadOnlyGate allows mutating 'git branch <name>' & path-prefixed binary spoofing (readonly.rs), (2) validate_no_shell_wrapper/ZeroShellRunner bypassed by env -S/-P/nested env & direct .cmd/.bat (runner.rs), (3) unchecked URL port/suffix (url.rs) & UTF-8 slice panic in shim parser (windows_path.rs).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:06:20.451Z",
+      "updated_at": "2026-12-02T08:06:20.451Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "test failure for WORK-0003",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor audit of crates/ro-exec at 6a9c7b23 (EVD-0004 exit-only pass on T-98331bde; surfaces check clean). SC-0002 & SC-0004 hold, but 3 blocking CON-03 defects fail verification: (1) ReadOnlyGate allows mutating 'git branch <name>' & path-prefixed binary spoofing (readonly.rs), (2) validate_no_shell_wrapper/ZeroShellRunner bypassed by env -S/-P/nested env & direct .cmd/.bat (runner.rs), (3) unchecked URL port/suffix (url.rs) & UTF-8 slice panic in shim parser (windows_path.rs).",
+        "subject_id": "WORK-0003",
+        "evidence_id": "EVD-0005",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T08:06:20.451Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T08:06:20.451Z",
+      "updated_at": "2026-12-02T08:06:20.451Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "ReadOnlyGate allows repository-mutating 'git branch <name>' write escape and arbitrary path-prefixed binary spoofing in crates/ro-exec/src/readonly.rs",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "ReadOnlyGate allows repository-mutating 'git branch <name>' write escape and arbitrary path-prefixed binary spoofing in crates/ro-exec/src/readonly.rs",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0005",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "In crates/ro-exec/src/readonly.rs:359-364, git branch uses validate_git_flags which only checks '-' flags, permitting positional 'git branch <name>' branch creation (mutating .git/refs/heads/) across all four harnesses. Also, readonly.rs:209-241 matches only basename, allowing untrusted path-prefixed binaries like './evil/git status' or '/tmp/pwn/cat Cargo.toml'.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000024",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T08:06:55.572Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T08:06:55.572Z",
+      "updated_at": "2026-12-02T08:06:55.572Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "validate_no_shell_wrapper and ZeroShellRunner allow shell-wrapper bypasses via env options/nesting and direct .cmd/.bat execution in crates/ro-exec/src/runner.rs",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "validate_no_shell_wrapper and ZeroShellRunner allow shell-wrapper bypasses via env options/nesting and direct .cmd/.bat execution in crates/ro-exec/src/runner.rs",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0001",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "In crates/ro-exec/src/runner.rs:156-204, first_env_target ignores -S/--split-string, -P, and nested env, so 'env -S \"sh -c id\"', 'env -P /bin sh -c id', and 'env env sh -c id' bypass shell_invocation_forbidden. Also, runner.rs:148-153 and 212-228 allow direct .cmd/.bat executables (e.g. codex.cmd) into Command::new, which implicitly spawns cmd.exe /c on Windows.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000024",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T08:07:21.657Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T08:07:21.657Z",
+      "updated_at": "2026-12-02T08:07:21.657Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "ValidatedHttpsUrl::parse skips authority port/suffix validation in url.rs and resolve_windows_shim panics on UTF-8 slice boundaries in windows_path.rs",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "ValidatedHttpsUrl::parse skips authority port/suffix validation in url.rs and resolve_windows_shim panics on UTF-8 slice boundaries in windows_path.rs",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0003",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "In crates/ro-exec/src/url.rs:65-85, ValidatedHttpsUrl::parse discards everything after ':' or ']' in authority without validating port/suffix, accepting malformed URLs like 'https://example.com:notaport&evil' or 'https://[::1]garbage/path'. In crates/ro-exec/src/windows_path.rs:217, extract_npm_footer_invocation slices &line[..upper_prefix.len()] without checking char boundaries, panicking on untrusted shims with multi-byte UTF-8 across byte 39.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000024",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T08:07:46.419Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T08:07:46.419Z",
+      "updated_at": "2026-12-02T08:07:46.419Z"
     }
   ],
   "edges": [
@@ -473,12 +622,78 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
       "relation": "verifies",
       "created_at": "2026-12-02T07:58:32.162Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:06:20.451Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T08:06:20.451Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T08:06:55.572Z"
+    },
+    {
+      "source": "SC-0005",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T08:06:55.572Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T08:06:55.572Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T08:07:21.657Z"
+    },
+    {
+      "source": "SC-0001",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T08:07:21.657Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T08:07:21.657Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T08:07:46.419Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T08:07:46.419Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T08:07:46.419Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 5,
-    "FIND": 1,
+    "EVD": 6,
+    "FIND": 5,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
