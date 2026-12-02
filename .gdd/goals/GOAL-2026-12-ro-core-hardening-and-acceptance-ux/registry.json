@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
-  "revision": 5,
-  "digest": "044319477b8813b44a037f86208419fc77e0934798ef56d06012d97463192168",
+  "revision": 6,
+  "digest": "79cf2fc27f1b0778161eabdabdb3feb045b5edd1b61e7146c996ad03ec9d6fed",
   "created_at": "2026-12-02T20:49:30.771Z",
-  "updated_at": "2026-12-02T21:05:28.134Z",
+  "updated_at": "2026-12-02T21:12:11.133Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T20:49:30.771Z",
@@ -66,7 +66,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "FAIL",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "2c96659e6c577db206e4654fdc3e19783961628e24f9480220aa5e89318140e5",
@@ -159,6 +159,27 @@
             "evidence_id": "EVD-0004",
             "invocation_id": "RUN-20261202T210528Z-7cf46494:inv-1",
             "commit": "7cf46494fe068802331979c9a66bd220651be7d1",
+            "dirty": false,
+            "inputs_digest": "18f89603acbd554995ef0557f3377c7f0e00fd83c0921eacf93274ac33915852"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T21:12:11.133Z",
+          "from": "FAIL",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T211211Z-cfab0758",
+            "evidence_id": "EVD-0005",
+            "invocation_id": "RUN-20261202T211211Z-cfab0758:inv-45",
+            "commit": "cfab0758c7ac29da5764622849b7c965dd0fa27f",
             "dirty": false,
             "inputs_digest": "18f89603acbd554995ef0557f3377c7f0e00fd83c0921eacf93274ac33915852"
           },

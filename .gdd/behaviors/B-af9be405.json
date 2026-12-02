@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "id": "B-af9be405",
+  "statement": "path_matches_pattern matches recursive ** glob segments across nested paths without traversal for **/*.rs.",
+  "status": "active",
+  "applies_to": ["crates/ro-core/src/traceability.rs"],
+  "creation": {
+    "at": "2026-12-02T21:18:45.494Z",
+    "head_commit": "cfab0758c7ac29da5764622849b7c965dd0fa27f",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:2eb712f9e288451d8f1f21666c426350cc2355a3d035eb337b18c0760089bfb7",
+    "declarations": []
+  },
+  "supports": ["O-8c81a2bc"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-core/src/traceability.rs",
+      "why": "Single Rust module not splittable"
+    }
+  ],
+  "created_at": "2026-12-02T21:18:45.494Z",
+  "updated_at": "2026-12-02T21:18:45.494Z"
+}

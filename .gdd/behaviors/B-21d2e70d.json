@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "id": "B-21d2e70d",
+  "statement": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
+  "status": "active",
+  "applies_to": ["crates/ro-core/src/engine.rs","crates/ro-core/src/error.rs"],
+  "creation": {
+    "at": "2026-12-02T21:18:44.581Z",
+    "head_commit": "cfab0758c7ac29da5764622849b7c965dd0fa27f",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:8f795734051b6981829e947e2ced909d2482168f1f857ddb843e81064bb9f229",
+    "declarations": []
+  },
+  "supports": ["O-b60cff19"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Single Rust module not splittable"
+    },
+    {
+      "path": "crates/ro-core/src/error.rs",
+      "why": "Single Rust module not splittable"
+    }
+  ],
+  "created_at": "2026-12-02T21:18:44.581Z",
+  "updated_at": "2026-12-02T21:18:44.581Z"
+}

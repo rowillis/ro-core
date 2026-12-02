@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "id": "B-b36e6199",
+  "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+  "status": "active",
+  "applies_to": ["crates/ro-cli/src/lib.rs","crates/ro-cli/src/commands.rs"],
+  "creation": {
+    "at": "2026-12-02T21:18:46.845Z",
+    "head_commit": "cfab0758c7ac29da5764622849b7c965dd0fa27f",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:ce4aaa40de05631fdc13987926c2fcff8267959f0082268d104ab49099921ebe",
+    "declarations": []
+  },
+  "supports": ["O-8da72293"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-cli/src/lib.rs",
+      "why": "Single Rust module not splittable"
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "Single Rust module not splittable"
+    }
+  ],
+  "created_at": "2026-12-02T21:18:46.845Z",
+  "updated_at": "2026-12-02T21:18:46.845Z"
+}

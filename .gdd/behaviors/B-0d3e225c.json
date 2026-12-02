@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "id": "B-0d3e225c",
+  "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
+  "status": "active",
+  "applies_to": ["crates/ro-cli/src/commands.rs","crates/ro-cli/src/lib.rs"],
+  "creation": {
+    "at": "2026-12-02T21:18:49.907Z",
+    "head_commit": "cfab0758c7ac29da5764622849b7c965dd0fa27f",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:ce4aaa40de05631fdc13987926c2fcff8267959f0082268d104ab49099921ebe",
+    "declarations": []
+  },
+  "supports": ["O-5232aef8"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "Single Rust module not splittable"
+    },
+    {
+      "path": "crates/ro-cli/src/lib.rs",
+      "why": "Single Rust module not splittable"
+    }
+  ],
+  "created_at": "2026-12-02T21:18:49.907Z",
+  "updated_at": "2026-12-02T21:18:49.907Z"
+}

@@ -232,7 +232,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Acquire per-goal OS locks across RoEngine mutators and fix atomic ConfigPinStore writes",
-      "status": "active",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -248,16 +248,23 @@
           "crates/ro-core/src/engine.rs",
           "crates/ro-core/src/error.rs"
         ],
-        "plan_row": 202
+        "plan_row": 202,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Serialized goal mutators via .goals-create.lock -> .goal.lock with pre/post-lock precondition checks, scoped TTY confirmation outside .store.lock, locked canonical index rebuilds, made ConfigPinStore atomic, and guarded Duration::MAX lock timeouts.",
+          "scope": "in",
+          "at": "2026-12-02T21:19:27.061Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:50.219Z"
+      "updated_at": "2026-12-02T21:19:27.061Z"
     },
     {
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Fix duplicate goal refusal, 32.1.3+ verified criteria migration, recursive glob matching, strict harness selection, area casing, failed run exit codes, env/endpoint/surface preflights, silent MCP EOF, and parity binary freshness",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -276,16 +283,23 @@
           "crates/ro-cli/src/lib.rs",
           "crates/ro-integration-tests/tests/parity_32_1_3.rs"
         ],
-        "plan_row": 203
+        "plan_row": 203,
+        "criterion_claim": {
+          "criterion": "SC-0002",
+          "claim": "Implemented duplicate goal refusal, 32.1.3+ verified criteria and goal.json fallback migration, recursive **/*.rs globs, strict --harness matching, area add casing preserve, failed test/certify exit 1 with stdout ok=false, reserved HOME/PATH env rejection, wall-clock loopback probe deadlines, surface preflight validation, silent ro mcp serve --json EOF, and fresh parity workspace builds.",
+          "scope": "in",
+          "at": "2026-12-02T21:19:29.861Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:19:29.861Z"
     },
     {
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify all 14 hardening fixes across ro-store, ro-exec, ro-surfaces, ro-core, ro-cli, windows_fs, and parity_32_1_3",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -301,10 +315,17 @@
           "crates/ro-cli/tests/ro_cli_e2e.rs",
           "crates/ro-integration-tests/tests/**"
         ],
-        "plan_row": 204
+        "plan_row": 204,
+        "criterion_claim": {
+          "criterion": "SC-0004",
+          "claim": "Verified all 14 hardening fixes across ro-store, ro-exec, ro-surfaces, ro-core, ro-cli, windows_fs, and parity_32_1_3 in RUN-20261202T211211Z-cfab0758 (pass, dirty=false).",
+          "scope": "in",
+          "at": "2026-12-02T21:19:32.143Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:19:32.143Z"
     },
     {
       "id": "EVD-0001",
@@ -465,6 +486,109 @@
       },
       "created_at": "2026-12-02T21:05:28.134Z",
       "updated_at": "2026-12-02T21:05:28.134Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+        "fingerprint": "sha256:a2993fe37476fdb8a9b29c423ea73db1d63e3e79dc8db12aa476d71f46291541",
+        "commit": "cfab0758c7ac29da5764622849b7c965dd0fa27f",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 343477,
+        "run_id": "RUN-20261202T211211Z-cfab0758",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 6,
+        "registry_digest": "79cf2fc27f1b0778161eabdabdb3feb045b5edd1b61e7146c996ad03ec9d6fed",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T211211Z-cfab0758.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "70b023db281991e94fca4871195dc7d0e4d3891b51a0ee5056c56dbbca24cd05"
+      },
+      "created_at": "2026-12-02T21:12:11.133Z",
+      "updated_at": "2026-12-02T21:12:11.133Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "7 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-authority/src/verifier.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/error.rs",
+          "crates/ro-exec/src/config_pin.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/store.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-02T21:19:27.061Z",
+      "updated_at": "2026-12-02T21:19:27.061Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "9 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/src/lib.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-exec/src/endpoint.rs",
+          "crates/ro-exec/src/env.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+          "crates/ro-surfaces/src/manager.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-02T21:19:29.861Z",
+      "updated_at": "2026-12-02T21:19:29.861Z"
+    },
+    {
+      "id": "SRC-0003",
+      "type": "source_change",
+      "title": "8 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-exec/tests/con03_exec.rs",
+          "crates/ro-exec/tests/con04_pinning_and_endpoints.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+          "crates/ro-integration-tests/tests/windows_fs.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          "crates/ro-surfaces/tests/surface_manager.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-02T21:19:32.143Z",
+      "updated_at": "2026-12-02T21:19:32.143Z"
     }
   ],
   "edges": [
@@ -623,11 +747,53 @@
       "target": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
       "relation": "verifies",
       "created_at": "2026-12-02T21:05:28.134Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:12:11.133Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T21:19:27.061Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-02T21:19:27.061Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T21:19:29.861Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-02T21:19:29.861Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T21:19:32.143Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SRC-0003",
+      "relation": "implements",
+      "created_at": "2026-12-02T21:19:32.143Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 5,
+    "EVD": 6,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
@@ -635,7 +801,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 4,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,
