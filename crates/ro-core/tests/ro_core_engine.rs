@@ -1535,6 +1535,173 @@ fn find0010_extract_anchor_ids_does_not_bleed_across_markers_or_comments() {
     assert!(prefixed_word.verifies.is_empty());
 }
 
+// verifies: B-21f4df25
+#[test]
+fn goal_close_and_next_require_latest_clean_non_stale_test_run_and_cert() {
+    let dir = TempDir::new().expect("tempdir");
+    let clock = TestClock(1_796_220_930);
+    let engine = RoEngine::init(
+        dir.path(),
+        "close-gate-latest-test",
+        None,
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+    engine
+        .area_add("AREA-core", "Core", "Core engine")
+        .expect("area_add");
+    engine
+        .outcome_add(
+            "O-1",
+            "Close gate requires latest clean non-stale test run",
+            Some("AREA-core".to_string()),
+            vec!["latest test run is clean and non-stale".to_string()],
+        )
+        .expect("outcome_add");
+    engine
+        .behavior_add(
+            "B-1",
+            "O-1",
+            "Latest test run and certification must be clean and non-stale",
+            vec!["src/**".to_string()],
+        )
+        .expect("behavior_add");
+    engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-1".to_string(),
+            title: "Verify latest test run close gate".to_string(),
+            outcome_id: "O-1".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::TrackedUnplanned,
+                deliverable_ref: None,
+                tracker_ref: Some("ISSUE-1".to_string()),
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["Close gate requires latest clean non-stale test run".to_string()],
+            constraints: Vec::new(),
+            actor: "planner".to_string(),
+        })
+        .expect("goal_create");
+
+    fs::create_dir_all(dir.path().join("src")).expect("mkdir src");
+    fs::write(
+        dir.path().join("src/lib.rs"),
+        "// governs: B-1\npub fn f() {}\n// verifies: B-1\n#[test] fn t() {}\n",
+    )
+    .expect("write src/lib.rs");
+
+    engine
+        .work_add("GOAL-1", "First item", "implement", "core", vec!["src/lib.rs".to_string()], "planner")
+        .expect("work_add WORK-0001");
+    engine.work_start("GOAL-1", "WORK-0001", "coder").expect("work_start WORK-0001");
+    engine
+        .work_done("GOAL-1", "WORK-0001", vec!["src/lib.rs".to_string()], "Done 1", "coder")
+        .expect("work_done WORK-0001");
+
+    // Record a clean passing test run and clean passing certification.
+    engine
+        .test_record_run("GOAL-1", true, false, Some("sha1".to_string()), "clean pass 1", "coder")
+        .expect("clean pass 1");
+    engine
+        .certify_record(
+            "GOAL-1",
+            EvidenceVerdict::Pass,
+            false,
+            Some("sha1".to_string()),
+            "clean cert 1",
+            "certifier",
+        )
+        .expect("clean cert 1");
+    assert_eq!(engine.next(Some("GOAL-1")).expect("next ready to close").action, "close_goal");
+
+    // 1. A subsequent failing test run must invalidate the earlier passing clean run.
+    engine
+        .test_record_run("GOAL-1", false, false, Some("sha1".to_string()), "failing run", "coder")
+        .expect("failing run");
+    assert_eq!(
+        engine.next(Some("GOAL-1")).expect("next after failing test run").action,
+        "run_tests",
+        "next must require run_tests when latest test run failed"
+    );
+    let err_after_fail = engine
+        .goal_close("GOAL-1", "controller")
+        .expect_err("goal_close must refuse when latest test run failed");
+    assert_eq!(err_after_fail.code_str(), "close_gate_refused");
+
+    // 2. A subsequent dirty passing test run must also invalidate the earlier clean pass.
+    engine
+        .test_record_run("GOAL-1", true, true, Some("sha1".to_string()), "dirty pass", "coder")
+        .expect("dirty pass");
+    assert_eq!(
+        engine.next(Some("GOAL-1")).expect("next after dirty test run").action,
+        "run_tests",
+        "next must require run_tests when latest test run is dirty"
+    );
+    let err_after_dirty = engine
+        .goal_close("GOAL-1", "controller")
+        .expect_err("goal_close must refuse when latest test run is dirty");
+    assert_eq!(err_after_dirty.code_str(), "close_gate_refused");
+
+    // Restore a clean passing test run.
+    engine
+        .test_record_run("GOAL-1", true, false, Some("sha2".to_string()), "clean pass 2", "coder")
+        .expect("clean pass 2");
+    assert_eq!(engine.next(Some("GOAL-1")).expect("next restored").action, "close_goal");
+
+    // 3. Completing a newer work item (WORK-0002) without re-running tests must stale both
+    // the prior test run and the prior certification (even within the same wall-clock second).
+    engine
+        .work_add("GOAL-1", "Second item", "implement", "core", vec!["src/lib.rs".to_string()], "planner")
+        .expect("work_add WORK-0002");
+    engine.work_start("GOAL-1", "WORK-0002", "coder").expect("work_start WORK-0002");
+    engine
+        .work_done("GOAL-1", "WORK-0002", vec!["src/lib.rs".to_string()], "Done 2", "coder")
+        .expect("work_done WORK-0002");
+
+    assert_eq!(
+        engine.next(Some("GOAL-1")).expect("next after WORK-0002").action,
+        "run_tests",
+        "next must require run_tests when latest test run is stale relative to WORK-0002"
+    );
+    let err_stale_work = engine
+        .goal_close("GOAL-1", "controller")
+        .expect_err("goal_close must refuse when latest test run is stale relative to WORK-0002");
+    assert_eq!(err_stale_work.code_str(), "close_gate_refused");
+
+    // 4. Re-running a clean passing test for WORK-0002 satisfies tests, but certification is still stale.
+    engine
+        .test_record_run("GOAL-1", true, false, Some("sha3".to_string()), "clean pass 3", "coder")
+        .expect("clean pass 3");
+    assert_eq!(
+        engine.next(Some("GOAL-1")).expect("next after fresh test run with stale cert").action,
+        "certify_goal",
+        "next must require certify_goal when certification is stale relative to WORK-0002"
+    );
+    let err_stale_cert = engine
+        .goal_close("GOAL-1", "controller")
+        .expect_err("goal_close must refuse when certification is stale relative to WORK-0002");
+    assert_eq!(err_stale_cert.code_str(), "close_gate_refused");
+
+    // 5. Re-certifying cleanly makes next return close_goal and goal_close succeed.
+    engine
+        .certify_record(
+            "GOAL-1",
+            EvidenceVerdict::Pass,
+            false,
+            Some("sha3".to_string()),
+            "clean cert 2",
+            "certifier",
+        )
+        .expect("clean cert 2");
+    assert_eq!(engine.next(Some("GOAL-1")).expect("next ready after fresh cert").action, "close_goal");
+    let closed = engine.goal_close("GOAL-1", "controller").expect("goal_close succeeds");
+    assert_eq!(closed.goal.status, GoalStatus::Satisfied);
+}
+
 fn copy_dir_recursive(src: &Path, dst: &Path) {
     fs::create_dir_all(dst).expect("create dst dir");
     for entry in fs::read_dir(src).expect("read src dir") {

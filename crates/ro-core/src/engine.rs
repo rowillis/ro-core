@@ -291,27 +291,31 @@ impl<'a> RoEngine<'a> {
             });
         }
 
-        let has_clean_test = detail.test_runs.iter().any(|r| r.passed && !r.dirty);
-        if !has_clean_test {
+        let events = self.store.read_events(&goal.goal_id)?;
+        let test_issues = latest_test_run_issues(&detail, &events);
+        if !test_issues.is_empty() {
             return Ok(NextAction {
                 action: "run_tests".to_string(),
                 goal_id: Some(goal.goal_id),
                 subject_id: None,
-                reason: "Clean passing targeted test run required before certification".to_string(),
+                reason: format!(
+                    "Clean non-stale passing targeted test run required before certification: {}",
+                    test_issues.join("; ")
+                ),
                 human_authorization_required: false,
             });
         }
 
-        let has_clean_cert = detail
-            .certification
-            .as_ref()
-            .is_some_and(|c| c.verdict == EvidenceVerdict::Pass && !c.dirty);
-        if !has_clean_cert {
+        let cert_issues = certification_issues(&detail, &events);
+        if !cert_issues.is_empty() {
             return Ok(NextAction {
                 action: "certify_goal".to_string(),
                 goal_id: Some(goal.goal_id),
                 subject_id: None,
-                reason: "Clean passing certification required before close".to_string(),
+                reason: format!(
+                    "Clean non-stale passing certification required before close: {}",
+                    cert_issues.join("; ")
+                ),
                 human_authorization_required: false,
             });
         }
@@ -1365,29 +1369,13 @@ impl<'a> RoEngine<'a> {
         let audit = self.audit(goal_id)?;
         let mut reasons = audit.issues;
 
-        // Clean targeted test gate
-        let has_clean_test = detail.test_runs.iter().any(|r| r.passed && !r.dirty);
-        if !has_clean_test {
-            reasons.push("no clean passing targeted test run recorded (dirty=false required)".to_string());
-        }
+        let events = self.store.read_events(goal_id)?;
+
+        // Clean non-stale targeted test gate (latest run must pass cleanly and not be stale)
+        reasons.extend(latest_test_run_issues(&detail, &events));
 
         // Clean non-stale certification gate
-        match &detail.certification {
-            None => reasons.push("no certification recorded".to_string()),
-            Some(cert) => {
-                if cert.verdict != EvidenceVerdict::Pass {
-                    reasons.push(format!("certification verdict is {:?}, expected pass", cert.verdict));
-                }
-                if cert.dirty {
-                    reasons.push("certification was recorded on a dirty working tree".to_string());
-                }
-                if let Some(latest_work_ts) = detail.work_items.iter().map(|w| w.updated_at.as_str()).max() {
-                    if cert.certified_at.as_str() < latest_work_ts {
-                        reasons.push("certification is stale relative to latest work item update".to_string());
-                    }
-                }
-            }
-        }
+        reasons.extend(certification_issues(&detail, &events));
 
         if !reasons.is_empty() {
             return Err(CoreError::CloseGateRefused {
@@ -1600,6 +1588,88 @@ impl<'a> RoEngine<'a> {
         self.store.append_event(&event)?;
         Ok(event)
     }
+}
+
+fn latest_work_event_index(events: &[EventRecord]) -> Option<usize> {
+    events.iter().rposition(|e| {
+        matches!(
+            e.event_type.as_str(),
+            "work.added" | "work.started" | "work.done"
+        )
+    })
+}
+
+fn latest_test_run_issues(detail: &GoalDetail, events: &[EventRecord]) -> Vec<String> {
+    let mut issues = Vec::new();
+    let Some(latest) = detail.test_runs.last() else {
+        issues.push(
+            "no clean passing targeted test run recorded (dirty=false required)".to_string(),
+        );
+        return issues;
+    };
+    if !latest.passed {
+        issues.push(format!("latest test run {} failed", latest.run_id));
+    }
+    if latest.dirty {
+        issues.push(format!(
+            "latest test run {} was recorded on a dirty working tree (dirty=false required)",
+            latest.run_id
+        ));
+    }
+    let stale_by_timestamp = detail
+        .work_items
+        .iter()
+        .map(|w| w.updated_at.as_str())
+        .max()
+        .is_some_and(|latest_work_ts| latest.executed_at.as_str() < latest_work_ts);
+    let latest_test_event_idx = events
+        .iter()
+        .rposition(|e| e.event_type == "test.run_recorded");
+    let stale_by_event_order = matches!(
+        (latest_work_event_index(events), latest_test_event_idx),
+        (Some(work_idx), Some(test_idx)) if work_idx > test_idx
+    );
+    if stale_by_timestamp || stale_by_event_order {
+        issues.push(format!(
+            "latest test run {} is stale relative to latest work item update",
+            latest.run_id
+        ));
+    }
+    issues
+}
+
+fn certification_issues(detail: &GoalDetail, events: &[EventRecord]) -> Vec<String> {
+    let mut issues = Vec::new();
+    let Some(cert) = &detail.certification else {
+        issues.push("no certification recorded".to_string());
+        return issues;
+    };
+    if cert.verdict != EvidenceVerdict::Pass {
+        issues.push(format!(
+            "certification verdict is {:?}, expected pass",
+            cert.verdict
+        ));
+    }
+    if cert.dirty {
+        issues.push("certification was recorded on a dirty working tree".to_string());
+    }
+    let stale_by_timestamp = detail
+        .work_items
+        .iter()
+        .map(|w| w.updated_at.as_str())
+        .max()
+        .is_some_and(|latest_work_ts| cert.certified_at.as_str() < latest_work_ts);
+    let latest_cert_event_idx = events
+        .iter()
+        .rposition(|e| e.event_type == "certification.recorded");
+    let stale_by_event_order = matches!(
+        (latest_work_event_index(events), latest_cert_event_idx),
+        (Some(work_idx), Some(cert_idx)) if work_idx > cert_idx
+    );
+    if stale_by_timestamp || stale_by_event_order {
+        issues.push("certification is stale relative to latest work item update".to_string());
+    }
+    issues
 }
 
 fn sanitize_repo_id(repo_name: &str) -> String {

@@ -1844,7 +1844,7 @@
       "id": "FIND-0011",
       "type": "finding",
       "title": "`RoEngine::goal_close` and `RoEngine::next` accept any historical passing clean test run (`detail.test_runs.iter().any(|r| r.passed && !r.dirty)`) instead of requiring the latest test run to be a clean pass that is not stale relative to work updates (`crates/ro-core/src/engine.rs:284-285, 1299-1303`). Repro: record a clean passing `ro test run --goal GOAL-1`, then record a failing `ro test run --goal GOAL-1` (or complete a newer work item `WORK-0002` without re-running tests) and run `ro close --goal GOAL-1 --json`.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1889,10 +1889,20 @@
           "producer": null,
           "at": "2026-12-02T15:40:52.736Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Replaced historical test_runs.iter().any(...) checks in RoEngine::next and RoEngine::goal_close with shared latest_test_run_issues and certification_issues helpers in crates/ro-core/src/engine.rs requiring latest test run and certification to be clean passes not stale relative to work updates (by timestamp and event order). Verified by goal_close_and_next_require_latest_clean_non_stale_test_run_and_cert in crates/ro-core/tests/ro_core_engine.rs.",
+          "evidence": [
+            "EVD-0029"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T16:12:19.879Z"
+        },
+        "resolution": "Replaced historical test_runs.iter().any(...) checks in RoEngine::next and RoEngine::goal_close with shared latest_test_run_issues and certification_issues helpers in crates/ro-core/src/engine.rs requiring latest test run and certification to be clean passes not stale relative to work updates (by timestamp and event order). Verified by goal_close_and_next_require_latest_clean_non_stale_test_run_and_cert in crates/ro-core/tests/ro_core_engine.rs."
       },
       "created_at": "2026-12-02T15:40:52.736Z",
-      "updated_at": "2026-12-02T15:40:52.736Z"
+      "updated_at": "2026-12-02T16:12:19.879Z"
     },
     {
       "id": "FIND-0012",
@@ -2057,6 +2067,23 @@
       },
       "created_at": "2026-12-02T16:04:00.316Z",
       "updated_at": "2026-12-02T16:04:00.316Z"
+    },
+    {
+      "id": "EVD-0029",
+      "type": "evidence",
+      "title": "test pass for FIND-0011",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0011",
+        "fingerprint": "8222ef62be8b8c62eadf332a54261dfef1707517bdc389e729fb4e7918c6324a",
+        "summary": "cargo test -p ro-core --test ro_core_engine passed (12/12 tests, including new goal_close_and_next_require_latest_clean_non_stale_test_run_and_cert which failed before fix and passes after fix)",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T16:11:27.189Z",
+      "updated_at": "2026-12-02T16:11:27.189Z"
     }
   ],
   "edges": [
@@ -2383,11 +2410,17 @@
       "target": "FIND-0010",
       "relation": "verifies",
       "created_at": "2026-12-02T16:04:00.316Z"
+    },
+    {
+      "source": "EVD-0029",
+      "target": "FIND-0011",
+      "relation": "verifies",
+      "created_at": "2026-12-02T16:11:27.189Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 29,
+    "EVD": 30,
     "FIND": 14,
     "DEC": 1,
     "RISK": 1,
