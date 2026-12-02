@@ -320,12 +320,13 @@ fn sc0001_rejects_traversal_and_out_of_workspace_symlinks() {
     fs::write(&secret_file, "TOP_SECRET_OUTSIDE").expect("write outside");
 
     // Create symlink inside workspace pointing outside
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(&secret_file, ws.path().join("escape_link.txt"))
-        .expect("create symlink");
-    #[cfg(windows)]
-    std::os::windows::fs::symlink_file(&secret_file, ws.path().join("escape_link.txt"))
-        .expect("create symlink");
+    fn create_file_symlink(src: &Path, dst: &Path) {
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(src, dst).expect("create symlink");
+        #[cfg(windows)]
+        std::os::windows::fs::symlink_file(src, dst).expect("create symlink");
+    }
+    create_file_symlink(&secret_file, &ws.path().join("escape_link.txt"));
 
     let mut server = McpServer::new(ws.path(), home.path(), &clock).expect("server");
 
@@ -364,6 +365,115 @@ fn sc0001_rejects_traversal_and_out_of_workspace_symlinks() {
         }),
     );
     assert_eq!(error_code(&bad_work), "path_outside_workspace");
+
+    // Traversal `behavior_id` in `ro_behavior_add` must fail closed with `path_outside_workspace`
+    // without ever reading an existing outside file.
+    fs::create_dir_all(ws.path().join("src")).expect("mkdir src");
+    fs::write(ws.path().join("src").join("sample.rs"), "pub fn ok() {}\n").expect("write sample");
+    let bad_beh_traversal = rpc_call_tool(
+        &mut server,
+        41,
+        "ro_behavior_add",
+        json!({
+            "behavior_id": "../../../secret",
+            "outcome_id": "OUT-mcp",
+            "statement": "s",
+            "applies_to": ["src/sample.rs"],
+            "actor": "mcp-agent"
+        }),
+    );
+    assert_eq!(
+        error_code(&bad_beh_traversal),
+        "path_outside_workspace",
+        "behavior_id traversal must fail closed: {bad_beh_traversal}"
+    );
+
+    // Out-of-workspace symlink at `.ro/behaviors/escape.json` must fail closed with
+    // `path_outside_workspace` (never leaking external SHA-256 in before_digest).
+    fs::create_dir_all(ws.path().join(".ro").join("behaviors")).expect("mkdir .ro/behaviors");
+    create_file_symlink(
+        &secret_file,
+        &ws.path().join(".ro").join("behaviors").join("escape.json"),
+    );
+    let bad_beh_symlink = rpc_call_tool(
+        &mut server,
+        42,
+        "ro_behavior_add",
+        json!({
+            "behavior_id": "escape",
+            "outcome_id": "OUT-mcp",
+            "statement": "s",
+            "applies_to": ["src/sample.rs"],
+            "actor": "mcp-agent"
+        }),
+    );
+    assert_eq!(
+        error_code(&bad_beh_symlink),
+        "path_outside_workspace",
+        "symlinked behavior target must fail closed: {bad_beh_symlink}"
+    );
+
+    // Sibling staged mutation tools must also fail closed when `.ro/goals/<goal>/detail.json` is
+    // replaced with an out-of-workspace symlink.
+    let detail_path = ws
+        .path()
+        .join(".ro")
+        .join("goals")
+        .join("GOAL-mcp-1")
+        .join("detail.json");
+    fs::remove_file(&detail_path).expect("remove regular detail.json");
+    create_file_symlink(&secret_file, &detail_path);
+    for (idx, (tool, args)) in [
+        (
+            "ro_work_add",
+            json!({
+                "goal_id": "GOAL-mcp-1",
+                "title": "t",
+                "capability": "implement",
+                "paths": ["src/sample.rs"],
+                "actor": "mcp-agent"
+            }),
+        ),
+        (
+            "ro_work_done",
+            json!({
+                "goal_id": "GOAL-mcp-1",
+                "node_id": "WORK-0001",
+                "changed_paths": ["src/sample.rs"],
+                "claim": "done",
+                "actor": "mcp-agent"
+            }),
+        ),
+        (
+            "ro_goal_propose_amend",
+            json!({
+                "goal_id": "GOAL-mcp-1",
+                "question": "q?",
+                "options": ["a", "b"],
+                "actor": "mcp-agent"
+            }),
+        ),
+        (
+            "ro_finding_add",
+            json!({
+                "goal_id": "GOAL-mcp-1",
+                "summary": "s",
+                "why": "w",
+                "blocking": false,
+                "actor": "mcp-agent"
+            }),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let resp = rpc_call_tool(&mut server, 50 + idx as u64, tool, args);
+        assert_eq!(
+            error_code(&resp),
+            "path_outside_workspace",
+            "symlinked detail.json on {tool} must fail closed: {resp}"
+        );
+    }
 }
 
 #[test]

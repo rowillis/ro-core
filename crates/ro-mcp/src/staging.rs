@@ -97,7 +97,7 @@ impl StagingStore {
         })?;
         let action_digest = compute_action_digest(tool, subject, &payload_bytes);
 
-        let before_digest = file_sha256_if_exists(&workspace_root.join(target_rel_path));
+        let before_digest = jailed_file_sha256_if_exists(workspace_root, target_rel_path)?;
         let after_digest = Some(format!(
             "sha256:{}",
             hex::encode(Sha256::digest(&payload_bytes))
@@ -276,7 +276,20 @@ fn apply_payload(engine: &RoEngine<'_>, payload: &StagedPayload) -> Result<Value
     }
 }
 
-fn file_sha256_if_exists(path: &Path) -> Option<String> {
-    let bytes = fs::read(path).ok()?;
-    Some(format!("sha256:{}", hex::encode(Sha256::digest(&bytes))))
+fn jailed_file_sha256_if_exists(
+    workspace_root: &Path,
+    target_rel_path: &str,
+) -> Result<Option<String>, McpError> {
+    let resolved = crate::jail::resolve_jailed_path(workspace_root, target_rel_path)?;
+    match fs::symlink_metadata(&resolved) {
+        Ok(_) => {
+            let bytes = crate::jail::read_jailed_file(workspace_root, target_rel_path)?;
+            Ok(Some(format!(
+                "sha256:{}",
+                hex::encode(Sha256::digest(&bytes))
+            )))
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(McpError::Io(err)),
+    }
 }

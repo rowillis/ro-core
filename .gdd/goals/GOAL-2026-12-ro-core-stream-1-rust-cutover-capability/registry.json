@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
-  "revision": 4,
-  "digest": "96df3cfb08aa4414309691a8ed931c14dd8b629b9d985133f4a7350587964bf1",
+  "revision": 5,
+  "digest": "37ad66027b1960648c20997d072d0402b24b022e3f629cf62e5b0b1222d5f003",
   "created_at": "2026-12-02T17:15:30.045Z",
-  "updated_at": "2026-12-02T17:35:54.692Z",
+  "updated_at": "2026-12-02T18:02:57.684Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T17:15:30.045Z",
@@ -65,7 +65,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "d9f541d5a82fa7796d5a4cf5f1408112582bd3a0a8362c7bfa00f419a43b2bf7",
@@ -138,6 +138,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T18:02:57.684Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify after fixing FIND-0004 workspace path jail in ro-mcp staging and server",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]

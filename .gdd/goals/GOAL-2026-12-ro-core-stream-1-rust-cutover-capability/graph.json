@@ -1147,6 +1147,531 @@
       },
       "created_at": "2026-12-02T17:50:51.784Z",
       "updated_at": "2026-12-02T17:51:18.524Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "20c17e96-c230-4153-8d32-b8f11680ffc2",
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "O-c4c044ec",
+            "O-3d12e5f4"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-capability/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVT-000040",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "a6f0f798faeacf79166e680116a42f9921e05407",
+        "contract_fingerprint": "efaff340db33308b73e9669a7e395888a617ae233be18f6a4434add5d31cc9e6",
+        "code_fingerprint": "d5394f422c2ec19a15efae13c5da236dfb6dbfbc4aa4d34bacdb586e757741ae",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:7c22a08cf5055713d0ae67dd6e8488725c7180fe7a629914151b884837d88abd",
+        "transcript_fingerprint": "sha256:e1c7257da76e28e9ca32b5cebf1dbdc4e48a194c5b3f7bfb107e35095709fb03",
+        "report_path": ".gdd/reviews/GOAL-2026-12-ro-core-stream-1-rust-cutover-capability/20c17e96-c230-4153-8d32-b8f11680ffc2.report.json",
+        "rung": {
+          "provider": "gemini",
+          "model": "gemini-4-neon-high",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "findings",
+            "finding_refs": [
+              "F-mcp-staging-path-jail-bypass"
+            ],
+            "rationale": "Static 15-tool allowlist refusal (tool_not_allowlisted), unpinned config override refusal (unpinned_config_path_forbidden), and ro_workspace_read / ro_work_add.paths jail checks are implemented and pass under T-a464286a, but StagingStore::stage and tool_stage_behavior_add bypass jail.rs by calling raw fs::read(&workspace_root.join(target_rel_path)) without resolve_jailed_path or O_NOFOLLOW, allowing traversal via behavior_id and out-of-workspace symlink reads during staging instead of rejecting with path_outside_workspace.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/server.rs:445-482",
+                "input_origin": "MCP tools/call ro_behavior_add with traversal behavior_id or symlinked .ro/behaviors/<id>.json",
+                "expected": "Reject traversal and out-of-workspace symlink paths with path_outside_workspace before any filesystem read",
+                "observed": "tool_stage_behavior_add interpolates unvalidated behavior_id directly into .ro/behaviors/{behavior_id}.json and passes it to StagingStore::stage without calling resolve_jailed_path"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/staging.rs:100,279-282",
+                "input_origin": "Any staged mutation whose target_rel_path contains traversal or resolves through an out-of-workspace symlink",
+                "expected": "Enforce resolve_jailed_path and O_NOFOLLOW/FILE_FLAG_OPEN_REPARSE_POINT and refuse with path_outside_workspace",
+                "observed": "StagingStore::stage calls file_sha256_if_exists(&workspace_root.join(target_rel_path)) using raw std::fs::read before envelope.validate(), following symlinks and traversing outside workspace_root"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Read tools return workspace-scoped JSON directly via readonly_response, while mutating tools stage StagedMutationEnvelope previews with action_digest without touching .ro/ and commit strictly through ro_stage_confirm -> engine.verify_human_action (CON-01, enforcing approved_by != actor in Regulated mode). Covered by ro_mcp_con02.rs under passing controller gate T-a464286a.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/server.rs:266-622",
+                "input_origin": "ReadOnly and StagedMutation MCP tool handlers",
+                "expected": "Read tools return workspace JSON directly; mutating tools stage diff preview + action_digest and commit only after CON-01 verification",
+                "observed": "Read tools return readonly_response directly; mutating tools call staging.stage without writing .ro/; ro_stage_confirm requires CON-01 verify_human_action before apply_payload"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a cargo test --offline",
+                "expected": "ro_mcp_con02 sc0002_* tests pass on clean commit",
+                "observed": "T-a464286a passed (RUN-20261202T173554Z-22767aab, dirty: false) covering crates/ro-mcp/tests/ro_mcp_con02.rs:370-802"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Compiled non-test ro and ro-mcp binaries reject --now/--now=... with test_clock_unavailable_in_release_build; ro-mcp/ro mcp stdio rejects synthetic now/clock JSON-RPC keys recursively with test_clock_unavailable_in_release_build; production crates compile Clock/SystemClock only with FixedClock strictly behind #[cfg(test)] or in crates/ro-integration-tests, enforced by fixed_clock_strictly_gated_to_cfg_test_and_integration_tests under passing gate T-a464286a.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/args.rs:144-146",
+                "input_origin": "ro --now / --now=...",
+                "expected": "Refuse with test_clock_unavailable_in_release_build",
+                "observed": "ParsedArgs::parse returns CliError::TestClockUnavailable (code test_clock_unavailable_in_release_build) before parsing"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/main.rs:39-44",
+                "input_origin": "ro-mcp --now / --now=...",
+                "expected": "Refuse with test_clock_unavailable_in_release_build",
+                "observed": "run_binary exits 2 with JSON error code test_clock_unavailable_in_release_build"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/jail.rs:44-64",
+                "input_origin": "JSON-RPC request containing now/clock synthetic fields",
+                "expected": "Refuse with test_clock_unavailable_in_release_build",
+                "observed": "reject_synthetic_clock_fields runs at top of McpServer::handle_json_rpc (server.rs:114) and rejects all FORBIDDEN_CLOCK_FIELDS"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a cargo test --offline",
+                "expected": "ro_mcp_con02 sc0003, ro_cli_e2e --now, and parity_32_1_3 fixed_clock_strictly_gated_to_cfg_test_and_integration_tests pass",
+                "observed": "T-a464286a passed on clean commit verifying all SC-0003 tests including crates/ro-integration-tests/tests/parity_32_1_3.rs:1932-1992"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "parity_32_1_3.rs imports the vendored crates/ro-integration-tests/fixtures/gdd-v2-167f238/ snapshot offline without Node in PATH, checks deferred/OS entries and migration_source_invalid negative fixtures, verifies all enumerated status/next/anchor/overlap/audit/test/certify/CON-01 close and accept gates, drives real compiled ro run ACP v1 stdio lifecycle and ReadOnlyGate-backed session/request_permission against compiled acp_stub_agent, tests 6 KiB/64 KiB brief caps and clock refusal, and verifies native CON-01..CON-04 replacements under passing gate T-a464286a.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/parity_32_1_3.rs:383-1916",
+                "input_origin": "cargo test -p ro-integration-tests --test parity_32_1_3",
+                "expected": "Offline migration round-trip, negative fixtures, enumerated gates, real ACP v1 stdio lifecycle + permission gate, brief caps, clock refusal, and CON-01..CON-04 parity",
+                "observed": "All five parity tests plus compiled acp_stub_agent exercise shipped ro, ro-mcp, ro-core, ro-authority, and ro-exec code offline in TempDir with Node stripped from PATH"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:472-807",
+                "input_origin": "ro run with protocol acp-v1",
+                "expected": "Execute initialize -> session/new -> session/prompt over zero-shell stdio and enforce plan/reject-all via ReadOnlyGate",
+                "observed": "run_acp_v1_stdio and handle_acp_request_permission implement the full ACP v1 stdio loop backed by ReadOnlyGate::authorize"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a cargo test --offline",
+                "expected": "parity_32_1_3 passes on clean commit",
+                "observed": "T-a464286a passed (RUN-20261202T173554Z-22767aab, dirty: false)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "No repo-root GDD 32.1.3 surfaces were overwritten (only permitted additive .github/workflows/ci.yml exists), ro-core templates remain under crates/ro-surfaces/templates/, all ro/.ro/ integration tests in ro_mcp_con02.rs and parity_32_1_3.rs run inside tempfile::TempDir, and T-1e9658ba verified zero drift via ./gdd surfaces check --json.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-1e9658ba surfaces check",
+                "expected": "Zero drift, orphans, or nested conflicts on repo-root GDD surfaces",
+                "observed": "T-1e9658ba passed with ./gdd surfaces check --json asserting empty drift, orphans, and nested arrays"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/tests/ro_mcp_con02.rs:99-101",
+                "input_origin": "ro-mcp and parity integration tests",
+                "expected": "All ro/.ro/ tests execute inside tempfile::TempDir",
+                "observed": "setup_repo and every parity_32_1_3.rs test create isolated TempDir workspaces and homes without touching repo root"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Standalone offline Rust ro binary runs with zero Node.js runtime dependency (verified by path_without_node in parity_32_1_3.rs), manages canonical .ro/ state with deterministic one-time ro migrate-from-gdd, and resolves pinned suite-contracts offline via Cargo.toml and Cargo.lock.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "Cargo.toml:11",
+                "input_origin": "Workspace dependency resolution",
+                "expected": "Pinned suite-contracts seam resolved offline",
+                "observed": "suite-contracts pinned to rev a4f0e0bab022f91f2a87603a899e007f0371e0de and built under cargo test --offline"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/parity_32_1_3.rs:214-247",
+                "input_origin": "Compiled ro invocation with Node stripped from PATH",
+                "expected": "Zero Node.js runtime dependency",
+                "observed": "run_ro filters all node directories from PATH and succeeds offline across migration, gate, and ACP tests"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a cargo test --offline",
+                "expected": "Offline workspace test suite passes",
+                "observed": "T-a464286a passed on clean commit"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "All .ro/ writes from ro-mcp and ro-cli go through RoEngine/RoStore (OS kernel locks, atomic fsync+rename writers, atomic JSONL appends, disposable SQLite WAL index), and ro-store CON-05 archive and storage tests pass under T-1e9658ba.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/staging.rs:203-277",
+                "input_origin": "Staged mutation commits in ro-mcp",
+                "expected": "Delegate all canonical .ro/ writes to RoEngine/RoStore",
+                "observed": "apply_payload calls RoEngine methods exclusively with no direct .ro/ file writes"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-1e9658ba cargo test --offline -p ro-store",
+                "expected": "CON-05 store/lock/index/archive tests pass",
+                "observed": "T-1e9658ba passed (RUN-20261202T171535Z-88d1934f, dirty: false)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro-mcp confirmation and ro CLI human-gated commands route through RoEngine::verify_human_action and AuthorityVerifier (Ed25519 PersonSignedToken/SuiteSessionToken bound to action_digest, Solo /dev/tty or CONIN$ only, Regulated rejection of TTY-only and self-approval with host trust root, ApprovalReceipt log, and nonce replay rejection). Verified under T-a464286a.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/staging.rs:184-199",
+                "input_origin": "ro_stage_confirm",
+                "expected": "Verify CON-01 proof before committing staged mutation",
+                "observed": "confirm_and_commit invokes engine.verify_human_action before apply_payload; on failure .ro/ is untouched"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-authority/src/verifier.rs:331-508",
+                "input_origin": "AuthorityVerifier::verify_and_record",
+                "expected": "Enforce Solo TTY vs Regulated cryptographic proof, approved_by != actor, Four-Eyes SoD, host trust root, and nonce replay checks",
+                "observed": "verify_submission_against_policy enforces all CON-01 checks prior to persist_verified_approval"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a cargo test --offline",
+                "expected": "ro-authority, ro_mcp_con02, and parity_32_1_3 CON-01 tests pass",
+                "observed": "T-a464286a passed on clean commit"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0005",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro-mcp spawns no subprocesses, and ro-cli's run_zero_shell and run_acp_v1_stdio enforce Command::new(exe).args(argv), validate_no_shell_wrapper, env_clear() via EnvAllowlist (including Windows PATH validation), 0700 ScratchDir HOME, and uniform ReadOnlyGate enforcement across all harnesses and read-only roles. Verified under T-a464286a.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:640-678",
+                "input_origin": "ACP v1 stdio subprocess launch",
+                "expected": "Zero-shell execution with validate_no_shell_wrapper, ScratchDir HOME, and env_clear() EnvAllowlist",
+                "observed": "run_acp_v1_stdio validates CommandSpec with validate_no_shell_wrapper, resolves EnvAllowlist with ScratchDir, and calls Command::new().args().env_clear().envs()"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:472-557",
+                "input_origin": "ACP session/request_permission for read-only roles",
+                "expected": "Uniform ReadOnlyGate blocking shell chains, bare node/rg, and git write escapes",
+                "observed": "handle_acp_request_permission delegates all read-only role tool/command checks to ReadOnlyGate::authorize and rejects unknown kinds fail-closed"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a cargo test --offline",
+                "expected": "CON-03 tests across ro-exec, ro-cli, and parity_32_1_3 pass",
+                "observed": "T-a464286a passed on clean commit"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0006",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Execution configs (tests, models, certification) require SHA-256 CON-01 pin verification before loading, unpinned CLI passthrough/endpoint/api_key_env and --certification-config overrides are refused, and ValidatedEndpointUrl enforces HTTPS on non-loopback endpoints with secret-transmission guards. Verified under T-a464286a.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:211-257,340-363",
+                "input_origin": "ro test run, ro certify run, ro run",
+                "expected": "Verify SHA-256 config pin and HTTPS/loopback endpoints and refuse unpinned overrides",
+                "observed": "load_pinned_command_config and load_and_validate_models_config verify CON-04 pins and ValidatedEndpointUrl before running; explicit passthrough/api_key_env/endpoint overrides fail with config_unapproved"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a cargo test --offline",
+                "expected": "CON-04 tests across ro-exec, ro-cli, ro-mcp, and parity_32_1_3 pass",
+                "observed": "T-a464286a passed on clean commit"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0007",
+            "result": "findings",
+            "finding_refs": [
+              "F-mcp-staging-path-jail-bypass"
+            ],
+            "rationale": "Static tool allowlist, --certification-config refusal, staged CON-01 mutation flow, and test-only clock injection (SystemClock in production, FixedClock strictly behind #[cfg(test)]/ro-integration-tests, --now and synthetic clock refusal) are met, but ro-mcp fails CON-02's workspace-confined I/O requirement because StagingStore::stage reads &workspace_root.join(target_rel_path) via raw std::fs::read without resolve_jailed_path or O_NOFOLLOW, and tool_stage_behavior_add does not validate behavior_id against path traversal.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/server.rs:445-482",
+                "input_origin": "MCP ro_behavior_add with behavior_id traversal or symlink target",
+                "expected": "Canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks with path_outside_workspace",
+                "observed": "tool_stage_behavior_add constructs target_rel from unvalidated behavior_id without resolve_jailed_path"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/staging.rs:100,279-282",
+                "input_origin": "StagedMutationEnvelope before_digest calculation",
+                "expected": "Use resolve_jailed_path and O_NOFOLLOW/FILE_FLAG_OPEN_REPARSE_POINT",
+                "observed": "file_sha256_if_exists calls raw fs::read on workspace_root.join(target_rel_path), following symlinks and traversing outside workspace_root"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0008",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "All 26 Stream 1 MVP commands (including mcp and migrate-from-gdd) are implemented in ro-cli/src/commands.rs while deferred release/SDEC-09, usage/prices cost ledger, and web UI features remain omitted and cleanly skipped during migration.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:48-85",
+                "input_origin": "ro CLI command dispatch",
+                "expected": "Expose all in-scope Stream 1 commands and defer release/usage/prices/web UI",
+                "observed": "dispatch routes all 26 in-scope Stream 1 commands including mcp and migrate-from-gdd and rejects any unrecognized/deferred command with invalid_argument"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:50-65",
+                "input_origin": "ro migrate-from-gdd deferred entries",
+                "expected": "Skip deferred 32.1.3 entries cleanly",
+                "observed": "DEFERRED_ENTRIES skips releases, usage, prices.json, sessions, test-runs, runs, reviews, close-attempts, context.json, storage.json, .certify-last.json, .certify-receipts.json, session-todo.md, and .sessions.lock"
+              }
+            ]
+          },
+          {
+            "check_id": "O-c4c044ec",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The standalone offline Rust ro binary operates with zero Node.js runtime dependency, manages canonical .ro/ state, enforces code -> behavior -> outcome traceability and anchors, supports SDEC-08 Deliverable Handoff intake with mandatory Goal provenance, and deterministically migrates legacy .gdd/ snapshots via ro migrate-from-gdd, verified by passing gates T-a464286a and T-1e9658ba.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a and T-1e9658ba",
+                "expected": "All workspace and ro-store tests pass offline on clean commit",
+                "observed": "Both required gates passed at HEAD (registry revision 4)"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/parity_32_1_3.rs:383-1665",
+                "input_origin": "Offline parity suite with Node stripped from PATH",
+                "expected": "Migration, traceability/anchor/close/accept gates, and ACP v1 stdio lifecycle succeed offline",
+                "observed": "parity_32_1_3 exercises compiled ro without Node in PATH across all O-c4c044ec capabilities"
+              }
+            ]
+          },
+          {
+            "check_id": "O-3d12e5f4",
+            "result": "findings",
+            "finding_refs": [
+              "F-mcp-staging-path-jail-bypass"
+            ],
+            "rationale": "SHA-256 surface manifest ownership (CON-06), #[cfg(test)]-only FixedClock isolation, and Linux/macOS/windows-latest CI (.github/workflows/ci.yml) are in place, but ro mcp does not fully enforce workspace-jailed I/O (CON-02) because StagingStore::stage and tool_stage_behavior_add bypass jail.rs with raw fs::read(&workspace_root.join(target_rel_path)).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/staging.rs:100,279-282",
+                "input_origin": "ro-mcp / ro mcp staged mutation tools",
+                "expected": "Workspace-jailed I/O rejecting traversal and out-of-workspace symlinks with path_outside_workspace",
+                "observed": "file_sha256_if_exists performs unjailed fs::read that follows out-of-workspace symlinks and traverses via unvalidated behavior_id in tool_stage_behavior_add (server.rs:450-482)"
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "F-mcp-staging-path-jail-bypass": "FIND-0004"
+        }
+      },
+      "created_at": "2026-12-02T18:01:04.987Z",
+      "updated_at": "2026-12-02T18:01:04.987Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "ro-mcp bypasses the workspace path jail in StagingStore::stage (crates/ro-mcp/src/staging.rs:100,279-282) and tool_stage_behavior_add (crates/ro-mcp/src/server.rs:445-482) by calling raw fs::read(&workspace_root.join(target_rel_path)) without resolve_jailed_path or O_NOFOLLOW, allowing (1) path traversal reads outside workspace_root via behavior_id in ro_behavior_add without returning path_outside_workspace and (2) out-of-workspace symlink following and SHA-256 exfiltration in before_digest for ro_behavior_add and sibling staged-mutation tools (ro_work_add, ro_work_done, ro_goal_propose_amend, ro_finding_add).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "ro-mcp bypasses the workspace path jail in StagingStore::stage (crates/ro-mcp/src/staging.rs:100,279-282) and tool_stage_behavior_add (crates/ro-mcp/src/server.rs:445-482) by calling raw fs::read(&workspace_root.join(target_rel_path)) without resolve_jailed_path or O_NOFOLLOW, allowing (1) path traversal reads outside workspace_root via behavior_id in ro_behavior_add without returning path_outside_workspace and (2) out-of-workspace symlink following and SHA-256 exfiltration in before_digest for ro_behavior_add and sibling staged-mutation tools (ro_work_add, ro_work_done, ro_goal_propose_amend, ro_finding_add).",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "review_id": "REV-0001",
+        "report_key": "F-mcp-staging-path-jail-bypass",
+        "check_ids": [
+          "SC-0001",
+          "CON-0007",
+          "O-3d12e5f4"
+        ],
+        "impact": {
+          "target_id": "O-3d12e5f4",
+          "explanation": "Realistic use bar: a real run of compiled ro-mcp or ro mcp serve receiving a normal MCP JSON-RPC tools/call request for ro_behavior_add (either with a traversal behavior_id like \"../../../outside\" or targeting a symlinked .ro/behaviors/escape.json pointing outside the workspace, or any staged mutation targeting a symlinked .ro/goals/<id>/detail.json) immediately executes unjailed std::fs::read outside the workspace root in staging.rs:100,280. Causal outcome/constraint impact bar: this directly violates SC-0001 (reject traversal and out-of-workspace symlink paths with path_outside_workspace), CON-0007 / CON-02 (canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks), and O-3d12e5f4 (ro mcp enforces workspace-jailed I/O) by reading external files and returning their SHA-256 in before_digest rather than failing closed with path_outside_workspace."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-mcp/src/server.rs:445-482",
+            "input_origin": "MCP tools/call ro_behavior_add",
+            "expected": "Validate behavior_id and target_rel via resolve_jailed_path before staging, refusing traversal or symlink escapes with path_outside_workspace",
+            "observed": "tool_stage_behavior_add validates only applies_to, then builds target_rel = format!(\".ro/behaviors/{behavior_id}.json\") from unvalidated behavior_id and calls self.staging.stage(...)"
+          },
+          {
+            "kind": "code",
+            "reference": "crates/ro-mcp/src/staging.rs:100,279-282",
+            "input_origin": "StagingStore::stage before_digest calculation for ro_behavior_add, ro_work_add, ro_work_done, ro_goal_propose_amend, and ro_finding_add",
+            "expected": "Resolve target_rel_path through jail::resolve_jailed_path and read via jail::read_jailed_file (O_NOFOLLOW/FILE_FLAG_OPEN_REPARSE_POINT), refusing traversal and symlinks with path_outside_workspace",
+            "observed": "StagingStore::stage calls file_sha256_if_exists(&workspace_root.join(target_rel_path)) which runs std::fs::read(path) directly before envelope.validate() (line 132), following symlinks and resolving .. components outside workspace_root"
+          },
+          {
+            "kind": "command",
+            "reference": "printf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"ro_behavior_add\",\"arguments\":{\"behavior_id\":\"escape\",\"outcome_id\":\"OUT-mcp\",\"statement\":\"s\",\"applies_to\":[\"src/sample.rs\"],\"actor\":\"mcp-agent\"}}}' | target/debug/ro-mcp --workspace <ws> --home <home>  # with <ws>/.ro/behaviors/escape.json -> ../outside-secret.txt",
+            "input_origin": "Out-of-workspace symlink at <ws>/.ro/behaviors/escape.json pointing to ../outside-secret.txt",
+            "expected": "JSON-RPC error with error.data.code == \"path_outside_workspace\" and zero reads of ../outside-secret.txt",
+            "observed": "StagingStore::stage follows the symlink via raw fs::read (staging.rs:100,280), passes envelope.validate(), and returns staged=true with envelope.changes[0].before_digest equal to the SHA-256 of ../outside-secret.txt"
+          },
+          {
+            "kind": "command",
+            "reference": "printf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"ro_behavior_add\",\"arguments\":{\"behavior_id\":\"../../../outside\",\"outcome_id\":\"OUT-mcp\",\"statement\":\"s\",\"applies_to\":[\"src/sample.rs\"],\"actor\":\"mcp-agent\"}}}' | target/debug/ro-mcp --workspace <ws> --home <home>  # with <parent>/outside.json existing outside <ws>",
+            "input_origin": "Traversal behavior_id \"../../../outside\" supplied to ro_behavior_add",
+            "expected": "JSON-RPC error with error.data.code == \"path_outside_workspace\" before any filesystem read",
+            "observed": "StagingStore::stage executes fs::read(<ws>/.ro/behaviors/../../../outside.json) outside workspace_root at staging.rs:100,280 prior to envelope.validate(), and never returns path_outside_workspace (either returning staged=true with the external file's before_digest or mapping envelope validation failure to invalid_params)"
+          },
+          {
+            "kind": "command",
+            "reference": "printf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"ro_work_add\",\"arguments\":{\"goal_id\":\"GOAL-mcp-1\",\"title\":\"t\",\"capability\":\"implement\",\"paths\":[\"src/sample.rs\"],\"actor\":\"mcp-agent\"}}}' | target/debug/ro-mcp --workspace <ws> --home <home>  # with <ws>/.ro/goals/GOAL-mcp-1/detail.json -> ../outside-detail.json",
+            "input_origin": "Sibling staged mutation tools (ro_work_add, ro_work_done, ro_goal_propose_amend, ro_finding_add) when .ro/goals/<goal_id>/detail.json is an out-of-workspace symlink",
+            "expected": "JSON-RPC error with error.data.code == \"path_outside_workspace\"",
+            "observed": "file_sha256_if_exists in staging.rs:100,280 follows the symlink via raw fs::read without O_NOFOLLOW or resolve_jailed_path"
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0001",
+          "CON-0007"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T18:01:04.987Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T18:01:04.987Z",
+      "updated_at": "2026-12-02T18:01:04.987Z"
     }
   ],
   "edges": [
@@ -1395,12 +1920,18 @@
       "target": "SC-0004",
       "relation": "satisfies",
       "created_at": "2026-12-02T17:50:51.784Z"
+    },
+    {
+      "source": "FIND-0004",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T18:01:04.987Z"
     }
   ],
   "next_sequences": {
     "WORK": 5,
     "EVD": 21,
-    "FIND": 4,
+    "FIND": 5,
     "DEC": 2,
     "RISK": 1,
     "HYP": 1,
@@ -1409,7 +1940,7 @@
     "SPEC": 1,
     "SRC": 3,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 5,
     "CON": 9,

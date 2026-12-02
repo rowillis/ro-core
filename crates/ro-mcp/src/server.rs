@@ -369,11 +369,12 @@ impl<'a> McpServer<'a> {
             let _ = resolve_jailed_path(&self.workspace_root, p)?;
         }
 
+        let target_rel = format!(".ro/goals/{goal_id}/detail.json");
+        let _ = resolve_jailed_path(&self.workspace_root, &target_rel)?;
+
         // Verify goal exists without modifying .ro/.
         let engine = self.open_engine()?;
         let _ = engine.goal_get(&goal_id)?;
-
-        let target_rel = format!(".ro/goals/{goal_id}/detail.json");
         let summary = format!("Add work item {title:?} to {goal_id}");
         let diff_summary = format!(
             "+ work_item(title={title:?}, capability={capability:?}, paths={paths:?})"
@@ -414,10 +415,11 @@ impl<'a> McpServer<'a> {
             let _ = resolve_jailed_path(&self.workspace_root, p)?;
         }
 
+        let target_rel = format!(".ro/goals/{goal_id}/detail.json");
+        let _ = resolve_jailed_path(&self.workspace_root, &target_rel)?;
+
         let engine = self.open_engine()?;
         let _ = engine.goal_get(&goal_id)?;
-
-        let target_rel = format!(".ro/goals/{goal_id}/detail.json");
         let summary = format!("Mark {node_id} done in {goal_id}");
         let diff_summary =
             format!("~ work_item({node_id}) -> done (changed_paths={changed_paths:?})");
@@ -457,8 +459,17 @@ impl<'a> McpServer<'a> {
             let _ = resolve_jailed_path(&self.workspace_root, p)?;
         }
 
-        let _ = self.open_engine()?;
+        if behavior_id.contains('/') || behavior_id.contains('\\') || behavior_id.contains("..") {
+            return Err(McpError::PathOutsideWorkspace {
+                path: behavior_id,
+                detail: "behavior_id must be a single relative identifier without path separators or traversal".to_string(),
+            });
+        }
+
         let target_rel = format!(".ro/behaviors/{behavior_id}.json");
+        let _ = resolve_jailed_path(&self.workspace_root, &target_rel)?;
+
+        let _ = self.open_engine()?;
         let summary = format!("Add behavior {behavior_id} supporting {outcome_id}");
         let diff_summary = format!("+ behavior({behavior_id}, applies_to={applies_to:?})");
         let envelope = self.staging.stage(
@@ -488,10 +499,12 @@ impl<'a> McpServer<'a> {
         let options = req_str_vec(args, "options")?;
         let actor = req_str(args, "actor")?;
 
+        let target_rel = format!(".ro/goals/{goal_id}/detail.json");
+        let _ = resolve_jailed_path(&self.workspace_root, &target_rel)?;
+
         let engine = self.open_engine()?;
         let _ = engine.goal_get(&goal_id)?;
 
-        let target_rel = format!(".ro/goals/{goal_id}/detail.json");
         let summary = format!("Propose goal amendment decision on {goal_id}");
         let diff_summary = format!("+ decision(question={question:?}, options={options:?})");
         let envelope = self.staging.stage(
@@ -527,10 +540,12 @@ impl<'a> McpServer<'a> {
             })?;
         let actor = req_str(args, "actor")?;
 
+        let target_rel = format!(".ro/goals/{goal_id}/detail.json");
+        let _ = resolve_jailed_path(&self.workspace_root, &target_rel)?;
+
         let engine = self.open_engine()?;
         let _ = engine.goal_get(&goal_id)?;
 
-        let target_rel = format!(".ro/goals/{goal_id}/detail.json");
         let summary = format!("Add finding on {goal_id}: {summary_text}");
         let diff_summary = format!("+ finding(blocking={blocking}, summary={summary_text:?})");
         let envelope = self.staging.stage(
