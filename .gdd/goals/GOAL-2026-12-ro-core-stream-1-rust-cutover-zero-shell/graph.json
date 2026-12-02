@@ -172,13 +172,13 @@
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify ro-exec zero-shell isolation config pinning endpoint trust and read-only allowlist",
-      "status": "failed",
+      "status": "ready",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
         "priority": 50,
         "capability": "verify",
-        "retry_count": 1,
+        "retry_count": 2,
         "retry_limit": 3,
         "paths": [
           "crates/ro-exec/**"
@@ -186,7 +186,7 @@
         "plan_row": 457
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T08:22:14.387Z"
+      "updated_at": "2026-12-02T08:28:56.116Z"
     },
     {
       "id": "SRC-0001",
@@ -623,7 +623,7 @@
       "id": "FIND-0005",
       "type": "finding",
       "title": "test failure for WORK-0003",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "Advisor re-audit at f79bead1 (EVD-0008 exit-only pass on T-98331bde at b9c2d52e, dirty: false; surfaces check clean). FIND-0002/0003/0004 verified fixed; SC-0001..SC-0004 & CON-0001/0002/0004 hold. 1 blocking CON-03/SC-0005 defect remains: crates/ro-exec/src/readonly.rs allowlists bare 'evidence', letting read-only rungs (including Certifier) execute mutating './gdd evidence record', './gdd evidence inadmissible', and 'ro evidence record'.",
@@ -641,16 +641,17 @@
           "producer": null,
           "at": "2026-12-02T08:22:14.387Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Removed bare 'evidence' from ALLOWED_CONTROLLER_SUBCOMMANDS in crates/ro-exec/src/readonly.rs so read-only rungs reject mutating ./gdd evidence record, ./gdd evidence inadmissible, and ro evidence record. Verified by regression assertions in crates/ro-exec/tests/con03_exec.rs (failed before fix; cargo test --offline -p ro-exec 16/16 pass after)."
       },
       "created_at": "2026-12-02T08:22:14.387Z",
-      "updated_at": "2026-12-02T08:22:14.387Z"
+      "updated_at": "2026-12-02T08:28:04.628Z"
     },
     {
       "id": "FIND-0006",
       "type": "finding",
       "title": "ReadOnlyGate allowlists bare 'evidence' controller subcommand in crates/ro-exec/src/readonly.rs, permitting state-mutating evidence writes in read-only rungs",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -676,10 +677,45 @@
           },
           "at": "2026-12-02T08:22:41.894Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Removed bare 'evidence' from ALLOWED_CONTROLLER_SUBCOMMANDS in crates/ro-exec/src/readonly.rs so read-only rungs reject mutating ./gdd evidence record, ./gdd evidence inadmissible, and ro evidence record. Verified by regression assertions in crates/ro-exec/tests/con03_exec.rs (failed before fix; cargo test --offline -p ro-exec 16/16 pass after)."
       },
       "created_at": "2026-12-02T08:22:41.894Z",
-      "updated_at": "2026-12-02T08:22:41.894Z"
+      "updated_at": "2026-12-02T08:28:24.579Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "test pass for FIND-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0005",
+        "fingerprint": "dcef9d72f847d4a4bd5eb60ab5b8bde31a23d3c361df1c6d39ff3be82c427e56",
+        "summary": "Added regression tests for ./gdd evidence record/inadmissible and ro/gdd evidence in crates/ro-exec/tests/con03_exec.rs. Observed failure before fix; after removing bare 'evidence' from ALLOWED_CONTROLLER_SUBCOMMANDS in crates/ro-exec/src/readonly.rs, cargo test --offline -p ro-exec passed 16/16 (10 con03_exec, 6 con04_pinning_and_endpoints).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:27:35.356Z",
+      "updated_at": "2026-12-02T08:27:35.356Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "test pass for FIND-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0006",
+        "fingerprint": "b02b4cb53339566b578c89c0c3a65deb7f8b1fb45f06cab782a5986caa1c4dfb",
+        "summary": "Added regression tests for ./gdd evidence record/inadmissible and ro/gdd evidence in crates/ro-exec/tests/con03_exec.rs. Observed failure before fix; after removing bare 'evidence' from ALLOWED_CONTROLLER_SUBCOMMANDS in crates/ro-exec/src/readonly.rs, cargo test --offline -p ro-exec passed 16/16 (10 con03_exec, 6 con04_pinning_and_endpoints).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:28:13.677Z",
+      "updated_at": "2026-12-02T08:28:13.677Z"
     }
   ],
   "edges": [
@@ -834,33 +870,21 @@
       "created_at": "2026-12-02T08:22:14.387Z"
     },
     {
-      "source": "WORK-0003",
+      "source": "EVD-0010",
       "target": "FIND-0005",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T08:22:14.387Z"
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:27:35.356Z"
     },
     {
-      "source": "WORK-0003",
+      "source": "EVD-0011",
       "target": "FIND-0006",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T08:22:41.894Z"
-    },
-    {
-      "source": "SC-0005",
-      "target": "FIND-0006",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T08:22:41.894Z"
-    },
-    {
-      "source": "CON-0003",
-      "target": "FIND-0006",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T08:22:41.894Z"
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:28:13.677Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 10,
+    "EVD": 12,
     "FIND": 7,
     "DEC": 1,
     "RISK": 1,
