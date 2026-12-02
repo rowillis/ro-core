@@ -1393,7 +1393,84 @@
           "actor": "controller",
           "recorded_at": "2026-12-02T08:50:43.999Z"
         },
-        "resolution": "Fixed ReadOnlyGate::tokenize_single_command in crates/ro-exec/src/readonly.rs to reject unquoted '\\' (preserving exact leading '.\\gdd'), unquoted '$', and double-quoted '\\'/'$'/'`', and added all 17 regression test assertions in crates/ro-exec/tests/con03_exec.rs; verified cleanly by EVD-0024 (RUN-20261202T084957Z-611997a2)."
+        "resolution": "Fixed ReadOnlyGate::tokenize_single_command in crates/ro-exec/src/readonly.rs to reject unquoted '\\' (preserving exact leading '.\\gdd'), unquoted '$', and double-quoted '\\'/'$'/'`', and added all 17 regression test assertions in crates/ro-exec/tests/con03_exec.rs; verified cleanly by EVD-0024 (RUN-20261202T084957Z-611997a2).",
+        "independent_assessment": {
+          "finding_id": "FIND-0007",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Realistic use bar was met by the original finding: ReadOnlyGate::authorize(harness, role, &ReadOnlyRequest::Command { raw }) is the configured CON-03 command-string mediation entry point for read-only Claude, Codex, Gemini, and Grok rungs, where an agent legitimately supplies shell command strings and previously could pass unquoted '\\' or '$' escapes into Ok(...) results. The coder's fix directly repairs tokenize_single_command on this realistic invocation path.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/readonly.rs:73-98",
+                "input_origin": "repository source at HEAD",
+                "expected": "ReadOnlyGate::authorize mediates ReadOnlyRequest::Command { raw } through tokenize_single_command before validate_readonly_argv",
+                "observed": "Line 89 routes every ReadOnlyRequest::Command { raw } across all four HarnessKind and ReadOnlyRole values through tokenize_single_command"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/tests/con03_exec.rs:510-564",
+                "input_origin": "repository source at HEAD",
+                "expected": "Realistic read-only command strings with backslash quote-desync, backslash-escaped git flags, and $ expansion are rejected",
+                "observed": "All 17 escape strings are exercised via ReadOnlyGate::authorize(..., ReadOnlyRole::Certifier, &ReadOnlyRequest::Command { raw }) across Claude, Codex, Gemini, and Grok"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-b63b768f",
+            "rationale": "Causal outcome impact bar was met by the original finding: omitting unquoted '\\' and '$' from tokenize_single_command directly broke O-b63b768f's promise of uniform read-only rung allowlists under CON-03 (SC-0005), allowing arbitrary chained/redirected commands and git diff/log write escapes to pass ReadOnlyGate. The coder's repair closes every one of those escape classes and restores O-b63b768f.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/readonly.rs:120-198",
+                "input_origin": "repository source at HEAD",
+                "expected": "Unquoted '\\' (other than exact leading '.\\gdd'), unquoted '$', and double-quoted '\\'/'$'/'`' are refused with readonly_harness_violation",
+                "observed": "Lines 121-134 permit only exact whitespace-delimited leading '.\\gdd', lines 153-167 reject '`', '$', and '\\' inside double quotes, and line 182 rejects '\\' and '$' unquoted"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0024",
+                "input_origin": "controller test run record",
+                "expected": "Controller test gate verifies all 17 FIND-0007 regression assertions pass on a clean commit",
+                "observed": "EVD-0024 (RUN-20261202T084957Z-611997a2, dirty: false) passed unified_readonly_allowlist_rejects_escapes_identically_across_all_harnesses"
+              }
+            ]
+          },
+          "rationale": "Coder adjudication ('fixed', citing EVD-0024) is independently confirmed. Direct inspection of crates/ro-exec/src/readonly.rs:103-214 confirms tokenize_single_command now rejects unquoted '\\' (preserving only exact whitespace-delimited leading '.\\gdd'), unquoted '$', and double-quoted '\\', '$', and '`', closing all 16 original FIND-0007 escape inputs plus 'ro status \\x'. Direct inspection of crates/ro-exec/tests/con03_exec.rs:510-545 confirms all 17 regression assertions and the preserved '.\\gdd status' check are present across all four harnesses, and controller gate EVD-0024 (RUN-20261202T084957Z-611997a2, dirty: false, registry revision 12) confirms the full suite passes at HEAD. Sibling code in crates/ro-exec/src/windows_path.rs and runner.rs passes discrete argv to Command::new without a shell, so no sibling quote-desynchronization defect exists.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-exec/src/readonly.rs:120-198",
+              "input_origin": "repository source at HEAD",
+              "expected": "tokenize_single_command rejects unquoted '\\' (except exact leading '.\\gdd'), unquoted '$', and double-quoted '\\'/'$'/'`'",
+              "observed": "Lines 121-134 handle exact leading '.\\gdd' followed by whitespace or EOF; lines 153-167 reject '`', '$', and '\\' in double quotes; line 182 includes '$' and '\\' in rejected unquoted metacharacters"
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-exec/tests/con03_exec.rs:510-545",
+              "input_origin": "repository source at HEAD",
+              "expected": "Regression assertions cover all FIND-0007 escape vectors and preserved '.\\gdd status' across all harnesses",
+              "observed": "Lines 511-527 assert readonly_harness_violation for all 17 escape vectors and line 545 asserts r\".\\gdd status\" remains allowed across Claude, Codex, Gemini, and Grok"
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0024",
+              "input_origin": "controller test run record",
+              "expected": "Clean-commit controller test run passes after repair",
+              "observed": "EVD-0024 (RUN-20261202T084957Z-611997a2, commit 611997a2986e383e2b14340ab41be195d59e831b, dirty: false) exited 0 with all 10 con03_exec and 6 con04_pinning_and_endpoints tests passing"
+            },
+            {
+              "kind": "record",
+              "reference": ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell/registry.json",
+              "input_origin": "controller test registry",
+              "expected": "T-98331bde reflects PASS backed by EVD-0024",
+              "observed": "Revision 12 (digest ade9bcf05fc042b0f874628756e776b12bf5f7ab024e3b9da56e4a9464e1af54) transitions T-98331bde to PASS via EVD-0024"
+            }
+          ],
+          "transcript_fingerprint": "sha256:2465063240d864ae8535afcb7fc7b8eeb206103b00933bc42802bdbd9fb10a95"
+        }
       },
       "created_at": "2026-12-02T08:49:05.909Z",
       "updated_at": "2026-12-02T08:50:43.999Z"
@@ -1437,6 +1514,111 @@
       },
       "created_at": "2026-12-02T08:49:57.743Z",
       "updated_at": "2026-12-02T08:49:57.743Z"
+    },
+    {
+      "id": "FIND-0008",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell: `SC-0002`, `CON-0003` ([env.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/env.rs#L66-L123)): `EnvAllowlist::resolve_from_map` does not reject reserved names (`HOME`, `PATH`) when supplied as `api_key_env`, allowing `.with_api_key_env(\"HOME\")` to overwrite isolated `HOME` from `host_env` or `.with_api_key_env(\"PATH\")` to overwrite `PATH` after `validate_windows_path_env`. Repro: run a unit test asserting `EnvAllowlist::new(isolated_home).with_api_key_env(\"HOME\").resolve_from_map(&BTreeMap::from([(\"HOME\".into(), \"/Users/host\".into())]))` returns `Err(ExecErrorCode::EnvVarNotAllowlisted)` via `cargo test --offline -p ro-exec`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`SC-0002`, `CON-0003` ([env.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/env.rs#L66-L123)): `EnvAllowlist::resolve_from_map` does not reject reserved names (`HOME`, `PATH`) when supplied as `api_key_env`, allowing `.with_api_key_env(\"HOME\")` to overwrite isolated `HOME` from `host_env` or `.with_api_key_env(\"PATH\")` to overwrite `PATH` after `validate_windows_path_env`. Repro: run a unit test asserting `EnvAllowlist::new(isolated_home).with_api_key_env(\"HOME\").resolve_from_map(&BTreeMap::from([(\"HOME\".into(), \"/Users/host\".into())]))` returns `Err(ExecErrorCode::EnvVarNotAllowlisted)` via `cargo test --offline -p ro-exec`.",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+          "round": 1,
+          "transcript_fingerprint": "sha256:2465063240d864ae8535afcb7fc7b8eeb206103b00933bc42802bdbd9fb10a95"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T08:56:41.494Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T08:56:41.494Z",
+      "updated_at": "2026-12-02T08:56:41.494Z"
+    },
+    {
+      "id": "FIND-0009",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell: `SC-0004`, `CON-0004` ([endpoint.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/endpoint.rs#L226-L262)): `probe_loopback_http` applies `config.timeout` per individual `TcpStream::read` call rather than as a total wall-clock deadline, so a slow-drip loopback server trickling bytes faster than `config.timeout` can keep the probe open past `config.timeout`. Repro: bind a loopback `TcpListener` writing 1 header byte every 200ms and invoke `probe_loopback_http` with `ProbeConfig { timeout: Duration::from_millis(500), max_response_bytes: 1024 }` via `cargo test --offline -p ro-exec`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`SC-0004`, `CON-0004` ([endpoint.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/endpoint.rs#L226-L262)): `probe_loopback_http` applies `config.timeout` per individual `TcpStream::read` call rather than as a total wall-clock deadline, so a slow-drip loopback server trickling bytes faster than `config.timeout` can keep the probe open past `config.timeout`. Repro: bind a loopback `TcpListener` writing 1 header byte every 200ms and invoke `probe_loopback_http` with `ProbeConfig { timeout: Duration::from_millis(500), max_response_bytes: 1024 }` via `cargo test --offline -p ro-exec`.",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+          "round": 1,
+          "transcript_fingerprint": "sha256:2465063240d864ae8535afcb7fc7b8eeb206103b00933bc42802bdbd9fb10a95"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T08:56:41.494Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T08:56:41.494Z",
+      "updated_at": "2026-12-02T08:56:41.494Z"
+    },
+    {
+      "id": "EVD-0025",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "fingerprint": "d88ee3486986b6f02f2a7fa3d43a74d71c107cf36c1db15cecdf47725489ccd0",
+        "summary": "Slice 3 ro-exec certified PASS (adjudicating FIND-0007 against EVD-0024 at HEAD f8dd1f1) verifying SC-0001..SC-0005, CON-0001..CON-0004, O-b63b768f, and CON-03/CON-04 behaviors B-8f569804/B-f561e319/B-974d9aa0/B-69609a91.",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini-4-neon-medium / claude-opus-5-5",
+        "certifier": "gemini/gemini-4-neon-high",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:2465063240d864ae8535afcb7fc7b8eeb206103b00933bc42802bdbd9fb10a95",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:2465063240d864ae8535afcb7fc7b8eeb206103b00933bc42802bdbd9fb10a95",
+          "brief_fingerprint": "sha256:d93997cdb245102d23cea1d4b17fb14049bc216b7a9c3995617861f6cb739002",
+          "assessment_fingerprint": "b03486bc0a11ed0e30b58982df44827671a605f9efa4a4a111bab8c657d35615",
+          "result": "certified",
+          "code_fingerprint": "a2a224c17614b8290549293b2dc05727d67b6a59a08811d16bf54582098860f0",
+          "contract_fingerprint": "93fad3b4ab572d9d833d7f078995d3b0285654598efea413011676bb92fa510e",
+          "receipt_event_id": "EVT-000086",
+          "receipt_fingerprint": "f9cfee9a10557625a8a674784043d2dfdb57f416447aeaa1a96b5753cb21ffae"
+        },
+        "out_of_envelope": [
+          {
+            "entry_id": "ENV-os-windows-wsl",
+            "text": "ENV-os-windows-wsl: real npm `cmd-shim` `.cmd` files on native Windows include an `IF EXIST \"%dp0%\\node.exe\" (...) ELSE (...)` block that `parse_windows_shim_content` in [windows_path.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/windows_path.rs#L94-L156) rejects fail-closed with `shim_resolution_failed` (native Windows is out of envelope until Slice 4 live `windows-latest` CI)."
+          }
+        ],
+        "notes": [
+          "[windows_path.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/windows_path.rs#L339-L364): `resolve_executable_in_windows_path` joins `exe` onto each PATH entry without rejecting `/` or `\\` or `..` path components in `exe` (targets still pass `validate_no_shell_wrapper` and `resolve_windows_shim`).",
+          "[url.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/url.rs#L70-L79) and [endpoint.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/endpoint.rs#L332-L341): bracketed IPv6 validation checks only allowed characters (`hexdigit`, `:`, `.`) rather than RFC 4291 syntax, and authority/port parsing is duplicated between both modules.",
+          "[readonly.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/readonly.rs#L524) and [readonly.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/readonly.rs#L595): `next.bytes().all(|b| b.is_ascii_digit())` is vacuously `true` on an empty string `\"\"` for `-n \"\"` / `--max-count \"\"` on `git log`, `head`, and `tail`.",
+          "[B-69609a91.json](file:///Users/rodneywillis/development/ro-core-wt-s3/.gdd/behaviors/B-69609a91.json#L4): behavior wording states \"restricts endpoint probes and secret transmission to HTTPS or explicit loopback targets\", whereas `ValidatedEndpointUrl::ensure_secret_transmission_allowed` ([endpoint.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/endpoint.rs#L150-L155)) is strictly stricter and refuses cleartext `http://` even on loopback, matching `CON-0004`."
+        ]
+      },
+      "created_at": "2026-12-02T08:56:56.466Z",
+      "updated_at": "2026-12-02T08:56:56.466Z"
     }
   ],
   "edges": [
@@ -1691,12 +1873,18 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
       "relation": "verifies",
       "created_at": "2026-12-02T08:49:57.743Z"
+    },
+    {
+      "source": "EVD-0025",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:56:56.466Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 25,
-    "FIND": 8,
+    "EVD": 26,
+    "FIND": 10,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
