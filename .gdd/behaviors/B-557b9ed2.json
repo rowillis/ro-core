@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "id": "B-557b9ed2",
+  "statement": "AuthorityVerifier rejects replayed nonces across .ro/approval-nonces.jsonl, appends immutable ApprovalReceipt entries to .ro/approval-receipts.jsonl under RoStore lock, and leaves audit files untouched on any refusal.",
+  "status": "active",
+  "applies_to": ["crates/ro-authority/src/verifier.rs"],
+  "creation": {
+    "at": "2026-12-02T07:25:45.019Z",
+    "head_commit": "87feb21d36e48292c8f6816c4923e71b604e48d0",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:a08ce79d1f7cfabaee7251c9630410fed8304880726cca9d57430ca1bb01e821",
+    "declarations": []
+  },
+  "supports": ["O-44c2d0e7"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-authority/src/verifier.rs",
+      "why": "AuthorityVerifier persists consumed single-use nonces and immutable ApprovalReceipt entries atomically under RoStore lock."
+    }
+  ],
+  "created_at": "2026-12-02T07:25:45.019Z",
+  "updated_at": "2026-12-02T07:25:45.019Z"
+}

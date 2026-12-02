@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "id": "B-974d9aa0",
+  "statement": "ReadOnlyGate enforces a single closed allowlist of read-only tools and read-only git/controller subcommands identically across Claude, Codex, Gemini, and Grok, refusing path-prefixed binary spoofing, mutating git verbs, and state-mutating controller commands like evidence.",
+  "status": "active",
+  "applies_to": ["crates/ro-exec/src/readonly.rs"],
+  "creation": {
+    "at": "2026-12-02T08:38:41.544Z",
+    "head_commit": "06ac6eb5cfbdf06f2834c4b0afcbcd388b86765e",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:8c71167bf4ad606dc3d679174a8b7f1b3ee0152c5317d275e0813c75f6264037",
+    "declarations": []
+  },
+  "supports": ["O-b63b768f"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-exec/src/readonly.rs",
+      "why": "Unified ReadOnlyGate allowlist across Claude, Codex, Gemini, and Grok verified by unified_readonly_allowlist_rejects_escapes_identically_across_all_harnesses."
+    }
+  ],
+  "created_at": "2026-12-02T08:38:41.544Z",
+  "updated_at": "2026-12-02T08:38:41.544Z"
+}

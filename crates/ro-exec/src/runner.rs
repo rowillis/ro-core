@@ -1,0 +1,319 @@
+//! `CON-03` zero-shell `Command::new(exe).args(argv)` subprocess runner and brief size guard.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+
+use crate::env::EnvAllowlist;
+use crate::error::ExecError;
+
+/// Soft warning target for rung briefs (6 KiB).
+pub const RUN_BRIEF_SOFT_TARGET_BYTES: usize = 6 * 1024;
+
+/// Hard maximum cap for rung briefs (64 KiB).
+pub const RUN_BRIEF_HARD_CAP_BYTES: usize = 64 * 1024;
+
+/// Closed set of forbidden shell wrapper basenames (lowercase, extension-stripped).
+const FORBIDDEN_SHELLS: &[&str] = &[
+    "sh",
+    "bash",
+    "zsh",
+    "dash",
+    "ash",
+    "ksh",
+    "csh",
+    "tcsh",
+    "fish",
+    "cmd",
+    "command",
+    "powershell",
+    "pwsh",
+    "wscript",
+    "cscript",
+    "mshta",
+];
+
+/// Result of checking a rung brief's byte length.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BriefSizeStatus {
+    WithinTarget { bytes: usize },
+    OverSoftTarget { bytes: usize },
+}
+
+/// Structured argument template element for zero-interpolation placeholder binding.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ArgTemplate {
+    Literal(String),
+    Placeholder(String),
+    PlaceholderList(String),
+}
+
+/// Discrete executable + argv specification validated to exclude shell wrappers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandSpec {
+    pub executable: PathBuf,
+    pub args: Vec<String>,
+    pub cwd: Option<PathBuf>,
+}
+
+/// Captured subprocess execution result.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandOutput {
+    pub exit_code: Option<i32>,
+    pub success: bool,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+impl CommandSpec {
+    pub fn new(executable: impl Into<PathBuf>, args: Vec<String>) -> Self {
+        Self {
+            executable: executable.into(),
+            args,
+            cwd: None,
+        }
+    }
+
+    pub fn with_cwd(mut self, cwd: impl Into<PathBuf>) -> Self {
+        self.cwd = Some(cwd.into());
+        self
+    }
+
+    /// Binds a structured per-argument template into a discrete `CommandSpec` with zero
+    /// string interpolation and validates that the executable is not a forbidden shell wrapper.
+    pub fn from_template(
+        executable: impl Into<PathBuf>,
+        template: &[ArgTemplate],
+        scalars: &BTreeMap<String, String>,
+        lists: &BTreeMap<String, Vec<String>>,
+    ) -> Result<Self, ExecError> {
+        let mut args = Vec::with_capacity(template.len());
+        for part in template {
+            match part {
+                ArgTemplate::Literal(lit) => args.push(lit.clone()),
+                ArgTemplate::Placeholder(key) => {
+                    let val = scalars.get(key).ok_or_else(|| {
+                        ExecError::invalid_command(format!(
+                            "missing scalar placeholder binding: {key}"
+                        ))
+                    })?;
+                    args.push(val.clone());
+                }
+                ArgTemplate::PlaceholderList(key) => {
+                    let vals = lists.get(key).ok_or_else(|| {
+                        ExecError::invalid_command(format!(
+                            "missing list placeholder binding: {key}"
+                        ))
+                    })?;
+                    args.extend(vals.iter().cloned());
+                }
+            }
+        }
+        let spec = Self::new(executable, args);
+        validate_no_shell_wrapper(&spec)?;
+        Ok(spec)
+    }
+}
+
+/// Checks rung brief length against the 6 KiB soft target and 64 KiB hard cap.
+pub fn check_run_brief_size(brief: &str) -> Result<BriefSizeStatus, ExecError> {
+    let bytes = brief.len();
+    if bytes > RUN_BRIEF_HARD_CAP_BYTES {
+        return Err(ExecError::RunBriefTooLong {
+            actual_bytes: bytes,
+            max_bytes: RUN_BRIEF_HARD_CAP_BYTES,
+        });
+    }
+    if bytes > RUN_BRIEF_SOFT_TARGET_BYTES {
+        Ok(BriefSizeStatus::OverSoftTarget { bytes })
+    } else {
+        Ok(BriefSizeStatus::WithinTarget { bytes })
+    }
+}
+
+/// Validates that `spec` does not invoke a shell wrapper (directly or through `env`).
+pub fn validate_no_shell_wrapper(spec: &CommandSpec) -> Result<(), ExecError> {
+    let exe_str = spec.executable.to_string_lossy();
+    if exe_str.is_empty() || exe_str.contains('\0') {
+        return Err(ExecError::invalid_command(
+            "executable path must be non-empty and NUL-free",
+        ));
+    }
+    for arg in &spec.args {
+        if arg.contains('\0') {
+            return Err(ExecError::invalid_command("argument contains NUL byte"));
+        }
+    }
+
+    if is_batch_script(&exe_str) {
+        return Err(ExecError::shell_forbidden(format!(
+            "direct batch/cmd script execution refused (resolve shims via resolve_windows_shim first): {exe_str}"
+        )));
+    }
+
+    let base = normalized_exe_basename(&exe_str);
+    if FORBIDDEN_SHELLS.contains(&base.as_str()) {
+        return Err(ExecError::shell_forbidden(format!(
+            "direct shell wrapper invocation refused: {exe_str}"
+        )));
+    }
+
+    // Also refuse `env` indirection (including `-S`, `-P`, nested `env`, and `.cmd`/`.bat`).
+    if base == "env" {
+        validate_env_invocation(&spec.args)?;
+    }
+
+    Ok(())
+}
+
+fn is_batch_script(exe: &str) -> bool {
+    let lower = exe.to_ascii_lowercase();
+    lower.ends_with(".cmd") || lower.ends_with(".bat")
+}
+
+fn normalized_exe_basename(exe: &str) -> String {
+    let file_part = exe
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(exe)
+        .to_ascii_lowercase();
+    for ext in [".exe", ".cmd", ".bat", ".com"] {
+        if let Some(stripped) = file_part.strip_suffix(ext) {
+            return stripped.to_string();
+        }
+    }
+    file_part
+}
+
+fn validate_env_invocation(mut args: &[String]) -> Result<(), ExecError> {
+    loop {
+        let mut idx = 0;
+        let mut target_idx: Option<usize> = None;
+
+        while idx < args.len() {
+            let arg = args[idx].as_str();
+            if arg == "--" {
+                if idx + 1 < args.len() {
+                    target_idx = Some(idx + 1);
+                }
+                break;
+            }
+            if arg == "-" {
+                idx += 1;
+                continue;
+            }
+            if arg.starts_with("--") {
+                if arg == "--split-string" || arg.starts_with("--split-string=") {
+                    return Err(ExecError::shell_forbidden(format!(
+                        "env split-string option refused: {arg}"
+                    )));
+                }
+                if matches!(arg, "--unset" | "--chdir" | "--argv0") {
+                    idx += 2;
+                    continue;
+                }
+                if matches!(arg, "--ignore-environment" | "--null" | "--debug")
+                    || arg.starts_with("--unset=")
+                    || arg.starts_with("--chdir=")
+                    || arg.starts_with("--argv0=")
+                    || arg.starts_with("--default-signal=")
+                    || arg.starts_with("--ignore-signal=")
+                    || arg.starts_with("--block-signal=")
+                {
+                    idx += 1;
+                    continue;
+                }
+                return Err(ExecError::shell_forbidden(format!(
+                    "unrecognized env option refused: {arg}"
+                )));
+            }
+            if let Some(flags) = arg.strip_prefix('-') {
+                if flags.contains('S') {
+                    return Err(ExecError::shell_forbidden(format!(
+                        "env -S split-string option refused: {arg}"
+                    )));
+                }
+                let mut takes_value = false;
+                for (pos, ch) in flags.chars().enumerate() {
+                    match ch {
+                        'i' | '0' | 'v' => {}
+                        'u' | 'C' | 'P' | 'a' => {
+                            // If this is the last char in the flag cluster, the value is the next argv.
+                            // Otherwise the remainder of this arg is the inline value (e.g. `-P/bin`).
+                            if pos + ch.len_utf8() == flags.len() {
+                                takes_value = true;
+                            }
+                            break;
+                        }
+                        _ => {
+                            return Err(ExecError::shell_forbidden(format!(
+                                "unrecognized env option refused: {arg}"
+                            )));
+                        }
+                    }
+                }
+                idx += if takes_value { 2 } else { 1 };
+                continue;
+            }
+            if arg.contains('=') && !arg.starts_with('=') {
+                idx += 1;
+                continue;
+            }
+            target_idx = Some(idx);
+            break;
+        }
+
+        let Some(t_idx) = target_idx else {
+            return Ok(());
+        };
+        let target = args[t_idx].as_str();
+        if is_batch_script(target) {
+            return Err(ExecError::shell_forbidden(format!(
+                "batch/cmd script invocation via env refused: {target}"
+            )));
+        }
+        let target_base = normalized_exe_basename(target);
+        if FORBIDDEN_SHELLS.contains(&target_base.as_str()) {
+            return Err(ExecError::shell_forbidden(format!(
+                "shell wrapper invocation via env refused: {target}"
+            )));
+        }
+        if target_base == "env" {
+            args = &args[t_idx + 1..];
+            continue;
+        }
+        return Ok(());
+    }
+}
+
+/// Zero-shell subprocess runner enforcing `Command::new(exe).args(argv)` and `env_clear()`.
+pub struct ZeroShellRunner;
+
+impl ZeroShellRunner {
+    /// Executes `spec` directly via `Command::new(exe).args(argv)` after `env_clear()`
+    /// with only the validated `EnvAllowlist` variables.
+    pub fn run(spec: &CommandSpec, env: &EnvAllowlist) -> Result<CommandOutput, ExecError> {
+        validate_no_shell_wrapper(spec)?;
+        let resolved_env = env.resolve_from_process()?;
+
+        let mut cmd = Command::new(&spec.executable);
+        cmd.args(&spec.args)
+            .env_clear()
+            .envs(&resolved_env)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+
+        if let Some(ref cwd) = spec.cwd {
+            cmd.current_dir(cwd);
+        }
+
+        let output = cmd.output()?;
+        Ok(CommandOutput {
+            exit_code: output.status.code(),
+            success: output.status.success(),
+            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        })
+    }
+}

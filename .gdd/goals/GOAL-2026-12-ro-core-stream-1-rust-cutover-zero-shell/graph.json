@@ -17,106 +17,106 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "`cargo test -p ro-exec` verifies discrete `Command::new(exe).args(argv)` execution passes shell metacharacters (`;`, `&&`, `|`, `$()`, backticks) as literal arguments without shell interpretation and refuses any shell-wrapper invocation request with `shell_invocation_forbidden`.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-exec` verifies discrete `Command::new(exe).args(argv)` execution passes shell metacharacters (`;`, `&&`, `|`, `$()`, backticks) as literal arguments without shell interpretation and refuses any shell-wrapper invocation request with `shell_invocation_forbidden`."
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T05:09:45.236Z"
+      "updated_at": "2026-12-02T08:37:15.330Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "`cargo test -p ro-exec` verifies child processes start with `env_clear()` containing only explicitly allowlisted variables (`PATH`, isolated `HOME`, the single rung's `api_key_env`, and explicit `RO_*`), refusing unallowlisted secret propagation (`env_var_not_allowlisted`), and verifies `tempfile` scratch directories/files use `0700`/`0600` permissions on POSIX.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-exec` verifies child processes start with `env_clear()` containing only explicitly allowlisted variables (`PATH`, isolated `HOME`, the single rung's `api_key_env`, and explicit `RO_*`), refusing unallowlisted secret propagation (`env_var_not_allowlisted`), and verifies `tempfile` scratch directories/files use `0700`/`0600` permissions on POSIX."
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T05:09:45.236Z"
+      "updated_at": "2026-12-02T08:37:15.330Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "`cargo test -p ro-exec` verifies platform-neutral Windows relative-`PATH` rejection (`.`) returning `relative_path_entry_rejected`, shell-free `.cmd`/`.bat` shim resolution against deterministic fixtures (exercised live on `windows-latest` in Slice 4), and URL scheme validation refusing non-`https://` targets (`unsafe_url_scheme`).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-exec` verifies platform-neutral Windows relative-`PATH` rejection (`.`) returning `relative_path_entry_rejected`, shell-free `.cmd`/`.bat` shim resolution against deterministic fixtures (exercised live on `windows-latest` in Slice 4), and URL scheme validation refusing non-`https://` targets (`unsafe_url_scheme`)."
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T05:09:45.236Z"
+      "updated_at": "2026-12-02T08:37:15.330Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "`cargo test -p ro-exec` verifies SHA-256 config pinning for test, model, and certification configs (`config_unapproved`, `config_digest_mismatch`), HTTPS enforcement for non-loopback endpoint probes (`insecure_cleartext_endpoint`) with loopback (`127.0.0.1`/`[::1]`/`localhost`) allowed, and response-size cap enforcement (`endpoint_probe_size_exceeded`).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-exec` verifies SHA-256 config pinning for test, model, and certification configs (`config_unapproved`, `config_digest_mismatch`), HTTPS enforcement for non-loopback endpoint probes (`insecure_cleartext_endpoint`) with loopback (`127.0.0.1`/`[::1]`/`localhost`) allowed, and response-size cap enforcement (`endpoint_probe_size_exceeded`)."
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T05:09:45.236Z"
+      "updated_at": "2026-12-02T08:37:15.330Z"
     },
     {
       "id": "SC-0005",
       "type": "success_criterion",
       "title": "`cargo test -p ro-exec` verifies the single unified read-only rung allowlist across all harnesses rejects chained/redirected commands, bare `node`, `rg`, `git diff --output`/`--ext-diff`, and `git log` write escapes with `readonly_harness_violation`.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-exec` verifies the single unified read-only rung allowlist across all harnesses rejects chained/redirected commands, bare `node`, `rg`, `git diff --output`/`--ext-diff`, and `git log` write escapes with `readonly_harness_violation`."
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T05:09:45.236Z"
+      "updated_at": "2026-12-02T08:37:15.330Z"
     },
     {
       "id": "CON-0001",
       "type": "constraint",
       "title": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0)."
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T05:09:45.236Z"
+      "updated_at": "2026-12-02T08:37:15.330Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0)."
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T05:09:45.236Z"
+      "updated_at": "2026-12-02T08:37:15.330Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "[CON-03] Zero-shell subprocess execution, child env allowlist, safe temp dirs, and uniform read-only rungs (CMP-01, CON-03): Command::new(exe).args(argv) with structured per-arg placeholder binding (zero /bin/sh -c, cmd /c, shell: true, or string interpolation), env_clear() child env allowlist, Windows relative-PATH rejection and shell-free .cmd/.bat resolution, https://-only OS-native URL launcher, tempfile 0700/0600 temp dirs, and uniform read-only rung allowlist banning bare node, rg, git diff, and git log write escapes (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-03, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-03] Zero-shell subprocess execution, child env allowlist, safe temp dirs, and uniform read-only rungs (CMP-01, CON-03): Command::new(exe).args(argv) with structured per-arg placeholder binding (zero /bin/sh -c, cmd /c, shell: true, or string interpolation), env_clear() child env allowlist, Windows relative-PATH rejection and shell-free .cmd/.bat resolution, https://-only OS-native URL launcher, tempfile 0700/0600 temp dirs, and uniform read-only rung allowlist banning bare node, rg, git diff, and git log write escapes (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-03, commit 5580228)."
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T05:09:45.236Z"
+      "updated_at": "2026-12-02T08:37:15.330Z"
     },
     {
       "id": "CON-0004",
       "type": "constraint",
       "title": "[CON-04] Digest-pinned execution configs and served-endpoint trust (CMP-01, CON-04): verify SHA-256 / CON-01 approved digests before loading test, model, or certification configs; enforce HTTPS on all non-loopback endpoints (127.0.0.1/[::1]/localhost exempt) with strict response-size caps and timeouts; never transmit api_key_env secrets to unapproved or cleartext targets (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-04, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-04] Digest-pinned execution configs and served-endpoint trust (CMP-01, CON-04): verify SHA-256 / CON-01 approved digests before loading test, model, or certification configs; enforce HTTPS on all non-loopback endpoints (127.0.0.1/[::1]/localhost exempt) with strict response-size caps and timeouts; never transmit api_key_env secrets to unapproved or cleartext targets (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-04, commit 5580228)."
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T05:09:45.236Z"
+      "updated_at": "2026-12-02T08:37:15.330Z"
     },
     {
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement zero-shell argv runner env_clear allowlist Windows PATH shim resolution and read-only rung gate in ro-exec",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -129,16 +129,23 @@
           "Cargo.lock",
           "crates/ro-exec/**"
         ],
-        "plan_row": 455
+        "plan_row": 455,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented CON-03 zero-shell Command::new(exe).args(argv) runner, env_clear() allowlist, 0700/0600 tempfile scratch isolation, platform-neutral Windows relative-PATH rejection and shell-free .cmd/.bat shim resolution, https://-only URL launcher, and unified read-only rung allowlist across all harnesses, verified by 10 passing tests in cargo test --offline -p ro-exec covering SC-0001, SC-0002, SC-0003, and SC-0005.",
+          "scope": "in",
+          "at": "2026-12-02T07:48:52.333Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T05:09:45.236Z"
+      "updated_at": "2026-12-02T07:49:07.092Z"
     },
     {
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Implement SHA-256 config pinning and HTTPS/loopback endpoint probe guard in ro-exec",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -149,30 +156,1469 @@
         "paths": [
           "crates/ro-exec/**"
         ],
-        "plan_row": 456
+        "plan_row": 456,
+        "criterion_claim": {
+          "criterion": "SC-0004",
+          "claim": "Implemented CON-04 SHA-256 config pinning for tests, models, and certification configs (config_unapproved, config_digest_mismatch), HTTPS/loopback endpoint URL trust validation (insecure_cleartext_endpoint for non-loopback HTTP with 127.0.0.1/[::1]/localhost allowed), api_key_env secret-transmission guard, and bounded response-size cap enforcement (endpoint_probe_size_exceeded, 10s default timeout, 1 MiB default cap), verified by 6 passing CON-04 tests and 10 passing CON-03 tests in cargo test --offline -p ro-exec.",
+          "scope": "in",
+          "at": "2026-12-02T07:56:13.176Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T05:09:45.236Z"
+      "updated_at": "2026-12-02T07:56:22.386Z"
     },
     {
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify ro-exec zero-shell isolation config pinning endpoint trust and read-only allowlist",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
         "priority": 50,
         "capability": "verify",
-        "retry_count": 0,
+        "retry_count": 2,
         "retry_limit": 3,
         "paths": [
           "crates/ro-exec/**"
         ],
-        "plan_row": 457
+        "plan_row": 457,
+        "criterion_claim": {
+          "criterion": "SC-0005",
+          "claim": "Verified at HEAD 0f950b1 against gate EVD-0013: the unified read-only allowlist rejects controller evidence writes and the other listed escapes on all four harnesses, and SC-0001 to SC-0004 still hold; this verification changed no code.",
+          "scope": "in",
+          "at": "2026-12-02T08:31:18.457Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T05:09:45.236Z"
+      "updated_at": "2026-12-02T08:31:19.762Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "11 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "crates/ro-exec/Cargo.toml",
+          "crates/ro-exec/src/env.rs",
+          "crates/ro-exec/src/error.rs",
+          "crates/ro-exec/src/lib.rs",
+          "crates/ro-exec/src/readonly.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-exec/src/scratch.rs",
+          "crates/ro-exec/src/url.rs",
+          "crates/ro-exec/src/windows_path.rs",
+          "crates/ro-exec/tests/con03_exec.rs"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "New ro-exec crate implementing CON-03 subprocess execution, env allowlist, Windows PATH/shim resolver, HTTPS URL launcher, 0700/0600 scratch isolation, and unified read-only rung gate with no pre-existing exec helpers in ro-store or ro-authority"
+        }
+      },
+      "created_at": "2026-12-02T07:48:52.333Z",
+      "updated_at": "2026-12-02T07:48:52.333Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "ee0aa94b6becb7a8fdd1fbb56549ef24baddbb7599543fb122b4e301e3c65b9b",
+        "summary": "cargo test --offline -p ro-exec: 10 passed, 0 failed in tests/con03_exec.rs (observed 10/10 failing on assertions before implementation, then 10/10 passing after implementation); cargo clippy --offline -p ro-exec --all-targets -- -D warnings: 0 warnings; ./gdd surfaces check --json: drift [], orphans [], nested [].",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:49:07.092Z",
+      "updated_at": "2026-12-02T07:49:07.092Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "7 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "crates/ro-exec/Cargo.toml",
+          "crates/ro-exec/src/config_pin.rs",
+          "crates/ro-exec/src/endpoint.rs",
+          "crates/ro-exec/src/error.rs",
+          "crates/ro-exec/src/lib.rs",
+          "crates/ro-exec/tests/con04_pinning_and_endpoints.rs"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "New CON-04 config pinning and endpoint probe modules in ro-exec; no pre-existing config-pinning or endpoint-probe helpers exist in ro-store or ro-authority (reused workspace sha2/hex/serde/serde_json dependencies)."
+        }
+      },
+      "created_at": "2026-12-02T07:56:13.176Z",
+      "updated_at": "2026-12-02T07:56:13.176Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "test pass for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0002",
+        "fingerprint": "56bb3e6342fa7b9f32a93b195da7aef3e7d3e97813aa0b579c42afd40df470f3",
+        "summary": "cargo test --offline -p ro-exec: 6 passed, 0 failed in tests/con04_pinning_and_endpoints.rs (observed 6/6 failing before implementation, then 6/6 passing after implementation) and 10 passed, 0 failed in tests/con03_exec.rs; cargo clippy --offline -p ro-exec --all-targets -- -D warnings: 0 warnings; ./gdd surfaces check --json: drift [], orphans [], nested [].",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:56:22.386Z",
+      "updated_at": "2026-12-02T07:56:22.386Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "Registry test run fail",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "fingerprint": "sha256:8e1101056d46e5c92b5b0acbf3dc6f2d85720202b6a9f295472ce477203c2e9f",
+        "commit": "1f8dddd3facfb1fdeabb4796abdad3f6355c9c49",
+        "dirty": false,
+        "tests": 1,
+        "passed": 0,
+        "failed": 1,
+        "untraced_skipped": [],
+        "duration_ms": 12857,
+        "run_id": "RUN-20261202T075809Z-1f8dddd3",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "c9ccd1881f2f14669dbdea319e6d80049362a7e17ac87e5a2284dd5c4b49582b",
+        "entries_pass": 0,
+        "entries_pending": 1,
+        "entries_fail": 0,
+        "exit_only_entries": 0,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T075809Z-1f8dddd3.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "d88ee3486986b6f02f2a7fa3d43a74d71c107cf36c1db15cecdf47725489ccd0"
+      },
+      "created_at": "2026-12-02T07:58:09.188Z",
+      "updated_at": "2026-12-02T07:58:09.188Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "fingerprint": "sha256:8e1101056d46e5c92b5b0acbf3dc6f2d85720202b6a9f295472ce477203c2e9f",
+        "commit": "ccb159f4fb6a3d2320996bb6fc5b052a728c6f0e",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 12247,
+        "run_id": "RUN-20261202T075832Z-ccb159f4",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 3,
+        "registry_digest": "ace7744ccdaa52e20523fadc2748a5531d6af5847dffa6bcb1b9dfd4e8a4f35d",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T075832Z-ccb159f4.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "d88ee3486986b6f02f2a7fa3d43a74d71c107cf36c1db15cecdf47725489ccd0"
+      },
+      "created_at": "2026-12-02T07:58:32.162Z",
+      "updated_at": "2026-12-02T07:58:32.162Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "test fail for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0003",
+        "fingerprint": "d11e5bc8e95fe31a20e0596ccaa28bff95ae5ff4387725450eb3c6ef50fbd5ac",
+        "summary": "Advisor audit of crates/ro-exec at 6a9c7b23 (EVD-0004 exit-only pass on T-98331bde; surfaces check clean). SC-0002 & SC-0004 hold, but 3 blocking CON-03 defects fail verification: (1) ReadOnlyGate allows mutating 'git branch <name>' & path-prefixed binary spoofing (readonly.rs), (2) validate_no_shell_wrapper/ZeroShellRunner bypassed by env -S/-P/nested env & direct .cmd/.bat (runner.rs), (3) unchecked URL port/suffix (url.rs) & UTF-8 slice panic in shim parser (windows_path.rs).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:06:20.451Z",
+      "updated_at": "2026-12-02T08:06:20.451Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "test failure for WORK-0003",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor audit of crates/ro-exec at 6a9c7b23 (EVD-0004 exit-only pass on T-98331bde; surfaces check clean). SC-0002 & SC-0004 hold, but 3 blocking CON-03 defects fail verification: (1) ReadOnlyGate allows mutating 'git branch <name>' & path-prefixed binary spoofing (readonly.rs), (2) validate_no_shell_wrapper/ZeroShellRunner bypassed by env -S/-P/nested env & direct .cmd/.bat (runner.rs), (3) unchecked URL port/suffix (url.rs) & UTF-8 slice panic in shim parser (windows_path.rs).",
+        "subject_id": "WORK-0003",
+        "evidence_id": "EVD-0005",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T08:06:20.451Z",
+          "by": "controller"
+        },
+        "resolution": "Fixed all 3 CON-03 defects in crates/ro-exec: (1) readonly.rs rejects positional git branch without --list and untrusted path-prefixed binaries; (2) runner.rs rejects direct .cmd/.bat and env -S/-P/nested env bypasses; (3) url.rs validates authority port/suffix and windows_path.rs uses UTF-8-safe .get() slicing. cargo test --offline -p ro-exec: 16/16 pass (4 new regressions failed before fix)."
+      },
+      "created_at": "2026-12-02T08:06:20.451Z",
+      "updated_at": "2026-12-02T08:13:52.989Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "ReadOnlyGate allows repository-mutating 'git branch <name>' write escape and arbitrary path-prefixed binary spoofing in crates/ro-exec/src/readonly.rs",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "ReadOnlyGate allows repository-mutating 'git branch <name>' write escape and arbitrary path-prefixed binary spoofing in crates/ro-exec/src/readonly.rs",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0005",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "In crates/ro-exec/src/readonly.rs:359-364, git branch uses validate_git_flags which only checks '-' flags, permitting positional 'git branch <name>' branch creation (mutating .git/refs/heads/) across all four harnesses. Also, readonly.rs:209-241 matches only basename, allowing untrusted path-prefixed binaries like './evil/git status' or '/tmp/pwn/cat Cargo.toml'.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000024",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T08:06:55.572Z",
+          "by": "controller"
+        },
+        "resolution": "Added validate_git_branch_flags (requiring --list for positional args) and validate_readonly_exe (rejecting untrusted path-prefixed binaries while allowing bare tools, ./gdd, and /bin|/usr/bin direct tools) in crates/ro-exec/src/readonly.rs. Verified by regression assertions in tests/con03_exec.rs (failed before fix, 16/16 pass after)."
+      },
+      "created_at": "2026-12-02T08:06:55.572Z",
+      "updated_at": "2026-12-02T08:13:59.731Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "validate_no_shell_wrapper and ZeroShellRunner allow shell-wrapper bypasses via env options/nesting and direct .cmd/.bat execution in crates/ro-exec/src/runner.rs",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "validate_no_shell_wrapper and ZeroShellRunner allow shell-wrapper bypasses via env options/nesting and direct .cmd/.bat execution in crates/ro-exec/src/runner.rs",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0001",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "In crates/ro-exec/src/runner.rs:156-204, first_env_target ignores -S/--split-string, -P, and nested env, so 'env -S \"sh -c id\"', 'env -P /bin sh -c id', and 'env env sh -c id' bypass shell_invocation_forbidden. Also, runner.rs:148-153 and 212-228 allow direct .cmd/.bat executables (e.g. codex.cmd) into Command::new, which implicitly spawns cmd.exe /c on Windows.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000024",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T08:07:21.657Z",
+          "by": "controller"
+        },
+        "resolution": "Hardened validate_no_shell_wrapper in crates/ro-exec/src/runner.rs to refuse direct .cmd/.bat executables and replace first_env_target with iterative validate_env_invocation rejecting -S/--split-string, -P, unrecognized env flags, nested env shell wrappers, and env .cmd/.bat targets. Verified by regression assertions in tests/con03_exec.rs (failed before fix, 16/16 pass after)."
+      },
+      "created_at": "2026-12-02T08:07:21.657Z",
+      "updated_at": "2026-12-02T08:14:05.365Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "ValidatedHttpsUrl::parse skips authority port/suffix validation in url.rs and resolve_windows_shim panics on UTF-8 slice boundaries in windows_path.rs",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "ValidatedHttpsUrl::parse skips authority port/suffix validation in url.rs and resolve_windows_shim panics on UTF-8 slice boundaries in windows_path.rs",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0003",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "In crates/ro-exec/src/url.rs:65-85, ValidatedHttpsUrl::parse discards everything after ':' or ']' in authority without validating port/suffix, accepting malformed URLs like 'https://example.com:notaport&evil' or 'https://[::1]garbage/path'. In crates/ro-exec/src/windows_path.rs:217, extract_npm_footer_invocation slices &line[..upper_prefix.len()] without checking char boundaries, panicking on untrusted shims with multi-byte UTF-8 across byte 39.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000024",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T08:07:46.419Z",
+          "by": "controller"
+        },
+        "resolution": "Added strict authority port and suffix validation in ValidatedHttpsUrl::parse (crates/ro-exec/src/url.rs) and replaced raw byte slicing with UTF-8-safe line.get(..upper_prefix.len()) in extract_npm_footer_invocation (crates/ro-exec/src/windows_path.rs). Verified by regression assertions in tests/con03_exec.rs (failed/panicked before fix, 16/16 pass after)."
+      },
+      "created_at": "2026-12-02T08:07:46.419Z",
+      "updated_at": "2026-12-02T08:14:13.492Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test pass for FIND-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0001",
+        "fingerprint": "bc313da325573bf4fdd6cd6a938dc22696457f5923ee9a6e609d288fcd71c5cd",
+        "summary": "cargo test --offline -p ro-exec: observed 4/10 con03_exec tests failing on new regression assertions for FIND-0002/FIND-0003/FIND-0004 before fix, then 10 passed / 0 failed in tests/con03_exec.rs and 6 passed / 0 failed in tests/con04_pinning_and_endpoints.rs after fix; cargo clippy --offline -p ro-exec --all-targets -- -D warnings: 0 warnings; ./gdd surfaces check --json: drift [], orphans [], nested [].",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:13:30.208Z",
+      "updated_at": "2026-12-02T08:13:30.208Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "Registry test run fail",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "fingerprint": "sha256:8e1101056d46e5c92b5b0acbf3dc6f2d85720202b6a9f295472ce477203c2e9f",
+        "commit": "828b627091ed1b909fdec033c617f9c71576306e",
+        "dirty": false,
+        "tests": 1,
+        "passed": 0,
+        "failed": 1,
+        "untraced_skipped": [],
+        "duration_ms": 12798,
+        "run_id": "RUN-20261202T081511Z-828b6270",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 5,
+        "registry_digest": "2b5df9d62e9e33e86ed7dc9480ffae69a059efc59ad97dc38626c423599e9f10",
+        "entries_pass": 0,
+        "entries_pending": 1,
+        "entries_fail": 0,
+        "exit_only_entries": 0,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T081511Z-828b6270.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "d88ee3486986b6f02f2a7fa3d43a74d71c107cf36c1db15cecdf47725489ccd0"
+      },
+      "created_at": "2026-12-02T08:15:11.140Z",
+      "updated_at": "2026-12-02T08:15:11.140Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "fingerprint": "sha256:8e1101056d46e5c92b5b0acbf3dc6f2d85720202b6a9f295472ce477203c2e9f",
+        "commit": "b9c2d52e7762fd5bb997b1c10b41c01b52ab11f6",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 12181,
+        "run_id": "RUN-20261202T081536Z-b9c2d52e",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 6,
+        "registry_digest": "67521e80935c524836e7d3a75241ae9856b17427b57514789427ebafc5bf4f21",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T081536Z-b9c2d52e.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "d88ee3486986b6f02f2a7fa3d43a74d71c107cf36c1db15cecdf47725489ccd0"
+      },
+      "created_at": "2026-12-02T08:15:36.062Z",
+      "updated_at": "2026-12-02T08:15:36.062Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "test fail for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0003",
+        "fingerprint": "14c10d1785153b216545f7630812e81f130c36d49d4fa3b3e8f17688e0fddcc4",
+        "summary": "Advisor re-audit at f79bead1 (EVD-0008 exit-only pass on T-98331bde at b9c2d52e, dirty: false; surfaces check clean). FIND-0002/0003/0004 verified fixed; SC-0001..SC-0004 & CON-0001/0002/0004 hold. 1 blocking CON-03/SC-0005 defect remains: crates/ro-exec/src/readonly.rs allowlists bare 'evidence', letting read-only rungs (including Certifier) execute mutating './gdd evidence record', './gdd evidence inadmissible', and 'ro evidence record'.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:22:14.387Z",
+      "updated_at": "2026-12-02T08:22:14.387Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "test failure for WORK-0003",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor re-audit at f79bead1 (EVD-0008 exit-only pass on T-98331bde at b9c2d52e, dirty: false; surfaces check clean). FIND-0002/0003/0004 verified fixed; SC-0001..SC-0004 & CON-0001/0002/0004 hold. 1 blocking CON-03/SC-0005 defect remains: crates/ro-exec/src/readonly.rs allowlists bare 'evidence', letting read-only rungs (including Certifier) execute mutating './gdd evidence record', './gdd evidence inadmissible', and 'ro evidence record'.",
+        "subject_id": "WORK-0003",
+        "evidence_id": "EVD-0009",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T08:22:14.387Z",
+          "by": "controller"
+        },
+        "resolution": "Removed bare 'evidence' from ALLOWED_CONTROLLER_SUBCOMMANDS in crates/ro-exec/src/readonly.rs so read-only rungs reject mutating ./gdd evidence record, ./gdd evidence inadmissible, and ro evidence record. Verified by regression assertions in crates/ro-exec/tests/con03_exec.rs (failed before fix; cargo test --offline -p ro-exec 16/16 pass after)."
+      },
+      "created_at": "2026-12-02T08:22:14.387Z",
+      "updated_at": "2026-12-02T08:28:04.628Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "ReadOnlyGate allowlists bare 'evidence' controller subcommand in crates/ro-exec/src/readonly.rs, permitting state-mutating evidence writes in read-only rungs",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "ReadOnlyGate allowlists bare 'evidence' controller subcommand in crates/ro-exec/src/readonly.rs, permitting state-mutating evidence writes in read-only rungs",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0005",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "In crates/ro-exec/src/readonly.rs:45-64 and 288-297, ALLOWED_CONTROLLER_SUBCOMMANDS includes bare 'evidence' and validate_controller_readonly returns Ok(()) without checking trailing subcommands. Both './gdd evidence record', './gdd evidence inadmissible', and 'ro evidence record' are state-mutating write commands (gdd has no read-only 'evidence' command). Consequently, ReadOnlyGate::authorize allows every read-only role (including ReadOnlyRole::Certifier) across all four harnesses to mutate canonical .gdd/.ro state and forge or invalidate evidence. Remove bare 'evidence' from ALLOWED_CONTROLLER_SUBCOMMANDS (only allow explicit read-only subcommands if needed, like 'surfaces check'/'models resolve') and add regression assertions in crates/ro-exec/tests/con03_exec.rs rejecting './gdd evidence record', './gdd evidence inadmissible', and 'ro evidence record' with readonly_harness_violation.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000046",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T08:22:41.894Z",
+          "by": "controller"
+        },
+        "resolution": "Removed bare 'evidence' from ALLOWED_CONTROLLER_SUBCOMMANDS in crates/ro-exec/src/readonly.rs so read-only rungs reject mutating ./gdd evidence record, ./gdd evidence inadmissible, and ro evidence record. Verified by regression assertions in crates/ro-exec/tests/con03_exec.rs (failed before fix; cargo test --offline -p ro-exec 16/16 pass after)."
+      },
+      "created_at": "2026-12-02T08:22:41.894Z",
+      "updated_at": "2026-12-02T08:28:24.579Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "test pass for FIND-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0005",
+        "fingerprint": "dcef9d72f847d4a4bd5eb60ab5b8bde31a23d3c361df1c6d39ff3be82c427e56",
+        "summary": "Added regression tests for ./gdd evidence record/inadmissible and ro/gdd evidence in crates/ro-exec/tests/con03_exec.rs. Observed failure before fix; after removing bare 'evidence' from ALLOWED_CONTROLLER_SUBCOMMANDS in crates/ro-exec/src/readonly.rs, cargo test --offline -p ro-exec passed 16/16 (10 con03_exec, 6 con04_pinning_and_endpoints).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:27:35.356Z",
+      "updated_at": "2026-12-02T08:27:35.356Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "test pass for FIND-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0006",
+        "fingerprint": "b02b4cb53339566b578c89c0c3a65deb7f8b1fb45f06cab782a5986caa1c4dfb",
+        "summary": "Added regression tests for ./gdd evidence record/inadmissible and ro/gdd evidence in crates/ro-exec/tests/con03_exec.rs. Observed failure before fix; after removing bare 'evidence' from ALLOWED_CONTROLLER_SUBCOMMANDS in crates/ro-exec/src/readonly.rs, cargo test --offline -p ro-exec passed 16/16 (10 con03_exec, 6 con04_pinning_and_endpoints).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:28:13.677Z",
+      "updated_at": "2026-12-02T08:28:13.677Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "fingerprint": "sha256:8e1101056d46e5c92b5b0acbf3dc6f2d85720202b6a9f295472ce477203c2e9f",
+        "commit": "13783650ad9bf4c465c6f5c47d31d1fdca92aa7d",
+        "dirty": true,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 11834,
+        "run_id": "RUN-20261202T082856Z-13783650",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 8,
+        "registry_digest": "7f143a88fbfbc0105697523a6b5a183ef6849afacb8af2f8d8931b21a4daa8ea",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T082856Z-13783650.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "d88ee3486986b6f02f2a7fa3d43a74d71c107cf36c1db15cecdf47725489ccd0"
+      },
+      "created_at": "2026-12-02T08:28:56.727Z",
+      "updated_at": "2026-12-02T08:28:56.727Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "fingerprint": "sha256:8e1101056d46e5c92b5b0acbf3dc6f2d85720202b6a9f295472ce477203c2e9f",
+        "commit": "e2011680dc0152be2c9071239f07a6f2b18bb9cb",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 11914,
+        "run_id": "RUN-20261202T082926Z-e2011680",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 10,
+        "registry_digest": "ac64118c45e72c9cfdf99196388a3b962a4130a7cfd9366415f589724060c7ad",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T082926Z-e2011680.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "d88ee3486986b6f02f2a7fa3d43a74d71c107cf36c1db15cecdf47725489ccd0"
+      },
+      "created_at": "2026-12-02T08:29:26.123Z",
+      "updated_at": "2026-12-02T08:29:26.123Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "test pass for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0003",
+        "fingerprint": "1fb739f10fac748605ee9fec4519594afca96bd2d395d71e5e75cc8b456ae087",
+        "summary": "Advisor re-audit at HEAD 0f950b1: gate EVD-0013 (T-98331bde exit-only pass at e2011680, dirty:false) includes FIND-0005/0006 fix 718df46; no crates/ change since. readonly.rs drops 'evidence'; con03_exec.rs rejects gdd/ro evidence writes on all 4 harnesses. Other allowlisted controller subcommands checked as read views. SC-0001..0004 unchanged since EVD-0009; SC-0005 holds. No new defects.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:31:19.762Z",
+      "updated_at": "2026-12-02T08:31:19.762Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "bfd002f0a09679bb446ddab05c5e85214d592bdd9754b0e7477c6e2b472b1a96",
+        "summary": "Advisor independent review at HEAD 82d68a22 against gate EVD-0013 (T-98331bde exit-only pass on 12 crates/ro-exec/**/*.rs files at e2011680, dirty:false, rev 10) and clean surfaces check (71 rendered, 0 drift). Audited all 10 ro-exec src modules and 16 tests (con03_exec.rs, con04_pinning_and_endpoints.rs): SC-0001..0005 each have fail-without-change assertions; CON-0001..0004 hold (GDD surfaces intact, TempDir isolation, offline Rust/zero Node.js, CON-03/04 enforced). FIND-0001..0006 fixed.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T082926Z-e2011680.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:37:15.330Z",
+      "updated_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "38fff32b1a21a701b24795b19b0a5a7c73a755eee05365ced5488f36c9fa4e6c",
+        "summary": "Advisor independent review at HEAD 82d68a22 against gate EVD-0013 (T-98331bde exit-only pass on 12 crates/ro-exec/**/*.rs files at e2011680, dirty:false, rev 10) and clean surfaces check (71 rendered, 0 drift). Audited all 10 ro-exec src modules and 16 tests (con03_exec.rs, con04_pinning_and_endpoints.rs): SC-0001..0005 each have fail-without-change assertions; CON-0001..0004 hold (GDD surfaces intact, TempDir isolation, offline Rust/zero Node.js, CON-03/04 enforced). FIND-0001..0006 fixed.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T082926Z-e2011680.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:37:15.330Z",
+      "updated_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "5db4b1a13f5fa5e5121c6cf2110f2e409c4e6a694039311e0bea972107e5c0a5",
+        "summary": "Advisor independent review at HEAD 82d68a22 against gate EVD-0013 (T-98331bde exit-only pass on 12 crates/ro-exec/**/*.rs files at e2011680, dirty:false, rev 10) and clean surfaces check (71 rendered, 0 drift). Audited all 10 ro-exec src modules and 16 tests (con03_exec.rs, con04_pinning_and_endpoints.rs): SC-0001..0005 each have fail-without-change assertions; CON-0001..0004 hold (GDD surfaces intact, TempDir isolation, offline Rust/zero Node.js, CON-03/04 enforced). FIND-0001..0006 fixed.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T082926Z-e2011680.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:37:15.330Z",
+      "updated_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "e06e1f0a59eeaf05beebd5286ef465f5a8129d6ba2f25ab62cbb880a621d0583",
+        "summary": "Advisor independent review at HEAD 82d68a22 against gate EVD-0013 (T-98331bde exit-only pass on 12 crates/ro-exec/**/*.rs files at e2011680, dirty:false, rev 10) and clean surfaces check (71 rendered, 0 drift). Audited all 10 ro-exec src modules and 16 tests (con03_exec.rs, con04_pinning_and_endpoints.rs): SC-0001..0005 each have fail-without-change assertions; CON-0001..0004 hold (GDD surfaces intact, TempDir isolation, offline Rust/zero Node.js, CON-03/04 enforced). FIND-0001..0006 fixed.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T082926Z-e2011680.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:37:15.330Z",
+      "updated_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0005",
+        "fingerprint": "3e05cbd49d02b192207b4fa12c3572f0df4ef9622aacf6c425a301e7fb4be6a6",
+        "summary": "Advisor independent review at HEAD 82d68a22 against gate EVD-0013 (T-98331bde exit-only pass on 12 crates/ro-exec/**/*.rs files at e2011680, dirty:false, rev 10) and clean surfaces check (71 rendered, 0 drift). Audited all 10 ro-exec src modules and 16 tests (con03_exec.rs, con04_pinning_and_endpoints.rs): SC-0001..0005 each have fail-without-change assertions; CON-0001..0004 hold (GDD surfaces intact, TempDir isolation, offline Rust/zero Node.js, CON-03/04 enforced). FIND-0001..0006 fixed.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T082926Z-e2011680.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:37:15.330Z",
+      "updated_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "1a59debd25a34d8d5178a272610678c08c070f7f0da1c573148e0cfb93b65619",
+        "summary": "Advisor independent review at HEAD 82d68a22 against gate EVD-0013 (T-98331bde exit-only pass on 12 crates/ro-exec/**/*.rs files at e2011680, dirty:false, rev 10) and clean surfaces check (71 rendered, 0 drift). Audited all 10 ro-exec src modules and 16 tests (con03_exec.rs, con04_pinning_and_endpoints.rs): SC-0001..0005 each have fail-without-change assertions; CON-0001..0004 hold (GDD surfaces intact, TempDir isolation, offline Rust/zero Node.js, CON-03/04 enforced). FIND-0001..0006 fixed.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T082926Z-e2011680.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:37:15.330Z",
+      "updated_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "7f6083ee7d2b1606c7cf1ccc05758bd6ed0570db99bd029761b0bc495d6cd04b",
+        "summary": "Advisor independent review at HEAD 82d68a22 against gate EVD-0013 (T-98331bde exit-only pass on 12 crates/ro-exec/**/*.rs files at e2011680, dirty:false, rev 10) and clean surfaces check (71 rendered, 0 drift). Audited all 10 ro-exec src modules and 16 tests (con03_exec.rs, con04_pinning_and_endpoints.rs): SC-0001..0005 each have fail-without-change assertions; CON-0001..0004 hold (GDD surfaces intact, TempDir isolation, offline Rust/zero Node.js, CON-03/04 enforced). FIND-0001..0006 fixed.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T082926Z-e2011680.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:37:15.330Z",
+      "updated_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "id": "EVD-0022",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "98768c499f419924b49a76c9b7b5d8ad5fc26d499498b4585f48a79ca1d8422d",
+        "summary": "Advisor independent review at HEAD 82d68a22 against gate EVD-0013 (T-98331bde exit-only pass on 12 crates/ro-exec/**/*.rs files at e2011680, dirty:false, rev 10) and clean surfaces check (71 rendered, 0 drift). Audited all 10 ro-exec src modules and 16 tests (con03_exec.rs, con04_pinning_and_endpoints.rs): SC-0001..0005 each have fail-without-change assertions; CON-0001..0004 hold (GDD surfaces intact, TempDir isolation, offline Rust/zero Node.js, CON-03/04 enforced). FIND-0001..0006 fixed.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T082926Z-e2011680.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:37:15.330Z",
+      "updated_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "id": "EVD-0023",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "2c23599faad1bd2bee0a604c0245812e4b83b46389f9eed00940877db1bcea09",
+        "summary": "Advisor independent review at HEAD 82d68a22 against gate EVD-0013 (T-98331bde exit-only pass on 12 crates/ro-exec/**/*.rs files at e2011680, dirty:false, rev 10) and clean surfaces check (71 rendered, 0 drift). Audited all 10 ro-exec src modules and 16 tests (con03_exec.rs, con04_pinning_and_endpoints.rs): SC-0001..0005 each have fail-without-change assertions; CON-0001..0004 hold (GDD surfaces intact, TempDir isolation, offline Rust/zero Node.js, CON-03/04 enforced). FIND-0001..0006 fixed.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T082926Z-e2011680.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:37:15.330Z",
+      "updated_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "140aec80-d541-4ee0-9b4c-55bc1da3cc79",
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "SC-0005",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "O-b63b768f"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "edd4b0c33357babeae820e6594091a10df7206af",
+        "contract_fingerprint": "93fad3b4ab572d9d833d7f078995d3b0285654598efea413011676bb92fa510e",
+        "code_fingerprint": "d69c2562b5111bc7088e2bb85d11ef146b1995b08ecbeb8c662596c9aebd8dc5",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:48a478751c8c0b88948d7527029f7c72f9c840aed89263dd0e1116a7fe4e5148",
+        "transcript_fingerprint": "sha256:72b7ca3330cfb4cd619fbf0f9348ba21d5716d73577ed04b1d16aa16e274754c",
+        "report_path": ".gdd/reviews/GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell/140aec80-d541-4ee0-9b4c-55bc1da3cc79.report.json",
+        "rung": {
+          "provider": "gemini",
+          "model": "gemini-4-neon-high",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "CommandSpec::from_template, validate_no_shell_wrapper, validate_env_invocation, and ZeroShellRunner::run in crates/ro-exec/src/runner.rs execute discrete Command::new(exe).args(argv) without shells, refuse direct shell wrappers, .cmd/.bat scripts, and env -S/--split-string/-P/nested env bypasses with shell_invocation_forbidden, and pass shell metacharacters literally. Covered by crates/ro-exec/tests/con03_exec.rs and verified passing in controller gate EVD-0013 (Gates at HEAD) and independent review EVD-0015.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/runner.rs:84-318",
+                "input_origin": "repository source at HEAD",
+                "expected": "Discrete Command::new(exe).args(argv) with structured placeholder binding and shell-wrapper/env-indirection refusal returning shell_invocation_forbidden",
+                "observed": "CommandSpec::from_template binds Literal/Placeholder/PlaceholderList discretely; validate_no_shell_wrapper and validate_env_invocation refuse FORBIDDEN_SHELLS, .cmd/.bat, env -S/--split-string, unknown env flags, and nested env shell targets; ZeroShellRunner::run invokes Command::new(&spec.executable).args(&spec.args)"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary",
+                "expected": "Required registry test entry T-98331bde covering crates/ro-exec/**/*.rs passes",
+                "observed": "T-98331bde (12 files including crates/ro-exec/tests/con03_exec.rs) is PASS (exit-only, registry revision 10, backed by EVD-0013)"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0015",
+                "input_origin": "controller evidence graph",
+                "expected": "Independent review pass recorded for SC-0001",
+                "observed": "EVD-0015 records independent_review pass for SC-0001 referencing EVD-0013"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "EnvAllowlist::resolve_from_map and ZeroShellRunner::run enforce Command::env_clear() with only PATH, isolated HOME, the single rung's api_key_env, and explicit RO_* variables, refusing unallowlisted variables with env_var_not_allowlisted. ScratchDir creates tempfile directories with 0700 and secret files with 0600 on POSIX. Covered by crates/ro-exec/tests/con03_exec.rs and controller gate EVD-0013 (Gates at HEAD) and EVD-0016.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/env.rs:62-164",
+                "input_origin": "repository source at HEAD",
+                "expected": "Closed env allowlist (PATH, isolated HOME, api_key_env, RO_*) refusing unallowlisted vars with env_var_not_allowlisted",
+                "observed": "resolve_from_map validates requested_vars and ro_vars against the closed allowlist and ZeroShellRunner::run calls cmd.env_clear().envs(&resolved_env) at crates/ro-exec/src/runner.rs:301-302"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/scratch.rs:17-101",
+                "input_origin": "repository source at HEAD",
+                "expected": "tempfile scratch dirs use 0700 and secret files use 0600 on POSIX",
+                "observed": "ScratchDir::new and create_subdir enforce 0o700 and create_secret_file enforces 0o600 via tempfile::Builder and Permissions::from_mode on Unix"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary",
+                "expected": "Required registry test entry T-98331bde passes",
+                "observed": "T-98331bde is PASS (exit-only, registry revision 10, backed by EVD-0013)"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "validate_windows_path_env rejects relative Windows PATH entries (including .) platform-neutrally with relative_path_entry_rejected, resolve_windows_shim and resolve_executable_in_windows_path unwrap deterministic .cmd/.bat fixtures without cmd.exe and fail closed on shell targets/operators/unrecognized batch syntax (with UTF-8-safe slicing), and ValidatedHttpsUrl::parse + build_url_launch_command refuse non-https:// schemes and malformed authorities with unsafe_url_scheme while building shell-free OS-native commands. Covered by crates/ro-exec/tests/con03_exec.rs and controller gate EVD-0013 (Gates at HEAD) and EVD-0017.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/windows_path.rs:22-370",
+                "input_origin": "repository source at HEAD",
+                "expected": "Platform-neutral Windows relative-PATH rejection returning relative_path_entry_rejected and shell-free .cmd/.bat fixture shim resolution",
+                "observed": "validate_windows_path_env requires drive-rooted or UNC paths without . or .. segments; resolve_windows_shim unwraps closed npm/direct wrapper forms without cmd.exe, uses UTF-8-safe .get() slicing, and validates targets via validate_no_shell_wrapper"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/url.rs:30-146",
+                "input_origin": "repository source at HEAD",
+                "expected": "Strict https:// URL validation returning unsafe_url_scheme on non-https or malformed targets and OS-native shell-free launcher argv",
+                "observed": "ValidatedHttpsUrl::parse enforces https://, rejects whitespace/control chars/@/invalid ports/trailing junk, and build_url_launch_command emits /usr/bin/open, xdg-open, or explorer.exe argv"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary",
+                "expected": "Required registry test entry T-98331bde passes",
+                "observed": "T-98331bde is PASS (exit-only, registry revision 10, backed by EVD-0013)"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ConfigPinStore, load_pinned_config, and verify_config_bytes enforce SHA-256 pinning for tests, models, and certification configs (config_unapproved, config_digest_mismatch). ValidatedEndpointUrl enforces HTTPS for non-loopback endpoints (insecure_cleartext_endpoint) while allowing 127.0.0.1, [::1], and localhost HTTP probes, and read_bounded_response/probe_loopback_http enforce the 1 MiB default cap and configured max_response_bytes (endpoint_probe_size_exceeded). Covered by crates/ro-exec/tests/con04_pinning_and_endpoints.rs and controller gate EVD-0013 (Gates at HEAD) and EVD-0018.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/config_pin.rs:15-284",
+                "input_origin": "repository source at HEAD",
+                "expected": "SHA-256 config pinning for tests, models, and certification returning config_unapproved or config_digest_mismatch",
+                "observed": "ConfigKind covers Tests/Models/Certification with closed parse; load_pinned_config fails closed before reading unpinned files and verifies SHA-256 in constant time"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/endpoint.rs:40-313",
+                "input_origin": "repository source at HEAD",
+                "expected": "HTTPS enforcement for non-loopback endpoints (insecure_cleartext_endpoint), loopback exemption (127.0.0.1/[::1]/localhost), and response-size cap enforcement (endpoint_probe_size_exceeded)",
+                "observed": "ValidatedEndpointUrl::parse rejects non-loopback http:// with insecure_cleartext_endpoint and allows explicit loopback; read_bounded_response and probe_loopback_http enforce 10s default timeout and 1 MiB default cap returning endpoint_probe_size_exceeded"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary",
+                "expected": "Required registry test entry T-98331bde passes",
+                "observed": "T-98331bde covering crates/ro-exec/tests/con04_pinning_and_endpoints.rs is PASS (exit-only, registry revision 10, backed by EVD-0013)"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0005",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001"
+            ],
+            "rationale": "ReadOnlyGate::authorize in crates/ro-exec/src/readonly.rs uses tokenize_single_command, which does not reject unquoted backslashes (\\) and allows bare/double-quoted $ parameter expansion. Unquoted \\ before ' or \" desynchronizes quote parsing from POSIX shells so chained/redirected/piped/command-substitution commands (e.g. git status \\'; touch /tmp/pwn # ', git diff \\'> /tmp/pwn # ') pass ReadOnlyGate::authorize with Ok across all four harnesses, and backslash-escaped git write/exec flags (e.g. git diff \\--output=/tmp/pwn, git diff \\--ext-diff, git log \\--output=/tmp/pwn) bypass starts_with('-') flag validation.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/readonly.rs:130-185",
+                "input_origin": "repository source at HEAD",
+                "expected": "tokenize_single_command rejects unquoted backslashes, double-quoted backslash/dollar escapes, and shell parameter expansion so no chained/redirected command or write flag can bypass ReadOnlyGate",
+                "observed": "Match arm at lines 164-173 omits '\\' and bare '$'; unquoted '\\' falls through to line 180 and causes following ' or \" to toggle in_single/in_double, hiding ';', '>', '|', and '$()' and letting '\\--output=/tmp/pwn' bypass starts_with('-') in validate_git_flags (line 436) and validate_git_log_flags (line 532)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Bootstrap isolation is preserved: goal Changed paths touch only Cargo.lock and crates/ro-exec/** (none of the protected repo-root GDD surfaces), no templates are rendered into the workspace root, and all ro-exec filesystem tests execute inside ScratchDir/tempfile::TempDir. Verified via brief Changed paths/Diff, test sources, and EVD-0020.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/tests/con03_exec.rs:25,157,240,272,337",
+                "input_origin": "repository source at HEAD",
+                "expected": "All integration tests use tempfile::TempDir/ScratchDir and never overwrite repo-root GDD surfaces",
+                "observed": "Every filesystem test in con03_exec.rs and con04_pinning_and_endpoints.rs uses ScratchDir or TempDir; Changed paths list only Cargo.lock and crates/ro-exec/**"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0020",
+                "input_origin": "controller evidence graph",
+                "expected": "Independent review pass recorded for CON-0001",
+                "observed": "EVD-0020 records independent_review pass for CON-0001"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro-exec is standalone offline Rust with pure-Rust dependencies (hex, serde, serde_json, sha2, tempfile, thiserror) and zero Node.js runtime dependency; workspace Cargo.toml preserves the suite-contracts seam and controller gate EVD-0013 passed cargo test --offline. Verified via crates/ro-exec/Cargo.toml, Cargo.toml, Gates at HEAD, and EVD-0021.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/Cargo.toml:1-13",
+                "input_origin": "repository source at HEAD",
+                "expected": "Standalone Rust crate with zero Node.js runtime dependency",
+                "observed": "Dependencies are solely hex, serde, serde_json, sha2, tempfile, and thiserror; tests run purely in Rust without Node.js"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0013",
+                "input_origin": "controller test run record",
+                "expected": "Offline cargo test passes",
+                "observed": "EVD-0013 ran cargo test --offline on dirty:false commit e2011680 and passed"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001"
+            ],
+            "rationale": "While zero-shell runner, env_clear() allowlist, scratch 0700/0600 permissions, Windows PATH/shim fixtures, and https:// URL launcher meet CON-03, the unified read-only rung allowlist in crates/ro-exec/src/readonly.rs fails CON-03 because tokenize_single_command omits unquoted '\\' (and bare/braced '$'), permitting quote-desynchronized shell chaining/redirections and backslash-escaped git diff/git log write flags across all harnesses.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/readonly.rs:130-185",
+                "input_origin": "repository source at HEAD",
+                "expected": "Uniform read-only rung allowlist bans chained/redirected commands and git diff/git log write escapes across all harnesses",
+                "observed": "tokenize_single_command accepts unquoted '\\' and '$', returning Ok on 'git status \\'; touch /tmp/pwn # '', 'git diff \\--output=/tmp/pwn', 'git diff \\--ext-diff', 'git log \\--output=/tmp/pwn', and 'git diff $RO_ARGS'"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "crates/ro-exec/src/config_pin.rs verifies SHA-256 digests and CON-01 approval receipt metadata before loading tests, models, or certification configs, and crates/ro-exec/src/endpoint.rs enforces HTTPS on non-loopback endpoints (127.0.0.1/[::1]/localhost exempt for probes) with 10s default timeout, 1 MiB response-size cap, and ensure_secret_transmission_allowed refusing cleartext or unapproved targets for api_key_env secrets. Covered by crates/ro-exec/tests/con04_pinning_and_endpoints.rs, controller gate EVD-0013 (Gates at HEAD), and EVD-0023.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/endpoint.rs:146-163",
+                "input_origin": "repository source at HEAD",
+                "expected": "api_key_env secrets are never transmitted to unapproved or cleartext targets",
+                "observed": "ensure_secret_transmission_allowed refuses any non-HTTPS scheme (even loopback) with insecure_cleartext_endpoint and any unapproved endpoint with config_unapproved"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/config_pin.rs:199-259",
+                "input_origin": "repository source at HEAD",
+                "expected": "Approved SHA-256 digest and CON-01 pin metadata verified before loading tests, models, or certification configs",
+                "observed": "load_pinned_config validates approval_receipt_id, approved_by, pinned_at, and sha256 pin before reading config bytes and compares digests in constant time"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary",
+                "expected": "Required registry test entry T-98331bde passes",
+                "observed": "T-98331bde covering crates/ro-exec/tests/con04_pinning_and_endpoints.rs is PASS (exit-only, registry revision 10, backed by EVD-0013)"
+              }
+            ]
+          },
+          {
+            "check_id": "O-b63b768f",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001"
+            ],
+            "rationale": "Outcome O-b63b768f promises that every subprocess, test runner, certifier, and agent rung runs with uniform read-only rung allowlists under CON-03. Because ReadOnlyGate::authorize in crates/ro-exec/src/readonly.rs accepts unquoted backslash quote-desynchronization chains/redirections and backslash-escaped git diff/log write flags across all four harnesses, read-only rungs (including certifiers) can bypass the read-only boundary.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/readonly.rs:73-201",
+                "input_origin": "repository source at HEAD",
+                "expected": "ReadOnlyGate enforces uniform read-only allowlists across Claude, Codex, Gemini, and Grok without shell chaining, redirection, or git write escapes",
+                "observed": "ReadOnlyGate::authorize(harness, ReadOnlyRole::Certifier, &ReadOnlyRequest::Command { raw }) returns Ok on backslash-desynchronized chains/redirections and backslash-escaped git diff/log write flags for all four harnesses"
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "F-0001": "FIND-0007"
+        }
+      },
+      "created_at": "2026-12-02T08:49:05.909Z",
+      "updated_at": "2026-12-02T08:49:05.909Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "ReadOnlyGate::tokenize_single_command in crates/ro-exec/src/readonly.rs:130-185 omits unquoted '\\' from rejected shell metacharacters and permits unquoted/double-quoted '$' parameter expansion, allowing (1) POSIX shell quote-desynchronization command chaining, redirection, piping, and subshell escapes ('git status \\'; touch /tmp/pwn # '', 'git status \\\"; touch /tmp/pwn # \"', 'git diff \\'> /tmp/pwn # '', 'git log -n 1 \\'| sh # '', 'git status \\'$(id) # '', 'cat Cargo.toml \\'> /tmp/pwn # ''), (2) backslash-escaped git write/exec flags bypassing starts_with('-') ('git diff \\--output=/tmp/pwn', 'git diff \\--ext-diff', 'git diff \\--textconv', 'git log \\--output=/tmp/pwn', 'git log \\--ext-diff', 'git show \\--output=/tmp/pwn', 'git cat-file \\--filters HEAD:Cargo.toml'), and (3) shell variable expansion ('git diff $RO_ARGS', 'cat \"$GEMINI_API_KEY\"', 'git diff \"${RO_ARGS}\"') across all four harnesses (Claude, Codex, Gemini, Grok).",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "ReadOnlyGate::tokenize_single_command in crates/ro-exec/src/readonly.rs:130-185 omits unquoted '\\' from rejected shell metacharacters and permits unquoted/double-quoted '$' parameter expansion, allowing (1) POSIX shell quote-desynchronization command chaining, redirection, piping, and subshell escapes ('git status \\'; touch /tmp/pwn # '', 'git status \\\"; touch /tmp/pwn # \"', 'git diff \\'> /tmp/pwn # '', 'git log -n 1 \\'| sh # '', 'git status \\'$(id) # '', 'cat Cargo.toml \\'> /tmp/pwn # ''), (2) backslash-escaped git write/exec flags bypassing starts_with('-') ('git diff \\--output=/tmp/pwn', 'git diff \\--ext-diff', 'git diff \\--textconv', 'git log \\--output=/tmp/pwn', 'git log \\--ext-diff', 'git show \\--output=/tmp/pwn', 'git cat-file \\--filters HEAD:Cargo.toml'), and (3) shell variable expansion ('git diff $RO_ARGS', 'cat \"$GEMINI_API_KEY\"', 'git diff \"${RO_ARGS}\"') across all four harnesses (Claude, Codex, Gemini, Grok).",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "review_id": "REV-0001",
+        "report_key": "F-0001",
+        "check_ids": [
+          "SC-0005",
+          "CON-0003",
+          "O-b63b768f"
+        ],
+        "impact": {
+          "target_id": "O-b63b768f",
+          "explanation": "Realistic use: ReadOnlyGate::authorize(harness, role, &ReadOnlyRequest::Command { raw }) is the CON-03 ACP/harness mediation chokepoint for read-only Claude, Codex, Gemini, and Grok rungs whose command requests are shell command strings. Causal outcome impact: because unquoted '\\' is not rejected in tokenize_single_command (unlike parity oracle .gdd-controller/lib/acp-adapters.mjs:93-106,350), a read-only agent or certifier rung can pass ReadOnlyGate::authorize with Ok on arbitrary chained/redirected commands (via \\' or \\\" quote desynchronization) and on git diff/git log --output and --ext-diff write escapes (via \\--output=... / \\--ext-diff), directly violating SC-0005, CON-0003, and O-b63b768f."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-exec/src/readonly.rs:130-185",
+            "input_origin": "repository source at HEAD",
+            "expected": "tokenize_single_command rejects unquoted '\\' (except exact leading Windows '.\\gdd' if supported), double-quoted '\\' and '$', and unquoted '$' with readonly_harness_violation",
+            "observed": "Lines 164-173 only reject ';', '&', '|', '>', '<', '`', '(', ')', '{', '}', and '$('; unquoted '\\' falls into line 180 (current.push(c)), causing a following ' or \" to enter in_single/in_double (lines 156-163) and ignore all subsequent ';', '&', '|', '>', '<', '`', and '$()' until the matching quote, while '\\--output=/tmp/pwn' is emitted as token \"\\\\--output=/tmp/pwn\" which bypasses arg.starts_with('-') in validate_git_flags (line 436) and validate_git_log_flags (line 532); lines 138 and 169 also allow bare $VAR and double-quoted \"$VAR\" / \"${VAR}\""
+          },
+          {
+            "kind": "command",
+            "reference": "Add assertions to unified_readonly_allowlist_rejects_escapes_identically_across_all_harnesses in crates/ro-exec/tests/con03_exec.rs for raw strings [r\"git status \\'; touch /tmp/pwn # '\", r#\"git status \\\"; touch /tmp/pwn # \"\"#, r\"git diff \\'> /tmp/pwn # '\", r\"git log -n 1 \\'| sh # '\", r\"git status \\'$(id) # '\", r\"cat Cargo.toml \\'> /tmp/pwn # '\", r\"git diff \\--output=/tmp/pwn\", r\"git diff \\--ext-diff\", r\"git diff \\--textconv\", r\"git log \\--output=/tmp/pwn\", r\"git log \\--ext-diff\", r\"git show \\--output=/tmp/pwn\", r\"git cat-file \\--filters HEAD:Cargo.toml\", \"git diff $RO_ARGS\", \"cat \\\"$GEMINI_API_KEY\\\"\", \"git diff \\\"${RO_ARGS}\\\"\"] and run: cargo test --offline -p ro-exec --test con03_exec unified_readonly_allowlist_rejects_escapes_identically_across_all_harnesses",
+            "input_origin": "ReadOnlyRequest::Command { raw } strings within Input forms row 8 (read-only rung command/tool requests)",
+            "expected": "ReadOnlyGate::authorize returns Err(ExecErrorCode::ReadonlyHarnessViolation) ('readonly_harness_violation') for every listed escape string across Claude, Codex, Gemini, and Grok",
+            "observed": "Not executed (reviewer read-only rule); static trace of crates/ro-exec/src/readonly.rs:103-231,341-447,506-562 proves ReadOnlyGate::authorize returns Ok(...) for every one of these 16 inputs across all four harnesses"
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0005",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T08:49:05.909Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Fixed ReadOnlyGate::tokenize_single_command in crates/ro-exec/src/readonly.rs to reject unquoted '\\' (preserving exact leading '.\\gdd'), unquoted '$', and double-quoted '\\'/'$'/'`', and added all 17 regression test assertions in crates/ro-exec/tests/con03_exec.rs; verified cleanly by EVD-0024 (RUN-20261202T084957Z-611997a2).",
+          "evidence": [
+            "EVD-0024"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T08:50:43.999Z"
+        },
+        "resolution": "Fixed ReadOnlyGate::tokenize_single_command in crates/ro-exec/src/readonly.rs to reject unquoted '\\' (preserving exact leading '.\\gdd'), unquoted '$', and double-quoted '\\'/'$'/'`', and added all 17 regression test assertions in crates/ro-exec/tests/con03_exec.rs; verified cleanly by EVD-0024 (RUN-20261202T084957Z-611997a2).",
+        "independent_assessment": {
+          "finding_id": "FIND-0007",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Realistic use bar was met by the original finding: ReadOnlyGate::authorize(harness, role, &ReadOnlyRequest::Command { raw }) is the configured CON-03 command-string mediation entry point for read-only Claude, Codex, Gemini, and Grok rungs, where an agent legitimately supplies shell command strings and previously could pass unquoted '\\' or '$' escapes into Ok(...) results. The coder's fix directly repairs tokenize_single_command on this realistic invocation path.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/readonly.rs:73-98",
+                "input_origin": "repository source at HEAD",
+                "expected": "ReadOnlyGate::authorize mediates ReadOnlyRequest::Command { raw } through tokenize_single_command before validate_readonly_argv",
+                "observed": "Line 89 routes every ReadOnlyRequest::Command { raw } across all four HarnessKind and ReadOnlyRole values through tokenize_single_command"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/tests/con03_exec.rs:510-564",
+                "input_origin": "repository source at HEAD",
+                "expected": "Realistic read-only command strings with backslash quote-desync, backslash-escaped git flags, and $ expansion are rejected",
+                "observed": "All 17 escape strings are exercised via ReadOnlyGate::authorize(..., ReadOnlyRole::Certifier, &ReadOnlyRequest::Command { raw }) across Claude, Codex, Gemini, and Grok"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-b63b768f",
+            "rationale": "Causal outcome impact bar was met by the original finding: omitting unquoted '\\' and '$' from tokenize_single_command directly broke O-b63b768f's promise of uniform read-only rung allowlists under CON-03 (SC-0005), allowing arbitrary chained/redirected commands and git diff/log write escapes to pass ReadOnlyGate. The coder's repair closes every one of those escape classes and restores O-b63b768f.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/readonly.rs:120-198",
+                "input_origin": "repository source at HEAD",
+                "expected": "Unquoted '\\' (other than exact leading '.\\gdd'), unquoted '$', and double-quoted '\\'/'$'/'`' are refused with readonly_harness_violation",
+                "observed": "Lines 121-134 permit only exact whitespace-delimited leading '.\\gdd', lines 153-167 reject '`', '$', and '\\' inside double quotes, and line 182 rejects '\\' and '$' unquoted"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0024",
+                "input_origin": "controller test run record",
+                "expected": "Controller test gate verifies all 17 FIND-0007 regression assertions pass on a clean commit",
+                "observed": "EVD-0024 (RUN-20261202T084957Z-611997a2, dirty: false) passed unified_readonly_allowlist_rejects_escapes_identically_across_all_harnesses"
+              }
+            ]
+          },
+          "rationale": "Coder adjudication ('fixed', citing EVD-0024) is independently confirmed. Direct inspection of crates/ro-exec/src/readonly.rs:103-214 confirms tokenize_single_command now rejects unquoted '\\' (preserving only exact whitespace-delimited leading '.\\gdd'), unquoted '$', and double-quoted '\\', '$', and '`', closing all 16 original FIND-0007 escape inputs plus 'ro status \\x'. Direct inspection of crates/ro-exec/tests/con03_exec.rs:510-545 confirms all 17 regression assertions and the preserved '.\\gdd status' check are present across all four harnesses, and controller gate EVD-0024 (RUN-20261202T084957Z-611997a2, dirty: false, registry revision 12) confirms the full suite passes at HEAD. Sibling code in crates/ro-exec/src/windows_path.rs and runner.rs passes discrete argv to Command::new without a shell, so no sibling quote-desynchronization defect exists.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-exec/src/readonly.rs:120-198",
+              "input_origin": "repository source at HEAD",
+              "expected": "tokenize_single_command rejects unquoted '\\' (except exact leading '.\\gdd'), unquoted '$', and double-quoted '\\'/'$'/'`'",
+              "observed": "Lines 121-134 handle exact leading '.\\gdd' followed by whitespace or EOF; lines 153-167 reject '`', '$', and '\\' in double quotes; line 182 includes '$' and '\\' in rejected unquoted metacharacters"
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-exec/tests/con03_exec.rs:510-545",
+              "input_origin": "repository source at HEAD",
+              "expected": "Regression assertions cover all FIND-0007 escape vectors and preserved '.\\gdd status' across all harnesses",
+              "observed": "Lines 511-527 assert readonly_harness_violation for all 17 escape vectors and line 545 asserts r\".\\gdd status\" remains allowed across Claude, Codex, Gemini, and Grok"
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0024",
+              "input_origin": "controller test run record",
+              "expected": "Clean-commit controller test run passes after repair",
+              "observed": "EVD-0024 (RUN-20261202T084957Z-611997a2, commit 611997a2986e383e2b14340ab41be195d59e831b, dirty: false) exited 0 with all 10 con03_exec and 6 con04_pinning_and_endpoints tests passing"
+            },
+            {
+              "kind": "record",
+              "reference": ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell/registry.json",
+              "input_origin": "controller test registry",
+              "expected": "T-98331bde reflects PASS backed by EVD-0024",
+              "observed": "Revision 12 (digest ade9bcf05fc042b0f874628756e776b12bf5f7ab024e3b9da56e4a9464e1af54) transitions T-98331bde to PASS via EVD-0024"
+            }
+          ],
+          "transcript_fingerprint": "sha256:2465063240d864ae8535afcb7fc7b8eeb206103b00933bc42802bdbd9fb10a95"
+        }
+      },
+      "created_at": "2026-12-02T08:49:05.909Z",
+      "updated_at": "2026-12-02T08:50:43.999Z"
+    },
+    {
+      "id": "EVD-0024",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "fingerprint": "sha256:8e1101056d46e5c92b5b0acbf3dc6f2d85720202b6a9f295472ce477203c2e9f",
+        "commit": "611997a2986e383e2b14340ab41be195d59e831b",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 11900,
+        "run_id": "RUN-20261202T084957Z-611997a2",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 12,
+        "registry_digest": "ade9bcf05fc042b0f874628756e776b12bf5f7ab024e3b9da56e4a9464e1af54",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T084957Z-611997a2.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "d88ee3486986b6f02f2a7fa3d43a74d71c107cf36c1db15cecdf47725489ccd0"
+      },
+      "created_at": "2026-12-02T08:49:57.743Z",
+      "updated_at": "2026-12-02T08:49:57.743Z"
+    },
+    {
+      "id": "FIND-0008",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell: `SC-0002`, `CON-0003` ([env.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/env.rs#L66-L123)): `EnvAllowlist::resolve_from_map` does not reject reserved names (`HOME`, `PATH`) when supplied as `api_key_env`, allowing `.with_api_key_env(\"HOME\")` to overwrite isolated `HOME` from `host_env` or `.with_api_key_env(\"PATH\")` to overwrite `PATH` after `validate_windows_path_env`. Repro: run a unit test asserting `EnvAllowlist::new(isolated_home).with_api_key_env(\"HOME\").resolve_from_map(&BTreeMap::from([(\"HOME\".into(), \"/Users/host\".into())]))` returns `Err(ExecErrorCode::EnvVarNotAllowlisted)` via `cargo test --offline -p ro-exec`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`SC-0002`, `CON-0003` ([env.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/env.rs#L66-L123)): `EnvAllowlist::resolve_from_map` does not reject reserved names (`HOME`, `PATH`) when supplied as `api_key_env`, allowing `.with_api_key_env(\"HOME\")` to overwrite isolated `HOME` from `host_env` or `.with_api_key_env(\"PATH\")` to overwrite `PATH` after `validate_windows_path_env`. Repro: run a unit test asserting `EnvAllowlist::new(isolated_home).with_api_key_env(\"HOME\").resolve_from_map(&BTreeMap::from([(\"HOME\".into(), \"/Users/host\".into())]))` returns `Err(ExecErrorCode::EnvVarNotAllowlisted)` via `cargo test --offline -p ro-exec`.",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+          "round": 1,
+          "transcript_fingerprint": "sha256:2465063240d864ae8535afcb7fc7b8eeb206103b00933bc42802bdbd9fb10a95"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T08:56:41.494Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T08:56:41.494Z",
+      "updated_at": "2026-12-02T08:56:41.494Z"
+    },
+    {
+      "id": "FIND-0009",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell: `SC-0004`, `CON-0004` ([endpoint.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/endpoint.rs#L226-L262)): `probe_loopback_http` applies `config.timeout` per individual `TcpStream::read` call rather than as a total wall-clock deadline, so a slow-drip loopback server trickling bytes faster than `config.timeout` can keep the probe open past `config.timeout`. Repro: bind a loopback `TcpListener` writing 1 header byte every 200ms and invoke `probe_loopback_http` with `ProbeConfig { timeout: Duration::from_millis(500), max_response_bytes: 1024 }` via `cargo test --offline -p ro-exec`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`SC-0004`, `CON-0004` ([endpoint.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/endpoint.rs#L226-L262)): `probe_loopback_http` applies `config.timeout` per individual `TcpStream::read` call rather than as a total wall-clock deadline, so a slow-drip loopback server trickling bytes faster than `config.timeout` can keep the probe open past `config.timeout`. Repro: bind a loopback `TcpListener` writing 1 header byte every 200ms and invoke `probe_loopback_http` with `ProbeConfig { timeout: Duration::from_millis(500), max_response_bytes: 1024 }` via `cargo test --offline -p ro-exec`.",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+          "round": 1,
+          "transcript_fingerprint": "sha256:2465063240d864ae8535afcb7fc7b8eeb206103b00933bc42802bdbd9fb10a95"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T08:56:41.494Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T08:56:41.494Z",
+      "updated_at": "2026-12-02T08:56:41.494Z"
+    },
+    {
+      "id": "EVD-0025",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "fingerprint": "d88ee3486986b6f02f2a7fa3d43a74d71c107cf36c1db15cecdf47725489ccd0",
+        "summary": "Slice 3 ro-exec certified PASS (adjudicating FIND-0007 against EVD-0024 at HEAD f8dd1f1) verifying SC-0001..SC-0005, CON-0001..CON-0004, O-b63b768f, and CON-03/CON-04 behaviors B-8f569804/B-f561e319/B-974d9aa0/B-69609a91.",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini-4-neon-medium / claude-opus-5-5",
+        "certifier": "gemini/gemini-4-neon-high",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:2465063240d864ae8535afcb7fc7b8eeb206103b00933bc42802bdbd9fb10a95",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:2465063240d864ae8535afcb7fc7b8eeb206103b00933bc42802bdbd9fb10a95",
+          "brief_fingerprint": "sha256:d93997cdb245102d23cea1d4b17fb14049bc216b7a9c3995617861f6cb739002",
+          "assessment_fingerprint": "b03486bc0a11ed0e30b58982df44827671a605f9efa4a4a111bab8c657d35615",
+          "result": "certified",
+          "code_fingerprint": "a2a224c17614b8290549293b2dc05727d67b6a59a08811d16bf54582098860f0",
+          "contract_fingerprint": "93fad3b4ab572d9d833d7f078995d3b0285654598efea413011676bb92fa510e",
+          "receipt_event_id": "EVT-000086",
+          "receipt_fingerprint": "f9cfee9a10557625a8a674784043d2dfdb57f416447aeaa1a96b5753cb21ffae"
+        },
+        "out_of_envelope": [
+          {
+            "entry_id": "ENV-os-windows-wsl",
+            "text": "ENV-os-windows-wsl: real npm `cmd-shim` `.cmd` files on native Windows include an `IF EXIST \"%dp0%\\node.exe\" (...) ELSE (...)` block that `parse_windows_shim_content` in [windows_path.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/windows_path.rs#L94-L156) rejects fail-closed with `shim_resolution_failed` (native Windows is out of envelope until Slice 4 live `windows-latest` CI)."
+          }
+        ],
+        "notes": [
+          "[windows_path.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/windows_path.rs#L339-L364): `resolve_executable_in_windows_path` joins `exe` onto each PATH entry without rejecting `/` or `\\` or `..` path components in `exe` (targets still pass `validate_no_shell_wrapper` and `resolve_windows_shim`).",
+          "[url.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/url.rs#L70-L79) and [endpoint.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/endpoint.rs#L332-L341): bracketed IPv6 validation checks only allowed characters (`hexdigit`, `:`, `.`) rather than RFC 4291 syntax, and authority/port parsing is duplicated between both modules.",
+          "[readonly.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/readonly.rs#L524) and [readonly.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/readonly.rs#L595): `next.bytes().all(|b| b.is_ascii_digit())` is vacuously `true` on an empty string `\"\"` for `-n \"\"` / `--max-count \"\"` on `git log`, `head`, and `tail`.",
+          "[B-69609a91.json](file:///Users/rodneywillis/development/ro-core-wt-s3/.gdd/behaviors/B-69609a91.json#L4): behavior wording states \"restricts endpoint probes and secret transmission to HTTPS or explicit loopback targets\", whereas `ValidatedEndpointUrl::ensure_secret_transmission_allowed` ([endpoint.rs](file:///Users/rodneywillis/development/ro-core-wt-s3/crates/ro-exec/src/endpoint.rs#L150-L155)) is strictly stricter and refuses cleartext `http://` even on loopback, matching `CON-0004`."
+        ]
+      },
+      "created_at": "2026-12-02T08:56:56.466Z",
+      "updated_at": "2026-12-02T08:56:56.466Z"
     }
   ],
   "edges": [
@@ -247,21 +1693,207 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
       "relation": "derived_from",
       "created_at": "2026-12-02T05:09:45.236Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T07:48:52.333Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-02T07:48:52.333Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:49:07.092Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T07:56:13.176Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-02T07:56:13.176Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:56:22.386Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:58:09.188Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:58:32.162Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:06:20.451Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "FIND-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:13:30.208Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:15:11.140Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:15:36.062Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:22:14.387Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "FIND-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:27:35.356Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "FIND-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:28:13.677Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:28:56.727Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:29:26.123Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0005",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T08:31:18.457Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:31:19.762Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "SC-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "source": "EVD-0022",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "source": "EVD-0023",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "source": "FIND-0007",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T08:49:05.909Z"
+    },
+    {
+      "source": "EVD-0024",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:49:57.743Z"
+    },
+    {
+      "source": "EVD-0025",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:56:56.466Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 1,
-    "FIND": 1,
+    "EVD": 26,
+    "FIND": 10,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 3,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 6,
     "CON": 5

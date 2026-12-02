@@ -1,0 +1,138 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "kind": "plan",
+    "id": "2026-12-ro-core-stream-1-rust-cutover"
+  },
+  "node_id": null,
+  "round": null,
+  "role": "advisor",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "reasoning": "high",
+  "source": "read",
+  "attribution": "given",
+  "backfilled": false,
+  "started_at": "2026-12-02T04:58:49.802Z",
+  "ended_at": "2026-12-02T05:02:21.412Z",
+  "tokens": {
+    "input": 12,
+    "cache_read": 632059,
+    "cache_write_5m": 0,
+    "cache_write_1h": 113333,
+    "output": 27226,
+    "reasoning": 2325
+  },
+  "as_reported": {
+    "input_tokens": 12,
+    "output_tokens": 29551,
+    "cache_creation_input_tokens": 113333,
+    "cache_read_input_tokens": 632059,
+    "output_tokens_details.thinking_tokens": 2325,
+    "cache_creation.ephemeral_5m_input_tokens": 0,
+    "cache_creation.ephemeral_1h_input_tokens": 113333
+  },
+  "cache_rewrite": {
+    "cache_write_5m": 0,
+    "cache_write_1h": 0
+  },
+  "turns": 6,
+  "turn_lines": [
+    {
+      "n": 1,
+      "tokens": {
+        "input": 2,
+        "cache_read": 14677,
+        "cache_write_5m": 0,
+        "cache_write_1h": 104444,
+        "output": 417,
+        "reasoning": 115
+      },
+      "started_at": "2026-12-02T04:58:49.811Z",
+      "ended_at": "2026-12-02T04:58:56.516Z",
+      "duration_ms": 6705
+    },
+    {
+      "n": 2,
+      "tokens": {
+        "input": 2,
+        "cache_read": 119121,
+        "cache_write_5m": 0,
+        "cache_write_1h": 3297,
+        "output": 429,
+        "reasoning": 0
+      },
+      "started_at": "2026-12-02T04:58:56.516Z",
+      "ended_at": "2026-12-02T04:59:00.807Z",
+      "duration_ms": 4291
+    },
+    {
+      "n": 3,
+      "tokens": {
+        "input": 2,
+        "cache_read": 122418,
+        "cache_write_5m": 0,
+        "cache_write_1h": 1055,
+        "output": 372,
+        "reasoning": 84
+      },
+      "started_at": "2026-12-02T04:59:00.807Z",
+      "ended_at": "2026-12-02T04:59:05.115Z",
+      "duration_ms": 4308
+    },
+    {
+      "n": 4,
+      "tokens": {
+        "input": 2,
+        "cache_read": 123473,
+        "cache_write_5m": 0,
+        "cache_write_1h": 1839,
+        "output": 191,
+        "reasoning": 944
+      },
+      "started_at": "2026-12-02T04:59:05.115Z",
+      "ended_at": "2026-12-02T04:59:16.165Z",
+      "duration_ms": 11050
+    },
+    {
+      "n": 5,
+      "tokens": {
+        "input": 2,
+        "cache_read": 125312,
+        "cache_write_5m": 0,
+        "cache_write_1h": 1746,
+        "output": 175,
+        "reasoning": 552
+      },
+      "started_at": "2026-12-02T04:59:16.165Z",
+      "ended_at": "2026-12-02T04:59:23.820Z",
+      "duration_ms": 7655
+    },
+    {
+      "n": 6,
+      "tokens": {
+        "input": 2,
+        "cache_read": 127058,
+        "cache_write_5m": 0,
+        "cache_write_1h": 952,
+        "output": 25642,
+        "reasoning": 630
+      },
+      "started_at": "2026-12-02T04:59:23.820Z",
+      "ended_at": "2026-12-02T05:02:21.381Z",
+      "duration_ms": 177561
+    }
+  ],
+  "tool_uses": 9,
+  "time_ms": {
+    "unclassified": 4230,
+    "model": 206331,
+    "tool": 1056
+  },
+  "worker": {
+    "session_id": "2eb9243a-4cf3-40e2-93d0-37b9f4f825eb"
+  },
+  "transcript_sha256": "311d69effa673360adf891fb22bc935426037a4bb8345b63fa926bfff9be2d73",
+  "recorded_by": "controller",
+  "recorded_at": "2026-12-02T04:58:49.410Z"
+}

@@ -2,9 +2,19 @@
   "schema_version": "1.0",
   "entries": [
     {
+      "pattern": "crates/ro-store/**/*.rs",
+      "results": "exit",
+      "command": "set -- {files}; cargo test --offline -p ro-store && SURF=$(./gdd surfaces check --json) && printf \"%s\\n\" \"$SURF\" && printf \"%s\" \"$SURF\" | tr -d \" \\n\" | grep -q \"\\\"drift\\\":\\[\\],\\\"orphans\\\":\\[\\],\\\"nested\\\":\\[\\]\""
+    },
+    {
+      "pattern": "crates/ro-authority/**/*.rs",
+      "results": "exit",
+      "command": "set -- {files}; cargo test --offline -p ro-authority"
+    },
+    {
       "pattern": "**/*.rs",
       "results": "exit",
-      "command": "set -- {files}; cargo test"
+      "command": "set -- {files}; cargo test --offline"
     }
   ]
 }

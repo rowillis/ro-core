@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "id": "B-f561e319",
+  "statement": "ro-exec isolates child environments with env_clear() and an explicit allowlist (PATH, isolated HOME, single api_key_env, RO_*), creates POSIX 0700/0600 tempfile scratch storage, and restricts URL launches strictly to https:// hosts.",
+  "status": "active",
+  "applies_to": ["crates/ro-exec/src/env.rs","crates/ro-exec/src/scratch.rs","crates/ro-exec/src/url.rs"],
+  "creation": {
+    "at": "2026-12-02T08:38:38.920Z",
+    "head_commit": "06ac6eb5cfbdf06f2834c4b0afcbcd388b86765e",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:c94fabed6c2469587aa10591da75969505020460118d99c587ee58afa895aaf6",
+    "declarations": []
+  },
+  "supports": ["O-b63b768f"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-exec/src/env.rs",
+      "why": "EnvAllowlist resolver enforcing Command::env_clear() propagation rules verified by tests/con03_exec.rs."
+    },
+    {
+      "path": "crates/ro-exec/src/scratch.rs",
+      "why": "Isolated tempfile ScratchDir with 0700 directory and 0600 file permissions verified by tests/con03_exec.rs."
+    },
+    {
+      "path": "crates/ro-exec/src/url.rs",
+      "why": "ValidatedHttpsUrl parser and shell-free OS-native URL launcher verified by tests/con03_exec.rs."
+    }
+  ],
+  "created_at": "2026-12-02T08:38:38.920Z",
+  "updated_at": "2026-12-02T08:38:38.920Z"
+}

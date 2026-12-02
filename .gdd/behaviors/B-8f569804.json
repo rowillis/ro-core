@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "id": "B-8f569804",
+  "statement": "ro-exec spawns processes strictly via Command::new(exe).args(argv) refusing shell wrappers and env bypasses (shell_invocation_forbidden), enforces 6 KiB soft / 64 KiB hard brief bounds, rejects relative Windows PATH entries, and resolves .cmd/.bat shims without cmd.exe.",
+  "status": "active",
+  "applies_to": ["crates/ro-exec/Cargo.toml","crates/ro-exec/src/lib.rs","crates/ro-exec/src/error.rs","crates/ro-exec/src/runner.rs","crates/ro-exec/src/windows_path.rs"],
+  "creation": {
+    "at": "2026-12-02T08:38:36.352Z",
+    "head_commit": "06ac6eb5cfbdf06f2834c4b0afcbcd388b86765e",
+    "dirty": false,
+    "declarations_digest": "sha256+lf:b35688d99f45bf4905b288afcf49adaa9827be8cf32b204c3d7fd364c9f70061",
+    "declarations": []
+  },
+  "supports": ["O-b63b768f"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-exec/Cargo.toml",
+      "why": "Manifest-only dependency table for ro-exec verified by cargo test --offline -p ro-exec."
+    },
+    {
+      "path": "crates/ro-exec/src/lib.rs",
+      "why": "Thin crate root re-exporting CON-03 and CON-04 ro-exec modules exercised by con03_exec and con04_pinning_and_endpoints."
+    },
+    {
+      "path": "crates/ro-exec/src/error.rs",
+      "why": "Closed ExecError and ExecErrorCode refusal mapping verified across all ro-exec integration tests."
+    },
+    {
+      "path": "crates/ro-exec/src/runner.rs",
+      "why": "Zero-shell CommandSpec runner, shell wrapper/env bypass rejection, and brief byte caps verified by tests/con03_exec.rs."
+    },
+    {
+      "path": "crates/ro-exec/src/windows_path.rs",
+      "why": "Platform-neutral Windows relative-PATH validator and shell-free .cmd/.bat shim resolver verified by tests/con03_exec.rs."
+    }
+  ],
+  "created_at": "2026-12-02T08:38:36.352Z",
+  "updated_at": "2026-12-02T08:38:36.352Z"
+}
