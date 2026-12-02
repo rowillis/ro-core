@@ -182,7 +182,7 @@ pub fn migrate_from_gdd(
             "behaviors" => stage_behaviors(path, &now, &mut staged.behaviors)?,
             "ideas" => stage_ideas(path, &now, &mut staged.ideas)?,
             "plans" => stage_plans(path, &now, &mut staged.plans)?,
-            "goals" => stage_goals(path, &now, &mut staged.goals)?,
+            "goals" => stage_goals(path, &now, &staged.behaviors, &mut staged.goals)?,
             file_name if file_name.ends_with(".json") => {
                 let bytes = fs::read(path)?;
                 let _: Value = serde_json::from_slice(&bytes).map_err(|err| {
@@ -603,9 +603,25 @@ fn stage_plans(
     Ok(())
 }
 
+fn parse_legacy_goal_status(raw: &str, path: &Path) -> Result<GoalStatus, CoreError> {
+    match raw {
+        "active" => Ok(GoalStatus::Active),
+        "paused" => Ok(GoalStatus::Paused),
+        "blocked" => Ok(GoalStatus::Blocked),
+        "awaiting_human" => Ok(GoalStatus::AwaitingHuman),
+        "satisfied" => Ok(GoalStatus::Satisfied),
+        "accepted" | "closed" => Ok(GoalStatus::Accepted),
+        "cancelled" => Ok(GoalStatus::Cancelled),
+        other => Err(CoreError::MigrationSourceInvalid {
+            detail: format!("unrecognized goal status {other:?} in {}", path.display()),
+        }),
+    }
+}
+
 fn stage_goals(
     dir: &Path,
     now: &str,
+    staged_behaviors: &[BehaviorRecord],
     out: &mut Vec<(GoalRecord, GoalDetail, Vec<EventRecord>)>,
 ) -> Result<(), CoreError> {
     for (goal_dir_name, goal_dir) in sorted_dir_entries(dir)? {
@@ -629,10 +645,60 @@ fn stage_goals(
 
         let mut title = goal_id.clone();
         let mut status = GoalStatus::Active;
+        let mut goal_json_status: Option<GoalStatus> = None;
         let mut outcome_id = String::new();
+        let mut defect_behavior_id: Option<String> = None;
         let mut created_at = now.to_string();
         let mut updated_at = now.to_string();
         let mut detail = GoalDetail::new(&goal_id);
+
+        // Read GDD 32.1.3 goal.json when present for canonical `status`, `outcomes: ["O-..."]`, and `origin`.
+        let goal_json_path = goal_dir.join("goal.json");
+        if goal_json_path.is_file() {
+            let goal_meta = read_json_object(&goal_json_path)?;
+            if let Some(raw_status) = opt_str_strict(&goal_meta, "status", &goal_json_path)? {
+                goal_json_status = Some(parse_legacy_goal_status(&raw_status, &goal_json_path)?);
+            }
+            if let Some(outcomes_val) = goal_meta.get("outcomes") {
+                let arr = outcomes_val.as_array().ok_or_else(|| {
+                    CoreError::MigrationSourceInvalid {
+                        detail: format!(
+                            "non-array outcomes field in {}",
+                            goal_json_path.display()
+                        ),
+                    }
+                })?;
+                if arr.is_empty() {
+                    return Err(CoreError::MigrationSourceInvalid {
+                        detail: format!(
+                            "empty outcomes array in {}",
+                            goal_json_path.display()
+                        ),
+                    });
+                }
+                for (idx, item) in arr.iter().enumerate() {
+                    let s = item
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .ok_or_else(|| CoreError::MigrationSourceInvalid {
+                            detail: format!(
+                                "invalid outcomes[{idx}] in {}",
+                                goal_json_path.display()
+                            ),
+                        })?;
+                    if outcome_id.is_empty() {
+                        outcome_id = s.to_string();
+                    }
+                }
+            } else if let Some(oid) = opt_str_strict(&goal_meta, "outcome_id", &goal_json_path)? {
+                outcome_id = oid;
+            }
+
+            if let Some(origin) = goal_meta.get("origin").and_then(Value::as_object) {
+                defect_behavior_id = opt_str(origin, "defect_behavior_id");
+            }
+        }
 
         for node_val in nodes {
             let Some(node) = node_val.as_object() else {
@@ -644,26 +710,18 @@ fn stage_goals(
             match ntype.as_str() {
                 "goal" => {
                     title = opt_str(node, "title").unwrap_or_else(|| goal_id.clone());
-                    status = match opt_str_strict(node, "status", &graph_path)?.as_deref() {
-                        None | Some("active") => GoalStatus::Active,
-                        Some("paused") => GoalStatus::Paused,
-                        Some("blocked") => GoalStatus::Blocked,
-                        Some("awaiting_human") => GoalStatus::AwaitingHuman,
-                        Some("satisfied") => GoalStatus::Satisfied,
-                        Some("accepted") | Some("closed") => GoalStatus::Accepted,
-                        Some("cancelled") => GoalStatus::Cancelled,
-                        Some(other) => {
-                            return Err(CoreError::MigrationSourceInvalid {
-                                detail: format!(
-                                    "unrecognized goal status {other:?} in {}",
-                                    graph_path.display()
-                                ),
-                            });
-                        }
+                    status = match opt_str_strict(node, "status", &graph_path)? {
+                        None => GoalStatus::Active,
+                        Some(raw) => parse_legacy_goal_status(&raw, &graph_path)?,
                     };
-                    if let Some(attrs) = node.get("attributes").and_then(Value::as_object) {
-                        if let Some(oid) = opt_str(attrs, "outcome_id") {
-                            outcome_id = oid;
+                    if let Some(canonical_status) = goal_json_status {
+                        status = canonical_status;
+                    }
+                    if outcome_id.is_empty() {
+                        if let Some(attrs) = node.get("attributes").and_then(Value::as_object) {
+                            if let Some(oid) = opt_str(attrs, "outcome_id") {
+                                outcome_id = oid;
+                            }
                         }
                     }
                     created_at = opt_str(node, "created_at").unwrap_or_else(|| now.to_string());
@@ -744,6 +802,26 @@ fn stage_goals(
             if !next_sequences.is_empty() {
                 detail.next_sequences = next_sequences;
             }
+        }
+
+        if outcome_id.is_empty() {
+            if let Some(ref bid) = defect_behavior_id {
+                if let Some(beh) = staged_behaviors.iter().find(|b| b.behavior_id == *bid) {
+                    if !beh.outcome_id.trim().is_empty() {
+                        outcome_id = beh.outcome_id.clone();
+                    }
+                }
+            }
+        }
+        if outcome_id.is_empty()
+            && !(status == GoalStatus::Cancelled && defect_behavior_id.is_some())
+        {
+            return Err(CoreError::MigrationSourceInvalid {
+                detail: format!(
+                    "goal {goal_id:?} in {} is missing an outcome link (goal.json outcomes[] or graph attributes.outcome_id)",
+                    goal_dir.display()
+                ),
+            });
         }
 
         let goal_rec = GoalRecord {

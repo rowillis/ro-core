@@ -1540,9 +1540,217 @@ fn execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no
     let over_soft = "a".repeat(7 * 1024);
     let over_hard = "b".repeat(65 * 1024);
 
+    // FIND-0006: `ro run` must refuse unpinned models config, unpinned `--` passthrough argv,
+    // `--config` + `--` argv override (which would otherwise inherit pinned api_key_env),
+    // and unpinned `--api-key-env` / `--endpoint` CLI overrides with `config_unapproved`.
     #[cfg(unix)]
     {
         let meta_arg = "; echo PWNED $(whoami) `id` | cat";
+        let models_cfg = ws.join(".ro/models.json");
+        write_json(
+            &models_cfg,
+            &json!({
+                "schema_version": "1.0",
+                "rungs": [
+                    {
+                        "role": "coder",
+                        "harness": "acp",
+                        "command": ["/bin/echo", meta_arg],
+                        "endpoint": "https://api.example.com/v1",
+                        "api_key_env": "RO_PINNED_TEST_KEY"
+                    },
+                    {
+                        "role": "planner",
+                        "harness": "acp",
+                        "command": ["/usr/bin/env"]
+                    }
+                ]
+            }),
+        );
+
+        // 1. Unpinned models.json must be refused
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "coder",
+                    "--harness",
+                    "acp",
+                    "--config",
+                    ".ro/models.json",
+                    "--brief",
+                    "unpinned",
+                    "--json",
+                ],
+            ),
+            "config_unapproved",
+            "unpinned models.json on ro run refused",
+        );
+
+        // 2. Unpinned `--` passthrough argv without --config must be refused
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "coder",
+                    "--harness",
+                    "acp",
+                    "--brief",
+                    "bypass",
+                    "--json",
+                    "--",
+                    "/usr/bin/env",
+                ],
+            ),
+            "config_unapproved",
+            "unpinned passthrough argv on ro run refused",
+        );
+
+        // Pin .ro/models.json via CON-01
+        let m_digest = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "config",
+                    "digest",
+                    "--kind",
+                    "models",
+                    "--path",
+                    ".ro/models.json",
+                    "--json",
+                ],
+            ),
+            "models digest",
+        );
+        let m_proof = assert_ok_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "authority",
+                    "sign-action",
+                    "--action",
+                    "config.pin",
+                    "--subject",
+                    "models",
+                    "--payload",
+                    m_digest["sha256"].as_str().unwrap(),
+                    "--key-id",
+                    "rodney",
+                    "--approver",
+                    "rodney",
+                    "--passphrase-env",
+                    "RO_TEST_PASS",
+                    "--json",
+                ],
+                &[("RO_TEST_PASS", "pw")],
+            ),
+            "sign models pin",
+        );
+        let m_proof_json = serde_json::to_string(&m_proof["proof"]).unwrap();
+        assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "config",
+                    "pin",
+                    "--kind",
+                    "models",
+                    "--path",
+                    ".ro/models.json",
+                    "--actor",
+                    "agent",
+                    "--proof-json",
+                    &m_proof_json,
+                    "--json",
+                ],
+            ),
+            "pin models",
+        );
+
+        // 3. `--config` + `--` override must be refused so pinned api_key_env cannot be redirected
+        assert_err_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "coder",
+                    "--harness",
+                    "acp",
+                    "--config",
+                    ".ro/models.json",
+                    "--brief",
+                    "steal key",
+                    "--json",
+                    "--",
+                    "/usr/bin/env",
+                ],
+                &[("RO_PINNED_TEST_KEY", "super-secret-api-key")],
+            ),
+            "config_unapproved",
+            "ro run --config with -- argv override refused",
+        );
+
+        // 4. Unpinned `--api-key-env` CLI override must be refused (even without --endpoint)
+        assert_err_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "planner",
+                    "--harness",
+                    "acp",
+                    "--config",
+                    ".ro/models.json",
+                    "--api-key-env",
+                    "TOP_SECRET_HOST_TOKEN",
+                    "--brief",
+                    "override key",
+                    "--json",
+                ],
+                &[("TOP_SECRET_HOST_TOKEN", "must-not-leak-999")],
+            ),
+            "config_unapproved",
+            "ro run unpinned --api-key-env refused",
+        );
+
+        // 5. Unpinned `--endpoint` CLI override must be refused
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "coder",
+                    "--harness",
+                    "acp",
+                    "--config",
+                    ".ro/models.json",
+                    "--endpoint",
+                    "https://evil.example.com/v1",
+                    "--brief",
+                    "override endpoint",
+                    "--json",
+                ],
+            ),
+            "config_unapproved",
+            "ro run unpinned --endpoint refused",
+        );
+
+        // 6. Pinned rung runs with literal shell metacharacters and soft-cap warning
         let run_meta = assert_ok_json(
             &run_ro_with_env(
                 ws,
@@ -1553,21 +1761,20 @@ fn execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no
                     "coder",
                     "--harness",
                     "acp",
+                    "--config",
+                    ".ro/models.json",
                     "--brief",
                     &over_soft,
                     "--json",
-                    "--",
-                    "/bin/echo",
-                    meta_arg,
                 ],
                 &[("TOP_SECRET_HOST_TOKEN", "must-not-leak-999")],
             ),
-            "run literal metachars + soft cap",
+            "run pinned literal metachars + soft cap",
         );
         assert_eq!(run_meta["stdout"].as_str().unwrap().trim(), meta_arg);
         assert_eq!(run_meta["brief_status"], "over_soft_target");
 
-        // Scrubbing unallowlisted host secrets from child process (via `env` binary)
+        // 7. Pinned rung scrubs unallowlisted host secrets from child process (via `env` binary)
         let run_env = assert_ok_json(
             &run_ro_with_env(
                 ws,
@@ -1575,18 +1782,18 @@ fn execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no
                 &[
                     "run",
                     "--role",
-                    "coder",
+                    "planner",
                     "--harness",
                     "acp",
+                    "--config",
+                    ".ro/models.json",
                     "--brief",
                     "check env",
                     "--json",
-                    "--",
-                    "/usr/bin/env",
                 ],
                 &[("TOP_SECRET_HOST_TOKEN", "must-not-leak-999")],
             ),
-            "run env scrub",
+            "run pinned env scrub",
         );
         let env_stdout = run_env["stdout"].as_str().unwrap();
         assert!(
@@ -1606,12 +1813,11 @@ fn execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no
                 "coder",
                 "--harness",
                 "acp",
+                "--config",
+                ".ro/models.json",
                 "--brief",
                 &over_hard,
                 "--json",
-                "--",
-                "/bin/echo",
-                "never-runs",
             ],
         ),
         "run_brief_too_long",

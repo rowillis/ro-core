@@ -302,43 +302,54 @@ pub fn execute_acp_run(
         }
     }
 
-    let mut resolved_argv: Vec<String> = params.explicit_argv.to_vec();
-    let mut resolved_api_key_env: Option<String> = params.api_key_env.map(str::to_string);
-    let mut resolved_endpoint: Option<String> = params.endpoint.map(str::to_string);
-    let mut endpoint_approved = false;
-
-    if let Some(cfg_path) = params.config_path {
-        let (models_cfg, _sha) = load_and_validate_models_config(engine, cfg_path)?;
-        endpoint_approved = true;
-        if let Some(rung) = models_cfg
-            .rungs
-            .iter()
-            .find(|r| r.role == params.role.as_str() && r.harness == params.harness.as_str())
-            .or_else(|| models_cfg.rungs.iter().find(|r| r.role == params.role.as_str()))
-        {
-            if resolved_argv.is_empty() {
-                resolved_argv = rung.command.clone();
-            }
-            if resolved_api_key_env.is_none() {
-                resolved_api_key_env = rung.api_key_env.clone();
-            }
-            if resolved_endpoint.is_none() {
-                resolved_endpoint = rung.endpoint.clone();
-            }
-        }
+    if !params.explicit_argv.is_empty() {
+        return Err(CliError::Core(ro_core::error::CoreError::Exec(
+            ro_exec::error::ExecError::ConfigUnapproved {
+                detail: "unpinned passthrough arguments after `--` are forbidden on `ro run`; run from a digest-pinned models config".to_string(),
+            },
+        )));
+    }
+    if params.api_key_env.is_some() {
+        return Err(CliError::Core(ro_core::error::CoreError::Exec(
+            ro_exec::error::ExecError::ConfigUnapproved {
+                detail: "unpinned `--api-key-env` override is forbidden on `ro run`; declare `api_key_env` in a digest-pinned models config".to_string(),
+            },
+        )));
+    }
+    if params.endpoint.is_some() {
+        return Err(CliError::Core(ro_core::error::CoreError::Exec(
+            ro_exec::error::ExecError::ConfigUnapproved {
+                detail: "unpinned `--endpoint` override is forbidden on `ro run`; declare `endpoint` in a digest-pinned models config".to_string(),
+            },
+        )));
     }
 
-    if let Some(ep) = &resolved_endpoint {
-        let parsed = ValidatedEndpointUrl::parse(ep)?;
-        if resolved_api_key_env.is_some() {
-            parsed.ensure_secret_transmission_allowed(endpoint_approved)?;
-        }
-    }
+    let cfg_path = params.config_path.unwrap_or(".ro/models.json");
+    let (models_cfg, _sha) = load_and_validate_models_config(engine, cfg_path)?;
+    let rung = models_cfg
+        .rungs
+        .iter()
+        .find(|r| r.role == params.role.as_str() && r.harness == params.harness.as_str())
+        .or_else(|| models_cfg.rungs.iter().find(|r| r.role == params.role.as_str()))
+        .ok_or_else(|| {
+            CliError::invalid_argument(format!(
+                "no rung found for role={} harness={} in pinned models config {}",
+                params.role.as_str(),
+                params.harness.as_str(),
+                cfg_path
+            ))
+        })?;
+
+    let resolved_argv = rung.command.clone();
+    let resolved_api_key_env = rung.api_key_env.clone();
 
     if resolved_argv.is_empty() {
-        return Err(CliError::invalid_argument(
-            "no rung command available; specify --config <pinned_models.json> or -- <exe> [args...]",
-        ));
+        return Err(CliError::invalid_argument(format!(
+            "pinned rung for role={} harness={} in {} has an empty command",
+            params.role.as_str(),
+            params.harness.as_str(),
+            cfg_path
+        )));
     }
 
     if params.dry_run {

@@ -866,6 +866,95 @@ fn migrate_from_gdd_imports_vendored_snapshot_and_fails_closed_on_unknown_or_cor
         ro_tree_1, ro_tree_2,
         "two migrate_from_gdd runs at different clocks must produce byte-for-byte identical canonical .ro/ files"
     );
+
+    // FIND-0007: GDD 32.1.3 stores a goal's outcome link in goal.json (`"outcomes": ["O-..."]`).
+    // Verify migrate_from_gdd reads goal.json outcomes so imported goals preserve outcome_id and
+    // pass the audit outcome-link check, and fails closed with migration_source_invalid when an
+    // active goal has no outcome link or malformed goal.json outcomes.
+    let goal_link_dir = TempDir::new().expect("goal_link");
+    copy_dir_recursive(&fixture_gdd, &goal_link_dir.path().join(".gdd"));
+    fs::write(
+        goal_link_dir.path().join(".gdd/outcomes/O-linked01.json"),
+        r#"{"id":"O-linked01","statement":"Linked outcome","status":"confirmed","area_id":"AREA-1"}"#,
+    )
+    .expect("write outcome");
+    let linked_goal_dir = goal_link_dir.path().join(".gdd/goals/GOAL-LINKED-1");
+    fs::create_dir_all(&linked_goal_dir).expect("mkdir linked goal");
+    fs::write(
+        linked_goal_dir.join("goal.json"),
+        r#"{"schema_version":"1.0","id":"GOAL-LINKED-1","title":"Linked Goal","status":"active","outcomes":["O-linked01"]}"#,
+    )
+    .expect("write goal.json");
+    fs::write(
+        linked_goal_dir.join("graph.json"),
+        r#"{"goal_id":"GOAL-LINKED-1","nodes":[{"id":"GOAL-LINKED-1","type":"goal","title":"Linked Goal","status":"active"}]}"#,
+    )
+    .expect("write graph.json");
+    RoEngine::migrate_from_gdd(goal_link_dir.path(), None, &clock)
+        .expect("migrate goal with goal.json outcomes");
+    let linked_engine = RoEngine::open(goal_link_dir.path(), &clock).expect("open migrated repo");
+    let imported_goal = linked_engine
+        .store()
+        .read_goal("GOAL-LINKED-1")
+        .expect("read imported GOAL-LINKED-1");
+    assert_eq!(
+        imported_goal.outcome_id, "O-linked01",
+        "migrate_from_gdd must import outcome_id from goal.json outcomes[]"
+    );
+    let audit = linked_engine.audit("GOAL-LINKED-1").expect("audit migrated goal");
+    assert!(
+        !audit
+            .issues
+            .iter()
+            .any(|i| i.contains("does not link to a recorded outcome")),
+        "migrated goal with goal.json outcomes must pass outcome-link audit: {:?}",
+        audit.issues
+    );
+
+    // Active goal missing outcome link in both goal.json and graph.json must fail closed
+    let missing_goal_out_dir = TempDir::new().expect("missing_goal_out");
+    copy_dir_recursive(&fixture_gdd, &missing_goal_out_dir.path().join(".gdd"));
+    let orphan_goal_dir = missing_goal_out_dir.path().join(".gdd/goals/GOAL-ORPHAN");
+    fs::create_dir_all(&orphan_goal_dir).expect("mkdir orphan goal");
+    fs::write(
+        orphan_goal_dir.join("goal.json"),
+        r#"{"schema_version":"1.0","id":"GOAL-ORPHAN","title":"Orphan Goal","status":"active"}"#,
+    )
+    .expect("write orphan goal.json");
+    fs::write(
+        orphan_goal_dir.join("graph.json"),
+        r#"{"goal_id":"GOAL-ORPHAN","nodes":[{"id":"GOAL-ORPHAN","type":"goal","title":"Orphan Goal","status":"active"}]}"#,
+    )
+    .expect("write orphan graph.json");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(missing_goal_out_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+    assert!(!missing_goal_out_dir.path().join(".ro").exists());
+
+    // Goal with explicitly empty `"outcomes": []` in goal.json must fail closed
+    let empty_outcomes_dir = TempDir::new().expect("empty_outcomes");
+    copy_dir_recursive(&fixture_gdd, &empty_outcomes_dir.path().join(".gdd"));
+    let empty_goal_dir = empty_outcomes_dir.path().join(".gdd/goals/GOAL-EMPTY-OUT");
+    fs::create_dir_all(&empty_goal_dir).expect("mkdir empty outcomes goal");
+    fs::write(
+        empty_goal_dir.join("goal.json"),
+        r#"{"schema_version":"1.0","id":"GOAL-EMPTY-OUT","title":"Empty Outcomes","status":"active","outcomes":[]}"#,
+    )
+    .expect("write empty outcomes goal.json");
+    fs::write(
+        empty_goal_dir.join("graph.json"),
+        r#"{"goal_id":"GOAL-EMPTY-OUT","nodes":[{"id":"GOAL-EMPTY-OUT","type":"goal","title":"Empty Outcomes","status":"active"}]}"#,
+    )
+    .expect("write empty outcomes graph.json");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(empty_outcomes_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
 }
 
 #[test]
