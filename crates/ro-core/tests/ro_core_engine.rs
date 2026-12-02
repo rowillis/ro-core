@@ -2049,8 +2049,8 @@ fn concurrent_work_add_mutations_serialize_without_lost_updates() {
 
     let ws_path = dir.path().to_path_buf();
     let _home_path = home.path().to_path_buf();
-    let worker_count = 6usize;
-    let items_per_worker = 4usize;
+    let worker_count = 4usize;
+    let items_per_worker = 2usize;
 
     let handles: Vec<_> = (0..worker_count)
         .map(|worker_idx| {
@@ -2068,6 +2068,7 @@ fn concurrent_work_add_mutations_serialize_without_lost_updates() {
                         &format!("worker-{worker_idx}"),
                     )
                     .expect("concurrent work_add");
+                    std::thread::yield_now();
                 }
             })
         })

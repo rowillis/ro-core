@@ -305,6 +305,46 @@
       },
       "created_at": "2026-12-02T20:35:09.082Z",
       "updated_at": "2026-12-02T20:35:09.082Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "Registry test run fail",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+        "fingerprint": "sha256:a2993fe37476fdb8a9b29c423ea73db1d63e3e79dc8db12aa476d71f46291541",
+        "commit": "725070b576049b24f3f2571d47d6c78346d6453c",
+        "dirty": false,
+        "tests": 1,
+        "passed": 0,
+        "failed": 1,
+        "untraced_skipped": [],
+        "duration_ms": 210589,
+        "run_id": "RUN-20261202T204931Z-725070b5",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "9bcb22c84b86bc7719e8f05f151807162d4ca891e4c779bb35e72df6d025787e",
+        "entries_pass": 0,
+        "entries_pending": 0,
+        "entries_fail": 1,
+        "exit_only_entries": 0,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T204931Z-725070b5.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "70b023db281991e94fca4871195dc7d0e4d3891b51a0ee5056c56dbbca24cd05"
+      },
+      "created_at": "2026-12-02T20:49:31.392Z",
+      "updated_at": "2026-12-02T20:49:31.392Z"
     }
   ],
   "edges": [
@@ -439,11 +479,17 @@
       "target": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
       "relation": "derived_from",
       "created_at": "2026-12-02T20:35:09.082Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+      "relation": "verifies",
+      "created_at": "2026-12-02T20:49:31.392Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 1,
+    "EVD": 2,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
