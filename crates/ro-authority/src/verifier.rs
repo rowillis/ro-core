@@ -19,9 +19,9 @@ use crate::error::AuthorityError;
 use crate::keystore::{generate_nonce, is_valid_nonce, verify_ed25519_hex};
 use crate::trust_root::{
     approval_nonces_path, approval_receipts_path, authority_history_path,
-    authority_policy_mirror_path, canonical_policy_digest, read_authority_history,
-    read_consumed_nonces, read_host_trust_root, verify_policy_signature, write_host_trust_root,
-    AuthorityHistoryEntry, AuthorityHistoryEvent, ConsumedNonceRecord,
+    authority_policy_mirror_path, canonical_policy_digest, read_approval_receipts,
+    read_authority_history, read_consumed_nonces, read_host_trust_root, verify_policy_signature,
+    write_host_trust_root, AuthorityHistoryEntry, AuthorityHistoryEvent, ConsumedNonceRecord,
 };
 use crate::tty::{InteractiveConfirmationReader, NonInteractiveReader, TtyPromptRequest};
 
@@ -157,15 +157,33 @@ impl<'a> AuthorityVerifier<'a> {
         verify_policy_signature(policy, policy)?;
 
         let history = read_authority_history(self.store.ro_dir())?;
-        if is_regulated_lock_active(&history) {
+        let receipts = read_approval_receipts(self.store.ro_dir())?;
+        if is_regulated_lock_active(&history, &receipts, &self.repo_id) {
             return Err(AuthorityError::out_of_band_required(
                 "repository is already in Regulated mode; use update_policy with a valid Regulated CON-01 proof",
             ));
         }
 
+        if let Some(existing_host_policy) = read_host_trust_root(&self.trust_root_path)? {
+            if existing_host_policy.repo_id != self.repo_id {
+                return Err(AuthorityError::token_invalid(format!(
+                    "existing host trust root repo_id {:?} does not match verifier repo_id {:?}",
+                    existing_host_policy.repo_id, self.repo_id
+                )));
+            }
+            if existing_host_policy.sod_mode == SoDMode::Regulated {
+                return Err(AuthorityError::out_of_band_required(
+                    "host trust root is already in Regulated mode; use update_policy with a valid Regulated CON-01 proof",
+                ));
+            }
+        }
+
         write_host_trust_root(&self.trust_root_path, policy)?;
+        let mirror_path = authority_policy_mirror_path(self.store.ro_dir());
         if write_in_repo_mirror {
-            atomic_write_json(&authority_policy_mirror_path(self.store.ro_dir()), policy)?;
+            atomic_write_json(&mirror_path, policy)?;
+        } else if mirror_path.exists() {
+            fs::remove_file(&mirror_path)?;
         }
 
         let now = self.clock.now_unix_secs();
@@ -214,7 +232,7 @@ impl<'a> AuthorityVerifier<'a> {
         let current_policy = self.load_effective_policy_locked()?;
         let action_digest = Self::policy_change_action_digest(new_policy)?;
 
-        let receipt = if current_policy.sod_mode == SoDMode::Regulated {
+        let pending_approval = if current_policy.sod_mode == SoDMode::Regulated {
             let provided_proof = proof.ok_or_else(|| {
                 AuthorityError::out_of_band_required(
                     "modifying trusted keys or downgrading from Regulated mode requires a valid Regulated CON-01 proof",
@@ -236,23 +254,34 @@ impl<'a> AuthorityVerifier<'a> {
                 ApprovalSubmission::Proof(provided_proof),
                 &NonInteractiveReader,
             )?;
-            // If writing a mirror or staying Regulated, verify the new policy signature is valid
-            if write_in_repo_mirror || new_policy.sod_mode == SoDMode::Regulated {
-                verify_policy_signature(new_policy, new_policy)
-                    .or_else(|_| verify_policy_signature(new_policy, &current_policy))?;
-            }
-            Some(self.persist_verified_approval(&current_policy, &req, verified)?)
+            Some((req, verified))
         } else {
-            if write_in_repo_mirror || new_policy.sod_mode == SoDMode::Regulated {
-                verify_policy_signature(new_policy, new_policy)?;
-            }
             None
         };
 
-        write_host_trust_root(&self.trust_root_path, new_policy)?;
-        if write_in_repo_mirror {
-            atomic_write_json(&authority_policy_mirror_path(self.store.ro_dir()), new_policy)?;
+        // Always validate the new policy's self-signature before any mutation so subsequent
+        // `load_effective_policy_locked()` checks cannot be bricked by key rotation or mirrors.
+        if write_in_repo_mirror || new_policy.sod_mode == SoDMode::Regulated {
+            verify_policy_signature(new_policy, new_policy)?;
         }
+
+        // Write host trust root BEFORE mutating `.ro/` nonces, receipts, mirror, or history so a
+        // host trust-root write failure leaves canonical `.ro/` state untouched.
+        write_host_trust_root(&self.trust_root_path, new_policy)?;
+
+        let mirror_path = authority_policy_mirror_path(self.store.ro_dir());
+        if write_in_repo_mirror {
+            atomic_write_json(&mirror_path, new_policy)?;
+        } else if mirror_path.exists() {
+            fs::remove_file(&mirror_path)?;
+        }
+
+        let receipt = match pending_approval {
+            Some((req, verified)) => {
+                Some(self.persist_verified_approval(&current_policy, &req, verified)?)
+            }
+            None => None,
+        };
 
         let event = match (current_policy.sod_mode, new_policy.sod_mode) {
             (SoDMode::Regulated, SoDMode::Solo) => AuthorityHistoryEvent::DowngradedToSolo,
@@ -307,7 +336,8 @@ impl<'a> AuthorityVerifier<'a> {
 
     fn load_effective_policy_locked(&self) -> Result<AuthorityPolicy, AuthorityError> {
         let history = read_authority_history(self.store.ro_dir())?;
-        let regulated_locked = is_regulated_lock_active(&history);
+        let receipts = read_approval_receipts(self.store.ro_dir())?;
+        let regulated_locked = is_regulated_lock_active(&history, &receipts, &self.repo_id);
         let host_policy = read_host_trust_root(&self.trust_root_path)?;
 
         let effective = match host_policy {
@@ -440,13 +470,32 @@ impl<'a> AuthorityVerifier<'a> {
 
         // Enforce Regulated SoD rules (`approved_by != actor` and Four-Eyes role/persona separation)
         if policy.sod_mode == SoDMode::Regulated {
-            if verified.approver_id == request.actor {
+            let actor_trimmed = request.actor.trim();
+            let approver_trimmed = verified.approver_id.trim();
+            let approver_role_trimmed = verified.role.trim();
+            if approver_trimmed == actor_trimmed {
                 return Err(AuthorityError::self_forbidden(format!(
-                    "Regulated mode forbids self-approval by {:?}",
-                    request.actor
+                    "Regulated mode forbids self-approval by {actor_trimmed:?}"
                 )));
             }
-            enforce_four_eyes_sod(policy, request, &verified.approver_id, &verified.role)?;
+            enforce_four_eyes_sod(
+                policy,
+                request,
+                actor_trimmed,
+                approver_trimmed,
+                approver_role_trimmed,
+            )?;
+        }
+
+        if request.actor != request.actor.trim() {
+            return Err(AuthorityError::token_invalid(
+                "approval request actor must not contain leading or trailing whitespace",
+            ));
+        }
+        if request.action_digest != request.action_digest.trim() {
+            return Err(AuthorityError::token_invalid(
+                "approval request action_digest must not contain leading or trailing whitespace",
+            ));
         }
 
         Ok(verified)
@@ -632,14 +681,33 @@ impl<'a> AuthorityVerifier<'a> {
     }
 }
 
-fn is_regulated_lock_active(history: &[AuthorityHistoryEntry]) -> bool {
+fn is_regulated_lock_active(
+    history: &[AuthorityHistoryEntry],
+    receipts: &[ApprovalReceipt],
+    repo_id: &str,
+) -> bool {
     let mut regulated = false;
     for entry in history {
         match entry.event {
             AuthorityHistoryEvent::RegulatedEnabled => regulated = true,
             AuthorityHistoryEvent::DowngradedToSolo => {
-                // Only honor a downgrade recorded with a receipt_id from a Regulated CON-01 proof.
-                if entry.receipt_id.is_some() {
+                // Only honor a downgrade whose schema_version and repo_id match and whose
+                // non-empty receipt_id resolves to a valid Regulated cryptographic ApprovalReceipt.
+                let valid_downgrade = entry.schema_version == CONTRACT_SCHEMA_VERSION
+                    && entry.repo_id == repo_id
+                    && entry.sod_mode == SoDMode::Solo
+                    && entry.receipt_id.as_deref().is_some_and(|rid| {
+                        !rid.trim().is_empty()
+                            && receipts.iter().any(|r| {
+                                r.validate().is_ok()
+                                    && r.schema_version == CONTRACT_SCHEMA_VERSION
+                                    && r.receipt_id == rid
+                                    && r.sod_mode == SoDMode::Regulated
+                                    && r.proof_kind != ApprovalProofKind::TtyInteractiveAck
+                                    && r.approver_id.trim() != r.actor.trim()
+                            })
+                    });
+                if valid_downgrade {
                     regulated = false;
                 }
             }
@@ -657,32 +725,37 @@ fn is_regulated_lock_active(history: &[AuthorityHistoryEntry]) -> bool {
 fn enforce_four_eyes_sod(
     policy: &AuthorityPolicy,
     request: &ApprovalRequest,
+    actor_id: &str,
     approver_id: &str,
     approver_role: &str,
 ) -> Result<(), AuthorityError> {
-    if let Some(bound_role) = policy.four_eyes_roles.get(approver_id) {
+    if !policy.four_eyes_roles.is_empty() {
+        let bound_role = policy.four_eyes_roles.get(approver_id).ok_or_else(|| {
+            AuthorityError::sod_four_eyes_violation(format!(
+                "Four-Eyes SoD violation: approver {approver_id:?} is not bound in policy four_eyes_roles"
+            ))
+        })?;
         if bound_role != approver_role {
             return Err(AuthorityError::sod_four_eyes_violation(format!(
                 "approver {approver_id:?} presented role {approver_role:?}, expected bound role {bound_role:?}"
             )));
         }
     }
-    if let Some(actor_role) = request.actor_role.as_deref() {
+    if let Some(actor_role) = request.actor_role.as_deref().map(str::trim) {
         if actor_role == approver_role {
             return Err(AuthorityError::sod_four_eyes_violation(format!(
                 "Four-Eyes SoD violation: approver role {approver_role:?} matches actor role {actor_role:?}"
             )));
         }
     }
-    if let Some(policy_actor_role) = policy.four_eyes_roles.get(&request.actor) {
+    if let Some(policy_actor_role) = policy.four_eyes_roles.get(actor_id) {
         if policy_actor_role == approver_role {
             return Err(AuthorityError::sod_four_eyes_violation(format!(
-                "Four-Eyes SoD violation: approver role {approver_role:?} matches actor {:?}'s policy role {policy_actor_role:?}",
-                request.actor
+                "Four-Eyes SoD violation: approver role {approver_role:?} matches actor {actor_id:?}'s policy role {policy_actor_role:?}"
             )));
         }
     }
-    if let Some(required_role) = request.required_approver_role.as_deref() {
+    if let Some(required_role) = request.required_approver_role.as_deref().map(str::trim) {
         if required_role != approver_role {
             return Err(AuthorityError::sod_four_eyes_violation(format!(
                 "Four-Eyes SoD violation: approver role {approver_role:?} does not satisfy required role {required_role:?}"

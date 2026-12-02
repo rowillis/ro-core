@@ -12,8 +12,9 @@ use ro_authority::keystore::{
 use ro_authority::trust_root::{
     approval_nonces_path, approval_receipts_path, authority_history_path,
     authority_policy_mirror_path, read_approval_receipts, read_authority_history,
-    read_consumed_nonces,
+    read_consumed_nonces, AuthorityHistoryEntry, AuthorityHistoryEvent,
 };
+use ro_store::atomic::append_jsonl_event;
 use ro_authority::tty::{
     parse_confirmation_response, ConinConfirmationReader, ConinConsoleBackend,
     NonInteractiveReader,
@@ -869,4 +870,770 @@ fn sc0004_persists_nonces_and_immutable_receipts_and_leaves_state_untouched_on_r
     );
     assert_eq!(fs::read(&nonces_file).unwrap(), nonces_snapshot);
     assert_eq!(fs::read(&receipts_file).unwrap(), receipts_snapshot);
+}
+
+#[test]
+fn sc0001_mismatched_action_digest_and_suite_session_token_refusals() {
+    let fx = TestFixture::new();
+    let clock = TestClock::new(1_700_000_100);
+    let verifier = fx.verifier(&clock);
+
+    let policy = fx.build_regulated_policy(
+        "bob-key",
+        "bob",
+        "security_approver",
+        "suite-issuer-key",
+        "ro-suite-prod",
+    );
+    verifier.enable_regulated(&policy, true).unwrap();
+
+    let action_digest = compute_action_digest("goal.accept", "GOAL-0010", br#"{"goal":"GOAL-0010"}"#);
+    let other_digest = compute_action_digest("goal.accept", "GOAL-9999", br#"{"goal":"GOAL-9999"}"#);
+    let req = ApprovalRequest {
+        actor: "alice".to_string(),
+        actor_role: Some("engineer".to_string()),
+        required_approver_role: Some("security_approver".to_string()),
+        action_digest: action_digest.clone(),
+        summary: "Accept GOAL-0010".to_string(),
+    };
+
+    // 1. PersonSignedToken with mismatched action_digest -> approval_token_invalid
+    let wrong_digest_person = sign_person_token(
+        &fx.keystore,
+        "bob-key",
+        "bob",
+        "security_approver",
+        &other_digest,
+        1_700_000_000,
+        1_700_000_500,
+        generate_nonce(),
+    )
+    .unwrap();
+    assert_eq!(
+        verifier
+            .verify_and_record(
+                &req,
+                ApprovalSubmission::Proof(ApprovalProof::PersonSigned(wrong_digest_person)),
+                &NonInteractiveReader,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::ApprovalTokenInvalid)
+    );
+
+    // 2. SuiteSessionToken with mismatched action_digest -> approval_token_invalid
+    let wrong_digest_suite = sign_suite_session_token(
+        &fx.keystore,
+        "suite-issuer-key",
+        SuiteSessionClaims {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            issuer_id: "ro-suite-prod".to_string(),
+            approver_id: "bob".to_string(),
+            role: "security_approver".to_string(),
+            action_digest: other_digest,
+            issued_at: 1_700_000_000,
+            expires_at: 1_700_000_500,
+            nonce: generate_nonce(),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        verifier
+            .verify_and_record(
+                &req,
+                ApprovalSubmission::Proof(ApprovalProof::SuiteSession(wrong_digest_suite)),
+                &NonInteractiveReader,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::ApprovalTokenInvalid)
+    );
+
+    // 3. SuiteSessionToken with forged signature -> approval_token_invalid
+    let mut forged_suite = sign_suite_session_token(
+        &fx.keystore,
+        "suite-issuer-key",
+        SuiteSessionClaims {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            issuer_id: "ro-suite-prod".to_string(),
+            approver_id: "bob".to_string(),
+            role: "security_approver".to_string(),
+            action_digest: action_digest.clone(),
+            issued_at: 1_700_000_000,
+            expires_at: 1_700_000_500,
+            nonce: generate_nonce(),
+        },
+    )
+    .unwrap();
+    forged_suite.signature_hex = "ab".repeat(64);
+    assert_eq!(
+        verifier
+            .verify_and_record(
+                &req,
+                ApprovalSubmission::Proof(ApprovalProof::SuiteSession(forged_suite)),
+                &NonInteractiveReader,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::ApprovalTokenInvalid)
+    );
+
+    // 4. SuiteSessionToken with unknown issuer -> approval_token_invalid
+    let _rogue_issuer_pk = fx.keystore.generate_key("rogue-issuer-key").unwrap();
+    let unknown_issuer_suite = sign_suite_session_token(
+        &fx.keystore,
+        "rogue-issuer-key",
+        SuiteSessionClaims {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            issuer_id: "ro-suite-untrusted".to_string(),
+            approver_id: "bob".to_string(),
+            role: "security_approver".to_string(),
+            action_digest: action_digest.clone(),
+            issued_at: 1_700_000_000,
+            expires_at: 1_700_000_500,
+            nonce: generate_nonce(),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        verifier
+            .verify_and_record(
+                &req,
+                ApprovalSubmission::Proof(ApprovalProof::SuiteSession(unknown_issuer_suite)),
+                &NonInteractiveReader,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::ApprovalTokenInvalid)
+    );
+
+    // 5. Expired SuiteSessionToken -> approval_token_expired
+    let expired_suite = sign_suite_session_token(
+        &fx.keystore,
+        "suite-issuer-key",
+        SuiteSessionClaims {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            issuer_id: "ro-suite-prod".to_string(),
+            approver_id: "bob".to_string(),
+            role: "security_approver".to_string(),
+            action_digest,
+            issued_at: 1_700_000_000,
+            expires_at: 1_700_000_050,
+            nonce: generate_nonce(),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        verifier
+            .verify_and_record(
+                &req,
+                ApprovalSubmission::Proof(ApprovalProof::SuiteSession(expired_suite)),
+                &NonInteractiveReader,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::ApprovalTokenExpired)
+    );
+}
+
+#[test]
+fn sc0003_unreadable_trust_root_and_invalid_update_policy_proofs() {
+    let fx = TestFixture::new();
+    let clock = TestClock::new(1_700_000_300);
+    let verifier = fx.verifier(&clock);
+
+    let mut policy = fx.build_regulated_policy(
+        "bob-key",
+        "bob",
+        "security_approver",
+        "suite-issuer-key",
+        "ro-suite-prod",
+    );
+    let alice_pk = fx.keystore.generate_key("alice-key").unwrap();
+    policy
+        .trusted_approver_keys
+        .insert("alice".to_string(), alice_pk);
+    policy
+        .four_eyes_roles
+        .insert("alice".to_string(), "engineer".to_string());
+    let charlie_pk = fx.keystore.generate_key("charlie-key").unwrap();
+    policy
+        .trusted_approver_keys
+        .insert("charlie".to_string(), charlie_pk);
+    policy
+        .four_eyes_roles
+        .insert("charlie".to_string(), "engineer".to_string());
+    sign_authority_policy(&fx.keystore, "bob-key", &mut policy).unwrap();
+    verifier.enable_regulated(&policy, true).unwrap();
+
+    // 1. Unreadable host trust root returns approval_trust_root_missing
+    let trust_root_file = host_trust_root_path(&fx.home_dir, &fx.repo_id).unwrap();
+    let backup_bytes = fs::read(&trust_root_file).unwrap();
+    fs::remove_file(&trust_root_file).unwrap();
+    fs::create_dir(&trust_root_file).unwrap();
+    assert_eq!(
+        verifier.load_effective_policy().unwrap_err().code(),
+        Some(ApprovalErrorCode::ApprovalTrustRootMissing)
+    );
+    fs::remove_dir(&trust_root_file).unwrap();
+    fs::write(&trust_root_file, &backup_bytes).unwrap();
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if unsafe { libc::geteuid() } != 0 {
+            fs::set_permissions(&trust_root_file, fs::Permissions::from_mode(0o000)).unwrap();
+            assert_eq!(
+                verifier.load_effective_policy().unwrap_err().code(),
+                Some(ApprovalErrorCode::ApprovalTrustRootMissing)
+            );
+            fs::set_permissions(&trust_root_file, fs::Permissions::from_mode(0o600)).unwrap();
+        }
+    }
+
+    // 2. update_policy refuses forged, TTY, self-approved, wrong-digest, non-enrolled-key, and same-role proofs
+    let mut downgrade_policy = policy.clone();
+    downgrade_policy.sod_mode = SoDMode::Solo;
+    sign_authority_policy(&fx.keystore, "bob-key", &mut downgrade_policy).unwrap();
+    let digest = AuthorityVerifier::policy_change_action_digest(&downgrade_policy).unwrap();
+
+    // Forged signature
+    let mut forged = sign_person_token(
+        &fx.keystore,
+        "bob-key",
+        "bob",
+        "security_approver",
+        &digest,
+        1_700_000_000,
+        1_700_000_900,
+        generate_nonce(),
+    )
+    .unwrap();
+    forged.signature_hex = "11".repeat(64);
+    assert_eq!(
+        verifier
+            .update_policy(
+                &downgrade_policy,
+                "alice",
+                Some("engineer"),
+                Some("security_approver"),
+                Some(ApprovalProof::PersonSigned(forged)),
+                true,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::ApprovalTokenInvalid)
+    );
+
+    // TTY proof
+    assert_eq!(
+        verifier
+            .update_policy(
+                &downgrade_policy,
+                "alice",
+                Some("engineer"),
+                Some("security_approver"),
+                Some(ApprovalProof::TtyInteractiveAck {
+                    approver_id: "bob".to_string(),
+                    ack_at: 1_700_000_300,
+                }),
+                true,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::ApprovalOutOfBandRequired)
+    );
+
+    // Self-approved proof
+    let self_proof = sign_person_token(
+        &fx.keystore,
+        "alice-key",
+        "alice",
+        "engineer",
+        &digest,
+        1_700_000_000,
+        1_700_000_900,
+        generate_nonce(),
+    )
+    .unwrap();
+    assert_eq!(
+        verifier
+            .update_policy(
+                &downgrade_policy,
+                "alice",
+                Some("engineer"),
+                Some("security_approver"),
+                Some(ApprovalProof::PersonSigned(self_proof)),
+                true,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::ApprovalSelfForbidden)
+    );
+
+    // Wrong action_digest proof
+    let wrong_digest_proof = sign_person_token(
+        &fx.keystore,
+        "bob-key",
+        "bob",
+        "security_approver",
+        compute_action_digest("authority.policy_update", &fx.repo_id, b"different"),
+        1_700_000_000,
+        1_700_000_900,
+        generate_nonce(),
+    )
+    .unwrap();
+    assert_eq!(
+        verifier
+            .update_policy(
+                &downgrade_policy,
+                "alice",
+                Some("engineer"),
+                Some("security_approver"),
+                Some(ApprovalProof::PersonSigned(wrong_digest_proof)),
+                true,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::ApprovalTokenInvalid)
+    );
+
+    // Non-enrolled key proof
+    let _outsider_pk = fx.keystore.generate_key("outsider-key").unwrap();
+    let outsider_proof = sign_person_token(
+        &fx.keystore,
+        "outsider-key",
+        "outsider",
+        "security_approver",
+        &digest,
+        1_700_000_000,
+        1_700_000_900,
+        generate_nonce(),
+    )
+    .unwrap();
+    assert_eq!(
+        verifier
+            .update_policy(
+                &downgrade_policy,
+                "alice",
+                Some("engineer"),
+                Some("security_approver"),
+                Some(ApprovalProof::PersonSigned(outsider_proof)),
+                true,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::ApprovalTokenInvalid)
+    );
+
+    // Same-role Four-Eyes violation proof
+    let same_role_proof = sign_person_token(
+        &fx.keystore,
+        "charlie-key",
+        "charlie",
+        "engineer",
+        &digest,
+        1_700_000_000,
+        1_700_000_900,
+        generate_nonce(),
+    )
+    .unwrap();
+    assert_eq!(
+        verifier
+            .update_policy(
+                &downgrade_policy,
+                "alice",
+                Some("engineer"),
+                Some("security_approver"),
+                Some(ApprovalProof::PersonSigned(same_role_proof)),
+                true,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::SodFourEyesViolation)
+    );
+}
+
+#[test]
+fn sc0003_enable_regulated_refuses_overwrite_and_rejects_unvalidated_downgrade_history() {
+    let fx = TestFixture::new();
+    let clock = TestClock::new(1_700_000_350);
+    let verifier = fx.verifier(&clock);
+
+    let policy = fx.build_regulated_policy(
+        "bob-key",
+        "bob",
+        "security_approver",
+        "suite-issuer-key",
+        "ro-suite-prod",
+    );
+    verifier.enable_regulated(&policy, true).unwrap();
+
+    // 1. Even if in-repo .ro/authority-history.jsonl is deleted, enable_regulated must NOT overwrite
+    // an existing Regulated host trust root without a CON-01 proof.
+    let history_path = authority_history_path(fx.store.ro_dir());
+    let saved_history = fs::read(&history_path).unwrap();
+    fs::remove_file(&history_path).unwrap();
+
+    let attacker_policy = fx.build_regulated_policy(
+        "mallory-key",
+        "mallory",
+        "security_approver",
+        "mallory-issuer-key",
+        "ro-suite-mallory",
+    );
+    let overwrite_err = verifier
+        .enable_regulated(&attacker_policy, true)
+        .unwrap_err();
+    assert_eq!(
+        overwrite_err.code(),
+        Some(ApprovalErrorCode::ApprovalOutOfBandRequired)
+    );
+    // Original host trust root remains intact
+    let effective = verifier.load_effective_policy().unwrap();
+    assert!(effective.trusted_approver_keys.contains_key("bob"));
+    assert!(!effective.trusted_approver_keys.contains_key("mallory"));
+
+    // Restore history and test forged DowngradedToSolo entries
+    fs::write(&history_path, saved_history).unwrap();
+    let forged_entries = vec![
+        AuthorityHistoryEntry {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            entry_id: "AUTH-HIST-forged-empty".to_string(),
+            repo_id: fx.repo_id.clone(),
+            event: AuthorityHistoryEvent::DowngradedToSolo,
+            sod_mode: SoDMode::Solo,
+            policy_digest: "sha256:00".to_string(),
+            recorded_at: 1_700_000_351,
+            receipt_id: Some(String::new()),
+            signature_hex: None,
+        },
+        AuthorityHistoryEntry {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            entry_id: "AUTH-HIST-forged-missing-rcpt".to_string(),
+            repo_id: fx.repo_id.clone(),
+            event: AuthorityHistoryEvent::DowngradedToSolo,
+            sod_mode: SoDMode::Solo,
+            policy_digest: "sha256:00".to_string(),
+            recorded_at: 1_700_000_352,
+            receipt_id: Some("RCPT-does-not-exist".to_string()),
+            signature_hex: None,
+        },
+        AuthorityHistoryEntry {
+            schema_version: "99.9".to_string(),
+            entry_id: "AUTH-HIST-forged-schema".to_string(),
+            repo_id: fx.repo_id.clone(),
+            event: AuthorityHistoryEvent::DowngradedToSolo,
+            sod_mode: SoDMode::Solo,
+            policy_digest: "sha256:00".to_string(),
+            recorded_at: 1_700_000_353,
+            receipt_id: Some("RCPT-fake-schema".to_string()),
+            signature_hex: None,
+        },
+        AuthorityHistoryEntry {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            entry_id: "AUTH-HIST-forged-repo".to_string(),
+            repo_id: "other-repo-id".to_string(),
+            event: AuthorityHistoryEvent::DowngradedToSolo,
+            sod_mode: SoDMode::Solo,
+            policy_digest: "sha256:00".to_string(),
+            recorded_at: 1_700_000_354,
+            receipt_id: Some("RCPT-fake-repo".to_string()),
+            signature_hex: None,
+        },
+    ];
+    for entry in forged_entries {
+        append_jsonl_event(&history_path, &entry).unwrap();
+    }
+
+    // Removing the host trust root must STILL fail closed with approval_trust_root_missing
+    let trust_root_file = host_trust_root_path(&fx.home_dir, &fx.repo_id).unwrap();
+    fs::remove_file(&trust_root_file).unwrap();
+    assert_eq!(
+        verifier.load_effective_policy().unwrap_err().code(),
+        Some(ApprovalErrorCode::ApprovalTrustRootMissing)
+    );
+}
+
+#[test]
+fn sc0003_sc0004_update_policy_atomic_trust_root_ordering_key_rotation_and_mirror_cleanup() {
+    let fx = TestFixture::new();
+    let clock = TestClock::new(1_700_000_400);
+    let verifier = fx.verifier(&clock);
+
+    let policy = fx.build_regulated_policy(
+        "bob-key",
+        "bob",
+        "security_approver",
+        "suite-issuer-key",
+        "ro-suite-prod",
+    );
+    verifier.enable_regulated(&policy, true).unwrap();
+
+    // 1. Rotating out bob-key and signing new_policy ONLY with removed bob-key must be rejected
+    // so load_effective_policy is never bricked.
+    let mut rotated_policy = policy.clone();
+    let dave_pk = fx.keystore.generate_key("dave-key").unwrap();
+    rotated_policy.trusted_approver_keys.clear();
+    rotated_policy
+        .trusted_approver_keys
+        .insert("dave".to_string(), dave_pk);
+    rotated_policy.trusted_suite_issuer_keys.clear();
+    rotated_policy.four_eyes_roles.clear();
+    rotated_policy
+        .four_eyes_roles
+        .insert("dave".to_string(), "security_approver".to_string());
+    // Sign with old key (bob-key) that is no longer in rotated_policy
+    sign_authority_policy(&fx.keystore, "bob-key", &mut rotated_policy).unwrap();
+
+    let bad_rot_digest = AuthorityVerifier::policy_change_action_digest(&rotated_policy).unwrap();
+    let bad_rot_proof = sign_person_token(
+        &fx.keystore,
+        "bob-key",
+        "bob",
+        "security_approver",
+        &bad_rot_digest,
+        1_700_000_000,
+        1_700_000_900,
+        generate_nonce(),
+    )
+    .unwrap();
+    assert_eq!(
+        verifier
+            .update_policy(
+                &rotated_policy,
+                "alice",
+                Some("engineer"),
+                Some("security_approver"),
+                Some(ApprovalProof::PersonSigned(bad_rot_proof)),
+                true,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::ApprovalTokenInvalid)
+    );
+    assert!(!approval_nonces_path(fx.store.ro_dir()).exists());
+    assert!(!approval_receipts_path(fx.store.ro_dir()).exists());
+
+    // 2. If write_host_trust_root fails during update_policy, .ro/ nonces and receipts must remain untouched
+    sign_authority_policy(&fx.keystore, "dave-key", &mut rotated_policy).unwrap();
+    let rot_digest = AuthorityVerifier::policy_change_action_digest(&rotated_policy).unwrap();
+    let rot_proof = sign_person_token(
+        &fx.keystore,
+        "bob-key",
+        "bob",
+        "security_approver",
+        &rot_digest,
+        1_700_000_000,
+        1_700_000_900,
+        generate_nonce(),
+    )
+    .unwrap();
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if unsafe { libc::geteuid() } != 0 {
+            let trust_root_file = host_trust_root_path(&fx.home_dir, &fx.repo_id).unwrap();
+            let trust_root_parent = trust_root_file.parent().unwrap().to_path_buf();
+            // Make parent dir read-only so atomic_write_json cannot create temp file in parent
+            fs::set_permissions(&trust_root_parent, fs::Permissions::from_mode(0o500)).unwrap();
+            let write_fail = verifier.update_policy(
+                &rotated_policy,
+                "alice",
+                Some("engineer"),
+                Some("security_approver"),
+                Some(ApprovalProof::PersonSigned(rot_proof.clone())),
+                true,
+            );
+            fs::set_permissions(&trust_root_parent, fs::Permissions::from_mode(0o700)).unwrap();
+            assert!(write_fail.is_err(), "expected trust root write failure");
+            assert!(
+                !approval_nonces_path(fx.store.ro_dir()).exists(),
+                "nonce file must not be mutated when write_host_trust_root fails"
+            );
+            assert!(
+                !approval_receipts_path(fx.store.ro_dir()).exists(),
+                "receipt file must not be mutated when write_host_trust_root fails"
+            );
+        }
+    }
+
+    // 3. Valid key rotation signed by the new key with write_in_repo_mirror = false
+    // must remove any stale .ro/authority-policy.json mirror and succeed on subsequent load_effective_policy.
+    assert!(authority_policy_mirror_path(fx.store.ro_dir()).exists());
+    let receipt = verifier
+        .update_policy(
+            &rotated_policy,
+            "alice",
+            Some("engineer"),
+            Some("security_approver"),
+            Some(ApprovalProof::PersonSigned(rot_proof)),
+            false,
+        )
+        .unwrap()
+        .expect("regulated update must emit receipt");
+    assert_eq!(receipt.sod_mode, SoDMode::Regulated);
+    assert!(
+        !authority_policy_mirror_path(fx.store.ro_dir()).exists(),
+        "stale mirror must be removed when write_in_repo_mirror is false"
+    );
+    let loaded = verifier.load_effective_policy().unwrap();
+    assert!(loaded.trusted_approver_keys.contains_key("dave"));
+    assert!(!loaded.trusted_approver_keys.contains_key("bob"));
+}
+
+#[test]
+fn sc0003_regulated_untrimmed_actor_and_unbound_approver_role_rejected() {
+    let fx = TestFixture::new();
+    let clock = TestClock::new(1_700_000_500);
+    let verifier = fx.verifier(&clock);
+
+    let mut policy = fx.build_regulated_policy(
+        "bob-key",
+        "bob",
+        "security_approver",
+        "suite-issuer-key",
+        "ro-suite-prod",
+    );
+    let alice_pk = fx.keystore.generate_key("alice-key").unwrap();
+    policy
+        .trusted_approver_keys
+        .insert("alice".to_string(), alice_pk);
+    policy
+        .four_eyes_roles
+        .insert("alice".to_string(), "engineer".to_string());
+    let charlie_pk = fx.keystore.generate_key("charlie-key").unwrap();
+    policy
+        .trusted_approver_keys
+        .insert("charlie".to_string(), charlie_pk);
+    policy
+        .four_eyes_roles
+        .insert("charlie".to_string(), "engineer".to_string());
+    // Eve has a trusted key but NO entry in four_eyes_roles
+    let eve_pk = fx.keystore.generate_key("eve-key").unwrap();
+    policy
+        .trusted_approver_keys
+        .insert("eve".to_string(), eve_pk);
+    sign_authority_policy(&fx.keystore, "bob-key", &mut policy).unwrap();
+    verifier.enable_regulated(&policy, true).unwrap();
+
+    let action_digest = compute_action_digest("goal.accept", "GOAL-0020", br#"{"goal":"GOAL-0020"}"#);
+
+    // 1. Untrimmed actor with self-approval cannot bypass approval_self_forbidden
+    let untrimmed_self_req = ApprovalRequest {
+        actor: " alice ".to_string(),
+        actor_role: Some("engineer".to_string()),
+        required_approver_role: Some("security_approver".to_string()),
+        action_digest: action_digest.clone(),
+        summary: "Self approval whitespace bypass attempt".to_string(),
+    };
+    let alice_token = sign_person_token(
+        &fx.keystore,
+        "alice-key",
+        "alice",
+        "engineer",
+        &action_digest,
+        1_700_000_000,
+        1_700_000_900,
+        generate_nonce(),
+    )
+    .unwrap();
+    assert_eq!(
+        verifier
+            .verify_and_record(
+                &untrimmed_self_req,
+                ApprovalSubmission::Proof(ApprovalProof::PersonSigned(alice_token)),
+                &NonInteractiveReader,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::ApprovalSelfForbidden)
+    );
+
+    // 2. Untrimmed actor with policy-bound same-role approver cannot bypass sod_four_eyes_violation
+    let untrimmed_no_actor_role_req = ApprovalRequest {
+        actor: " alice\n".to_string(),
+        actor_role: None,
+        required_approver_role: None,
+        action_digest: action_digest.clone(),
+        summary: "Policy actor role whitespace bypass attempt".to_string(),
+    };
+    let charlie_token = sign_person_token(
+        &fx.keystore,
+        "charlie-key",
+        "charlie",
+        "engineer",
+        &action_digest,
+        1_700_000_000,
+        1_700_000_900,
+        generate_nonce(),
+    )
+    .unwrap();
+    assert_eq!(
+        verifier
+            .verify_and_record(
+                &untrimmed_no_actor_role_req,
+                ApprovalSubmission::Proof(ApprovalProof::PersonSigned(charlie_token)),
+                &NonInteractiveReader,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::SodFourEyesViolation)
+    );
+
+    // 3. Untrimmed actor with valid distinct approver is still rejected as invalid
+    let bob_token = sign_person_token(
+        &fx.keystore,
+        "bob-key",
+        "bob",
+        "security_approver",
+        &action_digest,
+        1_700_000_000,
+        1_700_000_900,
+        generate_nonce(),
+    )
+    .unwrap();
+    assert_eq!(
+        verifier
+            .verify_and_record(
+                &untrimmed_self_req,
+                ApprovalSubmission::Proof(ApprovalProof::PersonSigned(bob_token)),
+                &NonInteractiveReader,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::ApprovalTokenInvalid)
+    );
+
+    // 4. Approver absent from non-empty policy.four_eyes_roles cannot self-assert a role
+    let clean_req = ApprovalRequest {
+        actor: "alice".to_string(),
+        actor_role: Some("engineer".to_string()),
+        required_approver_role: Some("security_approver".to_string()),
+        action_digest: action_digest.clone(),
+        summary: "Unbound approver role self-assertion attempt".to_string(),
+    };
+    let eve_token = sign_person_token(
+        &fx.keystore,
+        "eve-key",
+        "eve",
+        "security_approver",
+        &action_digest,
+        1_700_000_000,
+        1_700_000_900,
+        generate_nonce(),
+    )
+    .unwrap();
+    assert_eq!(
+        verifier
+            .verify_and_record(
+                &clean_req,
+                ApprovalSubmission::Proof(ApprovalProof::PersonSigned(eve_token)),
+                &NonInteractiveReader,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::SodFourEyesViolation)
+    );
 }
