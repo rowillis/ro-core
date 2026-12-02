@@ -363,10 +363,31 @@ pub struct FindingRecord {
     pub status: FindingStatus,
     pub why: String,
     #[serde(default)]
+    pub consequence: Option<String>,
+    #[serde(default)]
     pub resolution: Option<String>,
     pub actor: String,
     pub created_at: String,
     pub updated_at: String,
+}
+
+/// Validates optional finding consequence text: accepts `None`, or non-empty trimmed UTF-8 text
+/// free of ASCII control characters (`< 0x20` or `0x7f`).
+pub fn validate_optional_consequence(consequence: Option<&str>) -> Result<Option<String>, String> {
+    let Some(raw) = consequence else {
+        return Ok(None);
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("finding consequence must not be empty".to_string());
+    }
+    if raw
+        .chars()
+        .any(|c| (c as u32) < 0x20 || (c as u32) == 0x7f)
+    {
+        return Err("finding consequence must not contain ASCII control characters".to_string());
+    }
+    Ok(Some(trimmed.to_string()))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

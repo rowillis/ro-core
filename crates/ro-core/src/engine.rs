@@ -24,6 +24,7 @@ use suite_contracts::approval::{ApprovalProof, ApprovalReceipt};
 use suite_contracts::handoff::DeliverableHandoff;
 use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
 
+use crate::acceptance::{build_before_you_accept_report, BeforeYouAcceptReport};
 use crate::clock::{now_iso8601, Clock};
 use crate::error::CoreError;
 use crate::handoff::{validate_handoff_against_repo, validate_provenance};
@@ -32,11 +33,12 @@ use crate::traceability::{
     resolve_rel_path_within_workspace, scan_anchors_in_file,
 };
 use crate::types::{
-    validate_safe_id, AreaRecord, AuditReport, CertificationRecord, CriterionRecord,
-    DecisionRecord, DecisionStatus, EvidenceKind, EvidenceRecord, EvidenceVerdict, FindingRecord,
-    FindingSeverity, FindingStatus, GoalDetail, GoalView, IdeaRecord, IdeaStatus, LifecycleStatus,
-    MigrationReport, NextAction, OutcomeRecord, PlanRecord, PlanStatus, RepoCapabilities,
-    RepoConfig, StatusReport, TestRegistryEntry, TestRunRecord, WorkItemRecord, WorkItemStatus,
+    validate_optional_consequence, validate_safe_id, AreaRecord, AuditReport, CertificationRecord,
+    CriterionRecord, DecisionRecord, DecisionStatus, EvidenceKind, EvidenceRecord, EvidenceVerdict,
+    FindingRecord, FindingSeverity, FindingStatus, GoalDetail, GoalView, IdeaRecord, IdeaStatus,
+    LifecycleStatus, MigrationReport, NextAction, OutcomeRecord, PlanRecord, PlanStatus,
+    RepoCapabilities, RepoConfig, StatusReport, TestRegistryEntry, TestRunRecord, WorkItemRecord,
+    WorkItemStatus,
 };
 
 /// Parameters for creating a new goal with `SDEC-08` provenance and optional `DEL-*@vN` Handoff.
@@ -1092,12 +1094,26 @@ impl<'a> RoEngine<'a> {
         why: impl Into<String>,
         actor: &str,
     ) -> Result<FindingRecord, CoreError> {
+        self.finding_add_with_consequence(goal_id, title, severity, why, None, actor)
+    }
+
+    pub fn finding_add_with_consequence(
+        &self,
+        goal_id: &str,
+        title: impl Into<String>,
+        severity: FindingSeverity,
+        why: impl Into<String>,
+        consequence: Option<String>,
+        actor: &str,
+    ) -> Result<FindingRecord, CoreError> {
         let why = why.into();
         if why.trim().is_empty() {
             return Err(CoreError::InvalidArgument {
                 detail: "finding --why must not be empty".to_string(),
             });
         }
+        let consequence = validate_optional_consequence(consequence.as_deref())
+            .map_err(|detail| CoreError::InvalidArgument { detail })?;
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let _goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
@@ -1109,6 +1125,7 @@ impl<'a> RoEngine<'a> {
             severity,
             status: FindingStatus::Open,
             why,
+            consequence: consequence.clone(),
             resolution: None,
             actor: actor.to_string(),
             created_at: now.clone(),
@@ -1119,7 +1136,11 @@ impl<'a> RoEngine<'a> {
             &mut detail,
             "finding.added",
             actor,
-            json!({ "finding_id": id, "severity": severity }),
+            json!({
+                "finding_id": id,
+                "severity": severity,
+                "consequence": consequence,
+            }),
         )?;
         self.write_goal_detail(&detail)?;
         Ok(rec)
@@ -1353,6 +1374,35 @@ impl<'a> RoEngine<'a> {
     // -----------------------------------------------------------------------
     // Traceability Audit, Close Gates, CON-01 Acceptance
     // -----------------------------------------------------------------------
+
+    /// Generates a deterministic, human-readable Markdown **Before you accept** report for `goal_id`.
+    /// Works across all existing goal statuses and refuses unknown goal identifiers with `not_found`.
+    pub fn before_you_accept(&self, goal_id: &str) -> Result<BeforeYouAcceptReport, CoreError> {
+        validate_safe_id("goal_id", goal_id)?;
+        if !self.goal_json_path(goal_id).exists() {
+            return Err(CoreError::NotFound {
+                detail: format!("goal {goal_id:?} not found"),
+            });
+        }
+        let goal = self.store.read_goal(goal_id)?;
+        let detail = self.read_goal_detail(goal_id)?;
+        let outcomes = self.outcome_list()?;
+        let active_behaviors = self.behavior_list(None, None, Some(BehaviorStatus::Active))?;
+        let audit = self.audit(goal_id)?;
+        let events = self.store.read_events(goal_id)?;
+        let test_issues = latest_test_run_issues(&detail, &events);
+        let cert_issues = certification_issues(&detail, &events);
+        Ok(build_before_you_accept_report(
+            &goal,
+            &detail,
+            &outcomes,
+            &active_behaviors,
+            &audit,
+            &events,
+            test_issues,
+            cert_issues,
+        ))
+    }
 
     /// Audits `code -> behavior -> outcome` traceability, source anchors (`governs:`/`verifies:`),
     /// open work items, blocking findings, and pending decisions for `goal_id`.

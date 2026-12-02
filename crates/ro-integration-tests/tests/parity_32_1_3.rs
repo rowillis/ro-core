@@ -1989,3 +1989,110 @@ fn fixed_clock_strictly_gated_to_cfg_test_and_integration_tests() {
         }
     }
 }
+
+#[test]
+fn slice2_e2e_finding_consequence_and_acceptance_report_output() {
+    let ws = TempDir::new().expect("workspace");
+    let home = TempDir::new().expect("home");
+    let w = ws.path();
+    let h = home.path();
+
+    let init = run_ro(w, h, &["init", "--name", "parity-s2", "--repo-id", "repo-parity-s2", "--json"]);
+    assert!(init.status.success(), "init failed: {}", String::from_utf8_lossy(&init.stderr));
+
+    let area = run_ro(
+        w,
+        h,
+        &["area", "add", "--id", "AREA-S2", "--name", "Slice2", "--description", "S2", "--json"],
+    );
+    assert!(area.status.success(), "area add failed");
+
+    let out = run_ro(
+        w,
+        h,
+        &[
+            "outcome",
+            "add",
+            "--id",
+            "O-S2",
+            "--statement",
+            "Acceptance report exports clean Markdown",
+            "--area",
+            "AREA-S2",
+            "--metric",
+            "100% deterministic",
+            "--json",
+        ],
+    );
+    assert!(out.status.success(), "outcome add failed");
+
+    let goal = run_ro(
+        w,
+        h,
+        &[
+            "goal",
+            "create",
+            "--id",
+            "GOAL-S2",
+            "--title",
+            "Parity S2 Acceptance UX",
+            "--outcome",
+            "O-S2",
+            "--provenance",
+            "unlinked",
+            "--owner",
+            "rodney",
+            "--break-glass-reason",
+            "parity integration check",
+            "--criterion",
+            "Report written",
+            "--json",
+        ],
+    );
+    assert!(goal.status.success(), "goal create failed");
+
+    let finding = run_ro(
+        w,
+        h,
+        &[
+            "finding",
+            "add",
+            "--goal",
+            "GOAL-S2",
+            "--title",
+            "Parity advisory",
+            "--severity",
+            "advisory",
+            "--why",
+            "Parity test",
+            "--consequence",
+            "Leaves sample warning in backlog",
+            "--json",
+        ],
+    );
+    assert!(finding.status.success(), "finding add --consequence failed");
+
+    let report = run_ro(
+        w,
+        h,
+        &[
+            "goal",
+            "acceptance-report",
+            "--goal",
+            "GOAL-S2",
+            "--output",
+            "docs/accept-s2.md",
+            "--json",
+        ],
+    );
+    assert!(
+        report.status.success(),
+        "goal acceptance-report failed: {}",
+        String::from_utf8_lossy(&report.stderr)
+    );
+    let report_json: Value = serde_json::from_slice(&report.stdout).expect("parse acceptance-report JSON");
+    assert_eq!(report_json["written_path"], "docs/accept-s2.md");
+    let written = fs::read_to_string(w.join("docs/accept-s2.md")).expect("read written report");
+    assert!(written.contains("Leaves sample warning in backlog"));
+    assert_eq!(written, report_json["report"]["markdown"].as_str().unwrap());
+}

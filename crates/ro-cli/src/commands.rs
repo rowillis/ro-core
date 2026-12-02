@@ -10,14 +10,19 @@ use ro_authority::keystore::{
 };
 use ro_authority::trust_root::{read_authority_history, read_host_trust_root};
 use ro_authority::verifier::{ApprovalSubmission, AuthorityVerifier};
+use ro_core::acceptance::is_metadata_rel_path;
 use ro_core::clock::{Clock, SystemClock};
 use ro_core::engine::{CreateGoalInput, RoEngine};
 use ro_core::handoff::parse_handoff_json;
-use ro_core::traceability::read_rel_path_within_workspace;
+use ro_core::traceability::{
+    read_rel_path_within_workspace, resolve_rel_path_within_workspace,
+};
 use ro_core::types::{
-    EvidenceKind, EvidenceVerdict, FindingSeverity, IdeaStatus, RepoCapabilities, RO_CORE_VERSION,
+    validate_optional_consequence, EvidenceKind, EvidenceVerdict, FindingSeverity, IdeaStatus,
+    RepoCapabilities, RO_CORE_VERSION,
 };
 use ro_exec::config_pin::{compute_sha256_digest, ConfigKind, ConfigPinStore};
+use ro_store::atomic::atomic_write_bytes;
 use ro_store::store::BehaviorStatus;
 use serde_json::{json, Value};
 use suite_contracts::approval::{ApprovalProof, AuthorityPolicy, SoDMode};
@@ -204,6 +209,10 @@ fn cmd_status(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     let goal_id = args.opt("goal");
     let report = engine.status(goal_id)?;
+    let before_you_accept = match goal_id {
+        Some(id) => engine.before_you_accept(id).ok(),
+        None => None,
+    };
     let active_ids: Vec<&str> = report
         .active_goals
         .iter()
@@ -230,6 +239,7 @@ fn cmd_status(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         json!({
             "command": "status",
             "status": report,
+            "before_you_accept": before_you_accept,
         }),
     ))
 }
@@ -716,8 +726,71 @@ fn cmd_goal(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 }),
             ))
         }
+        Some("acceptance-report") => {
+            args.validate(
+                "goal acceptance-report",
+                2,
+                &["goal", "id", "output"],
+                &[],
+                false,
+            )?;
+            let goal_id = args
+                .opt("goal")
+                .or_else(|| args.opt("id"))
+                .ok_or_else(|| CliError::invalid_argument("missing required option --goal"))?;
+            let report = engine.before_you_accept(goal_id)?;
+            if let Some(raw_output) = args.opt("output") {
+                let trimmed = raw_output.trim();
+                if trimmed.is_empty() {
+                    return Err(CliError::invalid_argument(
+                        "acceptance-report --output path must not be empty",
+                    ));
+                }
+                let resolved =
+                    resolve_rel_path_within_workspace(engine.workspace_root(), trimmed)?;
+                let canonical_ws = std::fs::canonicalize(engine.workspace_root())
+                    .map_err(|e| ro_core::CoreError::from(ro_store::error::StoreError::Io(e)))?;
+                let resolved_inside_metadata = resolved
+                    .strip_prefix(&canonical_ws)
+                    .ok()
+                    .and_then(|rel| rel.to_str())
+                    .is_some_and(is_metadata_rel_path);
+                if is_metadata_rel_path(trimmed) || resolved_inside_metadata {
+                    return Err(CliError::invalid_argument(format!(
+                        "refusing to write acceptance report inside metadata directory: {trimmed:?}"
+                    )));
+                }
+                if resolved.is_dir() {
+                    return Err(CliError::invalid_argument(format!(
+                        "acceptance-report --output path {trimmed:?} is a directory"
+                    )));
+                }
+                atomic_write_bytes(&resolved, report.markdown.as_bytes())
+                    .map_err(ro_core::CoreError::from)?;
+                let written_path = trimmed.replace('\\', "/");
+                Ok(CommandOutput::new(
+                    format!(
+                        "Acceptance report for {} written to {} ({})",
+                        report.goal_id, written_path, report.digest
+                    ),
+                    json!({
+                        "command": "goal.acceptance_report",
+                        "written_path": written_path,
+                        "report": report,
+                    }),
+                ))
+            } else {
+                Ok(CommandOutput::new(
+                    report.markdown.clone(),
+                    json!({
+                        "command": "goal.acceptance_report",
+                        "report": report,
+                    }),
+                ))
+            }
+        }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized goal subcommand {other:?}; expected create, list, show, events, close, accept"
+            "unrecognized goal subcommand {other:?}; expected create, list, show, events, close, accept, acceptance-report"
         ))),
     }
 }
@@ -1373,7 +1446,7 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             args.validate(
                 "finding add",
                 2,
-                &["goal", "title", "severity", "why", "actor"],
+                &["goal", "title", "severity", "why", "consequence", "actor"],
                 &[],
                 false,
             )?;
@@ -1381,8 +1454,11 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             let title = args.req_opt("title")?;
             let severity = FindingSeverity::parse(args.opt("severity").unwrap_or("blocking"))?;
             let why = args.req_opt("why")?;
+            let consequence = validate_optional_consequence(args.opt("consequence"))
+                .map_err(CliError::invalid_argument)?;
             let actor = args.opt("actor").unwrap_or("cli");
-            let rec = engine.finding_add(goal_id, title, severity, why, actor)?;
+            let rec = engine
+                .finding_add_with_consequence(goal_id, title, severity, why, consequence, actor)?;
             Ok(CommandOutput::new(
                 format!("Finding {} open ({:?}): {}", rec.id, rec.severity, rec.title),
                 json!({ "command": "finding.add", "finding": rec }),

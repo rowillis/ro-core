@@ -514,3 +514,31 @@ fn preflight_rejects_empty_generator_version_or_template_id_without_writing_file
         "no earlier template file may be written when any tpl.id is empty"
     );
 }
+
+#[test]
+fn slice2_templates_instruct_narrow_outcomes_short_behaviors_consequences_and_acceptance_report() {
+    let tmp = TempDir::new().expect("tempdir");
+    let mgr = SurfaceManager::new(tmp.path());
+    mgr.sync_all().expect("sync_all");
+
+    let checks = [
+        (".agents/skills/ro/SKILL.md", &["ro goal acceptance-report", "--consequence", "present-tense"][..]),
+        (".agents/skills/ro-plan/SKILL.md", &["narrow", "present-tense", "single-guarantee"][..]),
+        (".agents/skills/ro-goal/SKILL.md", &["narrow", "present-tense"][..]),
+        (".agents/skills/ro-run/SKILL.md", &["single-guarantee", "--consequence", "ro goal acceptance-report"][..]),
+        (".claude/commands/ro.md", &["ro goal acceptance-report", "--consequence"][..]),
+        (".github/copilot-instructions.md", &["ro goal acceptance-report", "--consequence"][..]),
+    ];
+
+    for (rel, expected_phrases) in checks {
+        let body = fs::read_to_string(tmp.path().join(rel))
+            .unwrap_or_else(|e| panic!("read {rel}: {e}"));
+        let lower = body.to_ascii_lowercase();
+        for phrase in expected_phrases {
+            assert!(
+                lower.contains(&phrase.to_ascii_lowercase()),
+                "template {rel} missing guidance phrase {phrase:?}"
+            );
+        }
+    }
+}

@@ -54,6 +54,8 @@ pub enum StagedPayload {
         goal_id: String,
         summary: String,
         why: String,
+        #[serde(default)]
+        consequence: Option<String>,
         blocking: bool,
         actor: String,
     },
@@ -262,6 +264,7 @@ fn apply_payload(engine: &RoEngine<'_>, payload: &StagedPayload) -> Result<Value
             goal_id,
             summary,
             why,
+            consequence,
             blocking,
             actor,
         } => {
@@ -270,7 +273,14 @@ fn apply_payload(engine: &RoEngine<'_>, payload: &StagedPayload) -> Result<Value
             } else {
                 FindingSeverity::Advisory
             };
-            let rec = engine.finding_add(goal_id, summary, severity, why, actor)?;
+            let rec = engine.finding_add_with_consequence(
+                goal_id,
+                summary,
+                severity,
+                why,
+                consequence.clone(),
+                actor,
+            )?;
             Ok(json!({ "finding": rec }))
         }
     }

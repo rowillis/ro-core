@@ -285,6 +285,7 @@ pub fn static_capability_manifest() -> McpCapabilityManifest {
                         "goal_id": { "type": "string" },
                         "summary": { "type": "string" },
                         "why": { "type": "string" },
+                        "consequence": { "type": "string" },
                         "blocking": { "type": "boolean" },
                         "actor": { "type": "string" }
                     }

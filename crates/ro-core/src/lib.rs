@@ -7,6 +7,7 @@ pub use ro_store;
 pub use ro_surfaces;
 pub use suite_contracts;
 
+pub mod acceptance;
 pub mod clock;
 pub mod engine;
 pub mod error;
@@ -15,13 +16,18 @@ pub mod migrate;
 pub mod traceability;
 pub mod types;
 
+pub use acceptance::{
+    AcceptanceCriterionRow, AcceptanceDecisionRow, AcceptanceFindingRow, AcceptanceOutcomeRow,
+    AcceptanceTestsAndCert, BeforeYouAcceptReport, UnlinkedBehaviorRow,
+};
 pub use clock::{format_unix_secs_utc, now_iso8601, Clock, SystemClock};
 pub use engine::{CreateGoalInput, RoEngine};
 pub use error::{CoreError, CoreErrorCode};
 pub use types::{
-    AreaRecord, AuditReport, CertificationRecord, CriterionRecord, DecisionRecord, DecisionStatus,
-    EvidenceKind, EvidenceRecord, EvidenceVerdict, FindingRecord, FindingSeverity, FindingStatus,
-    GoalDetail, GoalView, IdeaRecord, IdeaStatus, LifecycleStatus, MigrationReport, NextAction,
-    OutcomeRecord, PlanRecord, PlanStatus, RepoCapabilities, RepoConfig, StatusReport,
-    TestRegistryEntry, TestRunRecord, WorkItemRecord, WorkItemStatus, RO_CORE_VERSION,
+    validate_optional_consequence, AreaRecord, AuditReport, CertificationRecord, CriterionRecord,
+    DecisionRecord, DecisionStatus, EvidenceKind, EvidenceRecord, EvidenceVerdict, FindingRecord,
+    FindingSeverity, FindingStatus, GoalDetail, GoalView, IdeaRecord, IdeaStatus, LifecycleStatus,
+    MigrationReport, NextAction, OutcomeRecord, PlanRecord, PlanStatus, RepoCapabilities,
+    RepoConfig, StatusReport, TestRegistryEntry, TestRunRecord, WorkItemRecord, WorkItemStatus,
+    RO_CORE_VERSION,
 };

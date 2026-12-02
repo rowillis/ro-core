@@ -3519,3 +3519,339 @@ fn hardening_strict_harness_area_casing_failed_run_exits_and_mcp_cli() {
     assert_eq!(rpc["jsonrpc"], "2.0");
     assert_eq!(rpc["id"], 1);
 }
+
+#[test]
+fn slice2_acceptance_report_consequences_status_embedding_and_output_confinement() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let ws = dir.path();
+    let h = home.path();
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "ux-cli", "--repo-id", "repo-ux-cli", "--json"]),
+        "init",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["area", "add", "--id", "AREA-ux", "--name", "UX", "--description", "UX", "--json"],
+        ),
+        "area add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "add",
+                "--id",
+                "O-UX",
+                "--statement",
+                "CLI acceptance UX renders readable Markdown",
+                "--area",
+                "AREA-ux",
+                "--metric",
+                "Markdown tables pass",
+                "--json",
+            ],
+        ),
+        "outcome add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-UX",
+                "--title",
+                "CLI Acceptance UX",
+                "--outcome",
+                "O-UX",
+                "--provenance",
+                "unlinked",
+                "--owner",
+                "rodney",
+                "--break-glass-reason",
+                "slice2 cli e2e",
+                "--criterion",
+                "Acceptance report prints tables",
+                "--json",
+            ],
+        ),
+        "goal create",
+    );
+
+    // 1. ro finding add --consequence validation & persistence
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-UX",
+                "--title",
+                "Empty consequence",
+                "--severity",
+                "advisory",
+                "--why",
+                "Testing empty rejection",
+                "--consequence",
+                "   ",
+                "--json",
+            ],
+        ),
+        "invalid_argument",
+        "empty consequence rejected",
+    );
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-UX",
+                "--title",
+                "Control char consequence",
+                "--severity",
+                "advisory",
+                "--why",
+                "Testing control char rejection",
+                "--consequence",
+                "bad\nline",
+                "--json",
+            ],
+        ),
+        "invalid_argument",
+        "newline in consequence rejected",
+    );
+    let f1 = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-UX",
+                "--title",
+                "Advisory with consequence",
+                "--severity",
+                "advisory",
+                "--why",
+                "Manual follow-up pending",
+                "--consequence",
+                "Legacy CSV export stays unsorted until next release",
+                "--json",
+            ],
+        ),
+        "finding add with consequence",
+    );
+    assert_eq!(
+        f1["finding"]["consequence"],
+        "Legacy CSV export stays unsorted until next release"
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-UX",
+                "--title",
+                "Advisory without consequence",
+                "--severity",
+                "advisory",
+                "--why",
+                "No consequence supplied",
+                "--json",
+            ],
+        ),
+        "finding add without consequence",
+    );
+
+    // 2. ro goal acceptance-report human Markdown, --json determinism, and --output write/overwrite
+    let human_md = assert_ok_human(
+        &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-UX"]),
+        &[
+            "# Before You Accept: CLI Acceptance UX (GOAL-UX)",
+            "## Outcomes",
+            "## Non-Blocking Findings & Unresolved Consequences",
+            "Legacy CSV export stays unsorted until next release",
+            "**MISSING CONSEQUENCE**",
+            "## Uncovered Changed Code Paths",
+            "## Unlinked Active Behaviors",
+        ],
+        "goal acceptance-report human",
+    );
+    let json_1 = assert_ok_json(
+        &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-UX", "--json"]),
+        "goal acceptance-report json 1",
+    );
+    let json_2 = assert_ok_json(
+        &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-UX", "--json"]),
+        "goal acceptance-report json 2",
+    );
+    assert_eq!(json_1["report"]["digest"], json_2["report"]["digest"]);
+    assert_eq!(json_1["report"]["markdown"], human_md);
+
+    // 3. ro status --json embeds top-level before_you_accept when --goal is given, null otherwise
+    let status_with_goal = assert_ok_json(
+        &run_ro(ws, h, &["status", "--goal", "GOAL-UX", "--json"]),
+        "status with --goal",
+    );
+    assert_eq!(
+        status_with_goal["before_you_accept"]["digest"],
+        json_1["report"]["digest"]
+    );
+    let status_without_goal = assert_ok_json(
+        &run_ro(ws, h, &["status", "--json"]),
+        "status without --goal",
+    );
+    assert!(status_without_goal["before_you_accept"].is_null());
+
+    // 4. --output write & clean overwrite inside workspace non-metadata path
+    let out_write = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "acceptance-report",
+                "--goal",
+                "GOAL-UX",
+                "--output",
+                "reports/accept.md",
+                "--json",
+            ],
+        ),
+        "acceptance-report --output initial write",
+    );
+    assert_eq!(out_write["written_path"], "reports/accept.md");
+    assert_eq!(
+        fs::read_to_string(ws.join("reports/accept.md")).unwrap(),
+        json_1["report"]["markdown"].as_str().unwrap()
+    );
+
+    fs::write(ws.join("reports/accept.md"), "stale content").unwrap();
+    let out_overwrite = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "acceptance-report",
+                "--goal",
+                "GOAL-UX",
+                "--output",
+                "reports/accept.md",
+                "--json",
+            ],
+        ),
+        "acceptance-report --output overwrite",
+    );
+    assert_eq!(out_overwrite["written_path"], "reports/accept.md");
+    assert_eq!(
+        fs::read_to_string(ws.join("reports/accept.md")).unwrap(),
+        json_1["report"]["markdown"].as_str().unwrap()
+    );
+
+    // 5. --output confinement & metadata refusals
+    fs::create_dir_all(ws.join("existing-dir")).unwrap();
+    for (bad_path, expected_code) in [
+        (".ro/accept.md", "invalid_argument"),
+        (".gdd/accept.md", "invalid_argument"),
+        ("existing-dir", "invalid_argument"),
+        ("../outside.md", "path_outside_workspace"),
+    ] {
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "goal",
+                    "acceptance-report",
+                    "--goal",
+                    "GOAL-UX",
+                    "--output",
+                    bad_path,
+                    "--json",
+                ],
+            ),
+            expected_code,
+            &format!("--output refused {bad_path}"),
+        );
+    }
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        let outside = TempDir::new().expect("outside dir");
+        symlink(outside.path(), ws.join("escape-dir")).unwrap();
+        let escape_res = run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "acceptance-report",
+                "--goal",
+                "GOAL-UX",
+                "--output",
+                "escape-dir/out.md",
+                "--json",
+            ],
+        );
+        assert!(
+            !escape_res.status.success(),
+            "symlink outside workspace must fail"
+        );
+
+        symlink(ws.join(".ro"), ws.join("link-to-ro")).unwrap();
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "goal",
+                    "acceptance-report",
+                    "--goal",
+                    "GOAL-UX",
+                    "--output",
+                    "link-to-ro/out.md",
+                    "--json",
+                ],
+            ),
+            "path_outside_workspace",
+            "symlink into .ro must be refused",
+        );
+
+        symlink(outside.path().join("nonexistent-target.md"), ws.join("dangling.md")).unwrap();
+        let dangling_res = run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "acceptance-report",
+                "--goal",
+                "GOAL-UX",
+                "--output",
+                "dangling.md",
+                "--json",
+            ],
+        );
+        assert!(
+            !dangling_res.status.success(),
+            "dangling symlink out of workspace must fail"
+        );
+    }
+}
