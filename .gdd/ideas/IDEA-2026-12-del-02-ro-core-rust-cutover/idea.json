@@ -1,0 +1,143 @@
+{
+  "schema_version": "1.0",
+  "id": "IDEA-2026-12-del-02-ro-core-rust-cutover",
+  "title": "ro-core native Rust cutover and hardening baseline (DEL-02)",
+  "status": "open",
+  "revision": 1,
+  "need": "Replace the Node.js GDD 32.1.3 controller with a standalone, offline-capable, zero-Node.js Rust ro-core binary and workspace (DEL-02) that natively designs out all eight SDEC-10 audited security and reliability failure classes (CON-01 through CON-06, CMP-01 through CMP-06), shares CON-01/CON-02/SDEC-08 schemas via ../ro-suite/crates/suite-contracts, owns canonical .ro/ state with one-time ro migrate-from-gdd import, provides clean ergonomic ro CLI/JSON output with gdd-v2 32.1.3 gate-invariant and code -> behavior -> outcome traceability parity, and executes across two batches separated by Checkpoint 2 (Slices 1-3 then GitHub push/pin then Slices 4-6) while keeping GDD 32.1.3 repo-root governance isolated during bootstrap.\n\nUser experience: Solo developers, regulated team engineers/QA/architects/POs, and AI coding/review agents interact with a single fast offline ro binary (or capability-scoped ro mcp server) that operates on .ro/ canonical state and SQLite WAL ro-index. Triggers include ro init or ro migrate-from-gdd for brownfield repos, daily delivery commands (ro status, ro next, ro work, ro behavior, ro test, ro certify, ro close), human-gated actions (Solo /dev/tty or CONIN$ prompt vs Regulated Ed25519 person-signed or SuiteSessionToken verification with approved_by != actor and Four-Eyes SoD), and MCP staged diff previews with confirm tokens. All commands emit clean human or JSON output, enforce deterministic pre-checks before agent runs, and fail closed with explicit refusal codes and recovery commands on unpinned configs, missing proofs, traversal/symlink hazards, or unlinked traceability gaps.",
+  "beneficiaries": [
+    "Solo developers and engineers (PER-06)",
+    "QA leads (PER-05)",
+    "Architects and engineering managers (PER-03, PER-04)",
+    "Product owners (PER-02)"
+  ],
+  "desired_outcomes": [
+    "Engineers operate a standalone offline Rust ro binary with zero Node.js runtime dependency that manages canonical .ro/ state, enforces code -> behavior -> outcome traceability, ingests SDEC-08 Deliverable Handoff packages (DEL-*@vN) with mandatory Goal provenance (planned | tracked-unplanned | emergency-hotfix | unlinked), and migrates legacy .gdd/ repos via ro migrate-from-gdd.",
+    "Human-gated approvals, config digest pins, and staged MCP mutations require out-of-band proof (CON-01 Ed25519 person-signed tokens, SuiteSessionToken, or Solo-mode interactive /dev/tty/CONIN$ confirmation; strictly cryptographic/session-only with approved_by != actor and Four-Eyes SoD in Regulated mode) and record immutable ApprovalReceipt entries.",
+    "Every subprocess, test runner, certifier, and agent rung runs with zero shell interpolation (CON-03 argv-only Command::new, env_clear() allowlists, Windows relative-PATH rejection, tempfile 0700/0600, uniform read-only rung allowlists) against digest-pinned configs and HTTPS/loopback-verified endpoints (CON-04).",
+    "Canonical state storage, OS locks, archives, agent surfaces, and MCP tools provide crash-safe durability (CON-05 flock/LockFileEx, fsync atomic writers, SQLite WAL ro-index, strict zip validation), SHA-256 manifest surface ownership (CON-06), capability-scoped workspace-jailed MCP access with #[cfg(test)]-only clock injection (CON-02), and verified Linux, macOS, and real windows-latest CI coverage (CON-06)."
+  ],
+  "signals": [
+    {
+      "id": "SIG-0001",
+      "statement": "All 6 architectural and UX cutover choices settled during 2026-12-01 bootstrap interview",
+      "reference": "docs/ro-core-cutover-handoff.md §4 (commit 5e38dc0)",
+      "strength": "strong"
+    },
+    {
+      "id": "SIG-0002",
+      "statement": "DEL-02 and SDEC-10 mandate designing out 8 audited Node.js security/reliability classes natively in Rust via CMP-01..CMP-06 and CON-01..CON-06",
+      "reference": "/Users/rodneywillis/development/ro-planning/deliverables/DEL-02-ro-core-rust-cutover.md (commit 5580228)",
+      "strength": "strong"
+    },
+    {
+      "id": "SIG-0003",
+      "statement": "gdd-v2 32.1.3 provides 956 active canonical behaviors, 29 schemas, and ACP/sandbox invariants (B-9eb0f797, B-bdadafc5, B-351761cb, B-ab69fbf3) as parity and migration oracle",
+      "reference": "/Users/rodneywillis/development/gdd-v2/.gdd/behaviors/ (commit 167f23834)",
+      "strength": "strong"
+    },
+    {
+      "id": "SIG-0004",
+      "statement": "Sibling ro-suite monorepo is seeded with crates/suite-contracts 0.1.0 passing cargo test for CON-01/CON-02/SDEC-08 shared schemas",
+      "reference": "/Users/rodneywillis/development/ro-suite/crates/suite-contracts (commit d73cdf5)",
+      "strength": "strong"
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "ASM-0001",
+      "statement": "../ro-suite/crates/suite-contracts starts as a local Cargo path dependency during Batch 1 (Slices 1-3) and is pinned to a Git rev/tag at Checkpoint 2 when rowillis/ro-suite and rowillis/ro-core are pushed to GitHub before Batch 2 Slice 4 live CI.",
+      "assessment": "uncertain",
+      "evidence_refs": []
+    },
+    {
+      "id": "ASM-0002",
+      "statement": "During bootstrap, ro runs via cargo run -p ro-cli -- against TempDir repos while ./gdd continues governing ro-core under GDD 32.1.3.",
+      "assessment": "uncertain",
+      "evidence_refs": []
+    },
+    {
+      "id": "ASM-0003",
+      "statement": "ro-authority exposes a KeyStore/SignerBackend trait seam with a tested local passphrase-encrypted Ed25519 keyfile implementation in Stream 1 and an OS keychain / Touch ID adapter hook ready for platform-native wiring without blocking offline headless CI.",
+      "assessment": "uncertain",
+      "evidence_refs": []
+    }
+  ],
+  "open_questions": [],
+  "constraints": [
+    "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0).",
+    "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0).",
+    "[CON-05] OS file locks, durable storage, and strict archive integrity (CMP-04, CON-05): kernel flock/LockFileEx FD locks (zero PID lockfiles), temp-file + fsync (file + parent dir) + atomic rename writers, atomic event appends, disposable SQLite WAL ro-index, and Rust zip crate validation rejecting path traversal, symlinks, .git/ paths, duplicate/case-folded collisions, and content_digest mismatches (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-05, commit 5580228).",
+    "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus SuiteSessionToken enum readiness; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD; immutable ApprovalReceipt audit log (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0).",
+    "[CON-03] Zero-shell subprocess execution, child env allowlist, safe temp dirs, and uniform read-only rungs (CMP-01, CON-03): Command::new(exe).args(argv) with structured per-arg placeholder binding (zero /bin/sh -c, cmd /c, shell: true, or string interpolation), env_clear() child env allowlist, Windows relative-PATH rejection and shell-free .cmd/.bat resolution, https://-only OS-native URL launcher, tempfile 0700/0600 temp dirs, and uniform read-only rung allowlist banning bare node, rg, git diff, and git log write escapes (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-03, commit 5580228).",
+    "[CON-04] Digest-pinned execution configs and served-endpoint trust (CMP-01, CON-04): verify SHA-256 / CON-01 approved digests before loading test, model, or certification configs; enforce HTTPS on all non-loopback endpoints (127.0.0.1/[::1]/localhost exempt) with strict response-size caps and timeouts; never transmit api_key_env secrets to unapproved or cleartext targets (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-04, commit 5580228).",
+    "[CON-06] Manifest-owned surfaces and real Windows CI coverage (CMP-05, CMP-06, CON-06): SHA-256 manifest ownership tracking (never brittle comment-header matching) refusing silent overwrite of customized/unowned files; cross-platform CI matrix (ubuntu-latest, macos-latest, windows-latest) with tests/windows_fs/ covering NTFS symlinks/junctions, O_NOFOLLOW/reparse-point safety, paths with spaces/#/% and case-insensitive collision/skip rules (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-06, commit 5580228).",
+    "[CON-02] Capability-scoped MCP server and test-only clock injection (CMP-03, CON-02, SDEC-03): explicit static allowlist MCP tool registry with zero arbitrary shell execution and zero arbitrary --certification-config paths; canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks; mutating tools stage diff preview + CON-01 confirm token only; synthetic clock (--now) compiled strictly behind #[cfg(test)] (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-02, commit 5580228).",
+    "[SDEC-08-SCOPE] Stream 1 self-hosting MVP scope boundary (SDEC-08, handoff §4 #2): include init, status, next, repo/version, idea, plan, outcome, goal (with SDEC-08 provenance planned|tracked-unplanned|emergency-hotfix|unlinked and Deliverable Handoff intake), work, behavior (code -> behavior -> outcome traceability and source anchors), evidence, finding, test registry+runner, certify, audit/close, models, run, surfaces, mcp, and migrate-from-gdd; explicitly defer release/SDEC-09 branch-and-flag governance, usage/prices cost ledger, and .gdd-app web UI parity (source: docs/ro-core-cutover-handoff.md §4 #2, commit 5e38dc0; ro-planning/architecture/decisions.md SDEC-08/SDEC-09, commit 5580228)."
+  ],
+  "risks": [
+    "Remote GitHub Actions CI in Slice 4 fails if ../ro-suite/crates/suite-contracts is not pushed and pinned at Checkpoint 2.",
+    "Gate-invariant drift against gdd-v2 32.1.3 (956 active behaviors) if parity and migration fixtures do not cover core state transitions, anchors, and ACP/sandbox security rules.",
+    "Windows symlink creation privilege (SeCreateSymbolicLinkPrivilege) on windows-latest runners can cause silent test skips unless tests/windows_fs/ exercises both NTFS directory junctions and symlink/reparse-point safety explicitly."
+  ],
+  "solution_options": [],
+  "evaluations": [
+    {
+      "id": "EVAL-0001",
+      "idea_revision": 1,
+      "focus": "Spec alignment, hardening feasibility, behavioral parity oracle, and 6-slice cutover plan readiness against DEL-02, CMP-01..CMP-06, CON-01..CON-06, SDEC-01..SDEC-10, ro-suite, and gdd-v2 32.1.3",
+      "dimensions": [
+        {
+          "name": "value",
+          "assessment": "supported",
+          "rationale": "Natively eliminates all 8 SDEC-10 audited Node.js security/reliability classes (CON-01..CON-06), delivers zero-Node.js offline execution, and unifies CON-01/CON-02/SDEC-08 schemas with ro-suite.",
+          "references": []
+        },
+        {
+          "name": "feasibility",
+          "assessment": "supported",
+          "rationale": "rustc 1.100.0 and cargo 1.100.0 verified locally, ro-suite/crates/suite-contracts 0.1.0 is seeded and passes cargo test, 6-slice vertical crate layering avoids big-bang cutover, and TempDir isolation preserves GDD 32.1.3 governance.",
+          "references": []
+        },
+        {
+          "name": "outcomes",
+          "assessment": "supported",
+          "rationale": "Directly advances OUT-04, OUT-05, OUT-06, OUT-08, and OUT-16 while cleanly deferring OUT-10/SDEC-09; note ro-core currently has 0 confirmed functional areas so 4 proposed areas require Rodney Willis's area confirm before outcome propose mints O-* IDs prior to Batch 1 emission.",
+          "references": []
+        },
+        {
+          "name": "risks",
+          "assessment": "uncertain",
+          "rationale": "Checkpoint 2 GitHub push and Git-rev pinning of suite-contracts must precede Slice 4 live windows-latest CI; NTFS symlink privilege differences require explicit junction plus reparse-point coverage; ergonomic CLI divergence from gdd-v2 32.1.3 requires rigorous gate-invariant and .gdd -> .ro round-trip tests.",
+          "references": []
+        }
+      ],
+      "recommendation": "continue",
+      "summary": "All 6 architectural and UX choices are settled in docs/ro-core-cutover-handoff.md (5e38dc0). Proceed to peel Stream 1 into the 6-slice plan across Batch 1 (Slices 1-3) and Batch 2 (Slices 4-6), propose the 4 functional areas, complete Concept/Workflows/Specifications with independent advisor review, and pause at Checkpoint 1 for Rodney Willis's area confirm and plan approve.",
+      "conducted_at": "2026-12-02T04:12:57.422Z"
+    }
+  ],
+  "specifications": [],
+  "plan_ids": [
+    ".gdd/plans/2026-12-ro-core-stream-1-rust-cutover.md"
+  ],
+  "goal_ids": [],
+  "source": "unspecified",
+  "next_sequences": {
+    "SIG": 5,
+    "ASM": 4,
+    "Q": 1,
+    "OPT": 1,
+    "EVAL": 2,
+    "SPEC": 1,
+    "PLAN": 1
+  },
+  "created_at": "2026-12-02T04:12:49.418Z",
+  "updated_at": "2026-12-02T04:13:03.164Z",
+  "tags": [
+    "del-02",
+    "rust-cutover",
+    "hardening",
+    "stream-1"
+  ]
+}
