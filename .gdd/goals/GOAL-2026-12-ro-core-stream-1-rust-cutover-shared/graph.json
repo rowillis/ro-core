@@ -1239,7 +1239,7 @@
       "id": "FIND-0007",
       "type": "finding",
       "title": "Zip validation in crates/ro-store/src/archive.rs:202-267 and crates/ro-store/src/archive.rs:324-365 accepts archives containing both a regular file and a descendant path sharing that file name as a directory prefix (e.g. \"a\" and \"a/b\", or case-folded \"A\" and \"a/b\"). validate_zip_bytes returns Ok(ArchiveManifest), and extract_zip_verified then writes dest_dir/a to disk before failing mid-extraction with StoreError::Io when creating directory dest_dir/a for \"a/b\", leaving partially extracted payload behind (superseding the non-blocking override on FIND-0004). Root cause: check_central_directory_duplicates and validate_zip_bytes track only full-path keys in seen/seen_case_folded and never check case-folded ancestor directory prefixes against regular file entries. Reproducing command (offline temp probe against crates/ro-store): sh -c 'T=$(mktemp -d) && cp Cargo.lock \"$T/Cargo.lock\" && cat >\"$T/Cargo.toml\" <<\"EOF\"\n[package]\nname=\"repro\"\nversion=\"0.1.0\"\nedition=\"2021\"\n[dependencies]\nro-store={path=\"/Users/rodneywillis/development/ro-core-wt-s1/crates/ro-store\"}\ntempfile=\"3\"\nzip=\"2\"\nEOF\nmkdir -p \"$T/src\" && cat >\"$T/src/main.rs\" <<\"EOF\"\nuse std::fs;\nuse std::io::Write;\nuse ro_store::archive::{extract_zip_verified, ArchiveValidationOptions};\nuse zip::write::SimpleFileOptions;\nfn main() {\n  let d = tempfile::TempDir::new().unwrap();\n  let mut cur = std::io::Cursor::new(Vec::new());\n  { let mut w = zip::ZipWriter::new(&mut cur); let o = SimpleFileOptions::default(); w.start_file(\"a\", o).unwrap(); w.write_all(b\"file\").unwrap(); w.start_file(\"a/b\", o).unwrap(); w.write_all(b\"nested\").unwrap(); w.finish().unwrap(); }\n  let z = d.path().join(\"prefix.zip\"); fs::write(&z, cur.into_inner()).unwrap();\n  let dest = d.path().join(\"out\"); fs::create_dir_all(&dest).unwrap();\n  let err = extract_zip_verified(&z, &dest, &ArchiveValidationOptions::default()).unwrap_err();\n  assert_eq!(err.code().as_str(), \"archive_case_collision\");\n  assert!(fs::read_dir(&dest).unwrap().next().is_none(), \"dest must remain empty\");\n}\nEOF\ncargo run --offline --manifest-path \"$T/Cargo.toml\"'",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1284,10 +1284,20 @@
           "producer": null,
           "at": "2026-12-02T05:53:03.559Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Commit 40fb8bf: added PathCollisionTracker in crates/ro-store/src/archive.rs and wired it into both check_central_directory_duplicates and validate_zip_bytes to track case-folded full entries, regular files, and ancestor directory prefixes, rejecting file-vs-directory prefix collisions in either order with StoreError::ArchiveCaseCollision before any extraction occurs. Added regression tests in crates/ro-store/tests/ro_store_contracts.rs.",
+          "evidence": [
+            "EVD-0018"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T06:02:39.605Z"
+        },
+        "resolution": "Commit 40fb8bf: added PathCollisionTracker in crates/ro-store/src/archive.rs and wired it into both check_central_directory_duplicates and validate_zip_bytes to track case-folded full entries, regular files, and ancestor directory prefixes, rejecting file-vs-directory prefix collisions in either order with StoreError::ArchiveCaseCollision before any extraction occurs. Added regression tests in crates/ro-store/tests/ro_store_contracts.rs."
       },
       "created_at": "2026-12-02T05:53:03.559Z",
-      "updated_at": "2026-12-02T05:53:03.559Z"
+      "updated_at": "2026-12-02T06:02:39.605Z"
     },
     {
       "id": "FIND-0008",
@@ -1461,6 +1471,23 @@
       },
       "created_at": "2026-12-02T05:57:37.877Z",
       "updated_at": "2026-12-02T05:57:37.877Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "test pass for FIND-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0007",
+        "fingerprint": "fcb39d10d96c7dcc09581d5396c7030be8e875488fb5f142f45ee7a5968858cb",
+        "summary": "Commit 40fb8bf: added sc0004_zip_rejects_file_directory_prefix_collisions_before_extraction covering exact, reverse-order, case-folded, nested, and file-vs-explicit-subdir prefix collisions plus valid explicit-dir extraction. Failed before fix with Io AlreadyExists; after fix, cargo test --offline -p ro-store sc0004_zip passed (6 passed, 0 failed).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T06:02:11.352Z",
+      "updated_at": "2026-12-02T06:02:11.352Z"
     }
   ],
   "edges": [
@@ -1703,11 +1730,17 @@
       "target": "FIND-0006",
       "relation": "verifies",
       "created_at": "2026-12-02T05:57:37.877Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "FIND-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:02:11.352Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 18,
+    "EVD": 19,
     "FIND": 11,
     "DEC": 1,
     "RISK": 1,
