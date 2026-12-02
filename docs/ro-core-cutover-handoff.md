@@ -11,11 +11,11 @@ This document hands off `/Users/rodneywillis/development/ro-core` to a fresh coo
 - **Local Toolchain:** `rustc 1.100.0` (`0ef1bc386 2026-11-09`), `cargo 1.100.0` (`3acc79c0c 2026-11-05`).
 - **Configured Model Ladders (`.gdd/models.json`, approved by `Rodney Willis`):**
   All 3 rungs (`agy`, `claude`, `grok`) verified reachable via `./gdd models resolve --role <role> --json`:
-  - `tasker`: `gemini/gemini-4-hydrogen-low (low)` -> `claude/claude-haiku-5-5 (low)` -> `grok/grok-4.6 (low)`
-  - `coder`: `gemini/gemini-4-neon-medium (medium)` -> `claude/claude-opus-5-5 (medium)` -> `grok/grok-4.6 (high)`
-  - `planner`: `gemini/gemini-4-neon-medium (medium)` -> `claude/claude-opus-5-5 (medium)` -> `grok/grok-4.6 (high)`
-  - `advisor`: `gemini/gemini-4-neon-high (high)` -> `claude/claude-opus-5-5 (high)` -> `grok/grok-4.6 (high)` (`rotate: [0, 1]`)
-  - `certifier`: `gemini/gemini-4-neon-high (high)` -> `claude/claude-opus-5-5 (high)` -> `grok/grok-4.6 (high)` (`rotate: [0, 1]`)
+  - `tasker`: `gemini/gemini-4-hydrogen-low (low)` -> `claude/claude-haiku-5-5 (low)` -> `grok/grok-4.7 (low)`
+  - `coder`: `gemini/gemini-4-neon-medium (medium)` -> `claude/claude-opus-5-5 (medium)` -> `grok/grok-4.7 (high)`
+  - `planner`: `gemini/gemini-4-neon-high (high)` -> `claude/claude-opus-5-5 (medium)` -> `grok/grok-4.7 (high)`
+  - `advisor`: `gemini/gemini-4-neon-high (high)` -> `claude/claude-opus-5-5 (high)` -> `grok/grok-4.7 (high)` (`rotate: [0, 1]`)
+  - `certifier`: `gemini/gemini-4-neon-high (high)` -> `claude/claude-opus-5-5 (high)` -> `grok/grok-4.7 (high)` (`rotate: [0, 1]`)
 - **Repository Certifier (`.git/gdd/certification.json`):** Configured with `--scope repository` (`reviewer: "models.json#certifier"`, `invoke: ".gdd-controller/scripts/certify.sh {brief} {workspace}"`).
 - **Test Configuration (`.gdd/tests.json`):** Configured for `**/*.rs` with `command: "set -- {files}; cargo test"` and `results: "exit"`.
   - Add `--pre-verify-name` / crate-level fast checks (e.g. `cargo check`, `cargo clippy`, unit/integration suites) via `./gdd test configure` once `Cargo.toml` exists.
