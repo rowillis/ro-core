@@ -1516,16 +1516,19 @@ fn os_lock_handles_duration_max_shared_concurrency_and_locked_index_rebuild() {
     let held_guard = store.lock_exclusive(Duration::from_secs(1)).expect("hold .store.lock");
     let ro_dir = store.ro_dir().to_path_buf();
     let db_path = ro_dir.join("ro-index.sqlite");
+    let (ready_tx, ready_rx) = std::sync::mpsc::channel();
     let (tx, rx) = std::sync::mpsc::channel();
     let t = std::thread::spawn(move || {
         let idx = RoIndex::open(&db_path).expect("open index");
+        ready_tx.send(()).expect("signal ready");
         let started = std::time::Instant::now();
         let stats = idx
             .rebuild_from_canonical(&ro_dir)
             .expect("rebuild after .store.lock released");
         tx.send((started.elapsed(), stats)).expect("send result");
     });
-    std::thread::sleep(Duration::from_millis(120));
+    ready_rx.recv().expect("wait for rebuild thread");
+    std::thread::sleep(Duration::from_millis(140));
     drop(held_guard);
     let (waited, stats) = rx.recv().expect("recv rebuild stats");
     t.join().unwrap();

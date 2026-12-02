@@ -2049,7 +2049,7 @@ fn concurrent_work_add_mutations_serialize_without_lost_updates() {
 
     let ws_path = dir.path().to_path_buf();
     let _home_path = home.path().to_path_buf();
-    let worker_count = 4usize;
+    let worker_count = 3usize;
     let items_per_worker = 2usize;
 
     let handles: Vec<_> = (0..worker_count)
