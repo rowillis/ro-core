@@ -87,6 +87,9 @@ impl From<ro_store::error::StoreError> for SurfaceError {
     fn from(err: ro_store::error::StoreError) -> Self {
         match err {
             ro_store::error::StoreError::Io(io_err) => Self::Io(io_err),
+            ro_store::error::StoreError::SymlinkOrReparsePointForbidden { path } => {
+                Self::SurfaceSymlinkForbidden { path }
+            }
             ro_store::error::StoreError::SchemaViolation { detail } => {
                 Self::SurfaceManifestInvalid { detail }
             }

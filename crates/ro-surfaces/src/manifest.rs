@@ -1,10 +1,13 @@
 //! Surface manifest data structures, path validation, and crash-safe persistence (`CON-06`).
 
-use std::collections::HashMap;
-use std::fs;
+use std::io::Read;
 use std::path::Path;
 
-use ro_store::atomic::{atomic_write_json, read_json};
+use ro_store::atomic::atomic_write_json;
+use ro_store::error::StoreError;
+use ro_store::safe_fs::{
+    check_case_insensitive_collisions, is_symlink_or_reparse_point, open_workspace_file_nofollow,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::error::SurfaceError;
@@ -102,7 +105,8 @@ pub fn validate_managed_path(rel_path: &str) -> Result<(), SurfaceError> {
     Ok(())
 }
 
-/// Verifies that no existing component along `rel_path` under `workspace_root` is a symlink.
+/// Verifies that no existing component along `rel_path` under `workspace_root` is a symlink
+/// or Windows NTFS reparse point (including directory junctions).
 pub(crate) fn check_no_symlinks_on_rel_path(
     workspace_root: &Path,
     rel_path: &str,
@@ -110,18 +114,17 @@ pub(crate) fn check_no_symlinks_on_rel_path(
     let mut current = workspace_root.to_path_buf();
     for segment in rel_path.split('/') {
         current.push(segment);
-        match fs::symlink_metadata(&current) {
-            Ok(meta) => {
-                if meta.file_type().is_symlink() {
-                    return Err(SurfaceError::SurfaceSymlinkForbidden {
-                        path: rel_path.to_string(),
-                    });
-                }
+        match is_symlink_or_reparse_point(&current) {
+            Ok(true) => {
+                return Err(SurfaceError::SurfaceSymlinkForbidden {
+                    path: rel_path.to_string(),
+                });
             }
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            Ok(false) => {}
+            Err(StoreError::Io(err)) if err.kind() == std::io::ErrorKind::NotFound => {
                 break;
             }
-            Err(err) => return Err(SurfaceError::Io(err)),
+            Err(err) => return Err(err.into()),
         }
     }
     Ok(())
@@ -153,17 +156,8 @@ impl SurfaceManifest {
             });
         }
 
-        let mut seen_folded: HashMap<String, &str> = HashMap::with_capacity(self.entries.len());
         for entry in &self.entries {
             validate_managed_path(&entry.path)?;
-
-            let folded = entry.path.to_ascii_lowercase();
-            if let Some(existing) = seen_folded.insert(folded, entry.path.as_str()) {
-                return Err(SurfaceError::SurfacePathInvalid {
-                    path: entry.path.clone(),
-                    detail: format!("duplicate or case-folded collision with '{existing}'"),
-                });
-            }
 
             if !is_valid_sha256_hex(&entry.sha256) {
                 return Err(SurfaceError::SurfaceManifestInvalid {
@@ -185,31 +179,57 @@ impl SurfaceManifest {
             }
         }
 
+        let entry_paths: Vec<&str> = self.entries.iter().map(|e| e.path.as_str()).collect();
+        if let Err(err) = check_case_insensitive_collisions(&entry_paths) {
+            return Err(match err {
+                StoreError::PathCaseCollision { path, existing } => {
+                    SurfaceError::SurfacePathInvalid {
+                        path,
+                        detail: format!("duplicate or case-folded collision with '{existing}'"),
+                    }
+                }
+                StoreError::PathTraversal { path } => SurfaceError::SurfacePathInvalid {
+                    path,
+                    detail: "path traversal or invalid segment".to_string(),
+                },
+                other => SurfaceError::from(other),
+            });
+        }
+
         Ok(())
     }
 
     /// Loads and validates `.ro/surfaces-manifest.json` if it exists.
     pub fn load(workspace_root: &Path) -> Result<Option<Self>, SurfaceError> {
         check_no_symlinks_on_rel_path(workspace_root, MANIFEST_REL_PATH)?;
-        let path = workspace_root.join(MANIFEST_REL_PATH);
-        match fs::symlink_metadata(&path) {
-            Ok(meta) => {
-                if meta.file_type().is_symlink() {
-                    return Err(SurfaceError::SurfaceSymlinkForbidden {
-                        path: MANIFEST_REL_PATH.to_string(),
-                    });
-                }
-                if !meta.is_file() {
-                    return Err(SurfaceError::SurfaceManifestInvalid {
-                        detail: format!("{MANIFEST_REL_PATH} is not a regular file"),
-                    });
-                }
+        let mut file = match open_workspace_file_nofollow(workspace_root, Path::new(MANIFEST_REL_PATH))
+        {
+            Ok(file) => file,
+            Err(StoreError::Io(err)) if err.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(None);
             }
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(err) => return Err(SurfaceError::Io(err)),
+            Err(StoreError::SymlinkOrReparsePointForbidden { .. }) => {
+                return Err(SurfaceError::SurfaceSymlinkForbidden {
+                    path: MANIFEST_REL_PATH.to_string(),
+                });
+            }
+            Err(err) => return Err(err.into()),
+        };
+
+        let meta = file.metadata()?;
+        if !meta.is_file() {
+            return Err(SurfaceError::SurfaceManifestInvalid {
+                detail: format!("{MANIFEST_REL_PATH} is not a regular file"),
+            });
         }
 
-        let manifest: Self = read_json(&path)?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes)?;
+        let manifest: Self = serde_json::from_slice(&bytes).map_err(|err| {
+            SurfaceError::SurfaceManifestInvalid {
+                detail: format!("{MANIFEST_REL_PATH}: {err}"),
+            }
+        })?;
         manifest.validate()?;
         Ok(Some(manifest))
     }

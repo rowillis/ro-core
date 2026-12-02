@@ -42,12 +42,12 @@ pub fn is_symlink_or_reparse_point(path: &Path) -> Result<bool, StoreError> {
 }
 
 #[cfg(unix)]
-fn metadata_is_symlink_or_reparse_point(meta: &fs::Metadata) -> bool {
+pub fn metadata_is_symlink_or_reparse_point(meta: &fs::Metadata) -> bool {
     meta.file_type().is_symlink()
 }
 
 #[cfg(windows)]
-fn metadata_is_symlink_or_reparse_point(meta: &fs::Metadata) -> bool {
+pub fn metadata_is_symlink_or_reparse_point(meta: &fs::Metadata) -> bool {
     use std::os::windows::fs::MetadataExt;
     use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
 
@@ -55,7 +55,7 @@ fn metadata_is_symlink_or_reparse_point(meta: &fs::Metadata) -> bool {
 }
 
 #[cfg(not(any(unix, windows)))]
-fn metadata_is_symlink_or_reparse_point(meta: &fs::Metadata) -> bool {
+pub fn metadata_is_symlink_or_reparse_point(meta: &fs::Metadata) -> bool {
     meta.file_type().is_symlink()
 }
 
@@ -207,11 +207,12 @@ fn normalize_relative_path(raw: &str) -> Result<String, StoreError> {
 }
 
 /// Checks a collection of relative paths for exact, case-insensitive, Unicode NFC/NFD,
-/// or file-vs-directory prefix collisions (safe across Linux, macOS APFS, and Windows NTFS).
+/// directory-casing, or file-vs-directory prefix collisions (safe across Linux, macOS APFS,
+/// and Windows NTFS).
 pub fn check_case_insensitive_collisions<S: AsRef<str>>(paths: &[S]) -> Result<(), StoreError> {
     let mut entries: BTreeMap<String, String> = BTreeMap::new();
     let mut files: BTreeMap<String, String> = BTreeMap::new();
-    let mut ancestor_dirs: BTreeMap<String, String> = BTreeMap::new();
+    let mut ancestor_dirs: BTreeMap<String, (String, String)> = BTreeMap::new();
 
     for raw in paths {
         let normalized = normalize_relative_path(raw.as_ref())?;
@@ -223,25 +224,39 @@ pub fn check_case_insensitive_collisions<S: AsRef<str>>(paths: &[S]) -> Result<(
             });
         }
 
-        let segments: Vec<&str> = folded.split('/').collect();
-        let mut prefix = String::new();
-        for seg in &segments[..segments.len().saturating_sub(1)] {
-            if !prefix.is_empty() {
-                prefix.push('/');
+        let raw_segments: Vec<&str> = normalized.split('/').collect();
+        let mut folded_prefix = String::new();
+        let mut raw_prefix = String::new();
+        for seg in &raw_segments[..raw_segments.len().saturating_sub(1)] {
+            let folded_seg = fold_path_for_collision(seg);
+            if !folded_prefix.is_empty() {
+                folded_prefix.push('/');
+                raw_prefix.push('/');
             }
-            prefix.push_str(seg);
-            if let Some(existing) = files.get(&prefix) {
+            folded_prefix.push_str(&folded_seg);
+            raw_prefix.push_str(seg);
+            if let Some(existing) = files.get(&folded_prefix) {
                 return Err(StoreError::PathCaseCollision {
                     path: normalized,
                     existing: existing.clone(),
                 });
             }
-            ancestor_dirs
-                .entry(prefix.clone())
-                .or_insert_with(|| normalized.clone());
+            if let Some((existing_raw_dir, existing_source)) = ancestor_dirs.get(&folded_prefix) {
+                if existing_raw_dir != &raw_prefix {
+                    return Err(StoreError::PathCaseCollision {
+                        path: normalized,
+                        existing: existing_source.clone(),
+                    });
+                }
+            } else {
+                ancestor_dirs.insert(
+                    folded_prefix.clone(),
+                    (raw_prefix.clone(), normalized.clone()),
+                );
+            }
         }
 
-        if let Some(existing) = ancestor_dirs.get(&folded) {
+        if let Some((_, existing)) = ancestor_dirs.get(&folded) {
             return Err(StoreError::PathCaseCollision {
                 path: normalized,
                 existing: existing.clone(),

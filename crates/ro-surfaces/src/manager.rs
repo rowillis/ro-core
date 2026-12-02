@@ -1,10 +1,16 @@
 //! SHA-256 manifest-owned surface generator and drift checker (`CON-06`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use ro_store::atomic::{atomic_write_bytes, sha256_hex};
+use ro_store::error::StoreError;
+use ro_store::safe_fs::{
+    check_case_insensitive_collisions, metadata_is_symlink_or_reparse_point,
+    open_workspace_file_nofollow,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::error::SurfaceError;
@@ -53,6 +59,25 @@ const DRIFT_GUIDANCE: &str =
     "Back up or reconcile your local edits before re-running surface sync; ro-surfaces never silently overwrites modified files.";
 const UNOWNED_GUIDANCE: &str =
     "Move, remove, or back up the pre-existing file before running surface sync; ro-surfaces never silently overwrites unowned files.";
+
+fn read_workspace_file_nofollow(
+    workspace_root: &Path,
+    rel_path: &str,
+) -> Result<Vec<u8>, SurfaceError> {
+    let mut file = open_workspace_file_nofollow(workspace_root, Path::new(rel_path)).map_err(
+        |err| match err {
+            StoreError::SymlinkOrReparsePointForbidden { .. } => {
+                SurfaceError::SurfaceSymlinkForbidden {
+                    path: rel_path.to_string(),
+                }
+            }
+            other => SurfaceError::from(other),
+        },
+    )?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
 
 /// Manifest-owned surface manager operating strictly under a configured `workspace_root`.
 #[derive(Debug, Clone)]
@@ -113,28 +138,41 @@ impl SurfaceManager {
             .map(|m| m.entries.into_iter().map(|e| (e.path.clone(), e)).collect())
             .unwrap_or_default();
 
-        // Preflight pass: validate every target path, symlink safety, ownership, and drift
-        // BEFORE writing any files or touching .ro/surfaces-manifest.json.
-        let mut seen_folded: BTreeMap<String, String> = BTreeMap::new();
+        // Preflight pass: validate every target path, case/Unicode/directory collisions,
+        // symlink/reparse-point safety, ownership, and drift BEFORE writing any files or
+        // touching .ro/surfaces-manifest.json.
+        for tpl in selected {
+            validate_managed_path(&tpl.rel_path)?;
+        }
+
+        let selected_set: BTreeSet<&str> = selected.iter().map(|t| t.rel_path.as_str()).collect();
+        let mut combined_paths: Vec<&str> = Vec::with_capacity(owned.len() + selected.len());
         for existing_path in owned.keys() {
-            seen_folded.insert(existing_path.to_ascii_lowercase(), existing_path.clone());
+            if !selected_set.contains(existing_path.as_str()) {
+                combined_paths.push(existing_path.as_str());
+            }
+        }
+        for tpl in selected {
+            combined_paths.push(tpl.rel_path.as_str());
+        }
+        if let Err(err) = check_case_insensitive_collisions(&combined_paths) {
+            return Err(match err {
+                StoreError::PathCaseCollision { path, existing } => {
+                    SurfaceError::SurfacePathInvalid {
+                        path,
+                        detail: format!("duplicate or case-folded path collision with '{existing}'"),
+                    }
+                }
+                StoreError::PathTraversal { path } => SurfaceError::SurfacePathInvalid {
+                    path,
+                    detail: "path traversal or invalid segment".to_string(),
+                },
+                other => SurfaceError::from(other),
+            });
         }
 
         let mut plan: Vec<PlannedAction<'_>> = Vec::with_capacity(selected.len());
         for tpl in selected {
-            validate_managed_path(&tpl.rel_path)?;
-            let folded = tpl.rel_path.to_ascii_lowercase();
-            if let Some(prev) = seen_folded.get(&folded) {
-                if prev != &tpl.rel_path {
-                    return Err(SurfaceError::SurfacePathInvalid {
-                        path: tpl.rel_path.clone(),
-                        detail: format!("case-folded path collision with '{prev}'"),
-                    });
-                }
-            } else {
-                seen_folded.insert(folded, tpl.rel_path.clone());
-            }
-
             check_no_symlinks_on_rel_path(&self.workspace_root, &tpl.rel_path)?;
 
             let full_path = self.workspace_root.join(&tpl.rel_path);
@@ -142,7 +180,7 @@ impl SurfaceManager {
 
             match fs::symlink_metadata(&full_path) {
                 Ok(meta) => {
-                    if meta.file_type().is_symlink() {
+                    if metadata_is_symlink_or_reparse_point(&meta) {
                         return Err(SurfaceError::SurfaceSymlinkForbidden {
                             path: tpl.rel_path.clone(),
                         });
@@ -161,7 +199,8 @@ impl SurfaceManager {
                         });
                     };
 
-                    let on_disk_bytes = fs::read(&full_path)?;
+                    let on_disk_bytes =
+                        read_workspace_file_nofollow(&self.workspace_root, &tpl.rel_path)?;
                     let actual_sha = sha256_hex(&on_disk_bytes);
                     if actual_sha != entry.sha256 {
                         return Err(SurfaceError::SurfaceHashDrift {
@@ -261,13 +300,13 @@ impl SurfaceManager {
             let full_path = self.workspace_root.join(rel_path);
             match fs::symlink_metadata(&full_path) {
                 Ok(meta) => {
-                    if meta.file_type().is_symlink() {
+                    if metadata_is_symlink_or_reparse_point(&meta) {
                         return Err(SurfaceError::SurfaceSymlinkForbidden {
                             path: rel_path.clone(),
                         });
                     }
                     checked += 1;
-                    let bytes = fs::read(&full_path)?;
+                    let bytes = read_workspace_file_nofollow(&self.workspace_root, rel_path)?;
                     let actual_sha = sha256_hex(&bytes);
                     if actual_sha != entry.sha256 {
                         drift.push(DriftEntry {
@@ -295,7 +334,7 @@ impl SurfaceManager {
             let full_path = self.workspace_root.join(&tpl.rel_path);
             match fs::symlink_metadata(&full_path) {
                 Ok(meta) => {
-                    if meta.file_type().is_symlink() {
+                    if metadata_is_symlink_or_reparse_point(&meta) {
                         return Err(SurfaceError::SurfaceSymlinkForbidden {
                             path: tpl.rel_path.clone(),
                         });

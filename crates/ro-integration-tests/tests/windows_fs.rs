@@ -210,34 +210,48 @@ fn windows_ntfs_junctions_and_symlinks_refused_by_nofollow_safe_open() {
         .expect_err("SurfaceManager must refuse NTFS junction at .agents");
     assert_eq!(surf_err.code(), SurfaceErrorCode::SurfaceSymlinkForbidden);
 
-    // 2. NTFS file & directory symlinks (supported on GitHub Actions windows-latest).
-    let file_link = workspace.join("link.txt");
-    if symlink_file(&secret_file, &file_link).is_ok() {
-        assert!(is_symlink_or_reparse_point(&file_link).expect("file symlink metadata"));
-        let err_open = open_file_nofollow(&file_link)
-            .expect_err("FILE_FLAG_OPEN_REPARSE_POINT must refuse NTFS file symlink");
-        assert_eq!(
-            err_open.code(),
-            StoreErrorCode::SymlinkOrReparsePointForbidden
-        );
+    // 2. NTFS file & directory symlinks (must run and pass on GitHub Actions windows-latest CI).
+    let require_symlinks = std::env::var_os("CI").is_some();
 
-        let err_ws = open_workspace_file_nofollow(&workspace, Path::new("link.txt"))
-            .expect_err("workspace safe open must refuse NTFS file symlink");
-        assert_eq!(
-            err_ws.code(),
-            StoreErrorCode::SymlinkOrReparsePointForbidden
-        );
+    let file_link = workspace.join("link.txt");
+    match symlink_file(&secret_file, &file_link) {
+        Ok(()) => {
+            assert!(is_symlink_or_reparse_point(&file_link).expect("file symlink metadata"));
+            let err_open = open_file_nofollow(&file_link)
+                .expect_err("FILE_FLAG_OPEN_REPARSE_POINT must refuse NTFS file symlink");
+            assert_eq!(
+                err_open.code(),
+                StoreErrorCode::SymlinkOrReparsePointForbidden
+            );
+
+            let err_ws = open_workspace_file_nofollow(&workspace, Path::new("link.txt"))
+                .expect_err("workspace safe open must refuse NTFS file symlink");
+            assert_eq!(
+                err_ws.code(),
+                StoreErrorCode::SymlinkOrReparsePointForbidden
+            );
+        }
+        Err(err) if require_symlinks => {
+            panic!("NTFS symlink_file must succeed on CI (windows-latest): {err}");
+        }
+        Err(_) => {}
     }
 
     let dir_link = workspace.join("dir_link");
-    if symlink_dir(&outside_dir, &dir_link).is_ok() {
-        assert!(is_symlink_or_reparse_point(&dir_link).expect("dir symlink metadata"));
-        let err_dir = open_workspace_file_nofollow(&workspace, Path::new("dir_link/secret.txt"))
-            .expect_err("workspace safe open must refuse NTFS directory symlink");
-        assert_eq!(
-            err_dir.code(),
-            StoreErrorCode::SymlinkOrReparsePointForbidden
-        );
+    match symlink_dir(&outside_dir, &dir_link) {
+        Ok(()) => {
+            assert!(is_symlink_or_reparse_point(&dir_link).expect("dir symlink metadata"));
+            let err_dir = open_workspace_file_nofollow(&workspace, Path::new("dir_link/secret.txt"))
+                .expect_err("workspace safe open must refuse NTFS directory symlink");
+            assert_eq!(
+                err_dir.code(),
+                StoreErrorCode::SymlinkOrReparsePointForbidden
+            );
+        }
+        Err(err) if require_symlinks => {
+            panic!("NTFS symlink_dir must succeed on CI (windows-latest): {err}");
+        }
+        Err(_) => {}
     }
 }
 
@@ -375,6 +389,24 @@ fn case_insensitive_collisions_detected_for_paths_unicode_and_archives() {
             .expect_err("Unicode NFC/NFD collision must fail");
     assert_eq!(unicode_err.code(), StoreErrorCode::PathCaseCollision);
 
+    // Directory-casing collision across distinct filenames (`Dir/a.txt` vs `dir/b.txt`).
+    let dir_distinct_err = check_case_insensitive_collisions(&["Dir/a.txt", "dir/b.txt"])
+        .expect_err("directory casing collision across distinct filenames must fail");
+    assert_eq!(dir_distinct_err.code(), StoreErrorCode::PathCaseCollision);
+
+    let nested_dir_distinct_err =
+        check_case_insensitive_collisions(&["a/Dir/x.txt", "a/dir/y.txt"])
+            .expect_err("nested directory casing collision across distinct filenames must fail");
+    assert_eq!(
+        nested_dir_distinct_err.code(),
+        StoreErrorCode::PathCaseCollision
+    );
+
+    let unicode_dir_err =
+        check_case_insensitive_collisions(&["caf\u{00e9}/a.txt", "cafe\u{0301}/b.txt"])
+            .expect_err("Unicode NFC/NFD directory collision across distinct filenames must fail");
+    assert_eq!(unicode_dir_err.code(), StoreErrorCode::PathCaseCollision);
+
     // Case-folded file-vs-directory prefix collision.
     let prefix_err = check_case_insensitive_collisions(&["Docs", "docs/spec.md"])
         .expect_err("case-folded file-vs-directory prefix collision must fail");
@@ -394,6 +426,24 @@ fn case_insensitive_collisions_detected_for_paths_unicode_and_archives() {
     assert!(
         !dest_dir.exists(),
         "failed archive validation must not extract any files"
+    );
+
+    // Zip archive with directory-casing collision across distinct filenames must also fail.
+    let dir_archive_path = dir.path().join("dir_case_collision.zip");
+    let dir_dest = dir.path().join("dir_dest");
+    let dir_bytes = build_zip(&[("Dir/a.txt", b"first"), ("dir/b.txt", b"second")]);
+    fs::write(&dir_archive_path, dir_bytes).expect("write dir collision zip");
+
+    let dir_zip_err = extract_zip_verified(
+        &dir_archive_path,
+        &dir_dest,
+        &ArchiveValidationOptions::default(),
+    )
+    .expect_err("zip with directory-casing collision across distinct filenames must fail");
+    assert_eq!(dir_zip_err.code(), StoreErrorCode::ArchiveCaseCollision);
+    assert!(
+        !dir_dest.exists(),
+        "failed dir-collision archive validation must not extract any files"
     );
 }
 

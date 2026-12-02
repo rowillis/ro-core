@@ -320,7 +320,7 @@ fn rejects_invalid_manifest_and_out_of_root_paths() {
             },
             SurfaceManifestEntry {
                 path: ".agents/skills/ro/skill.md".to_string(),
-                sha256: valid_sha,
+                sha256: valid_sha.clone(),
                 generator_version: "0.1.0".to_string(),
                 template_id: "skill.ro.dup".to_string(),
             },
@@ -330,6 +330,103 @@ fn rejects_invalid_manifest_and_out_of_root_paths() {
         case_collision.validate().unwrap_err().code(),
         SurfaceErrorCode::SurfacePathInvalid
     );
+
+    // Unicode NFC vs NFD collision in manifest
+    let unicode_collision = SurfaceManifest {
+        schema_version: MANIFEST_SCHEMA_VERSION.to_string(),
+        generator_version: "0.1.0".to_string(),
+        entries: vec![
+            SurfaceManifestEntry {
+                path: ".agents/skills/ro/caf\u{00e9}.md".to_string(),
+                sha256: valid_sha.clone(),
+                generator_version: "0.1.0".to_string(),
+                template_id: "skill.nfc".to_string(),
+            },
+            SurfaceManifestEntry {
+                path: ".agents/skills/ro/cafe\u{0301}.md".to_string(),
+                sha256: valid_sha.clone(),
+                generator_version: "0.1.0".to_string(),
+                template_id: "skill.nfd".to_string(),
+            },
+        ],
+    };
+    assert_eq!(
+        unicode_collision.validate().unwrap_err().code(),
+        SurfaceErrorCode::SurfacePathInvalid
+    );
+
+    // Directory-casing collision across distinct filenames in manifest
+    let dir_case_collision = SurfaceManifest {
+        schema_version: MANIFEST_SCHEMA_VERSION.to_string(),
+        generator_version: "0.1.0".to_string(),
+        entries: vec![
+            SurfaceManifestEntry {
+                path: ".agents/Skills/a.md".to_string(),
+                sha256: valid_sha.clone(),
+                generator_version: "0.1.0".to_string(),
+                template_id: "skill.a".to_string(),
+            },
+            SurfaceManifestEntry {
+                path: ".agents/skills/b.md".to_string(),
+                sha256: valid_sha,
+                generator_version: "0.1.0".to_string(),
+                template_id: "skill.b".to_string(),
+            },
+        ],
+    };
+    assert_eq!(
+        dir_case_collision.validate().unwrap_err().code(),
+        SurfaceErrorCode::SurfacePathInvalid
+    );
+}
+
+#[test]
+fn rejects_duplicate_and_unicode_colliding_templates_in_sync() {
+    let tmp = TempDir::new().expect("create tempdir");
+
+    // Duplicate identical rel_path templates must be refused rather than silently overwritten.
+    let dup_templates = vec![
+        SurfaceTemplate {
+            id: "skill.ro.1".to_string(),
+            target: SurfaceTarget::Agents,
+            rel_path: ".agents/skills/ro/SKILL.md".to_string(),
+            template_rel_path: "templates/skills/ro/SKILL.md".to_string(),
+            content: "# first\n".to_string(),
+        },
+        SurfaceTemplate {
+            id: "skill.ro.2".to_string(),
+            target: SurfaceTarget::Agents,
+            rel_path: ".agents/skills/ro/SKILL.md".to_string(),
+            template_rel_path: "templates/skills/ro/SKILL.md".to_string(),
+            content: "# second\n".to_string(),
+        },
+    ];
+    let dup_err = SurfaceManager::with_templates(tmp.path(), "0.1.0", dup_templates)
+        .sync_all()
+        .expect_err("duplicate identical rel_path templates must be refused");
+    assert_eq!(dup_err.code(), SurfaceErrorCode::SurfacePathInvalid);
+
+    // Unicode NFC/NFD collision across templates must be refused.
+    let unicode_templates = vec![
+        SurfaceTemplate {
+            id: "skill.nfc".to_string(),
+            target: SurfaceTarget::Agents,
+            rel_path: ".agents/skills/ro/caf\u{00e9}.md".to_string(),
+            template_rel_path: "templates/skills/ro/SKILL.md".to_string(),
+            content: "# nfc\n".to_string(),
+        },
+        SurfaceTemplate {
+            id: "skill.nfd".to_string(),
+            target: SurfaceTarget::Agents,
+            rel_path: ".agents/skills/ro/cafe\u{0301}.md".to_string(),
+            template_rel_path: "templates/skills/ro/SKILL.md".to_string(),
+            content: "# nfd\n".to_string(),
+        },
+    ];
+    let unicode_err = SurfaceManager::with_templates(tmp.path(), "0.1.0", unicode_templates)
+        .sync_all()
+        .expect_err("Unicode NFC/NFD colliding templates must be refused");
+    assert_eq!(unicode_err.code(), SurfaceErrorCode::SurfacePathInvalid);
 }
 
 #[cfg(unix)]

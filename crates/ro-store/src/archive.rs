@@ -130,7 +130,7 @@ fn validate_entry_type(
 struct PathCollisionTracker {
     entries: BTreeMap<String, String>,
     files: BTreeMap<String, String>,
-    ancestor_dirs: BTreeMap<String, String>,
+    ancestor_dirs: BTreeMap<String, (String, String)>,
 }
 
 impl PathCollisionTracker {
@@ -143,26 +143,55 @@ impl PathCollisionTracker {
             });
         }
 
-        let segments: Vec<&str> = folded.split('/').collect();
-        let mut prefix = String::new();
-        for seg in &segments[..segments.len().saturating_sub(1)] {
-            if !prefix.is_empty() {
-                prefix.push('/');
+        let raw_segments: Vec<&str> = normalized.split('/').collect();
+        let mut folded_prefix = String::new();
+        let mut raw_prefix = String::new();
+        for seg in &raw_segments[..raw_segments.len().saturating_sub(1)] {
+            let folded_seg = fold_path_for_collision(seg);
+            if !folded_prefix.is_empty() {
+                folded_prefix.push('/');
+                raw_prefix.push('/');
             }
-            prefix.push_str(seg);
-            if let Some(existing) = self.files.get(&prefix) {
+            folded_prefix.push_str(&folded_seg);
+            raw_prefix.push_str(seg);
+            if let Some(existing) = self.files.get(&folded_prefix) {
                 return Err(StoreError::ArchiveCaseCollision {
                     entry: normalized.to_string(),
                     existing: existing.clone(),
                 });
             }
-            self.ancestor_dirs
-                .entry(prefix.clone())
-                .or_insert_with(|| normalized.to_string());
+            if let Some((existing_raw_dir, existing_source)) = self.ancestor_dirs.get(&folded_prefix)
+            {
+                if existing_raw_dir != &raw_prefix {
+                    return Err(StoreError::ArchiveCaseCollision {
+                        entry: normalized.to_string(),
+                        existing: existing_source.clone(),
+                    });
+                }
+            } else {
+                self.ancestor_dirs.insert(
+                    folded_prefix.clone(),
+                    (raw_prefix.clone(), normalized.to_string()),
+                );
+            }
         }
 
-        if !is_dir {
-            if let Some(existing) = self.ancestor_dirs.get(&folded) {
+        if is_dir {
+            if let Some((existing_raw_dir, existing_source)) = self.ancestor_dirs.get(&folded) {
+                if existing_raw_dir != normalized {
+                    return Err(StoreError::ArchiveCaseCollision {
+                        entry: normalized.to_string(),
+                        existing: existing_source.clone(),
+                    });
+                }
+            } else {
+                self.ancestor_dirs.insert(
+                    folded,
+                    (normalized.to_string(), normalized.to_string()),
+                );
+            }
+        } else {
+            if let Some((_, existing)) = self.ancestor_dirs.get(&folded) {
                 return Err(StoreError::ArchiveCaseCollision {
                     entry: normalized.to_string(),
                     existing: existing.clone(),
