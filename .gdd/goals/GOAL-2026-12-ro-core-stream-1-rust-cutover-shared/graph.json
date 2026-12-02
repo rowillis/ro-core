@@ -1364,7 +1364,7 @@
       "id": "FIND-0009",
       "type": "finding",
       "title": "Zip duplicate/collision detection in crates/ro-store/src/archive.rs:202-209 and crates/ro-store/src/archive.rs:261-267 folds entry paths using str::to_lowercase() alone without Unicode normalization (NFC/NFD). On macOS APFS (in envelope under ENV-os-macos), an archive containing both NFC \"caf\\u{00e9}.txt\" and NFD \"cafe\\u{0301}.txt\" passes validate_zip_bytes and silently overwrites the first file with the second during extract_zip_verified (superseding the non-blocking override on FIND-0005). Root cause: collision keys fold case with to_lowercase() only and ignore filesystem Unicode normalization equivalence. Reproducing command (offline temp probe against crates/ro-store on macOS): sh -c 'T=$(mktemp -d) && cp Cargo.lock \"$T/Cargo.lock\" && cat >\"$T/Cargo.toml\" <<\"EOF\"\n[package]\nname=\"repro\"\nversion=\"0.1.0\"\nedition=\"2021\"\n[dependencies]\nro-store={path=\"/Users/rodneywillis/development/ro-core-wt-s1/crates/ro-store\"}\ntempfile=\"3\"\nzip=\"2\"\nEOF\nmkdir -p \"$T/src\" && cat >\"$T/src/main.rs\" <<\"EOF\"\nuse std::fs;\nuse std::io::Write;\nuse ro_store::archive::{extract_zip_verified, ArchiveValidationOptions};\nuse zip::write::SimpleFileOptions;\nfn main() {\n  let d = tempfile::TempDir::new().unwrap();\n  let mut cur = std::io::Cursor::new(Vec::new());\n  { let mut w = zip::ZipWriter::new(&mut cur); let o = SimpleFileOptions::default(); w.start_file(\"caf\\u{00e9}.txt\", o).unwrap(); w.write_all(b\"nfc\").unwrap(); w.start_file(\"cafe\\u{0301}.txt\", o).unwrap(); w.write_all(b\"nfd\").unwrap(); w.finish().unwrap(); }\n  let z = d.path().join(\"norm.zip\"); fs::write(&z, cur.into_inner()).unwrap();\n  let dest = d.path().join(\"out\"); fs::create_dir_all(&dest).unwrap();\n  let err = extract_zip_verified(&z, &dest, &ArchiveValidationOptions::default()).unwrap_err();\n  assert_eq!(err.code().as_str(), \"archive_case_collision\");\n}\nEOF\ncargo run --offline --manifest-path \"$T/Cargo.toml\"'",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1409,10 +1409,20 @@
           "producer": null,
           "at": "2026-12-02T05:53:03.559Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Added dependency-free Unicode NFD decomposition (crates/ro-store/src/unicode_nfd.rs) and updated PathCollisionTracker::record in crates/ro-store/src/archive.rs to fold paths via NFD + to_lowercase() + NFD (commit 6877a07). Added sc0004_zip_rejects_unicode_normalization_collisions_before_extraction; verified cargo test --offline -p ro-store (18 passed) and the FIND-0009 offline probe return archive_case_collision.",
+          "evidence": [
+            "EVD-0020"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T06:10:50.850Z"
+        },
+        "resolution": "Added dependency-free Unicode NFD decomposition (crates/ro-store/src/unicode_nfd.rs) and updated PathCollisionTracker::record in crates/ro-store/src/archive.rs to fold paths via NFD + to_lowercase() + NFD (commit 6877a07). Added sc0004_zip_rejects_unicode_normalization_collisions_before_extraction; verified cargo test --offline -p ro-store (18 passed) and the FIND-0009 offline probe return archive_case_collision."
       },
       "created_at": "2026-12-02T05:53:03.559Z",
-      "updated_at": "2026-12-02T05:53:03.559Z"
+      "updated_at": "2026-12-02T06:10:50.850Z"
     },
     {
       "id": "FIND-0010",
@@ -1515,6 +1525,23 @@
       },
       "created_at": "2026-12-02T06:05:37.245Z",
       "updated_at": "2026-12-02T06:05:37.245Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "test pass for FIND-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0009",
+        "fingerprint": "43542e6f738407ef3d9e957b51b7e9125e87f5702a37351e65ba990293b347af",
+        "summary": "Observed sc0004_zip_rejects_unicode_normalization_collisions_before_extraction fail before fix (accepted NFC caf\\u{00e9}.txt + NFD cafe\\u{0301}.txt), then after commit 6877a07 ran cargo test --offline -p ro-store (1 unit test + 17 integration tests passed, 0 failed) and the FIND-0009 offline reproducing probe against extract_zip_verified (exited 0, returned archive_case_collision).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T06:10:26.492Z",
+      "updated_at": "2026-12-02T06:10:26.492Z"
     }
   ],
   "edges": [
@@ -1769,11 +1796,17 @@
       "target": "FIND-0008",
       "relation": "verifies",
       "created_at": "2026-12-02T06:05:37.245Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "FIND-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:10:26.492Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 20,
+    "EVD": 21,
     "FIND": 11,
     "DEC": 1,
     "RISK": 1,
