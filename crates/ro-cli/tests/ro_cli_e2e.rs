@@ -3859,3 +3859,240 @@ fn slice2_acceptance_report_consequences_status_embedding_and_output_confinement
         );
     }
 }
+
+#[test]
+fn ignored_blocking_findings_cli_acceptance_report_and_status() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let ws = dir.path();
+    let h = home.path();
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "ign-cli", "--repo-id", "repo-ign-cli", "--json"]),
+        "init",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["area", "add", "--id", "AREA-ign", "--name", "UX", "--description", "UX", "--json"],
+        ),
+        "area add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "add",
+                "--id",
+                "O-IGN",
+                "--statement",
+                "Ignored blocking findings surface in CLI reports",
+                "--area",
+                "AREA-ign",
+                "--metric",
+                "Ignored blocking table present",
+                "--json",
+            ],
+        ),
+        "outcome add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-IGN",
+                "--title",
+                "Ignored Blocker UX",
+                "--outcome",
+                "O-IGN",
+                "--provenance",
+                "unlinked",
+                "--owner",
+                "rodney",
+                "--break-glass-reason",
+                "ignored blocker cli e2e",
+                "--criterion",
+                "Ignored blockers rendered",
+                "--json",
+            ],
+        ),
+        "goal create",
+    );
+
+    let f_with = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-IGN",
+                "--title",
+                "Ignored CLI blocker with consequence",
+                "--severity",
+                "blocking",
+                "--why",
+                "Race under burst writes",
+                "--consequence",
+                "Requires retry loop until lock hardening lands",
+                "--json",
+            ],
+        ),
+        "add blocking 1",
+    );
+    let f1_id = f_with["finding"]["id"].as_str().unwrap().to_string();
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "ignore",
+                "--goal",
+                "GOAL-IGN",
+                "--id",
+                &f1_id,
+                "--why",
+                "Deferred by architecture waiver",
+                "--json",
+            ],
+        ),
+        "ignore blocking 1",
+    );
+
+    let f_no_cons = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-IGN",
+                "--title",
+                "Ignored CLI blocker without consequence",
+                "--severity",
+                "blocking",
+                "--why",
+                "Missing timeout guard",
+                "--json",
+            ],
+        ),
+        "add blocking 2",
+    );
+    let f2_id = f_no_cons["finding"]["id"].as_str().unwrap().to_string();
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "ignore",
+                "--goal",
+                "GOAL-IGN",
+                "--id",
+                &f2_id,
+                "--why",
+                "Accepted for beta",
+                "--json",
+            ],
+        ),
+        "ignore blocking 2",
+    );
+
+    let f_res = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-IGN",
+                "--title",
+                "Resolved CLI blocker",
+                "--severity",
+                "blocking",
+                "--why",
+                "Resolved before close",
+                "--json",
+            ],
+        ),
+        "add blocking 3",
+    );
+    let f3_id = f_res["finding"]["id"].as_str().unwrap().to_string();
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "resolve",
+                "--goal",
+                "GOAL-IGN",
+                "--id",
+                &f3_id,
+                "--resolution",
+                "Fixed cleanly",
+                "--json",
+            ],
+        ),
+        "resolve blocking 3",
+    );
+
+    let human = assert_ok_human(
+        &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-IGN"]),
+        &[
+            "| Ignored Blocking Findings | 2 (1 missing consequence) |",
+            "## Ignored Blocking Findings",
+            &f1_id,
+            "Deferred by architecture waiver",
+            "Requires retry loop until lock hardening lands",
+            &f2_id,
+            "Accepted for beta",
+            "**MISSING CONSEQUENCE**",
+        ],
+        "acceptance-report human",
+    );
+    assert!(!human.contains(&f3_id));
+
+    let report_json = assert_ok_json(
+        &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-IGN", "--json"]),
+        "acceptance-report json",
+    );
+    let rows = report_json["report"]["ignored_blocking_findings"]
+        .as_array()
+        .expect("ignored_blocking_findings array");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["id"], f1_id);
+    assert_eq!(rows[0]["resolution"], "Deferred by architecture waiver");
+    assert_eq!(rows[0]["consequence"], "Requires retry loop until lock hardening lands");
+    assert_eq!(rows[0]["consequence_missing"], false);
+    assert_eq!(rows[1]["id"], f2_id);
+    assert_eq!(rows[1]["resolution"], "Accepted for beta");
+    assert_eq!(rows[1]["consequence_missing"], true);
+
+    let status_json = assert_ok_json(
+        &run_ro(ws, h, &["status", "--goal", "GOAL-IGN", "--json"]),
+        "status --goal --json",
+    );
+    assert_eq!(
+        status_json["before_you_accept"]["digest"],
+        report_json["report"]["digest"]
+    );
+    assert_eq!(
+        status_json["before_you_accept"]["ignored_blocking_findings"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+}

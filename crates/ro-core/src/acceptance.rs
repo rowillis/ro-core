@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::traceability::path_matches_pattern;
 use crate::types::{
-    AuditReport, CertificationRecord, DecisionStatus, FindingSeverity, FindingStatus, GoalDetail,
-    LifecycleStatus, OutcomeRecord, TestRunRecord,
+    AuditReport, CertificationRecord, DecisionStatus, FindingRecord, FindingSeverity,
+    FindingStatus, GoalDetail, LifecycleStatus, OutcomeRecord, TestRunRecord,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,6 +47,8 @@ pub struct AcceptanceFindingRow {
     pub severity: FindingSeverity,
     pub status: FindingStatus,
     pub why: String,
+    #[serde(default)]
+    pub resolution: Option<String>,
     pub consequence: Option<String>,
     pub consequence_missing: bool,
 }
@@ -85,6 +87,8 @@ pub struct BeforeYouAcceptReport {
     pub criteria: Vec<AcceptanceCriterionRow>,
     pub tests_and_certification: AcceptanceTestsAndCert,
     pub non_blocking_findings: Vec<AcceptanceFindingRow>,
+    #[serde(default)]
+    pub ignored_blocking_findings: Vec<AcceptanceFindingRow>,
     pub uncovered_code_paths: Vec<String>,
     pub unlinked_behaviors: Vec<UnlinkedBehaviorRow>,
     pub decisions: Vec<AcceptanceDecisionRow>,
@@ -239,20 +243,19 @@ pub(crate) fn build_before_you_accept_report(
         .filter(|f| {
             f.severity == FindingSeverity::Advisory && f.status != FindingStatus::Resolved
         })
-        .map(|f| AcceptanceFindingRow {
-            id: f.id.clone(),
-            title: f.title.clone(),
-            severity: f.severity,
-            status: f.status,
-            why: f.why.clone(),
-            consequence: f.consequence.clone(),
-            consequence_missing: f
-                .consequence
-                .as_deref()
-                .is_none_or(|s| s.trim().is_empty()),
-        })
+        .map(to_finding_row)
         .collect();
     non_blocking_findings.sort_by(|a, b| a.id.cmp(&b.id));
+
+    let mut ignored_blocking_findings: Vec<AcceptanceFindingRow> = detail
+        .findings
+        .iter()
+        .filter(|f| {
+            f.severity == FindingSeverity::Blocking && f.status == FindingStatus::Ignored
+        })
+        .map(to_finding_row)
+        .collect();
+    ignored_blocking_findings.sort_by(|a, b| a.id.cmp(&b.id));
 
     let mut unlinked_behaviors: Vec<UnlinkedBehaviorRow> = active_behaviors
         .iter()
@@ -318,6 +321,7 @@ pub(crate) fn build_before_you_accept_report(
         &criteria,
         &tests_and_certification,
         &non_blocking_findings,
+        &ignored_blocking_findings,
         &uncovered_code_paths,
         &unlinked_behaviors,
         &decisions,
@@ -338,9 +342,33 @@ pub(crate) fn build_before_you_accept_report(
         criteria,
         tests_and_certification,
         non_blocking_findings,
+        ignored_blocking_findings,
         uncovered_code_paths,
         unlinked_behaviors,
         decisions,
+    }
+}
+
+fn to_finding_row(f: &FindingRecord) -> AcceptanceFindingRow {
+    AcceptanceFindingRow {
+        id: f.id.clone(),
+        title: f.title.clone(),
+        severity: f.severity,
+        status: f.status,
+        why: f.why.clone(),
+        resolution: f.resolution.clone(),
+        consequence: f.consequence.clone(),
+        consequence_missing: f
+            .consequence
+            .as_deref()
+            .is_none_or(|s| s.trim().is_empty()),
+    }
+}
+
+fn format_consequence_cell(consequence: Option<&str>) -> String {
+    match consequence {
+        Some(text) if !text.trim().is_empty() => md_cell(text),
+        _ => "**MISSING CONSEQUENCE** (add via `--consequence`)".to_string(),
     }
 }
 
@@ -354,6 +382,7 @@ fn render_acceptance_markdown(
     criteria: &[AcceptanceCriterionRow],
     tests_and_cert: &AcceptanceTestsAndCert,
     non_blocking_findings: &[AcceptanceFindingRow],
+    ignored_blocking_findings: &[AcceptanceFindingRow],
     uncovered_code_paths: &[String],
     unlinked_behaviors: &[UnlinkedBehaviorRow],
     decisions: &[AcceptanceDecisionRow],
@@ -361,6 +390,10 @@ fn render_acceptance_markdown(
 ) -> String {
     let mut out = String::new();
     let missing_consequence_count = non_blocking_findings
+        .iter()
+        .filter(|f| f.consequence_missing)
+        .count();
+    let ignored_blocking_missing_consequence = ignored_blocking_findings
         .iter()
         .filter(|f| f.consequence_missing)
         .count();
@@ -383,6 +416,11 @@ fn render_acceptance_markdown(
     ));
     out.push_str(&format!("| Canonical Events Recorded | {} |\n", event_count));
     out.push_str(&format!("| Open Blocking Findings | {} |\n", open_blocking_count));
+    out.push_str(&format!(
+        "| Ignored Blocking Findings | {} ({} missing consequence) |\n",
+        ignored_blocking_findings.len(),
+        ignored_blocking_missing_consequence
+    ));
     out.push_str(&format!("| Pending Decisions | {} |\n", pending_decisions_count));
     out.push_str(&format!(
         "| Unresolved Non-Blocking Findings | {} ({} missing consequence) |\n",
@@ -495,16 +533,36 @@ fn render_acceptance_markdown(
         out.push_str("| ID | Status | Title | Why | Consequence if Left Unresolved |\n");
         out.push_str("| --- | --- | --- | --- | --- |\n");
         for f in non_blocking_findings {
-            let consequence_cell = match &f.consequence {
-                Some(text) if !text.trim().is_empty() => md_cell(text),
-                _ => "**MISSING CONSEQUENCE** (add via `--consequence`)".to_string(),
-            };
+            let consequence_cell = format_consequence_cell(f.consequence.as_deref());
             out.push_str(&format!(
                 "| `{}` | `{}` | {} | {} | {} |\n",
                 md_cell(&f.id),
                 finding_status_str(f.status),
                 md_cell(&f.title),
                 md_cell(&f.why),
+                consequence_cell
+            ));
+        }
+        out.push('\n');
+    }
+
+    out.push_str("## Ignored Blocking Findings\n\n");
+    if ignored_blocking_findings.is_empty() {
+        out.push_str("_None — zero ignored blocking findings._\n\n");
+    } else {
+        out.push_str(
+            "| ID | Title | Why | Ignore Rationale | Consequence if Left Unresolved |\n",
+        );
+        out.push_str("| --- | --- | --- | --- | --- |\n");
+        for f in ignored_blocking_findings {
+            let rationale_cell = md_cell(f.resolution.as_deref().unwrap_or("-"));
+            let consequence_cell = format_consequence_cell(f.consequence.as_deref());
+            out.push_str(&format!(
+                "| `{}` | {} | {} | {} | {} |\n",
+                md_cell(&f.id),
+                md_cell(&f.title),
+                md_cell(&f.why),
+                rationale_cell,
                 consequence_cell
             ));
         }
