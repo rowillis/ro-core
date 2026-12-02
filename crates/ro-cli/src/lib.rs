@@ -8,6 +8,7 @@ pub mod commands;
 use ro_authority::error::AuthorityError;
 use ro_core::error::CoreError;
 use ro_exec::error::ExecError;
+use ro_mcp::McpError;
 use serde_json::{json, Value};
 
 use crate::args::ParsedArgs;
@@ -47,6 +48,7 @@ pub enum CliError {
     Core(CoreError),
     Exec(ExecError),
     Authority(AuthorityError),
+    Mcp(McpError),
 }
 
 impl CliError {
@@ -66,6 +68,7 @@ impl CliError {
             Self::Core(e) => e.code_str(),
             Self::Exec(e) => e.code().as_str(),
             Self::Authority(e) => e.code().map(|c| c.as_str()).unwrap_or("authority_error"),
+            Self::Mcp(e) => e.code_str(),
         }
     }
 
@@ -79,6 +82,7 @@ impl CliError {
             Self::Core(e) => e.to_string(),
             Self::Exec(e) => e.to_string(),
             Self::Authority(e) => e.to_string(),
+            Self::Mcp(e) => e.to_string(),
         }
     }
 
@@ -111,6 +115,12 @@ impl From<ExecError> for CliError {
 impl From<AuthorityError> for CliError {
     fn from(value: AuthorityError) -> Self {
         Self::Authority(value)
+    }
+}
+
+impl From<McpError> for CliError {
+    fn from(value: McpError) -> Self {
+        Self::Mcp(value)
     }
 }
 

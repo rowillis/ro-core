@@ -149,7 +149,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement capability-scoped workspace-jailed MCP server in ro-mcp",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -162,10 +162,17 @@
           "Cargo.lock",
           "crates/ro-mcp/**"
         ],
-        "plan_row": 467
+        "plan_row": 467,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented capability-scoped workspace-jailed MCP server in crates/ro-mcp and wired ro mcp in ro-cli with static tool allowlist, canonicalized path jail, unpinned config override refusal, staged diff + CON-01 confirmation mutations, and test_clock_unavailable_in_release_build enforcement.",
+          "scope": "in",
+          "at": "2026-12-02T17:00:31.047Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:00:39.351Z"
     },
     {
       "id": "WORK-0002",
@@ -209,6 +216,54 @@
       },
       "created_at": "2026-12-02T12:11:06.805Z",
       "updated_at": "2026-12-02T12:11:06.805Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "15 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/ro-cli/Cargo.toml",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/src/lib.rs",
+          "crates/ro-mcp/Cargo.toml",
+          "crates/ro-mcp/src/error.rs",
+          "crates/ro-mcp/src/jail.rs",
+          "crates/ro-mcp/src/lib.rs",
+          "crates/ro-mcp/src/main.rs",
+          "crates/ro-mcp/src/registry.rs",
+          "crates/ro-mcp/src/server.rs",
+          "crates/ro-mcp/src/staging.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "Reused Rust crate primitives (ro_store::safe_fs, ro_authority::digest, ro_core::RoEngine); controller declaration extractor does not index .rs symbols."
+        }
+      },
+      "created_at": "2026-12-02T17:00:31.047Z",
+      "updated_at": "2026-12-02T17:00:31.047Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "31d8e463d26c7ed65b1fc89ac8ba477e53351ca06b4ed6025711f487852f526e",
+        "summary": "cargo test --offline -p ro-mcp passed 6/6 tests (SC-0001 allowlist/unpinned-config/path-jail, SC-0002 read-only JSON & staged diff + CON-01 confirmation with approved_by != actor, SC-0003 compiled ro-mcp binary --now & synthetic clock refusal); cargo test --offline -p ro-cli passed 11/11 tests; ./gdd surfaces check --json reported 0 drift.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:00:39.351Z",
+      "updated_at": "2026-12-02T17:00:39.351Z"
     }
   ],
   "edges": [
@@ -301,11 +356,29 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
       "relation": "derived_from",
       "created_at": "2026-12-02T12:11:06.805Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T17:00:31.047Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-02T17:00:31.047Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:00:39.351Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 1,
+    "EVD": 2,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
@@ -313,7 +386,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 2,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,

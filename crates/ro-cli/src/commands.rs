@@ -77,6 +77,7 @@ pub fn dispatch(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         "models" => cmd_models(args),
         "run" => cmd_run(args),
         "surfaces" => cmd_surfaces(args),
+        "mcp" => cmd_mcp(args),
         "migrate-from-gdd" => cmd_migrate_from_gdd(args),
         other => Err(CliError::invalid_argument(format!(
             "unrecognized command {other:?}; run `ro --help` for available commands"
@@ -121,6 +122,7 @@ COMMANDS:
   models             List, check, and probe configured model endpoints (CON-04)
   run                Execute a zero-shell ACP/agent rung (CON-03/CON-04)
   surfaces           Check and sync manifest-owned agent surfaces (CON-06)
+  mcp                Run the capability-scoped workspace-jailed MCP server (CON-02)
   migrate-from-gdd   Deterministically import a legacy .gdd/ snapshot into .ro/
 ";
     CommandOutput::new(
@@ -2009,4 +2011,44 @@ fn resolve_passphrase(args: &ParsedArgs) -> Result<String, CliError> {
     Err(CliError::invalid_argument(
         "missing keystore passphrase; pass --passphrase-env <ENV_VAR> (recommended) or --passphrase <value>",
     ))
+}
+
+fn cmd_mcp(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    match args.subcommand(1) {
+        Some("manifest") => {
+            args.validate("mcp manifest", 2, &[], &[], false)?;
+            let manifest = ro_mcp::capability_manifest();
+            let human = format!(
+                "ro mcp capability manifest ({} allowlisted tools)",
+                manifest.tools.len()
+            );
+            Ok(CommandOutput::new(
+                human,
+                json!({
+                    "command": "mcp manifest",
+                    "manifest": manifest,
+                }),
+            ))
+        }
+        None | Some("serve") => {
+            let expected_pos = if args.subcommand(1).is_some() { 2 } else { 1 };
+            args.validate("mcp", expected_pos, &[], &[], false)?;
+            let ws = args.resolve_workspace()?;
+            let home = args.resolve_home()?;
+            let clock = SystemClock;
+            let mut server = ro_mcp::McpServer::new(&ws, &home, &clock)?;
+            let stdin = std::io::stdin();
+            let stdout = std::io::stdout();
+            server
+                .serve_stdio(stdin.lock(), stdout.lock())
+                .map_err(|err| CliError::io(err.to_string()))?;
+            Ok(CommandOutput::new(
+                String::new(),
+                json!({ "command": "mcp", "served": true }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized mcp subcommand {other:?}; expected `manifest` or `serve`"
+        ))),
+    }
 }

@@ -1,0 +1,738 @@
+//! `CON-02` capability-scoped MCP server tests covering SC-0001, SC-0002, and SC-0003.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use ro_authority::keystore::{
+    generate_nonce, sign_authority_policy, sign_person_token, EncryptedFileKeyStore, KeyStore,
+};
+use ro_authority::trust_root::read_approval_receipts;
+use ro_authority::tty::{InteractiveConfirmationReader, TtyPromptRequest};
+use ro_authority::verifier::AuthorityVerifier;
+use ro_core::clock::Clock;
+use ro_core::engine::{CreateGoalInput, RoEngine};
+use ro_core::types::RepoCapabilities;
+use ro_mcp::McpServer;
+use ro_store::store::RoStore;
+use serde_json::{json, Value};
+use suite_contracts::approval::{ApprovalProof, AuthorityPolicy, SoDMode};
+use suite_contracts::mcp::{McpCapabilityManifest, McpToolCapability, StagedMutationEnvelope};
+use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
+use suite_contracts::CONTRACT_SCHEMA_VERSION;
+use tempfile::TempDir;
+
+struct TestFixedClock(u64);
+
+impl Clock for TestFixedClock {
+    fn now_unix_secs(&self) -> u64 {
+        self.0
+    }
+}
+
+fn setup_repo(clock: &dyn Clock) -> (TempDir, TempDir, String) {
+    let ws = TempDir::new().expect("temp workspace");
+    let home = TempDir::new().expect("temp home");
+    let engine = RoEngine::init(
+        ws.path(),
+        "mcp-test-repo",
+        Some("repo-mcptest001".to_string()),
+        RepoCapabilities::default(),
+        clock,
+    )
+    .expect("init repo");
+
+    // Seed an area, outcome, and active goal so read & staged-mutation tools have real state.
+    engine
+        .area_add("AREA-mcp", "MCP Area", "MCP tests")
+        .expect("area_add");
+    engine
+        .outcome_add(
+            "OUT-mcp",
+            "MCP stays workspace jailed",
+            Some("AREA-mcp".to_string()),
+            vec!["Zero out-of-workspace reads".to_string()],
+        )
+        .expect("outcome_add");
+    engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-mcp-1".to_string(),
+            title: "Verify MCP server".to_string(),
+            outcome_id: "OUT-mcp".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::TrackedUnplanned,
+                deliverable_ref: None,
+                tracker_ref: Some("TICKET-1".to_string()),
+                accountable_owner: "tester".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["Allowlist enforced".to_string()],
+            constraints: vec!["CON-02".to_string()],
+            actor: "tester".to_string(),
+        })
+        .expect("goal_create");
+
+    fs::create_dir_all(ws.path().join("src")).expect("mkdir src");
+    fs::write(
+        ws.path().join("src").join("sample.rs"),
+        "// sample workspace file\npub fn hello() -> &'static str { \"ok\" }\n",
+    )
+    .expect("write sample.rs");
+
+    (ws, home, "repo-mcptest001".to_string())
+}
+
+fn enable_regulated_mode(
+    ws: &Path,
+    home: &Path,
+    repo_id: &str,
+    clock: &dyn Clock,
+) -> EncryptedFileKeyStore {
+    let store = RoStore::open(ws).expect("open store");
+    let verifier = AuthorityVerifier::from_home_dir(&store, repo_id, home, clock).expect("verifier");
+
+    let ks_dir = home.join(".config").join("ro").join("keys");
+    let ks = EncryptedFileKeyStore::new(&ks_dir, "test-passphrase");
+    let human_pub = ks.generate_key("human-approver").expect("human key");
+    let agent_pub = ks.generate_key("mcp-agent").expect("agent key");
+
+    let mut trusted_approver_keys = BTreeMap::new();
+    trusted_approver_keys.insert("human-approver".to_string(), human_pub);
+    trusted_approver_keys.insert("mcp-agent".to_string(), agent_pub);
+
+    let mut policy = AuthorityPolicy {
+        schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+        repo_id: repo_id.to_string(),
+        sod_mode: SoDMode::Regulated,
+        trusted_approver_keys,
+        trusted_suite_issuer_keys: BTreeMap::new(),
+        four_eyes_roles: BTreeMap::new(),
+        policy_signature_hex: String::new(),
+    };
+    sign_authority_policy(&ks, "human-approver", &mut policy).expect("sign policy");
+
+    verifier
+        .enable_regulated(&policy, true)
+        .expect("enable regulated");
+
+    ks
+}
+
+fn rpc_call_tool(server: &mut McpServer<'_>, id: u64, name: &str, arguments: Value) -> Value {
+    server
+        .handle_json_rpc(&json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": "tools/call",
+            "params": {
+                "name": name,
+                "arguments": arguments
+            }
+        }))
+        .expect("JSON-RPC response")
+}
+
+fn error_code(resp: &Value) -> &str {
+    resp["error"]["data"]["code"]
+        .as_str()
+        .expect("expected error.data.code string")
+}
+
+#[test]
+fn sc0001_static_allowlist_rejects_unlisted_and_shell_tools() {
+    let clock = TestFixedClock(1_796_220_000);
+    let (ws, home, _) = setup_repo(&clock);
+    let mut server = McpServer::new(ws.path(), home.path(), &clock).expect("server");
+
+    // initialize & tools/list expose a valid static manifest with zero shell tools
+    let init_resp = server
+        .handle_json_rpc(&json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {}
+        }))
+        .expect("init response");
+    assert!(init_resp.get("result").is_some(), "init ok: {init_resp}");
+
+    let list_resp = server
+        .handle_json_rpc(&json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/list",
+            "params": {}
+        }))
+        .expect("list response");
+    let manifest: McpCapabilityManifest =
+        serde_json::from_value(list_resp["result"]["manifest"].clone()).expect("manifest");
+    manifest.validate().expect("manifest must be valid");
+    assert!(
+        !manifest.tools.is_empty(),
+        "allowlist must expose static tools"
+    );
+    assert!(
+        manifest
+            .tools
+            .iter()
+            .any(|t| t.capability == McpToolCapability::ReadOnly),
+        "must have ReadOnly tools"
+    );
+    assert!(
+        manifest
+            .tools
+            .iter()
+            .any(|t| t.capability == McpToolCapability::StagedMutation),
+        "must have StagedMutation tools"
+    );
+
+    // Every unlisted or shell-like tool name must be rejected with tool_not_allowlisted
+    for forbidden in [
+        "shell",
+        "bash",
+        "sh",
+        "exec",
+        "run_command",
+        "cmd",
+        "powershell",
+        "ro_exec",
+        "eval",
+        "unlisted_custom_tool",
+    ] {
+        let resp = rpc_call_tool(&mut server, 10, forbidden, json!({}));
+        assert_eq!(
+            error_code(&resp),
+            "tool_not_allowlisted",
+            "tool {forbidden} must be rejected: {resp}"
+        );
+    }
+
+    // Unrecognized JSON-RPC method fails closed without inferring meaning
+    let unknown_method = server
+        .handle_json_rpc(&json!({
+            "jsonrpc": "2.0",
+            "id": 99,
+            "method": "unknown/method",
+            "params": {}
+        }))
+        .expect("unknown method resp");
+    assert!(unknown_method.get("error").is_some());
+}
+
+#[test]
+fn sc0001_rejects_unpinned_certification_config_overrides() {
+    let clock = TestFixedClock(1_796_220_000);
+    let (ws, home, _) = setup_repo(&clock);
+    let mut server = McpServer::new(ws.path(), home.path(), &clock).expect("server");
+
+    // Passing certification_config or --certification-config in arguments must fail with unpinned_config_path_forbidden
+    let cases = [
+        json!({ "certification_config": "/tmp/evil.json" }),
+        json!({ "--certification-config": "/tmp/evil.json" }),
+        json!({ "config_path": "../other/cert.json" }),
+        json!({ "goal_id": "--certification-config=/tmp/evil.json" }),
+        json!({ "nested": { "certification-config": "/tmp/evil.json" } }),
+    ];
+
+    for (idx, args) in cases.iter().enumerate() {
+        let resp = rpc_call_tool(&mut server, 20 + idx as u64, "ro_status", args.clone());
+        assert_eq!(
+            error_code(&resp),
+            "unpinned_config_path_forbidden",
+            "case {idx} must be rejected: {resp}"
+        );
+    }
+}
+
+#[test]
+fn sc0001_rejects_traversal_and_out_of_workspace_symlinks() {
+    let clock = TestFixedClock(1_796_220_000);
+    let (ws, home, _) = setup_repo(&clock);
+    let outside = TempDir::new().expect("outside dir");
+    let secret_file = outside.path().join("secret.txt");
+    fs::write(&secret_file, "TOP_SECRET_OUTSIDE").expect("write outside");
+
+    // Create symlink inside workspace pointing outside
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&secret_file, ws.path().join("escape_link.txt"))
+        .expect("create symlink");
+    #[cfg(windows)]
+    std::os::windows::fs::symlink_file(&secret_file, ws.path().join("escape_link.txt"))
+        .expect("create symlink");
+
+    let mut server = McpServer::new(ws.path(), home.path(), &clock).expect("server");
+
+    let traversal_paths = [
+        "../secret.txt",
+        "src/../../secret.txt",
+        "/etc/passwd",
+        "~/secret.txt",
+        "escape_link.txt",
+    ];
+    for (idx, bad_path) in traversal_paths.iter().enumerate() {
+        let resp = rpc_call_tool(
+            &mut server,
+            30 + idx as u64,
+            "ro_workspace_read",
+            json!({ "path": bad_path }),
+        );
+        assert_eq!(
+            error_code(&resp),
+            "path_outside_workspace",
+            "path {bad_path:?} must be rejected: {resp}"
+        );
+    }
+
+    // Also rejected in mutating tool paths (ro_work_add)
+    let bad_work = rpc_call_tool(
+        &mut server,
+        40,
+        "ro_work_add",
+        json!({
+            "goal_id": "GOAL-mcp-1",
+            "title": "Escape attempt",
+            "capability": "implement",
+            "paths": ["../escape.rs"],
+            "actor": "mcp-agent"
+        }),
+    );
+    assert_eq!(error_code(&bad_work), "path_outside_workspace");
+}
+
+#[test]
+fn sc0002_read_tools_return_workspace_json_directly_and_mutations_require_staged_con01_confirm() {
+    let clock = TestFixedClock(1_796_220_000);
+    let (ws, home, repo_id) = setup_repo(&clock);
+    let ks = enable_regulated_mode(ws.path(), home.path(), &repo_id, &clock);
+
+    let mut server = McpServer::new(ws.path(), home.path(), &clock).expect("server");
+
+    // 1. Read tools return workspace-scoped JSON directly
+    let status_resp = rpc_call_tool(&mut server, 1, "ro_status", json!({ "goal_id": "GOAL-mcp-1" }));
+    assert!(status_resp.get("error").is_none(), "ro_status failed: {status_resp}");
+    assert_eq!(status_resp["result"]["data"]["repo_id"], "repo-mcptest001");
+
+    let read_resp = rpc_call_tool(
+        &mut server,
+        2,
+        "ro_workspace_read",
+        json!({ "path": "src/sample.rs" }),
+    );
+    assert!(read_resp.get("error").is_none(), "ro_workspace_read failed: {read_resp}");
+    assert!(
+        read_resp["result"]["data"]["content"]
+            .as_str()
+            .unwrap_or("")
+            .contains("pub fn hello"),
+        "expected sample.rs content"
+    );
+
+    // 2. Mutating tool returns ONLY a staged diff preview + action_digest; .ro/ is NOT mutated yet
+    let before_goal = RoEngine::open(ws.path(), &clock)
+        .expect("open")
+        .goal_get("GOAL-mcp-1")
+        .expect("goal_get");
+    let before_work_count = before_goal.detail.work_items.len();
+
+    let stage_resp = rpc_call_tool(
+        &mut server,
+        3,
+        "ro_work_add",
+        json!({
+            "goal_id": "GOAL-mcp-1",
+            "title": "Add staged MCP work item",
+            "capability": "implement",
+            "paths": ["src/sample.rs"],
+            "actor": "mcp-agent"
+        }),
+    );
+    assert!(stage_resp.get("error").is_none(), "stage failed: {stage_resp}");
+    assert_eq!(stage_resp["result"]["staged"], json!(true));
+    assert_eq!(stage_resp["result"]["committed"], json!(false));
+
+    let envelope: StagedMutationEnvelope =
+        serde_json::from_value(stage_resp["result"]["envelope"].clone()).expect("envelope");
+    envelope.validate().expect("valid StagedMutationEnvelope");
+    assert_eq!(envelope.tool, "ro_work_add");
+    assert_eq!(envelope.actor, "mcp-agent");
+    assert!(envelope.action_digest.starts_with("sha256:"));
+    assert!(!envelope.changes.is_empty());
+
+    // Confirm .ro/ has NOT been mutated yet
+    let after_stage_goal = RoEngine::open(ws.path(), &clock)
+        .expect("open")
+        .goal_get("GOAL-mcp-1")
+        .expect("goal_get");
+    assert_eq!(
+        after_stage_goal.detail.work_items.len(),
+        before_work_count,
+        "staging must not mutate .ro/"
+    );
+
+    // 3. Attempting to confirm with self-approval (approved_by == actor) is rejected with approval_self_forbidden
+    let self_token = sign_person_token(
+        &ks,
+        "mcp-agent",
+        "mcp-agent",
+        "approver",
+        &envelope.action_digest,
+        clock.now_unix_secs(),
+        clock.now_unix_secs() + 300,
+        generate_nonce(),
+    )
+    .expect("sign self token");
+    let self_confirm = rpc_call_tool(
+        &mut server,
+        4,
+        "ro_stage_confirm",
+        json!({
+            "stage_id": envelope.stage_id,
+            "action_digest": envelope.action_digest,
+            "proof": ApprovalProof::PersonSigned(self_token)
+        }),
+    );
+    assert_eq!(
+        error_code(&self_confirm),
+        "approval_self_forbidden",
+        "self-approval must be rejected: {self_confirm}"
+    );
+    // Still unmutated!
+    assert_eq!(
+        RoEngine::open(ws.path(), &clock)
+            .unwrap()
+            .goal_get("GOAL-mcp-1")
+            .unwrap()
+            .detail
+            .work_items
+            .len(),
+        before_work_count
+    );
+
+    // 4. Confirming with a distinct human approver's CON-01 Ed25519 proof commits to .ro/ and records ApprovalReceipt
+    let human_token = sign_person_token(
+        &ks,
+        "human-approver",
+        "human-approver",
+        "approver",
+        &envelope.action_digest,
+        clock.now_unix_secs(),
+        clock.now_unix_secs() + 300,
+        generate_nonce(),
+    )
+    .expect("sign human token");
+    let confirm_resp = rpc_call_tool(
+        &mut server,
+        5,
+        "ro_stage_confirm",
+        json!({
+            "stage_id": envelope.stage_id,
+            "action_digest": envelope.action_digest,
+            "proof": ApprovalProof::PersonSigned(human_token)
+        }),
+    );
+    assert!(
+        confirm_resp.get("error").is_none(),
+        "valid CON-01 confirm must succeed: {confirm_resp}"
+    );
+    assert_eq!(confirm_resp["result"]["committed"], json!(true));
+    assert_eq!(
+        confirm_resp["result"]["receipt"]["approver_id"],
+        "human-approver"
+    );
+    assert_eq!(confirm_resp["result"]["receipt"]["actor"], "mcp-agent");
+
+    let committed_goal = RoEngine::open(ws.path(), &clock)
+        .expect("open")
+        .goal_get("GOAL-mcp-1")
+        .expect("goal_get");
+    assert_eq!(
+        committed_goal.detail.work_items.len(),
+        before_work_count + 1,
+        "mutation must be committed after CON-01 confirmation"
+    );
+    let receipts = read_approval_receipts(&ws.path().join(".ro")).expect("receipts");
+    assert_eq!(receipts.len(), 1);
+    assert_eq!(receipts[0].action_digest, envelope.action_digest);
+}
+
+#[test]
+fn sc0003_compiled_ro_mcp_binary_rejects_now_flag_and_synthetic_clock_fields() {
+    let clock = TestFixedClock(1_796_220_000);
+    let (ws, home, _) = setup_repo(&clock);
+
+    let bin = PathBuf::from(env!("CARGO_BIN_EXE_ro-mcp"));
+
+    // 1. CLI --now flag must be refused by compiled non-test ro-mcp binary
+    let flag_out = Command::new(&bin)
+        .arg("--workspace")
+        .arg(ws.path())
+        .arg("--now")
+        .arg("2026-01-01T00:00:00Z")
+        .output()
+        .expect("spawn ro-mcp --now");
+    assert!(!flag_out.status.success(), "--now must fail");
+    let flag_err = format!(
+        "{}{}",
+        String::from_utf8_lossy(&flag_out.stdout),
+        String::from_utf8_lossy(&flag_out.stderr)
+    );
+    assert!(
+        flag_err.contains("test_clock_unavailable_in_release_build"),
+        "expected test_clock_unavailable_in_release_build, got: {flag_err}"
+    );
+
+    // 2. Compiled non-test ro-mcp binary over stdio must reject synthetic now/clock fields in JSON-RPC
+    let mut child = Command::new(&bin)
+        .arg("--workspace")
+        .arg(ws.path())
+        .arg("--home")
+        .arg(home.path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn ro-mcp stdio");
+
+    {
+        let stdin = child.stdin.as_mut().expect("stdin");
+        let req1 = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+                "name": "ro_status",
+                "arguments": { "now": "2026-01-01T00:00:00Z" }
+            }
+        });
+        let req2 = json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {
+                "name": "ro_status",
+                "arguments": { "clock": 1700000000 }
+            }
+        });
+        writeln!(stdin, "{req1}").expect("write req1");
+        writeln!(stdin, "{req2}").expect("write req2");
+    }
+
+    let output = child.wait_with_output().expect("wait ro-mcp");
+    assert!(
+        output.status.success(),
+        "ro-mcp stdio should exit cleanly on EOF: stderr={}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let lines: Vec<Value> = stdout
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).expect("valid JSON-RPC line"))
+        .collect();
+    assert_eq!(lines.len(), 2, "expected 2 JSON-RPC responses: {stdout}");
+    assert_eq!(
+        error_code(&lines[0]),
+        "test_clock_unavailable_in_release_build"
+    );
+    assert_eq!(
+        error_code(&lines[1]),
+        "test_clock_unavailable_in_release_build"
+    );
+
+    // 3. Compiled non-test ro-mcp binary rejects --certification-config with unpinned_config_path_forbidden
+    let cfg_out = Command::new(&bin)
+        .arg("--workspace")
+        .arg(ws.path())
+        .arg("--certification-config")
+        .arg("/tmp/evil-cert.json")
+        .output()
+        .expect("spawn ro-mcp --certification-config");
+    assert!(!cfg_out.status.success(), "--certification-config must fail");
+    let cfg_err = format!(
+        "{}{}",
+        String::from_utf8_lossy(&cfg_out.stdout),
+        String::from_utf8_lossy(&cfg_out.stderr)
+    );
+    assert!(
+        cfg_err.contains("unpinned_config_path_forbidden"),
+        "expected unpinned_config_path_forbidden, got: {cfg_err}"
+    );
+
+    // 4. Compiled non-test ro-mcp --manifest outputs a valid McpCapabilityManifest
+    let man_out = Command::new(&bin)
+        .arg("--manifest")
+        .output()
+        .expect("spawn ro-mcp --manifest");
+    assert!(man_out.status.success(), "--manifest must succeed");
+    let manifest: McpCapabilityManifest =
+        serde_json::from_slice(&man_out.stdout).expect("parse manifest JSON");
+    manifest.validate().expect("manifest valid");
+}
+
+struct ApprovingTtyReader;
+
+impl InteractiveConfirmationReader for ApprovingTtyReader {
+    fn confirm(
+        &self,
+        request: &TtyPromptRequest<'_>,
+        now_unix_secs: u64,
+    ) -> Result<ApprovalProof, ro_authority::error::AuthorityError> {
+        Ok(ApprovalProof::TtyInteractiveAck {
+            approver_id: request.approver_id.to_string(),
+            ack_at: now_unix_secs,
+        })
+    }
+}
+
+#[test]
+fn sc0002_staged_mutation_edge_cases_digest_mismatch_replay_expiry_solo_tty_and_all_tools() {
+    let clock = TestFixedClock(1_796_220_000);
+    let (ws, home, _) = setup_repo(&clock);
+    let tty = ApprovingTtyReader;
+    let mut server = McpServer::new(ws.path(), home.path(), &clock)
+        .expect("server")
+        .with_tty_reader(&tty);
+
+    // Exercise all remaining ReadOnly tools
+    for (id, tool, args) in [
+        (100, "ro_next", json!({ "goal_id": "GOAL-mcp-1" })),
+        (101, "ro_repo_info", json!({})),
+        (102, "ro_goal_list", json!({})),
+        (103, "ro_goal_get", json!({ "goal_id": "GOAL-mcp-1" })),
+        (104, "ro_behavior_list", json!({ "applies_to": "src/sample.rs" })),
+        (105, "ro_audit", json!({ "goal_id": "GOAL-mcp-1" })),
+        (106, "ro_surfaces_check", json!({})),
+    ] {
+        let resp = rpc_call_tool(&mut server, id, tool, args);
+        assert!(resp.get("error").is_none(), "{tool} failed: {resp}");
+        assert_eq!(resp["result"]["capability"], "read_only");
+    }
+
+    // Unrecognized argument key fails closed (rule 17)
+    let unknown_arg = rpc_call_tool(&mut server, 107, "ro_status", json!({ "bogus_key": 123 }));
+    assert_eq!(error_code(&unknown_arg), "invalid_params");
+
+    // Stage a finding mutation in Solo mode
+    let stage = rpc_call_tool(
+        &mut server,
+        110,
+        "ro_finding_add",
+        json!({
+            "goal_id": "GOAL-mcp-1",
+            "summary": "Check staged finding",
+            "why": "Verifies CON-01 gating on finding_add",
+            "blocking": false,
+            "actor": "mcp-agent"
+        }),
+    );
+    assert!(stage.get("error").is_none(), "stage finding failed: {stage}");
+    let env: StagedMutationEnvelope =
+        serde_json::from_value(stage["result"]["envelope"].clone()).expect("envelope");
+
+    // Missing proof fails with approval_out_of_band_required
+    let no_proof = rpc_call_tool(
+        &mut server,
+        111,
+        "ro_stage_confirm",
+        json!({
+            "stage_id": env.stage_id,
+            "action_digest": env.action_digest
+        }),
+    );
+    assert_eq!(error_code(&no_proof), "approval_out_of_band_required");
+
+    // Wrong action_digest fails with stage_digest_mismatch
+    let wrong_digest = rpc_call_tool(
+        &mut server,
+        112,
+        "ro_stage_confirm",
+        json!({
+            "stage_id": env.stage_id,
+            "action_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "interactive_tty_approver_id": "solo-human"
+        }),
+    );
+    assert_eq!(error_code(&wrong_digest), "stage_digest_mismatch");
+
+    // Solo TTY confirmation with distinct approver commits
+    let solo_ok = rpc_call_tool(
+        &mut server,
+        113,
+        "ro_stage_confirm",
+        json!({
+            "stage_id": env.stage_id,
+            "action_digest": env.action_digest,
+            "interactive_tty_approver_id": "solo-human"
+        }),
+    );
+    assert!(solo_ok.get("error").is_none(), "solo confirm failed: {solo_ok}");
+    assert_eq!(solo_ok["result"]["committed"], json!(true));
+
+    // Replaying the same stage_id fails with stage_not_found
+    let replay = rpc_call_tool(
+        &mut server,
+        114,
+        "ro_stage_confirm",
+        json!({
+            "stage_id": env.stage_id,
+            "action_digest": env.action_digest,
+            "interactive_tty_approver_id": "solo-human"
+        }),
+    );
+    assert_eq!(error_code(&replay), "stage_not_found");
+
+    // Stage behavior_add and goal_propose_amend and confirm both via Solo TTY
+    let b_stage = rpc_call_tool(
+        &mut server,
+        115,
+        "ro_behavior_add",
+        json!({
+            "behavior_id": "B-mcp001",
+            "outcome_id": "OUT-mcp",
+            "statement": "MCP rejects unlisted tools",
+            "applies_to": ["src/sample.rs"],
+            "actor": "mcp-agent"
+        }),
+    );
+    let b_env: StagedMutationEnvelope =
+        serde_json::from_value(b_stage["result"]["envelope"].clone()).expect("b_env");
+    let b_ok = rpc_call_tool(
+        &mut server,
+        116,
+        "ro_stage_confirm",
+        json!({
+            "stage_id": b_env.stage_id,
+            "action_digest": b_env.action_digest,
+            "interactive_tty_approver_id": "solo-human"
+        }),
+    );
+    assert!(b_ok.get("error").is_none(), "behavior confirm failed: {b_ok}");
+
+    let a_stage = rpc_call_tool(
+        &mut server,
+        117,
+        "ro_goal_propose_amend",
+        json!({
+            "goal_id": "GOAL-mcp-1",
+            "question": "Clarify MCP criterion?",
+            "options": ["yes", "no"],
+            "actor": "mcp-agent"
+        }),
+    );
+    let a_env: StagedMutationEnvelope =
+        serde_json::from_value(a_stage["result"]["envelope"].clone()).expect("a_env");
+    let a_ok = rpc_call_tool(
+        &mut server,
+        118,
+        "ro_stage_confirm",
+        json!({
+            "stage_id": a_env.stage_id,
+            "action_digest": a_env.action_digest,
+            "interactive_tty_approver_id": "solo-human"
+        }),
+    );
+    assert!(a_ok.get("error").is_none(), "amend confirm failed: {a_ok}");
+}
