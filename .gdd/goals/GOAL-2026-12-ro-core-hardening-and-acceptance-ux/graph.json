@@ -2265,7 +2265,77 @@
           "actor": "controller",
           "recorded_at": "2026-12-02T21:53:01.871Z"
         },
-        "resolution": "Committed verbatim GitHub Actions 3-OS CI JSON outputs for runs 46974517160 (6ccaf72) and 46976030270 (d5f3040) at docs/reviews/GOAL-2026-12-ro-core-hardening-and-acceptance-ux/ci-run-evidence.json and recorded controller evidence EVD-0027 referencing that file and both CI run URLs so certifier can inspect windows-latest success offline."
+        "resolution": "Committed verbatim GitHub Actions 3-OS CI JSON outputs for runs 46974517160 (6ccaf72) and 46976030270 (d5f3040) at docs/reviews/GOAL-2026-12-ro-core-hardening-and-acceptance-ux/ci-run-evidence.json and recorded controller evidence EVD-0027 referencing that file and both CI run URLs so certifier can inspect windows-latest success offline.",
+        "independent_assessment": {
+          "finding_id": "FIND-0007",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Normal supported use of ro-store and ro-core explicitly spans Windows alongside Linux and macOS (SC-0001, CON-0007, O-9d980a88), and before commit 4d4ea80 local gate EVD-0010 ran only on macOS with no verifiable windows-latest CI artifact or controller evidence record confirming run 46974517160 at commit 6ccaf726136f9298eb27ebf698b3e704add46c4f.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "Execution covering both Unix and Windows lock paths",
+                "observed": "RUN-20261202T212724Z-6ccaf726 executed locally on macOS where #[cfg(windows)] does not compile or execute"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/lock.rs:179-227",
+                "input_origin": "code inspection at HEAD",
+                "expected": "Platform-gated Windows LockFileEx implementation exercised by real Windows CI",
+                "observed": "#[cfg(windows)] try_lock_file/unlock_file requires windows-latest execution to verify"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-9d980a88",
+            "rationale": "Without verifiable windows-latest CI evidence at commit 6ccaf726136f9298eb27ebf698b3e704add46c4f, the Windows half of O-9d980a88 ('Shared OS file locks allow concurrent readers while excluding exclusive writers across supported platforms'), SC-0001, and CON-0007 remained unproven by controller-inspectable records.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/windows_fs.rs:509-529",
+                "input_origin": "code inspection at HEAD",
+                "expected": "shared_os_locks_allow_concurrent_readers_and_exclude_writers verified on windows-latest",
+                "observed": "Test directly exercises O-9d980a88 shared/exclusive OS locking on Windows and requires windows-latest CI confirmation"
+              }
+            ]
+          },
+          "rationale": "Coder adjudicated FIND-0007 as fixed citing EVD-0027 and commit 4d4ea80. Independent inspection confirms the repair: (1) docs/reviews/GOAL-2026-12-ro-core-hardening-and-acceptance-ux/ci-run-evidence.json contains verbatim GitHub Actions JSON for run 46974517160 (headSha 6ccaf726136f9298eb27ebf698b3e704add46c4f) and run 46976030270 (headSha d5f3040963f9596e8606be274f4177c17652cc95), both showing conclusion=success for Test (ubuntu-latest), Test (macos-latest), and Test (windows-latest) across both Run workspace test suite and Run cross-platform filesystem integration suite; (2) EVD-0027 (SC-0001) and EVD-0028 (CON-0007) are recorded as verified, admissible controller evidence referencing that artifact and both run URLs; (3) .github/workflows/ci.yml runs cargo test --workspace --locked and cargo test -p ro-integration-tests --test windows_fs --locked on all three OSes; and (4) git rev-parse and git diff --stat 6ccaf72..HEAD -- crates/ .github/ Cargo.toml Cargo.lock confirm both SHAs are ancestors of HEAD 4d4ea80 with zero subsequent code, test, Cargo, or workflow changes.",
+          "evidence": [
+            {
+              "kind": "record",
+              "reference": "EVD-0027",
+              "input_origin": "goal evidence record at HEAD",
+              "expected": "Admissible controller evidence for SC-0001 referencing 3-OS CI artifact and URLs",
+              "observed": "EVD-0027 (verified, admissible=true) recorded at 2026-12-02T21:53:01.409Z referencing ci-run-evidence.json and runs 46974517160 and 46976030270"
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0028",
+              "input_origin": "goal evidence record at HEAD",
+              "expected": "Admissible controller evidence for CON-0007 referencing 3-OS CI artifact and URLs",
+              "observed": "EVD-0028 (verified, admissible=true) recorded at 2026-12-02T21:53:01.409Z referencing ci-run-evidence.json and runs 46974517160 and 46976030270"
+            },
+            {
+              "kind": "code",
+              "reference": "docs/reviews/GOAL-2026-12-ro-core-hardening-and-acceptance-ux/ci-run-evidence.json:1-7",
+              "input_origin": "repository file inspection at HEAD 4d4ea80",
+              "expected": "Verbatim GitHub Actions JSON confirming windows-latest success at 6ccaf726136f9298eb27ebf698b3e704add46c4f and d5f3040963f9596e8606be274f4177c17652cc95",
+              "observed": "Both runs show status=completed, conclusion=success for Test (windows-latest), Test (ubuntu-latest), and Test (macos-latest) including steps Run workspace test suite and Run cross-platform filesystem integration suite"
+            },
+            {
+              "kind": "command",
+              "reference": "git diff --stat 6ccaf72..HEAD -- crates/ .github/ Cargo.toml Cargo.lock",
+              "input_origin": "git history inspection at HEAD 4d4ea80",
+              "expected": "Zero code, test, manifest, or CI workflow changes since CI-verified commit 6ccaf726136f9298eb27ebf698b3e704add46c4f",
+              "observed": "Empty diff output confirming HEAD 4d4ea80 contains identical Rust sources, tests, Cargo files, and .github/workflows/ci.yml to 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+            }
+          ],
+          "transcript_fingerprint": "sha256:0cc640860c724b2e9ddd497d459801ce26a6ceecd9b7adde94936c8a86d135b1"
+        }
       },
       "created_at": "2026-12-02T21:51:54.080Z",
       "updated_at": "2026-12-02T21:53:01.871Z"
@@ -2311,6 +2381,79 @@
       },
       "created_at": "2026-12-02T21:53:01.409Z",
       "updated_at": "2026-12-02T21:53:01.409Z"
+    },
+    {
+      "id": "FIND-0008",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-hardening-and-acceptance-ux: [traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L134): `path_matches_pattern` rejects `..` in `norm_pat` (`norm_pat.contains(\"..\")`) but does not reject `..` in `norm_path`, so `path_matches_pattern(\"../secret.rs\", \"**/*.rs\")` returns `true` during read-only metadata lookups (`ro behavior list --applies-to ../secret.rs --json`, whereas `ro audit` still refuses traversal via `resolve_rel_path_within_workspace`). Reproducing command: `ro behavior add --id B-GLOB --outcome O-1 --statement \"Rust files\" --applies-to \"**/*.rs\" && ro behavior list --applies-to ../secret.rs --json`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L134): `path_matches_pattern` rejects `..` in `norm_pat` (`norm_pat.contains(\"..\")`) but does not reject `..` in `norm_path`, so `path_matches_pattern(\"../secret.rs\", \"**/*.rs\")` returns `true` during read-only metadata lookups (`ro behavior list --applies-to ../secret.rs --json`, whereas `ro audit` still refuses traversal via `resolve_rel_path_within_workspace`). Reproducing command: `ro behavior add --id B-GLOB --outcome O-1 --statement \"Rust files\" --applies-to \"**/*.rs\" && ro behavior list --applies-to ../secret.rs --json`.",
+        "subject_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+          "round": 1,
+          "transcript_fingerprint": "sha256:0cc640860c724b2e9ddd497d459801ce26a6ceecd9b7adde94936c8a86d135b1"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T22:00:31.933Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T22:00:31.933Z",
+      "updated_at": "2026-12-02T22:00:31.933Z"
+    },
+    {
+      "id": "EVD-0029",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+        "fingerprint": "70b023db281991e94fca4871195dc7d0e4d3891b51a0ee5056c56dbbca24cd05",
+        "summary": "Certifier PASS across SC-0001..SC-0004, CON-0001..CON-0015, and all 16 Slice 1 outcomes (REV-0001, RUN-20261202T212724Z-6ccaf726, 3-OS CI 46974517160/46976030270).",
+        "references": [],
+        "admissible": true,
+        "producer": "antigravity-execution",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:0cc640860c724b2e9ddd497d459801ce26a6ceecd9b7adde94936c8a86d135b1",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:0cc640860c724b2e9ddd497d459801ce26a6ceecd9b7adde94936c8a86d135b1",
+          "brief_fingerprint": "sha256:892e6896691582a009f3afa79d8189ea8c1e3767257631c88bb013c6ebfd4364",
+          "assessment_fingerprint": "d7db8a87dd5e9349cc78dbc554680d5a4859446bad981ccda9f110cf3a8fd89a",
+          "result": "certified",
+          "code_fingerprint": "08ba5375558dc534520d59516c8f3d5382ba371f0fe61f5c5293883b471a870a",
+          "contract_fingerprint": "b5e956cfaa6bb71e9ee7eaaeca57e8c447f4e72141a906e153a3048e3e8e3abc",
+          "receipt_event_id": "EVT-000054",
+          "receipt_fingerprint": "141c7af39ae1e4868d85a8a6976d7f934576f085f4c94f7e096ae6f035050948"
+        },
+        "notes": [
+          "The brief's `Input forms` section includes two rows from Slice 2 (`--consequence` on `ro finding add`/`ro_finding_add` and `--output` on `ro goal acceptance-report`) inherited from the shared plan `.gdd/plans/2026-12-ro-core-hardening-and-acceptance-ux.md`; those belong to `GOAL-2026-12-ro-core-acceptance-ux` rather than this Slice 1 goal.",
+          "In [verifier.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-authority/src/verifier.rs#L492-L565), `verify_submission_against_policy` retains a now-unreachable `ApprovalSubmission::InteractiveTty` arm and an inline copy of the whitespace-trim check extracted to `validate_approval_request_trim` (`verifier.rs:750-762`); no runtime defect results.",
+          "In [ro_core_engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/tests/ro_core_engine.rs#L2017-L2096), `concurrent_work_add_mutations_serialize_without_lost_updates` runs 2 rounds × 3 barrier-synchronized threads (probabilistic rather than hook-interleaved, as noted in `FIND-0006`); every goal mutator in [engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L617-L1713) deterministically acquires `.goal.lock` before reading and writing goal state.",
+          "In [ro_cli_e2e.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/tests/ro_cli_e2e.rs#L3294-L3383), omitted `--harness` validation of `rung.harness` before `ReadOnlyGate` is enforced by `load_and_validate_models_config` ([acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L246)), `AgentHarness::parse` unit tests ([acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L860-L865)), and the typed `AgentHarness` parameter of `check_readonly_gate` ([acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L305-L309)), though no CLI E2E case pins an invalid `rung.harness` in `.ro/models.json`.",
+          "`ENV-os-windows-wsl` in the repository's `bundled-default` operating envelope governs the local Node.js GDD controller; `F-0001` is judged strictly on the missing controller-verifiable or person-attested `.gdd` record for the `windows-latest` CI run required by `SC-0001`, `CON-0007`, and `O-9d980a88`.",
+          "Retained review gap `gaps:3d099885b6d8ff0b3407052b93275058bfb281e0641d26667021b3b9429cd6d4` is explicitly withdrawn via the JSON `corrections` array after independently confirming [ci-run-evidence.json](file:///Users/rodneywillis/development/ro-core/docs/reviews/GOAL-2026-12-ro-core-hardening-and-acceptance-ux/ci-run-evidence.json#L1-L7), `EVD-0027`, `EVD-0028`, [ci.yml](file:///Users/rodneywillis/development/ro-core/.github/workflows/ci.yml#L11-L31), and zero code/test/workflow diffs between `6ccaf726136f9298eb27ebf698b3e704add46c4f` and `HEAD` (`4d4ea8047149ca5929282dd0bc6e98eda54ee82b`).",
+          "In [ro_cli_e2e.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/tests/ro_cli_e2e.rs#L3294-L3388), omitted `--harness` validation of `rung.harness` before `ReadOnlyGate` is enforced by `load_and_validate_models_config` ([acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L246)), `AgentHarness::parse` unit tests ([acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L860-L865)), and the typed `AgentHarness` parameter of `check_readonly_gate` ([acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L305-L309)), though no CLI E2E case pins an invalid `rung.harness` in `.ro/models.json`."
+        ]
+      },
+      "created_at": "2026-12-02T22:01:12.715Z",
+      "updated_at": "2026-12-02T22:01:12.715Z"
     }
   ],
   "edges": [
@@ -2655,12 +2798,18 @@
       "target": "CON-0007",
       "relation": "verifies",
       "created_at": "2026-12-02T21:53:01.409Z"
+    },
+    {
+      "source": "EVD-0029",
+      "target": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+      "relation": "verifies",
+      "created_at": "2026-12-02T22:01:12.715Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 29,
-    "FIND": 8,
+    "EVD": 30,
+    "FIND": 9,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
