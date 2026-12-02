@@ -1160,6 +1160,46 @@
       },
       "created_at": "2026-12-02T13:20:13.603Z",
       "updated_at": "2026-12-02T13:20:13.603Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+        "fingerprint": "sha256:beaf94c66837716666c28eeddf583ef5cc6437e5982aba66c817b2e7cda32bed",
+        "commit": "b1094eb84691d9919a4024e60a39a9e3dec011db",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 4644,
+        "run_id": "RUN-20261202T132154Z-b1094eb8",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 5,
+        "registry_digest": "2ae36bb52a63bfb1426524e0240c367b41415f3ce0107a9434caae7065f222ad",
+        "entries_pass": 2,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 2,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T132154Z-b1094eb8.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "3dad0f4cab73bf5b3d1a118287068de3c063aacf91739776a538803ca0faf758"
+      },
+      "created_at": "2026-12-02T13:21:54.523Z",
+      "updated_at": "2026-12-02T13:21:54.523Z"
     }
   ],
   "edges": [
@@ -1366,11 +1406,17 @@
       "target": "REV-0001",
       "relation": "derived_from",
       "created_at": "2026-12-02T13:20:13.603Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:21:54.523Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 18,
+    "EVD": 19,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,
