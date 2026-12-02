@@ -1,0 +1,21 @@
+[package]
+name = "ro-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ro"
+path = "src/main.rs"
+
+[dependencies]
+ro-core.workspace = true
+ro-store.workspace = true
+ro-authority.workspace = true
+ro-exec.workspace = true
+suite-contracts.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

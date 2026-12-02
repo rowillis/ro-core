@@ -178,7 +178,7 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Implement clean ergonomic ro CLI JSON parity config pin area/decide commands and ACP runners in ro-cli",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -191,10 +191,17 @@
           "Cargo.lock",
           "crates/ro-cli/**"
         ],
-        "plan_row": 464
+        "plan_row": 464,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented the standalone offline ro CLI binary in crates/ro-cli with human-readable and --json parity across all 25 commands (including area, decide, config pin/verify, authority, models, test, certify, surfaces, migrate-from-gdd), CON-01/CON-04 proof and pin enforcement, CON-03 zero-shell ACP runners with env scrubbing and 6 KiB/64 KiB brief caps, and CON-02 --now rejection.",
+          "scope": "in",
+          "at": "2026-12-02T14:35:22.369Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T12:11:05.883Z",
-      "updated_at": "2026-12-02T12:11:05.883Z"
+      "updated_at": "2026-12-02T14:35:34.537Z"
     },
     {
       "id": "WORK-0003",
@@ -261,6 +268,48 @@
       },
       "created_at": "2026-12-02T14:24:09.043Z",
       "updated_at": "2026-12-02T14:24:09.043Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "9 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/ro-cli/Cargo.toml",
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/src/lib.rs",
+          "crates/ro-cli/src/main.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "Reused workspace crates ro-core, ro-store, ro-authority, ro-exec, and suite-contracts directly via Cargo dependencies"
+        }
+      },
+      "created_at": "2026-12-02T14:35:22.369Z",
+      "updated_at": "2026-12-02T14:35:22.369Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "test pass for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0002",
+        "fingerprint": "90c1f572425e8c32315eb26cc514421914d8c0a9fecae2aaf9f1f51015644923",
+        "summary": "Observed 3 TDD e2e integration tests fail against stub ro-cli, then implemented crates/ro-cli and verified cargo check --offline -p ro-cli (0 warnings), cargo test --offline -p ro-cli (1 unit + 3 e2e integration tests passed with Node.js absent from PATH), and ./gdd surfaces check --json (drift=[], orphans=[], nested=[]).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T14:35:34.537Z",
+      "updated_at": "2026-12-02T14:35:34.537Z"
     }
   ],
   "edges": [
@@ -371,11 +420,29 @@
       "target": "WORK-0001",
       "relation": "verifies",
       "created_at": "2026-12-02T14:24:09.043Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T14:35:22.369Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-02T14:35:22.369Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T14:35:34.537Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 2,
+    "EVD": 3,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
@@ -383,7 +450,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 2,
+    "SRC": 3,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,
