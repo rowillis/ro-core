@@ -594,7 +594,7 @@
       "id": "FIND-0001",
       "type": "finding",
       "title": "SC-0001 index-rebuild refusal clause has no test: nothing shows rebuild_from_canonical refusing with lock_contention_timeout while .store.lock is held",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "blocking": true,
@@ -618,16 +618,17 @@
           },
           "at": "2026-12-02T21:23:33.637Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Added explicit >5s .store.lock hold in crates/ro-store/tests/ro_store_contracts.rs asserting RoIndex::rebuild_from_canonical fails with StoreErrorCode::LockContentionTimeout leaving SQLite index rows unchanged before succeeding on unlock; verified in RUN-20261202T212724Z-6ccaf726."
       },
       "created_at": "2026-12-02T21:23:33.637Z",
-      "updated_at": "2026-12-02T21:23:33.637Z"
+      "updated_at": "2026-12-02T21:35:26.053Z"
     },
     {
       "id": "FIND-0002",
       "type": "finding",
       "title": "No Windows run exists at HEAD ee1bcb5 for the SC-0001 'across POSIX and Windows' shared-lock and Duration::MAX claims",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "blocking": true,
@@ -651,16 +652,17 @@
           },
           "at": "2026-12-02T21:23:39.256Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Pushed commit 6ccaf726136f9298eb27ebf698b3e704add46c4f to origin/goal/goal-2026-12-ro-core-hardening-and-acceptance-ux and verified live 3-OS GitHub Actions CI pass across ubuntu-latest, macos-latest, and windows-latest (including windows_fs): https://github.com/rowillis/ro-core/actions/runs/46974517160."
       },
       "created_at": "2026-12-02T21:23:39.256Z",
-      "updated_at": "2026-12-02T21:23:39.256Z"
+      "updated_at": "2026-12-02T21:35:26.528Z"
     },
     {
       "id": "FIND-0003",
       "type": "finding",
       "title": "Config-pin atomic-save test does not exercise atomicity; it fails on the old code only because the old code did not create the .ro/ directory",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "risk",
         "blocking": false,
@@ -684,16 +686,17 @@
           },
           "at": "2026-12-02T21:23:43.703Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Strengthened config_pin_save_is_atomic_and_slow_drip_loopback_enforces_wall_clock_deadline in crates/ro-exec/tests/con04_pinning_and_endpoints.rs to overwrite a pre-existing .ro/config-pins.json cleanly and leave prior .ro/ state intact with zero temp files on persist failure; verified in RUN-20261202T212724Z-6ccaf726 and GitHub Actions run 46974517160."
       },
       "created_at": "2026-12-02T21:23:43.703Z",
-      "updated_at": "2026-12-02T21:23:43.703Z"
+      "updated_at": "2026-12-02T21:35:26.993Z"
     },
     {
       "id": "FIND-0004",
       "type": "finding",
       "title": "Concurrent-mutation test catches lost updates only by chance, and the stale-state race is tested for goal.accept only",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "risk",
         "blocking": false,
@@ -717,10 +720,11 @@
           },
           "at": "2026-12-02T21:23:47.917Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Added concurrent_decide_resolve_and_certify_verified_stale_races_preserve_receipts_and_emit_refusals in crates/ro-core/tests/ro_core_engine.rs exercising deterministic RacingTtyReader interleavings on decide_resolve and certify_record_verified; verified in RUN-20261202T212724Z-6ccaf726 and GitHub Actions run 46974517160."
       },
       "created_at": "2026-12-02T21:23:47.917Z",
-      "updated_at": "2026-12-02T21:23:47.917Z"
+      "updated_at": "2026-12-02T21:35:27.453Z"
     },
     {
       "id": "EVD-0006",
@@ -747,7 +751,7 @@
       "id": "FIND-0005",
       "type": "finding",
       "title": "independent_review failure for SC-0001",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "Advisor review of ee1bcb5: goal-lock serialization, Duration::MAX checked_add, stale goal.accept refusal and locked rebuild read correctly; their tests fail without the change. Fails: no test shows rebuild refusing with lock_contention_timeout (FIND-0001); no Windows run at HEAD for the shared-lock claim (FIND-0002). Non-blocking: the concurrency test catches lost updates only by chance (FIND-0004).",
@@ -765,10 +769,11 @@
           "producer": null,
           "at": "2026-12-02T21:23:57.335Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Resolved both SC-0001 blockers (FIND-0001 locked rebuild timeout refusal test and FIND-0002 live windows-latest CI run 46974517160 pass on commit 6ccaf726136f9298eb27ebf698b3e704add46c4f) and strengthened FIND-0003/0004 tests, all passing in RUN-20261202T212724Z-6ccaf726 (EVD-0010)."
       },
       "created_at": "2026-12-02T21:23:57.335Z",
-      "updated_at": "2026-12-02T21:23:57.335Z"
+      "updated_at": "2026-12-02T21:35:35.506Z"
     },
     {
       "id": "EVD-0007",
@@ -838,6 +843,46 @@
       },
       "created_at": "2026-12-02T21:24:00.329Z",
       "updated_at": "2026-12-02T21:24:00.329Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+        "fingerprint": "sha256:a2993fe37476fdb8a9b29c423ea73db1d63e3e79dc8db12aa476d71f46291541",
+        "commit": "6ccaf726136f9298eb27ebf698b3e704add46c4f",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 464419,
+        "run_id": "RUN-20261202T212724Z-6ccaf726",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 8,
+        "registry_digest": "619e2fda326bbc80e9c82dac86266bc1f5febd1bd49faad7a0ad132efcf5f129",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T212724Z-6ccaf726.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "70b023db281991e94fca4871195dc7d0e4d3891b51a0ee5056c56dbbca24cd05"
+      },
+      "created_at": "2026-12-02T21:27:24.681Z",
+      "updated_at": "2026-12-02T21:27:24.681Z"
     }
   ],
   "edges": [
@@ -1040,27 +1085,9 @@
       "created_at": "2026-12-02T21:19:32.143Z"
     },
     {
-      "source": "SC-0001",
-      "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T21:23:33.637Z"
-    },
-    {
-      "source": "SC-0001",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T21:23:39.256Z"
-    },
-    {
       "source": "EVD-0006",
       "target": "SC-0001",
       "relation": "verifies",
-      "created_at": "2026-12-02T21:23:57.335Z"
-    },
-    {
-      "source": "SC-0001",
-      "target": "FIND-0005",
-      "relation": "blocked_by",
       "created_at": "2026-12-02T21:23:57.335Z"
     },
     {
@@ -1080,11 +1107,17 @@
       "target": "SC-0004",
       "relation": "verifies",
       "created_at": "2026-12-02T21:24:00.329Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:27:24.681Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 10,
+    "EVD": 11,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,

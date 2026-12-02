@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
-  "revision": 7,
-  "digest": "57d6adec2280772c6dd74f26819266b29a3c106947c369864fe80c8784185639",
+  "revision": 8,
+  "digest": "619e2fda326bbc80e9c82dac86266bc1f5febd1bd49faad7a0ad132efcf5f129",
   "created_at": "2026-12-02T20:49:30.771Z",
-  "updated_at": "2026-12-02T21:27:22.185Z",
+  "updated_at": "2026-12-02T21:27:24.681Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T20:49:30.771Z",
@@ -66,10 +66,10 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PENDING",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
-      "test_digest": "2c96659e6c577db206e4654fdc3e19783961628e24f9480220aa5e89318140e5",
+      "test_digest": "f446ab0c4ee2b8a8837a5c79fdcdcba6186de15534570ccf89b71d94affec302",
       "history": [
         {
           "at": "2026-12-02T20:49:30.771Z",
@@ -202,6 +202,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T21:27:24.681Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T212724Z-6ccaf726",
+            "evidence_id": "EVD-0010",
+            "invocation_id": "RUN-20261202T212724Z-6ccaf726:inv-45",
+            "commit": "6ccaf726136f9298eb27ebf698b3e704add46c4f",
+            "dirty": false,
+            "inputs_digest": "2ca9422a6da228dc8e40645675f520e5b5fb926d13dede9cb6326bdc453ecef9"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
           }
         }
       ]
