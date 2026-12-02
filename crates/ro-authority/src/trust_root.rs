@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use ro_store::atomic::{atomic_write_json, read_jsonl_events, sha256_hex};
 use serde::{Deserialize, Serialize};
-use suite_contracts::approval::{ApprovalReceipt, AuthorityPolicy, SoDMode};
+use suite_contracts::approval::{ApprovalProof, ApprovalReceipt, AuthorityPolicy, SoDMode};
 
 use crate::error::AuthorityError;
 use crate::keystore::verify_ed25519_hex;
@@ -32,6 +32,10 @@ pub struct AuthorityHistoryEntry {
     pub recorded_at: u64,
     pub receipt_id: Option<String>,
     pub signature_hex: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_snapshot: Option<AuthorityPolicy>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authorization_proof: Option<ApprovalProof>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

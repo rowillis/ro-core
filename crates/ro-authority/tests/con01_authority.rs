@@ -22,7 +22,7 @@ use ro_authority::tty::{
 use ro_authority::verifier::{ApprovalRequest, ApprovalSubmission, AuthorityVerifier};
 use ro_store::store::RoStore;
 use suite_contracts::approval::{
-    ApprovalErrorCode, ApprovalProof, ApprovalProofKind, AuthorityPolicy, SoDMode,
+    ApprovalErrorCode, ApprovalProof, ApprovalProofKind, ApprovalReceipt, AuthorityPolicy, SoDMode,
     SuiteSessionClaims,
 };
 use suite_contracts::CONTRACT_SCHEMA_VERSION;
@@ -1307,6 +1307,8 @@ fn sc0003_enable_regulated_refuses_overwrite_and_rejects_unvalidated_downgrade_h
             recorded_at: 1_700_000_351,
             receipt_id: Some(String::new()),
             signature_hex: None,
+            policy_snapshot: None,
+            authorization_proof: None,
         },
         AuthorityHistoryEntry {
             schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
@@ -1318,6 +1320,8 @@ fn sc0003_enable_regulated_refuses_overwrite_and_rejects_unvalidated_downgrade_h
             recorded_at: 1_700_000_352,
             receipt_id: Some("RCPT-does-not-exist".to_string()),
             signature_hex: None,
+            policy_snapshot: None,
+            authorization_proof: None,
         },
         AuthorityHistoryEntry {
             schema_version: "99.9".to_string(),
@@ -1329,6 +1333,8 @@ fn sc0003_enable_regulated_refuses_overwrite_and_rejects_unvalidated_downgrade_h
             recorded_at: 1_700_000_353,
             receipt_id: Some("RCPT-fake-schema".to_string()),
             signature_hex: None,
+            policy_snapshot: None,
+            authorization_proof: None,
         },
         AuthorityHistoryEntry {
             schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
@@ -1340,6 +1346,8 @@ fn sc0003_enable_regulated_refuses_overwrite_and_rejects_unvalidated_downgrade_h
             recorded_at: 1_700_000_354,
             receipt_id: Some("RCPT-fake-repo".to_string()),
             signature_hex: None,
+            policy_snapshot: None,
+            authorization_proof: None,
         },
     ];
     for entry in forged_entries {
@@ -1635,5 +1643,253 @@ fn sc0003_regulated_untrimmed_actor_and_unbound_approver_role_rejected() {
             .unwrap_err()
             .code(),
         Some(ApprovalErrorCode::SodFourEyesViolation)
+    );
+}
+
+#[test]
+fn sc0003_forged_receipt_and_downgrade_cannot_clear_regulated_lock() {
+    let fx = TestFixture::new();
+    let clock = TestClock::new(1_700_000_600);
+    let verifier = fx.verifier(&clock);
+
+    let policy = fx.build_regulated_policy(
+        "bob-key",
+        "bob",
+        "security_approver",
+        "suite-issuer-key",
+        "ro-suite-prod",
+    );
+    // Enable without in-repo mirror so a lock bypass would fall all the way through to Solo.
+    verifier.enable_regulated(&policy, false).unwrap();
+
+    // 1. Attacker appends a well-formed unsigned ApprovalReceipt plus a matching DowngradedToSolo
+    // history entry directly into `.ro/` without possessing any Regulated signing key.
+    let mut forged_solo_policy = policy.clone();
+    forged_solo_policy.sod_mode = SoDMode::Solo;
+    let forged_solo_digest =
+        ro_authority::trust_root::canonical_policy_digest(&forged_solo_policy).unwrap();
+    let forged_action_digest =
+        AuthorityVerifier::policy_change_action_digest(&forged_solo_policy).unwrap();
+
+    let forged_receipt_id = "RCPT-forged0123456789".to_string();
+    let forged_receipt = ApprovalReceipt {
+        schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+        receipt_id: forged_receipt_id.clone(),
+        actor: "alice".to_string(),
+        approver_id: "bob".to_string(),
+        role: "security_approver".to_string(),
+        proof_kind: ApprovalProofKind::PersonSignedToken,
+        action_digest: forged_action_digest.clone(),
+        issued_at: 1_700_000_500,
+        expires_at: 1_700_000_900,
+        verified_at: 1_700_000_600,
+        sod_mode: SoDMode::Regulated,
+        nonce: generate_nonce(),
+    };
+    append_jsonl_event(&approval_receipts_path(fx.store.ro_dir()), &forged_receipt).unwrap();
+
+    let forged_downgrade = AuthorityHistoryEntry {
+        schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+        entry_id: "AUTH-HIST-forged-downgrade".to_string(),
+        repo_id: fx.repo_id.clone(),
+        event: AuthorityHistoryEvent::DowngradedToSolo,
+        sod_mode: SoDMode::Solo,
+        policy_digest: forged_solo_digest.clone(),
+        recorded_at: 1_700_000_601,
+        receipt_id: Some(forged_receipt_id),
+        signature_hex: None,
+        policy_snapshot: Some(forged_solo_policy.clone()),
+        authorization_proof: None,
+    };
+    append_jsonl_event(
+        &authority_history_path(fx.store.ro_dir()),
+        &forged_downgrade,
+    )
+    .unwrap();
+
+    // 2. Attacker also appends a forged RegulatedEnabled with their own key, followed by a
+    // DowngradedToSolo signed by that attacker key. Because the Regulated lock is already active,
+    // duplicate RegulatedEnabled must not hijack active keys and the downgrade must be ignored.
+    let attacker_policy = fx.build_regulated_policy(
+        "mallory-key",
+        "mallory",
+        "security_approver",
+        "mallory-issuer-key",
+        "ro-suite-mallory",
+    );
+    let attacker_digest =
+        ro_authority::trust_root::canonical_policy_digest(&attacker_policy).unwrap();
+    append_jsonl_event(
+        &authority_history_path(fx.store.ro_dir()),
+        &AuthorityHistoryEntry {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            entry_id: "AUTH-HIST-forged-reg-hijack".to_string(),
+            repo_id: fx.repo_id.clone(),
+            event: AuthorityHistoryEvent::RegulatedEnabled,
+            sod_mode: SoDMode::Regulated,
+            policy_digest: attacker_digest,
+            recorded_at: 1_700_000_602,
+            receipt_id: None,
+            signature_hex: Some(attacker_policy.policy_signature_hex.clone()),
+            policy_snapshot: Some(attacker_policy.clone()),
+            authorization_proof: None,
+        },
+    )
+    .unwrap();
+
+    let attacker_nonce = generate_nonce();
+    let attacker_proof = sign_person_token(
+        &fx.keystore,
+        "mallory-key",
+        "mallory",
+        "security_approver",
+        &forged_action_digest,
+        1_700_000_500,
+        1_700_000_900,
+        &attacker_nonce,
+    )
+    .unwrap();
+    let attacker_receipt_id = "RCPT-attacker987654321".to_string();
+    append_jsonl_event(
+        &approval_receipts_path(fx.store.ro_dir()),
+        &ApprovalReceipt {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            receipt_id: attacker_receipt_id.clone(),
+            actor: "alice".to_string(),
+            approver_id: "mallory".to_string(),
+            role: "security_approver".to_string(),
+            proof_kind: ApprovalProofKind::PersonSignedToken,
+            action_digest: forged_action_digest,
+            issued_at: 1_700_000_500,
+            expires_at: 1_700_000_900,
+            verified_at: 1_700_000_603,
+            sod_mode: SoDMode::Regulated,
+            nonce: attacker_nonce,
+        },
+    )
+    .unwrap();
+    append_jsonl_event(
+        &authority_history_path(fx.store.ro_dir()),
+        &AuthorityHistoryEntry {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            entry_id: "AUTH-HIST-forged-signed-downgrade".to_string(),
+            repo_id: fx.repo_id.clone(),
+            event: AuthorityHistoryEvent::DowngradedToSolo,
+            sod_mode: SoDMode::Solo,
+            policy_digest: forged_solo_digest,
+            recorded_at: 1_700_000_603,
+            receipt_id: Some(attacker_receipt_id),
+            signature_hex: None,
+            policy_snapshot: Some(forged_solo_policy),
+            authorization_proof: Some(ApprovalProof::PersonSigned(attacker_proof)),
+        },
+    )
+    .unwrap();
+
+    // Removing the host trust root must STILL fail closed with approval_trust_root_missing
+    // and refuse TTY-only approval rather than falling back to Solo.
+    let trust_root_file = host_trust_root_path(&fx.home_dir, &fx.repo_id).unwrap();
+    let backup_trust_root = fs::read(&trust_root_file).unwrap();
+    fs::remove_file(&trust_root_file).unwrap();
+
+    assert_eq!(
+        verifier.load_effective_policy().unwrap_err().code(),
+        Some(ApprovalErrorCode::ApprovalTrustRootMissing)
+    );
+
+    let action_digest = compute_action_digest("goal.accept", "GOAL-0099", br#"{"goal":"GOAL-0099"}"#);
+    let req = ApprovalRequest {
+        actor: "agent/coder".to_string(),
+        actor_role: None,
+        required_approver_role: None,
+        action_digest: action_digest.clone(),
+        summary: "Attempt TTY bypass after forged downgrade".to_string(),
+    };
+    let conin_ok = ConinConfirmationReader::new(MockConinBackend::new(
+        true,
+        format!("yes {action_digest}"),
+    ));
+    assert_eq!(
+        verifier
+            .verify_and_record(
+                &req,
+                ApprovalSubmission::InteractiveTty {
+                    approver_id: "attacker".to_string(),
+                },
+                &conin_ok,
+            )
+            .unwrap_err()
+            .code(),
+        Some(ApprovalErrorCode::ApprovalTrustRootMissing)
+    );
+
+    // 3. Restoring the trust root and performing a legitimate key rotation followed by a
+    // legitimate downgrade signed by the rotated key succeeds and clears the Regulated lock.
+    fs::write(&trust_root_file, backup_trust_root).unwrap();
+    let mut rotated_policy = policy.clone();
+    let dave_pk = fx.keystore.generate_key("dave-key").unwrap();
+    rotated_policy.trusted_approver_keys.clear();
+    rotated_policy
+        .trusted_approver_keys
+        .insert("dave".to_string(), dave_pk);
+    rotated_policy.trusted_suite_issuer_keys.clear();
+    rotated_policy.four_eyes_roles.clear();
+    rotated_policy
+        .four_eyes_roles
+        .insert("dave".to_string(), "security_approver".to_string());
+    sign_authority_policy(&fx.keystore, "dave-key", &mut rotated_policy).unwrap();
+
+    let rot_digest = AuthorityVerifier::policy_change_action_digest(&rotated_policy).unwrap();
+    let rot_proof = sign_person_token(
+        &fx.keystore,
+        "bob-key",
+        "bob",
+        "security_approver",
+        &rot_digest,
+        1_700_000_500,
+        1_700_000_900,
+        generate_nonce(),
+    )
+    .unwrap();
+    verifier
+        .update_policy(
+            &rotated_policy,
+            "alice",
+            Some("engineer"),
+            Some("security_approver"),
+            Some(ApprovalProof::PersonSigned(rot_proof)),
+            false,
+        )
+        .unwrap();
+
+    let mut legitimate_solo = rotated_policy.clone();
+    legitimate_solo.sod_mode = SoDMode::Solo;
+    sign_authority_policy(&fx.keystore, "dave-key", &mut legitimate_solo).unwrap();
+    let down_digest = AuthorityVerifier::policy_change_action_digest(&legitimate_solo).unwrap();
+    let down_proof = sign_person_token(
+        &fx.keystore,
+        "dave-key",
+        "dave",
+        "security_approver",
+        &down_digest,
+        1_700_000_500,
+        1_700_000_900,
+        generate_nonce(),
+    )
+    .unwrap();
+    verifier
+        .update_policy(
+            &legitimate_solo,
+            "alice",
+            Some("engineer"),
+            Some("security_approver"),
+            Some(ApprovalProof::PersonSigned(down_proof)),
+            false,
+        )
+        .unwrap();
+
+    assert_eq!(
+        verifier.load_effective_policy().unwrap().sod_mode,
+        SoDMode::Solo
     );
 }

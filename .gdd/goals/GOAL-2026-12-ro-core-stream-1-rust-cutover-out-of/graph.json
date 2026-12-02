@@ -488,7 +488,7 @@
       "id": "FIND-0006",
       "type": "finding",
       "title": "test failure for WORK-0002",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "Advisor review at 66929cf (gate EVD-0005, T-7d669ed9 exit-only pass): SC-0001/0002/0004 hold. SC-0003 fails: is_regulated_lock_active in verifier.rs accepts any structurally valid unsigned receipt in .ro/approval-receipts.jsonl, so a forged receipt plus DowngradedToSolo entry clears the lock and a missing trust root yields Solo, not approval_trust_root_missing. Static review; probe file write blocked.",
@@ -506,16 +506,17 @@
           "producer": null,
           "at": "2026-12-02T06:54:11.875Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Fixed underlying defect FIND-0007 in crates/ro-authority/src/trust_root.rs and verifier.rs so DowngradedToSolo and Regulated PolicyUpdated history entries require cryptographically re-verified Ed25519 transition proofs against the active Regulated policy; added regression test sc0003_forged_receipt_and_downgrade_cannot_clear_regulated_lock; all 10 ro-authority tests and clippy -D warnings pass."
       },
       "created_at": "2026-12-02T06:54:11.875Z",
-      "updated_at": "2026-12-02T06:54:11.875Z"
+      "updated_at": "2026-12-02T07:00:23.763Z"
     },
     {
       "id": "FIND-0007",
       "type": "finding",
       "title": "Forged unsigned ApprovalReceipt plus DowngradedToSolo history entry in .ro/ clears the Regulated lock, so a missing host trust root falls back to Solo and accepts TTY-only approval instead of refusing with approval_trust_root_missing",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -541,10 +542,28 @@
           },
           "at": "2026-12-02T06:54:16.439Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Bound AuthorityHistoryEntry records in trust_root.rs and verifier.rs to policy_snapshot and authorization_proof; is_regulated_lock_active now cryptographically re-verifies Ed25519 transition proofs against the active Regulated policy (action_digest, trusted keys, expiration, receipt match, actor != approver, Four-Eyes SoD) and ignores duplicate RegulatedEnabled entries. Proven by sc0003_forged_receipt_and_downgrade_cannot_clear_regulated_lock."
       },
       "created_at": "2026-12-02T06:54:16.439Z",
-      "updated_at": "2026-12-02T06:54:16.439Z"
+      "updated_at": "2026-12-02T07:00:13.709Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "test pass for FIND-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0006",
+        "fingerprint": "9656c3124f22e62ab495867684adf60d56b288c11f3218d21850fc21f9ec816a",
+        "summary": "cargo test --offline -p ro-authority (10 passed, 0 failed in 0.73s) and cargo clippy --offline -p ro-authority --all-targets --no-deps -- -D warnings (0 warnings); new forged-receipt regression test sc0003_forged_receipt_and_downgrade_cannot_clear_regulated_lock failed before the fix and passes after.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T06:59:56.600Z",
+      "updated_at": "2026-12-02T06:59:56.600Z"
     }
   ],
   "edges": [
@@ -651,33 +670,15 @@
       "created_at": "2026-12-02T06:54:11.875Z"
     },
     {
-      "source": "WORK-0002",
+      "source": "EVD-0007",
       "target": "FIND-0006",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:54:11.875Z"
-    },
-    {
-      "source": "WORK-0002",
-      "target": "FIND-0007",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:54:16.439Z"
-    },
-    {
-      "source": "SC-0003",
-      "target": "FIND-0007",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:54:16.439Z"
-    },
-    {
-      "source": "CON-0003",
-      "target": "FIND-0007",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:54:16.439Z"
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:59:56.600Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 7,
+    "EVD": 8,
     "FIND": 8,
     "DEC": 1,
     "RISK": 1,
