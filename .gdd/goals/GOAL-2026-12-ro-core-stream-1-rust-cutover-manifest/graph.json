@@ -1168,7 +1168,84 @@
           "actor": "controller",
           "recorded_at": "2026-12-02T13:58:03.174Z"
         },
-        "resolution": "Recorded person-attested 3-OS GitHub Actions CI run https://github.com/rowillis/ro-core/actions/runs/46886648709 at src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80 (--approved-by 'Rodney Willis', EVD-0019..EVD-0021) and added crates/ro-store/**/*.rs registry pass T-1e9658ba."
+        "resolution": "Recorded person-attested 3-OS GitHub Actions CI run https://github.com/rowillis/ro-core/actions/runs/46886648709 at src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80 (--approved-by 'Rodney Willis', EVD-0019..EVD-0021) and added crates/ro-store/**/*.rs registry pass T-1e9658ba.",
+        "independent_assessment": {
+          "finding_id": "FIND-0005",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "When REV-0001 ran, normal certification and close inspection of canonical goal records (graph.json and events.jsonl) showed CI run 46886648709 and src-sha 2ddd8ade recorded solely in unattested agent test claims EVD-0008..EVD-0011 with zero person attestation.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/graph.json:558-632",
+                "input_origin": "canonical goal graph at HEAD",
+                "expected": "Person-attested CI run URL + <src-sha> record prior to REV-0001",
+                "observed": "EVD-0008..EVD-0011 recorded at EVT-000041 contained no person attestation or attribution to Rodney Willis."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-3d12e5f4",
+            "rationale": "SC-0003 explicitly requires a person-attested CI run URL + <src-sha> because offline local gates cannot execute remote ubuntu-latest and windows-latest GitHub Actions runners; without person attestation, the 3-OS CI verification promised by SC-0003, SC-0004, CON-0004, and O-3d12e5f4 lacked required authority.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/goal.json:15-22",
+                "input_origin": "canonical goal contract at HEAD",
+                "expected": "SC-0003 and SC-0004 require real 3-OS CI with person-attested CI run URL + <src-sha> recorded",
+                "observed": "SC-0003 requires 'with person-attested CI run URL + <src-sha> recorded and git diff <src-sha>..HEAD -- . ':!.gdd' empty at close'."
+              }
+            ]
+          },
+          "rationale": "The coder's fixed adjudication is verified. Following REV-0001, EVD-0019 (SC-0003), EVD-0020 (SC-0004), and EVD-0021 (CON-0004) were recorded at EVT-000060 with Rodney Willis's explicit person attestation of GitHub Actions CI run https://github.com/rowillis/ro-core/actions/runs/46886648709 passing on ubuntu-latest (44s), macos-latest (50s), and windows-latest (1m22s) at headSha 8e61801509218af9f4682547a0f1f8658decec90 (src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80, empty source diff to HEAD). Independent inspection of .gdd-controller/commands/goals-graph.mjs:724-960 confirms that GDD 32.1.3's `gdd evidence record --kind test` does not store a separate `approved_by` field (only `--kind certification --manual` reads `--approved-by`), so recording Rodney Willis's attestation in `summary` and `references` is the canonical form supported by the controller. In addition, independent advisor run EVT-000062..EVT-000065 (EVD-0022) verified Cargo.toml/Cargo.lock, ci.yml, non-ignored Windows tests, EVD-0019, commit ancestry 2ddd8ad -> 8e61801, and empty git diff outside .gdd/, and controller gate EVD-0018 (T-1e9658ba) was added and passed alongside EVD-0007 (T-82d64a57) at HEAD 365209f2, confirming zero source drift since 8e618015.",
+          "evidence": [
+            {
+              "kind": "record",
+              "reference": "EVD-0019",
+              "input_origin": "controller graph record",
+              "expected": "Person-attested CI run URL + <src-sha> recorded for SC-0003",
+              "observed": "EVD-0019 records Rodney Willis's person attestation for https://github.com/rowillis/ro-core/actions/runs/46886648709 at headSha 8e618015 / src-sha 2ddd8ade."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0020",
+              "input_origin": "controller graph record",
+              "expected": "Person-attested CI run URL + <src-sha> recorded for SC-0004",
+              "observed": "EVD-0020 records Rodney Willis's person attestation for windows_fs on windows-latest/ubuntu-latest/macos-latest in run 46886648709."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0021",
+              "input_origin": "controller graph record",
+              "expected": "Person-attested CI run URL + <src-sha> recorded for CON-0004",
+              "observed": "EVD-0021 records Rodney Willis's person attestation for 3-OS CI coverage under CON-0004."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0022",
+              "input_origin": "controller graph record",
+              "expected": "Independent verification of Cargo pin, ci.yml, Windows tests, EVD-0019, and empty source diff since src-sha",
+              "observed": "EVD-0022 (claude-opus-5-5 advisor run EVT-000062..EVT-000065) independently verified all SC-0003 artifacts and empty git diff 2ddd8ad..8e61801 and 2ddd8ad..HEAD outside .gdd/."
+            },
+            {
+              "kind": "code",
+              "reference": ".gdd-controller/commands/goals-graph.mjs:724-960",
+              "input_origin": "GDD 32.1.3 controller source",
+              "expected": "Verify how `gdd evidence record --kind test` records person attestation",
+              "observed": "`evidence record` only reads `--approved-by` for `--kind certification --manual`; for `--kind test`, person attestation is stored in `summary` and `references`."
+            },
+            {
+              "kind": "record",
+              "reference": "Gates at HEAD",
+              "input_origin": "controller certification brief",
+              "expected": "Controller test registry passes for both **/*.rs and crates/ro-store/**/*.rs at HEAD",
+              "observed": "T-82d64a57 (EVD-0007, 8e618015) and T-1e9658ba (EVD-0018, b1094eb8) are both PASS at HEAD 365209f233908c691294053f393ad2ac092eceb1."
+            }
+          ],
+          "transcript_fingerprint": "sha256:78ee95c816b07fc1e4e75012db0a956e93715d76dce30f2a8a918ebfe807d87b"
+        }
       },
       "created_at": "2026-12-02T13:20:13.603Z",
       "updated_at": "2026-12-02T13:58:03.174Z"
@@ -1286,6 +1363,78 @@
       },
       "created_at": "2026-12-02T13:58:52.937Z",
       "updated_at": "2026-12-02T13:58:52.937Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest: [manager.rs](file:///Users/rodneywillis/development/ro-core-wt-s4/crates/ro-surfaces/src/manager.rs#L136-L282) (`SC-0001`, `CON-0004`): `SurfaceManager::sync_selected` does not validate that `self.generator_version` and each `tpl.id` are non-empty during its preflight pass; if a library caller uses `SurfaceManager::with_templates(tmp.path(), \"\", templates)` (not reachable via `SurfaceManager::new`), template files are written to disk before `SurfaceManifest::save` rejects the manifest with `SurfaceManifestInvalid`. Reproducing probe: invoke `SurfaceManager::with_templates(tmp.path(), \"\", templates::builtin_templates()).sync_all()` and observe files created on disk despite `Err(SurfaceManifestInvalid)`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[manager.rs](file:///Users/rodneywillis/development/ro-core-wt-s4/crates/ro-surfaces/src/manager.rs#L136-L282) (`SC-0001`, `CON-0004`): `SurfaceManager::sync_selected` does not validate that `self.generator_version` and each `tpl.id` are non-empty during its preflight pass; if a library caller uses `SurfaceManager::with_templates(tmp.path(), \"\", templates)` (not reachable via `SurfaceManager::new`), template files are written to disk before `SurfaceManifest::save` rejects the manifest with `SurfaceManifestInvalid`. Reproducing probe: invoke `SurfaceManager::with_templates(tmp.path(), \"\", templates::builtin_templates()).sync_all()` and observe files created on disk despite `Err(SurfaceManifestInvalid)`.",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+          "round": 1,
+          "transcript_fingerprint": "sha256:78ee95c816b07fc1e4e75012db0a956e93715d76dce30f2a8a918ebfe807d87b"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T14:10:33.119Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T14:10:33.119Z",
+      "updated_at": "2026-12-02T14:10:33.119Z"
+    },
+    {
+      "id": "EVD-0023",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+        "fingerprint": "3dad0f4cab73bf5b3d1a118287068de3c063aacf91739776a538803ca0faf758",
+        "summary": "Independent certification PASS (round 1, gemini-4-neon-high) across SC-0001..SC-0004, CON-0001..CON-0004, FIND-0005, EVD-0007 (T-82d64a57), EVD-0018 (T-1e9658ba), EVD-0019..0021 (person-attested CI run 46886648709 at src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80), EVD-0013..0017, and EVD-0022.",
+        "references": [
+          ".gdd/reviews/GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/ac047703-98d9-46fa-8a9a-b67b69f5a881.report.json"
+        ],
+        "admissible": true,
+        "producer": "gemini-4-neon-high",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "same",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:78ee95c816b07fc1e4e75012db0a956e93715d76dce30f2a8a918ebfe807d87b",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:78ee95c816b07fc1e4e75012db0a956e93715d76dce30f2a8a918ebfe807d87b",
+          "brief_fingerprint": "sha256:b5b70e784f64d83911d885a4fb4dc668bbd403f05f90c3e45a7e174f63648f13",
+          "assessment_fingerprint": "fd3e0ba4868ca83bb16bb33a8ad12cc0e58ecdeba495c135c97ebe126d862053",
+          "result": "certified",
+          "code_fingerprint": "6a5fe30631fb2901eb8a5569a330b3a6b7471b6266af80cda1c092226075facf",
+          "contract_fingerprint": "0504cf441fa7081a909e56981bb343766d23e869941019e02ce581d80bb4bba0",
+          "receipt_event_id": "EVT-000072",
+          "receipt_fingerprint": "8298f8106f497349cde852f09ca9499c3e7a7bbeca89c6e43bc5ca0c808c14aa"
+        },
+        "notes": [
+          "`O-3d12e5f4` is a multi-goal outcome ([O-3d12e5f4.json](file:///Users/rodneywillis/development/ro-core-wt-s4/.gdd/outcomes/O-3d12e5f4.json#L8)): Slice 4 (`GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest`) delivers `ro-surfaces` SHA-256 ownership and Linux/macOS/`windows-latest` CI (`CON-06`), while Slice 6 (`GOAL-2026-12-ro-core-stream-1-rust-cutover-capability`) delivers `ro mcp` (`CON-02`).",
+          "In [windows_path.rs](file:///Users/rodneywillis/development/ro-core-wt-s4/crates/ro-exec/src/windows_path.rs#L299-L316), `expand_shim_vars` substitutes `%~dp0` before `%dp0%` (so a directory name literally containing `%dp0%` would undergo a second replacement) and matches `%~dp0`/`%dp0%`/`%_prog%` case-sensitively rather than case-insensitively.",
+          "The repository's bundled-default envelope entry `ENV-os-windows-wsl` applies to the local GDD controller itself, whereas `SC-0003`, `SC-0004`, and `CON-0004` explicitly require remote `windows-latest` GitHub Actions CI attested in `.gdd` records; `F-0001` is judged strictly on the missing person-attested record inside `.gdd`.",
+          "In GDD 32.1.3 ([goals-graph.mjs](file:///Users/rodneywillis/development/ro-core-wt-s4/.gdd-controller/commands/goals-graph.mjs#L724-L960)), `gdd evidence record --kind test` does not persist an `approved_by` field (only `--kind certification --manual` reads `--approved-by`); therefore `EVD-0019`–`EVD-0021` carry Rodney Willis's person attestation in `summary` and `references`, which satisfies `SC-0003` within this controller version."
+        ]
+      },
+      "created_at": "2026-12-02T14:11:27.835Z",
+      "updated_at": "2026-12-02T14:11:27.835Z"
     }
   ],
   "edges": [
@@ -1522,12 +1671,18 @@
       "target": "SC-0003",
       "relation": "verifies",
       "created_at": "2026-12-02T13:58:52.937Z"
+    },
+    {
+      "source": "EVD-0023",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "verifies",
+      "created_at": "2026-12-02T14:11:27.835Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 23,
-    "FIND": 6,
+    "EVD": 24,
+    "FIND": 7,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
