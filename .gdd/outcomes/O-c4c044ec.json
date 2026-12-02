@@ -3,7 +3,7 @@
   "id": "O-c4c044ec",
   "statement": "Engineers operate a standalone offline Rust ro binary with zero Node.js runtime dependency that manages canonical .ro/ state, enforces code -> behavior -> outcome traceability, ingests SDEC-08 Deliverable Handoff packages (DEL-*@vN) with mandatory Goal provenance (planned | tracked-unplanned | emergency-hotfix | unlinked), and migrates legacy .gdd/ repos via ro migrate-from-gdd.",
   "area_id": "AREA-delivery-engine",
-  "status": "proposed",
+  "status": "confirmed",
   "kind": "delivered",
   "source": {"goal_ids":[],"idea_ids":["IDEA-2026-12-del-02-ro-core-rust-cutover"],"plans":[".gdd/plans/2026-12-ro-core-stream-1-rust-cutover.md"]},
   "proposed_by": {
@@ -12,14 +12,26 @@
     "at": "2026-12-02T04:19:35.526Z"
   },
   "amended_by": [],
-  "approvals": [],
+  "approvals": [
+    {
+      "action": "confirm",
+      "approved_by": "Rodney Willis",
+      "at": "2026-12-02T04:29:18.885Z"
+    }
+  ],
   "history": [
     {
       "at": "2026-12-02T04:19:35.526Z",
       "actor": "planner",
       "action": "propose"
+    },
+    {
+      "at": "2026-12-02T04:29:18.885Z",
+      "actor": "controller",
+      "action": "confirm",
+      "approved_by": "Rodney Willis"
     }
   ],
   "created_at": "2026-12-02T04:19:35.526Z",
-  "updated_at": "2026-12-02T04:19:35.526Z"
+  "updated_at": "2026-12-02T04:29:18.885Z"
 }
