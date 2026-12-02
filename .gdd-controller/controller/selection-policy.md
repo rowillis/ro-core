@@ -1,0 +1,30 @@
+<!-- Process designer: Rodney Willis -->
+# Selection Policy
+
+This document specifies outcome-preserving control as ratified by GOAL-2026-10-minimize-escalations-to-a-human. Every command and route it describes is implemented in the controller. Use live help for exact flags, honor controller refusals, and never substitute an agent-authored `--approved-by`. See [Outcome-preserving control](outcome-preserving-control.md) for authority, timing and migration.
+
+Select one bounded action deterministically for the same state:
+
+1. Stop for a safety breach or invalidated premise; retain any actually human-owned selected-action stop and its dependencies.
+2. Apply session admission before new dispatch: unknown timing selects recovery, a due checkpoint drains any admitted action then selects reporting/waiting. Reporting or silence never authorizes another stretch.
+3. Route each pending routine request to exact proposal assessment, focused correction, supported resolution/application or outcome-preserving repair. A pending request alone is not a human stop; spending the risk budget alone is not one either; the hard cap at three times it is.
+4. Repair the highest-upstream blocking finding or invalid node, including required repairs that an ignore or waiver cannot discharge.
+5. Produce missing current admissible evidence for criteria and constraints.
+6. Execute ready work whose dependencies hold, ordered by priority then creation time.
+7. Run the independent completion audit when every predicate appears covered; close only when it passes.
+8. Expose satisfied goals as voluntarily available for named acceptance, with outcomes, evidence and the complete Before you accept record. Do not demand accept_or_refuse or block other eligible work for acceptance. Session timing and retained safety stops still apply.
+9. Report no work on paused, cancelled, accepted or migrated goals. Existing plan-slice disposition remains human-owned: report emit_plan_slice for the oldest eligible live plan's lowest unemitted/nondeferred slice when appropriate.
+
+Keep plan_slices_pending and plan_slices_unreadable visibility, exact run commands, role/ladder assignment, focused certification correction and dependency ordering. A session-ending reason names an actual retained human wait, checkpoint wait or recovery boundary, not voluntary acceptance. Start a fresh coordinating pass from handoff and durable state. Retry exhaustion creates a finding; it never creates PASS or an infinite automatic retry loop.
+
+Direct worker and reviewer dispatch apply the same current retained selected-consequence boundary as next. An unscoped decision holds the goal; a scoped decision holds its subjects and transitive dependents. Eligible unrelated scoped work may continue on ordinary and autonomous goals. Incomplete support still selects correction or independent assessment, never a fabricated human answer. Authenticated certification report correction retains its focused route.
+
+Satisfied and accepted goals select supported canonical review obligations before their terminal fallback: integrity and invalidated premises, subject-bound report corrections, missing adjudications, required repairs, then still-owed independent assessment. Their unrelated ready work and ordinary missing completion evidence do not become runnable recovery work. This exposes returned transfers and historical missing dispositions without changing the source goal's status. Once required repair work has changes and current passing regression evidence, `next` returns `produce_evidence` with an explicit `certify run` command for its original goal or work subject until independent assessment binds that regression evidence. A newer regression observation requires assessment again. A complete finding-only review, an obsolete correction, or a changed adjudication not bound by the latest assessment selects independent review for the original subject. Explicit complete goal assessments can settle nested findings. Incomplete reports retain their focused correction action; a stale or unavailable retained report becomes obsolete through `certify run`, after which `next` selects fresh review. Paused, cancelled and migrated goals stop before these recovery actions.
+
+An open certification review returns `adjudicate_finding` for missing review dispositions, including historical terminal findings without an adjudication. `finding recover` restores only dispositions supported by canonical carry, carry-resolution or authorized waiver events; otherwise supply genuine fix or ignore evidence. Transfers and waivers receive independent assessment, never an inferred local fix. Complete assessment accepting every ignore can yield consumable PASS while retaining findings coverage; rejected ignores require the current selected-disposition route and residual failures still block. Required repair work and evidence remain owed before further certification.
+
+Matching adjudication fingerprints do not settle a current independent residual failure on a satisfied or accepted goal. Until a later assessment settles it, a failing assessment or effective FAIL selects `produce_evidence` with `certify run` for its goal or work subject. A complete goal assessment explicitly covering nested findings owns subsequent recovery; it does not restart the superseded work review. Pending human decisions, report corrections and required repairs retain their priority.
+
+Retry limits belong to the work item or adapter. Exceeding a retry limit creates a finding; it never produces an infinite repair loop.
+
+Completed-goal repair revalidation selects only invalidated required repair work and its transitive upstream premises along the canonical invalidation relations. Selection and dispatch use the same dependency scope, including genuine criterion, constraint and reviewed-work dependencies. Every repair reached from a dispatched premise must authenticate its resolved require-a-fix binding; unrelated invalidations remain outside this recovery dispatch.

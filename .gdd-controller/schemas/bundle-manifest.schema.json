@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/bundle-manifest.schema.json",
+  "title": "GDD Bundle Identity",
+  "description": "Written by gdd package into the bundle at .gdd-controller/manifests/bundle.json and reported by gdd version.",
+  "type": "object",
+  "required": ["schema_version", "name", "version", "source_commit", "source_dirty", "content_digest", "contract_digest", "previous_version", "contract_diff"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "name": {"const": "gdd"},
+    "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"},
+    "source_commit": {"type": ["string", "null"], "pattern": "^[0-9a-f]{40}$"},
+    "source_dirty": {"type": ["boolean", "null"]},
+    "content_digest": {
+      "type": "object",
+      "required": ["algorithm", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {"const": "sha256"},
+        "value": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "contract_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "previous_version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"},
+    "contract_diff": {
+      "type": "object",
+      "required": ["required_bump", "added", "removed", "changed"],
+      "additionalProperties": false,
+      "properties": {
+        "required_bump": {"enum": ["none", "patch", "minor", "major"]},
+        "added": {"type": "array", "items": {"type": "string"}},
+        "removed": {"type": "array", "items": {"type": "string"}},
+        "changed": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "controller_files": {
+      "description": "Each bundle file under .gdd-controller/ but this identity and the test suite, by workspace-relative path, with the sha256 of its bytes read with CRLF as LF. Absent from bundles packaged before the installed controller checked its files.",
+      "type": "object",
+      "propertyNames": {"pattern": "^\\.gdd-controller/"},
+      "additionalProperties": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+    }
+  }
+}

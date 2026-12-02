@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "entries": [
+    {"id": "ENV-os-macos", "area": "platform", "statement": "macOS with /bin/bash 3.2 or later."},
+    {"id": "ENV-os-linux", "area": "platform", "statement": "Linux with bash 4 or later."},
+    {"id": "ENV-os-windows-wsl", "area": "platform", "statement": "Windows only through WSL; native Windows is out of envelope."},
+    {"id": "ENV-node", "area": "platform", "statement": "Node.js 22.13 or later."},
+    {"id": "ENV-path-absolute", "area": "environment", "statement": "PATH entries are absolute and no PATH directory name contains a colon."},
+    {"id": "ENV-tmpdir", "area": "environment", "statement": "TMPDIR, when set, is absolute, writable, and contains no colon."},
+    {"id": "ENV-paths-clean", "area": "environment", "statement": "Repository and file paths contain no newline, NUL, or colon."},
+    {"id": "ENV-tool-output-utf8", "area": "environment", "statement": "Reviewer and provider CLIs print UTF-8 text containing no NUL bytes."},
+    {"id": "ENV-file-size", "area": "input", "statement": "Plan, brief, goal, and behavior files are each under 10 MB."},
+    {"id": "ENV-refusal-json", "area": "output", "statement": "Controller refusals in default mode or --json mode, including combined --text --json mode, are JSON objects with ok: false, code, message and the original details; explicit --text without --json presents those fields as literal-safe human-readable text with source-grounded structural descriptions, retaining the original refusal meaning and exit status."},
+    {"id": "ENV-message-free-text", "area": "output", "statement": "Message and explanation wording is free text: wording alone is never a failure; codes, fields, and exit statuses are what is judged."}
+  ]
+}

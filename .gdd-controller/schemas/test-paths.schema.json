@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/test-paths.schema.json",
+  "title": "GDD Test Paths",
+  "description": "A repository's own test-harness path patterns, added to the built-in test patterns. A matching file carries // verifies: on test cases and never // governs:.",
+  "type": "object",
+  "required": ["schema_version", "patterns"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "patterns": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1, "maxLength": 300}
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GDD Control Surface</title>
+<!-- governs: B-77b0fbf3 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Krub:wght@400;500;600;700&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
+<link rel="stylesheet" href="/app.css">
+<script>
+  // Apply the saved theme before first paint, so a dark choice never flashes white.
+  try { const t = localStorage.getItem("gdd-theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch {}
+</script>
+</head>
+<body>
+<div id="root">Loading the workspace…</div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/envelope.schema.json",
+  "title": "GDD Operating Envelope",
+  "description": "The environments, inputs and acceptable outputs certification is judged inside. `.gdd/envelope.json` is written only by `gdd envelope set --approved-by`; the bundle ships `controller/default-envelope.json` in the same shape.",
+  "type": "object",
+  "required": ["schema_version", "entries"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "entries": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/entry"}}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": ["id", "area", "statement"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^ENV-[a-z0-9-]+$"},
+        "area": {"enum": ["platform", "environment", "input", "output"]},
+        "statement": {"type": "string", "minLength": 1, "pattern": "\\S"}
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/release.schema.json",
+  "title": "GDD Deployment Group",
+  "type": "object",
+  "required": ["schema_version", "id", "name", "goal_ids", "status", "created_at"],
+  "properties": {
+    "branch": {"type": "string", "pattern": "^release/[a-z0-9][a-z0-9-]*$"},
+    "landed_at": {"type": "string", "format": "date-time"},
+    "schema_version": {"const": "1.0"},
+    "id": {"type": "string", "pattern": "^REL-(?:[0-9]{4,}|[0-9]{4}-[0-9]{2}-[a-z0-9][a-z0-9-]*)$"},
+    "name": {"type": "string", "minLength": 2},
+    "goal_ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^GOAL-(?:[0-9]{4,}|[0-9]{4}-[0-9]{2}-[a-z0-9][a-z0-9-]*)$"}},
+    "kind": {"enum": ["release", "batch"]},
+    "status": {"enum": ["planned", "ready", "deployed", "cancelled", "complete", "joined"]},
+    "joined_release": {"type": "string", "pattern": "^REL-(?:[0-9]{4,}|[0-9]{4}-[0-9]{2}-[a-z0-9][a-z0-9-]*)$"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "deployed_at": {"type": ["string", "null"], "format": "date-time"},
+    "order": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["goal", "after", "recorded_by", "recorded_at"],
+        "properties": {
+          "goal": {"type": "string", "pattern": "^GOAL-(?:[0-9]{4,}|[0-9]{4}-[0-9]{2}-[a-z0-9][a-z0-9-]*)$"},
+          "after": {"type": "string", "pattern": "^GOAL-(?:[0-9]{4,}|[0-9]{4}-[0-9]{2}-[a-z0-9][a-z0-9-]*)$"},
+          "recorded_by": {"type": "string", "minLength": 1},
+          "recorded_at": {"type": "string", "format": "date-time"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "findings": {"$ref":"#/$defs/integration_findings"},
+    "composition_evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["summary", "verdict", "references", "baseline", "fingerprint", "recorded_by", "recorded_at"],
+        "properties": {
+          "summary": {"type": "string", "minLength": 5},
+          "verdict": {"enum": ["pass", "fail"]},
+          "full_run": {
+            "type": "object",
+            "required": ["source", "id_or_url", "commit", "verdict"],
+            "properties": {
+              "source": {"enum": ["gdd", "ci_reference"]},
+              "id_or_url": {"type": "string", "minLength": 1},
+              "commit": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"},
+              "verdict": {"enum": ["pass", "fail"]}
+            },
+            "additionalProperties": false
+          },
+          "counts": {"$ref":"#/$defs/composition_counts"},
+          "failing_names": {
+            "type": "array",
+            "items": {"type": "string"}
+          },
+          "gates": {"$ref":"#/$defs/process_gates"},
+          "narrowed": {
+            "type": "object",
+            "required": ["parent_run", "reran", "carried_forward"],
+            "properties": {
+              "parent_run": {"type": "string", "pattern": "^RUN-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}(?:-[0-9]+)?$"},
+              "narrowing_basis": {"enum": ["unchanged-inputs", "closed-local-imports", "test-file-only"]},
+              "reran": {"type": "array", "items": {"type": "string"}},
+              "carried_forward": {
+                "type": "object",
+                "required": ["pass", "fail", "skip", "todo"],
+                "properties": {
+                  "pass": {"type": "integer", "minimum": 0},
+                  "fail": {"type": "integer", "minimum": 0},
+                  "skip": {"type": "integer", "minimum": 0},
+                  "todo": {"type": "integer", "minimum": 0}
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "reused_from": {
+            "type": "object",
+            "required": ["run_id", "kind", "commit", "started_at"],
+            "properties": {
+              "run_id": {"type": "string", "pattern": "^RUN-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}(?:-[0-9]+)?$"},
+              "kind": {"const": "all"},
+              "commit": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"},
+              "started_at": {"type": "string", "format": "date-time"}
+            },
+            "additionalProperties": false
+          },
+          "references": {"type": "array", "items": {"type": "string", "minLength": 1}},
+          "baseline": {"type": "object", "additionalProperties": {"type": "string"}},
+          "fingerprint": {"type": "string", "minLength": 32},
+          "recorded_by": {"type": "string", "minLength": 1},
+          "recorded_at": {"type": "string", "format": "date-time"}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": ["kind"],
+      "properties": {"kind": {"const": "batch"}, "status": {"enum": ["planned", "complete", "joined", "cancelled"]}}
+    },
+    {
+      "properties": {"kind": {"const": "release"}, "status": {"enum": ["planned", "ready", "deployed", "cancelled"]}},
+      "not": {"required": ["joined_release"]}
+    }
+  ],
+  "$defs": {
+    "integration_findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "run_id",
+          "commit",
+          "title",
+          "owner",
+          "blocking",
+          "status"
+        ],
+        "properties": {
+          "run_id": {"type": "string"},
+          "commit": {"type": "string"},
+          "title": {"type": "string"},
+          "owner": {
+            "const": "person"
+          },
+          "blocking": {
+            "const": true
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "resolved"
+            ]
+          },
+          "resolved_by_run": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "composition_counts": {
+      "type": "object",
+      "required": [
+        "pass",
+        "fail",
+        "skip",
+        "todo"
+      ],
+      "properties": {
+        "pass": {"type": "integer", "minimum": 0},
+        "fail": {"type": "integer", "minimum": 0},
+        "skip": {"type": "integer", "minimum": 0},
+        "todo": {"type": "integer", "minimum": 0},
+        "available": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "process_gates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "verdict",
+          "detail"
+        ],
+        "properties": {
+          "name": {"type": "string"},
+          "verdict": {
+            "enum": [
+              "pass",
+              "fail"
+            ]
+          },
+          "detail": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

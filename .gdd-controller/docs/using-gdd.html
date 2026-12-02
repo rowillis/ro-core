@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<!-- Process designer: Rodney Willis -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Goal-Driven Development — how to use it</title>
+  <style>
+    :root {
+      --paper: #f3eee4;
+      --ink: #16140f;
+      --mute: #5c564b;
+      --rule: #16140f;
+      --accent: #b33b0f;
+      --code: #ece4d4;
+      --slide: #f7f3ea;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--ink); color: var(--ink); }
+    body {
+      font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", Times, serif;
+      font-size: 22px;
+      line-height: 1.35;
+    }
+    #deck { height: 100%; position: relative; }
+    .slide {
+      display: none;
+      height: 100%;
+      padding: 7vh 8vw 10vh;
+      background: var(--slide);
+      overflow: auto;
+    }
+    .slide.active { display: flex; flex-direction: column; justify-content: center; }
+    .slide.title-slide { background: var(--paper); }
+    kbd {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.72em;
+      border: 1px solid var(--ink);
+      padding: 0.05em 0.35em;
+      background: var(--code);
+    }
+    h1, h2, h3 { font-weight: 600; letter-spacing: -0.02em; margin: 0 0 0.4em; }
+    h1 { font-size: clamp(2.4rem, 6vw, 4.6rem); line-height: 0.95; max-width: 18ch; }
+    h2 { font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1.05; max-width: 22ch; }
+    p, li { max-width: 42ch; }
+    .lead { font-size: 1.25em; max-width: 28ch; }
+    .kicker {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 1rem;
+    }
+    .muted { color: var(--mute); }
+    table { border-collapse: collapse; width: min(100%, 52rem); font-size: 0.92em; }
+    th, td { text-align: left; vertical-align: top; padding: 0.45em 0.8em 0.45em 0; border-bottom: 1px solid var(--ink); }
+    th { font-weight: 600; }
+    pre, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+    pre {
+      background: var(--ink);
+      color: var(--paper);
+      padding: 1rem 1.1rem;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      overflow: auto;
+      max-width: 56rem;
+    }
+    code { font-size: 0.86em; }
+    p code, li code, td code { background: var(--code); padding: 0.05em 0.28em; }
+    pre code { background: none; padding: 0; color: inherit; }
+    ul, ol { padding-left: 1.2em; }
+    li { margin: 0.25em 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.2rem 2rem; max-width: 56rem; }
+    .grid h3 { font-size: 1.05rem; margin-bottom: 0.25em; }
+    .grid p { font-size: 0.92em; margin: 0; color: var(--mute); }
+    #chrome {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0.55rem 1.2rem; background: var(--ink); color: var(--paper);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.72rem; letter-spacing: 0.04em;
+    }
+    #chrome button {
+      appearance: none; background: transparent; color: var(--paper);
+      border: 1px solid var(--paper); padding: 0.25rem 0.55rem; cursor: pointer;
+      font: inherit;
+    }
+    #chrome button:hover, #chrome button:focus-visible { background: var(--paper); color: var(--ink); }
+    #progress { position: fixed; top: 0; left: 0; height: 3px; background: var(--accent); width: 0; }
+    #toc {
+      display: none; position: fixed; inset: 0; background: rgba(22, 20, 15, 0.92);
+      color: var(--paper); padding: 8vh 8vw; overflow: auto; z-index: 5;
+    }
+    #toc.open { display: block; }
+    #toc h2 { color: var(--paper); margin-bottom: 1rem; }
+    #toc ol { columns: 2; gap: 2rem; max-width: 50rem; }
+    #toc a { color: var(--paper); text-decoration: none; }
+    #toc a:hover, #toc a:focus-visible { color: #f0c7b0; }
+    .help { font-size: 0.95em; }
+    .help dt { font-family: ui-monospace, Menlo, Consolas, monospace; margin-top: 0.4em; }
+    .help dd { margin: 0; color: var(--mute); }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; max-width: 56rem; }
+    @media (max-width: 800px) {
+      body { font-size: 18px; }
+      .two, #toc ol { grid-template-columns: 1fr; columns: 1; }
+      .slide { padding: 6vh 6vw 12vh; }
+    }
+    @media print {
+      #chrome, #progress, #toc { display: none !important; }
+      .slide { display: block; height: auto; page-break-after: always; overflow: visible; }
+    }
+  </style>
+</head>
+<!-- governs: B-d35b624f -->
+<body>
+  <div id="progress"></div>
+  <main id="deck" tabindex="0">
+
+    <section class="slide title-slide active" data-title="How to use GDD">
+      <p class="kicker">Goal-Driven Development · v2</p>
+      <h1>How to use the process</h1>
+      <p class="lead">A field guide for installing GDD in a repository and running the loop until the evidence says you are done.</p>
+      <p>Process designer: Rodney Willis</p>
+      <p class="muted">Arrow keys or click to move. <kbd>T</kbd> opens the index.</p>
+    </section>
+
+    <section class="slide" data-title="What this is">
+      <p class="kicker">01 · Model</p>
+      <h2>Software as a measurable outcome, not a phase sequence.</h2>
+      <p>A goal states something observable. Work is whatever that outcome still needs. Progress is current evidence, not a document that exists or a gate that was passed.</p>
+      <p>There is no G1–G7. Clarification, design, implementation, and verification are capabilities you invoke when the next action names them.</p>
+    </section>
+
+    <section class="slide" data-title="The four artifacts">
+      <p class="kicker">02 · Artifacts</p>
+      <h2>Four records. None is a ticket that dies when work starts.</h2>
+      <table>
+        <thead><tr><th>Artifact</th><th>Question it answers</th><th>It ends when</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Idea</strong></td><td>What need is still unrefined?</td><td>A person parks or discards the remainder</td></tr>
+          <tr><td><strong>Plan</strong></td><td>How does this stream work?</td><td>The stream is closed or dropped</td></tr>
+          <tr><td><strong>Goal</strong></td><td>Did this increment happen, with evidence?</td><td>It closes; the graph freezes</td></tr>
+          <tr><td><strong>Behavior</strong></td><td>What does the application do that must still be true?</td><td>The application stops doing it, under a later goal</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="slide" data-title="Flexible entry">
+      <p class="kicker">03 · Entry</p>
+      <h2>Three legal doors. No mandatory sequence.</h2>
+      <div class="grid">
+        <div>
+          <h3>Need is fuzzy</h3>
+          <p>Capture an idea. Pressure-test it. Peel a plan, or peel a goal, as many times as the remainder is worth.</p>
+        </div>
+        <div>
+          <h3>Need is written</h3>
+          <p>Start a plan: concept, then workflows, then specifications. Convert 1:1, or emit several goals and leave the stream open.</p>
+        </div>
+        <div>
+          <h3>Outcome is already clear</h3>
+          <p><code>goal start</code>. A bug fix never pays for an ambition object.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="An idea is a remainder">
+      <p class="kicker">04 · Ideas</p>
+      <h2>Producing a plan or a goal does not consume the idea.</h2>
+      <p>The idea stays <code>open</code>. That is the remainder — the part you have not yet peeled. Parking it stops further peeling and marks in-flight plans; it does not cancel goals.</p>
+      <p>Seventy percent shipped and the rest parked is a successful program. Disposition of the remainder is human.</p>
+    </section>
+
+    <section class="slide" data-title="A plan is a document">
+      <p class="kicker">05 · Plans</p>
+      <h2>A plan is markdown you edit. It is not canonical state.</h2>
+      <p>Three levels, in order: <strong>concept</strong>, then <strong>workflows</strong>, then <strong>specifications</strong>. The controller names the file and the headings. You write the interior.</p>
+      <p>A simple plan converts 1:1 with <code>plan to-goal</code>. A stream plan emits goals with <code>plan emit</code> and stays until <code>plan close</code>. No predicate consults a plan; nothing refuses because one is absent.</p>
+    </section>
+
+    <section class="slide" data-title="A goal is evidence">
+      <p class="kicker">06 · Goals</p>
+      <h2>One outcome. Criteria you can fail. A graph of current claims.</h2>
+      <p>A goal is named for the month and what it is about: <code>GOAL-2026-08-ship-the-rate-limiter</code>. Two branches never mint the same identifier; a merge never renumbers anything. <code>--goal rate-limiter</code> is enough.</p>
+      <p>Completion is computed. <code>goal close</code> runs the audit and refuses unless every applicable predicate passes. There is no flag to bypass it.</p>
+    </section>
+
+    <section class="slide" data-title="A behavior is a fact">
+      <p class="kicker">07 · Behaviors</p>
+      <h2>The catalog records what the application does, in the present tense.</h2>
+      <p>A behavior with no defect is binding. Breaking it is a regression whether or not a test covers it. Read the ones that govern a path before you change that path: <code>gdd behaviors --applies-to src/checkout</code>.</p>
+      <p>Capture follows the code. Never record something that is not true yet. A statement carrying a <code>defect</code> is a description of an undesired fact, not a requirement to preserve.</p>
+    </section>
+
+    <section class="slide" data-title="Install">
+      <p class="kicker">08 · Install</p>
+      <h2>Add GDD to another repository from one package.</h2>
+      <p>From the process-source checkout:</p>
+      <pre><code>node .gdd-controller/gdd.mjs package
+node .gdd-controller/gdd.mjs install --target /path/to/repo</code></pre>
+      <p>Or unzip the archive yourself, then initialize state:</p>
+      <pre><code>unzip dist/GDD.zip -d /path/to/repo
+cd /path/to/repo
+node .gdd-controller/gdd.mjs init</code></pre>
+    </section>
+
+    <section class="slide" data-title="What install will not do">
+      <p class="kicker">09 · Install</p>
+      <h2>The bundle overwrites the process. It does not overwrite the product.</h2>
+      <ul>
+        <li>It never writes <code>.gdd-source.json</code>. That marker is how a process-source repo is recognized; shipping it would tell an install to edit the controller.</li>
+        <li>It never copies someone else’s <code>.gdd/</code> state.</li>
+        <li>If the target already has CI, it does not drop in <code>.github/workflows/gdd.yml</code>. Merge the two validator steps into a job you already require.</li>
+        <li>It never overwrites <code>CODEOWNERS</code>, Dependabot, or actionlint.</li>
+      </ul>
+    </section>
+
+    <section class="slide" data-title="After install">
+      <p class="kicker">10 · First hour</p>
+      <h2>Client surfaces are already in the package.</h2>
+      <p>Unzipping makes Claude Code, Codex, pi, and Copilot discover the same commands. They are generated from <code>interfaces/</code> by <code>surfaces build</code>. Do not edit <code>CLAUDE.md</code> or a <code>SKILL.md</code> by hand — the next check fails.</p>
+      <p>You need Node.js 22.13 or newer. Nothing else to install. Then either capture an idea or start a goal.</p>
+    </section>
+
+    <section class="slide" data-title="The browser dashboard">
+      <p class="kicker">11 · Dashboard</p>
+      <h2>The same state, read-only, in a browser.</h2>
+      <pre><code>npm run gdd-app
+./gdd-app --workspace /path/to/repo --port 4180</code></pre>
+      <p>Opens the peel tree of ideas into plans and goals, an icicle chart of work by status, and detail views for every goal, idea, plan, and behavior. It binds loopback, answers only reads, and serves the controller's JSON unchanged — it is a second window, never a second source of truth.</p>
+    </section>
+
+    <section class="slide" data-title="The daily loop">
+      <p class="kicker">12 · Loop</p>
+      <h2>Status. Next. Do that one thing. Record it.</h2>
+      <ol>
+        <li><code>gdd status</code> — active goal, criteria, open work, findings, decisions.</li>
+        <li><code>gdd next</code> — the single next bounded action, and which role it runs on.</li>
+        <li>Do only that action.</li>
+        <li>Record the result with the matching command: <code>work start</code>, <code>evidence record</code>, <code>finding add</code>, <code>decide request</code>.</li>
+      </ol>
+      <p>Repeat until <code>gdd audit</code> passes, then <code>gdd goal close</code>.</p>
+    </section>
+
+    <section class="slide" data-title="Talk to the assistant">
+      <p class="kicker">13 · Interface</p>
+      <h2>You can speak, or you can type a slash command. Both run the controller.</h2>
+      <p>Ask: “Create a medium-risk goal titled Resume interrupted runs. The outcome is that interrupted runs resume without lost or duplicated work. Success means a stopped run resumes from durable state and replayed operations do not duplicate side effects.”</p>
+      <p>In Claude Code, <code>/goal-start</code>, <code>/goal-status</code>, <code>/plan-emit</code> do the same work. The skill chooses the command and supplies the content. Identifiers, transitions, fingerprints, and schema checks stay in <code>gdd.mjs</code>.</p>
+    </section>
+
+    <section class="slide" data-title="When there is no goal">
+      <p class="kicker">14 · Authority</p>
+      <h2>If the request is not inside an active goal, say so before changing the repo.</h2>
+      <p>Offer three options: capture an idea, start a goal, or proceed anyway. Proceeding stays available. The point is that the choice is made deliberately rather than by default.</p>
+      <p>In an <em>adopter</em> repository, do not edit <code>.gdd-controller/</code>. The next upgrade unzips over it. Change the process in the process-source repo, or capture an idea here.</p>
+    </section>
+
+    <section class="slide" data-title="Working an idea">
+      <p class="kicker">15 · Ideas</p>
+      <h2>Capture cheaply. Challenge it. Revise it. Peel when it is worth it.</h2>
+      <pre><code>gdd idea capture --title "…" --need "…"
+gdd idea evaluate --idea onboarding --focus value --dimension '…' --recommendation pursue --summary "…"
+gdd idea refine --idea onboarding --answer 'Q-0001|…'
+gdd idea to-plan --idea onboarding
+gdd idea to-goal --idea onboarding --success "…"</code></pre>
+      <p><code>ideas</code> shows the remainder portfolio. <code>idea specify</code> is retired; specify on the plan.</p>
+    </section>
+
+    <section class="slide" data-title="Working a plan">
+      <p class="kicker">16 · Plans</p>
+      <h2>Concept, then workflows, then specifications. Then emit or convert.</h2>
+      <pre><code>gdd plan new --name token-exchange --concept "…"
+gdd plan specify --plan token-exchange --preserves B-7f3a91c4 --retires B-…
+gdd plan to-goal --plan token-exchange --outcome "…" --success "…"
+gdd plan emit  --plan token-exchange --outcome "…" --success "…"
+gdd plan close --plan token-exchange</code></pre>
+      <p>At specify, name Keep with <code>--preserves</code> and Replace with <code>--retires</code>. Those become promises on each emitted goal.</p>
+    </section>
+
+    <section class="slide" data-title="Starting a goal">
+      <p class="kicker">17 · Goals</p>
+      <h2>A title, an observable outcome, and at least one criterion you could fail.</h2>
+      <pre><code>gdd goal start \
+  --title "Ship the rate limiter" \
+  --outcome "Abusive traffic is rejected without harming legitimate clients" \
+  --success "abusive clients receive 429 within three requests" \
+  --constraint "no new external dependency" \
+  --risk medium \
+  --preserves B-7f3a91c4</code></pre>
+      <p>Default to <code>lightweight</code> risk and computed acceptance when the choice does not change intent. Do not invent a criterion to get past a missing flag.</p>
+    </section>
+
+    <section class="slide" data-title="Work">
+      <p class="kicker">18 · Work</p>
+      <h2>One bounded, independently verifiable statement per item.</h2>
+      <pre><code>gdd work add --title "Implement token bucket" --kind engineering --satisfies SC-0001
+gdd work start --node WORK-0001
+gdd work done  --node WORK-0001</code></pre>
+      <p>If <code>next</code> names a work item, do that one. Split anything that cannot be verified on its own. Kinds are product, engineering, defect, research, operations, documentation, delivery, design, architecture.</p>
+    </section>
+
+    <section class="slide" data-title="Evidence">
+      <p class="kicker">19 · Evidence</p>
+      <h2>A worker’s completion claim is unverified until supported by admissible evidence.</h2>
+      <pre><code>gdd evidence record --subject SC-0001 --kind test --verdict pass \
+  --summary "node --test rejected the fourth request with 429" \
+  --reference "validators/rate-limit.test.mjs"</code></pre>
+      <p>The controller fingerprints the subject. If the criterion later changes, the evidence stops counting. A <code>fail</code> raises a blocking finding. Never edit old evidence; record a fresh observation.</p>
+    </section>
+
+    <section class="slide" data-title="Findings and bugs">
+      <p class="kicker">20 · Bugs</p>
+      <h2>A bug is a claim that a recorded behavior is false.</h2>
+      <p>File it against the behavior it falsifies, not against whichever goal is active:</p>
+      <pre><code>gdd behavior report-defect --behavior B-7f3a91c4 --report "…"</code></pre>
+      <p>Where no behavior covers the area, capture the true and undesired statement first with <code>behavior capture --defect</code>. A capability the application never claimed is new work, through idea, plan, and goal — not a bug.</p>
+      <p><code>bugs</code> shows every finding and defect in one view.</p>
+    </section>
+
+    <section class="slide" data-title="Human control">
+      <p class="kicker">21 · Authority</p>
+      <h2>Material intent, risk, irreversibility, and trust boundaries stop for a person.</h2>
+      <pre><code>gdd decide request --question "…" --trigger trust_boundary_or_regulated_data_change \
+  --option "A" --option "B"
+gdd decide answer --node DEC-0001 --choice "A" --rationale "…" --approved-by "Ada"</code></pre>
+      <p><code>--approved-by</code> asserts that a person authorized the action. Supplying it on the model’s own initiative is a false statement of authority. Do not invent phase gates or extra approval checkpoints around this.</p>
+    </section>
+
+    <section class="slide" data-title="Read behaviors first">
+      <p class="kicker">22 · Behaviors</p>
+      <h2>Before changing code, and before specifying a stream, read what already governs the area.</h2>
+      <pre><code>gdd behaviors --applies-to src/billing</code></pre>
+      <p><code>goal close --changed src/billing</code> refuses if an overlapping active behavior was neither preserved (with evidence), retired, nor named <code>--unaffected</code>.</p>
+      <p>A goal that preserves a defective behavior cannot close until the statement is corrected with <code>behavior amend --resolves-defect</code>.</p>
+    </section>
+
+    <section class="slide" data-title="Capture after it is true">
+      <p class="kicker">23 · Behaviors</p>
+      <h2>Once implementation has landed, record the rule while it is still in front of you.</h2>
+      <pre><code>gdd behavior capture \
+  --statement "Abusive clients receive 429 within three requests" \
+  --applies-to "src/http/rate-limit.mjs" \
+  --group "http" --goal rate-limiter</code></pre>
+      <p>Always pass <code>--applies-to</code>. Reuse an existing group when one fits. Show the user the sentence — they are the ones who can tell if the wording is subtly wrong.</p>
+    </section>
+
+    <section class="slide" data-title="Close is computed">
+      <p class="kicker">24 · Completion</p>
+      <h2>The audit proves the criteria, not the outcome. Check both.</h2>
+      <p>Every success criterion has current passing evidence. Every constraint does. No blocking finding remains. No supporting node is invalidated. Risk-conditioned reviews that apply have passed.</p>
+      <p>Then ask whether the outcome as written actually landed. If the criteria all pass and the outcome plainly did not, the defect is upstream in the criteria. Raise a finding or amend them. Closing anyway records a satisfied goal that asserts something untrue.</p>
+    </section>
+
+    <section class="slide" data-title="Releases">
+      <p class="kicker">25 · Releases</p>
+      <h2>A release groups goals for deployment, in flight or finished. It does not own work.</h2>
+      <pre><code>gdd release create --name november-hardening --goal rate-limiter --goal reconciler
+gdd release verify --release november-hardening --summary "both ran together on staging"
+gdd release ready --release november-hardening
+gdd release deploy --release november-hardening --approved-by "Ada" --record-deployment --reference "deploy run 4821"</code></pre>
+      <p>More than one goal must be verified together before <code>ready</code>. Deploy re-runs each goal’s audit at the irreversible moment, and <code>--record-deployment --reference</code> records the deployment pass on each goal; without them it refuses <code>deployment_evidence_missing</code>.</p>
+    </section>
+
+    <section class="slide" data-title="What you never do">
+      <p class="kicker">26 · Discipline</p>
+      <h2>The controller writes <code>.gdd</code>. You do not.</h2>
+      <ul>
+        <li>Never hand-edit <code>goal.json</code>, <code>idea.json</code>, events, or a generated <code>goal.md</code>.</li>
+        <li>Never invent an identifier, a phase gate, or a shadow tracker.</li>
+        <li>Never put a secret in <code>.gdd</code>. It is committed and reaches every clone.</li>
+        <li>Never stub work and mark it done.</li>
+        <li>Never route around a controller refusal. It named a precondition. Fix that, or run a different command.</li>
+      </ul>
+    </section>
+
+    <section class="slide" data-title="A walk through">
+      <p class="kicker">27 · Example</p>
+      <h2>Rate limiter, from a sentence to a closed goal.</h2>
+      <ol>
+        <li>The outcome is already clear, so skip the idea. <code>goal start</code> with one criterion and one constraint.</li>
+        <li><code>gdd next</code> says decompose work. Add “implement token bucket” satisfying <code>SC-0001</code>.</li>
+        <li>Start the work. Read <code>behaviors --applies-to</code> for the HTTP layer. Implement. Test. <code>work done</code>.</li>
+        <li>Record the test as evidence against the criterion and the constraint.</li>
+        <li>Capture the behavior: abusive clients receive 429 within three requests.</li>
+        <li><code>gdd audit</code> passes. <code>goal close --changed src/http</code>.</li>
+      </ol>
+    </section>
+
+    <section class="slide" data-title="Where the files live">
+      <p class="kicker">28 · Layout</p>
+      <h2>Process under <code>.gdd-controller/</code>. State under <code>.gdd/</code>.</h2>
+      <pre><code>repository/
+  CLAUDE.md  AGENTS.md  .claude/  .codex/  .pi/  .github/
+  .gdd-controller/          the process — overwritten on upgrade
+    gdd.mjs  docs/using-gdd.html
+  .gdd-app/                 the browser dashboard — overwritten on upgrade
+    bin/gdd-app.mjs  lib/  client/
+  gdd-app                   wrapper script: ./gdd-app --workspace …
+  .gdd/                     the project — never shipped in the zip
+    goals/GOAL-2026-08-…/   goal.json  graph.json  events.jsonl  goal.md
+    ideas/  plans/  behaviors/  releases/</code></pre>
+      <p>Read <code>goal.md</code> when a person needs to see the state. Cite <code>goal.json</code> when correctness is at stake.</p>
+    </section>
+
+    <section class="slide" data-title="Command sheet">
+      <p class="kicker">29 · Reference</p>
+      <h2>The commands a person actually types.</h2>
+      <div class="two">
+        <div>
+          <p><strong>Read</strong></p>
+          <p><code>status</code> <code>next</code> <code>audit</code> <code>dashboard</code> <code>ideas</code> <code>plans</code> <code>goals</code> <code>bugs</code> <code>behaviors</code> <code>survey</code></p>
+          <p><strong>Discover</strong></p>
+          <p><code>idea capture</code> <code>idea evaluate</code> <code>idea refine</code> <code>idea to-plan</code> <code>idea to-goal</code></p>
+          <p><strong>Plan</strong></p>
+          <p><code>plan new</code> <code>plan specify</code> <code>plan to-goal</code> <code>plan emit</code> <code>plan close</code></p>
+        </div>
+        <div>
+          <p><strong>Execute</strong></p>
+          <p><code>goal start</code> <code>work add</code> <code>work start</code> <code>work done</code> <code>evidence record</code> <code>finding add</code> <code>decide request</code></p>
+          <p><strong>Finish</strong></p>
+          <p><code>behavior capture</code> <code>goal close</code> <code>release create</code></p>
+          <p><strong>Distribute</strong></p>
+          <p><code>gdd package</code> <code>gdd install --target …</code> <code>surfaces build</code> <code>npm run gdd-app</code></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="If you get stuck">
+      <p class="kicker">30 · Recovery</p>
+      <h2>A refusal is information. Read the <code>code</code>.</h2>
+      <ul>
+        <li><code>illegal_transition</code> — that status cannot follow this one. Look at <code>details</code> for what can.</li>
+        <li><code>missing_argument</code> — ask the person; do not invent a criterion or a reason.</li>
+        <li><code>completion_not_satisfied</code> — the audit listed what failed. Produce that evidence, or repair the claim.</li>
+        <li><code>human_authorization_required</code> — stop and get a person. Do not supply <code>--approved-by</code> yourself.</li>
+        <li><code>not_process_source</code> — <code>package</code> only runs in the repository that builds the process.</li>
+      </ul>
+    </section>
+
+    <section class="slide title-slide" data-title="Open this again">
+      <p class="kicker">31 · Keep</p>
+      <h1>This file travels with the install.</h1>
+      <p class="lead"><code>.gdd-controller/docs/using-gdd.html</code></p>
+      <p>Read the contracts when correctness is at stake: <code>constitution.md</code>, <code>controller/command-contract.md</code>, <code>process-guide.md</code>.</p>
+      <p class="muted">Speak plainly. Say the thing. The controller will keep the books.</p>
+    </section>
+  </main>
+
+  <nav id="toc" aria-label="Slide index">
+    <h2>Index</h2>
+    <ol id="toc-list"></ol>
+  </nav>
+
+  <footer id="chrome">
+    <span id="label">How to use GDD</span>
+    <span>
+      <button type="button" id="prev" aria-label="Previous slide">Prev</button>
+      <span id="pos">1 / 1</span>
+      <button type="button" id="next" aria-label="Next slide">Next</button>
+    </span>
+  </footer>
+
+  <script>
+    const slides = [...document.querySelectorAll(".slide")];
+    const toc = document.getElementById("toc");
+    const tocList = document.getElementById("toc-list");
+    const label = document.getElementById("label");
+    const pos = document.getElementById("pos");
+    const bar = document.getElementById("progress");
+    let index = 0;
+
+    slides.forEach((slide, i) => {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = `#${i}`;
+      link.textContent = slide.dataset.title || `Slide ${i + 1}`;
+      link.addEventListener("click", (event) => { event.preventDefault(); go(i); toc.classList.remove("open"); });
+      item.appendChild(link);
+      tocList.appendChild(item);
+    });
+
+    function go(next) {
+      index = Math.max(0, Math.min(slides.length - 1, next));
+      slides.forEach((slide, i) => slide.classList.toggle("active", i === index));
+      label.textContent = slides[index].dataset.title;
+      pos.textContent = `${index + 1} / ${slides.length}`;
+      bar.style.width = `${((index + 1) / slides.length) * 100}%`;
+      history.replaceState(null, "", `#${index}`);
+      slides[index].scrollTop = 0;
+    }
+
+    document.getElementById("prev").addEventListener("click", () => go(index - 1));
+    document.getElementById("next").addEventListener("click", () => go(index + 1));
+    document.addEventListener("click", (event) => {
+      if (event.target.closest("a, button, #toc, pre, code")) return;
+      if (toc.classList.contains("open")) { toc.classList.remove("open"); return; }
+      go(event.clientX < window.innerWidth * 0.22 ? index - 1 : index + 1);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight" || event.key === " " || event.key === "PageDown" || event.key === "j") { event.preventDefault(); go(index + 1); }
+      if (event.key === "ArrowLeft" || event.key === "PageUp" || event.key === "Backspace" || event.key === "k") { event.preventDefault(); go(index - 1); }
+      if (event.key === "Home") go(0);
+      if (event.key === "End") go(slides.length - 1);
+      if (event.key === "t" || event.key === "T") toc.classList.toggle("open");
+      if (event.key === "Escape") toc.classList.remove("open");
+      if (event.key === "?") {
+        toc.classList.add("open");
+      }
+    });
+    const start = Number(location.hash.replace("#", ""));
+    go(Number.isFinite(start) ? start : 0);
+  </script>
+</body>
+</html>

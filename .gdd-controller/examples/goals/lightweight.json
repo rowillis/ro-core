@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "id": "GOAL-2026-08-correct-the-installation-link",
+  "title": "Correct the installation link",
+  "outcome": "Readers can reach the installation guide from the project overview.",
+  "success": [
+    {"id": "SC-0001", "statement": "The overview installation link resolves in the packaged process."}
+  ],
+  "constraints": [
+    {"id": "CON-0001", "statement": "No unrelated content changes."}
+  ],
+  "scope": {"in": ["README.md", "INSTALL.md"], "out": ["controller behavior"]},
+  "risk": {"level": "lightweight", "triggers": []},
+  "authority": {"autonomous_repairs": true, "scope_change": "human", "preauthorized_actions": []},
+  "status": "active",
+  "branch": "goal/goal-2026-08-correct-the-installation-link",
+  "created_at": "2026-08-07T00:00:00Z",
+  "updated_at": "2026-08-07T00:00:00Z"
+}

@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "id": "GOAL-2026-08-introduce-auditable-invoice-export",
+  "title": "Introduce auditable invoice export",
+  "outcome": "Finance users can export authorized invoices and auditors can trace each export.",
+  "success": [
+    {"id": "SC-0001", "statement": "Authorized finance users can export the selected invoice set."},
+    {"id": "SC-0002", "statement": "Each export records actor, filter, timestamp, and artifact identity."},
+    {"id": "SC-0003", "statement": "Unauthorized users cannot initiate or retrieve an export."}
+  ],
+  "constraints": [
+    {"id": "CON-0001", "statement": "Exports expire after the configured retention period."}
+  ],
+  "scope": {"in": ["export API", "job", "audit record", "download UI"], "out": ["invoice calculation"]},
+  "risk": {"level": "high", "triggers": ["user_facing_interaction_change", "trust_boundary_or_regulated_data_change"]},
+  "authority": {"autonomous_repairs": true, "scope_change": "human", "preauthorized_actions": []},
+  "status": "active",
+  "branch": "goal/goal-2026-08-introduce-auditable-invoice-export",
+  "created_at": "2026-08-07T00:00:00Z",
+  "updated_at": "2026-08-07T00:00:00Z"
+}

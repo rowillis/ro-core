@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/test-registry.schema.json",
+  "title": "GDD Goal Test Registry",
+  "description": "The tests one goal requires and their status, stored at .gdd/goals/<goal id>/registry.json. Only the controller writes it, whole, in the same transaction as a registry.updated event carrying the file's fingerprint. Routine records cite digest and counts instead of copying entries. See 'Goal test registry' in command-contract.md.",
+  "type": "object",
+  "required": ["schema_version", "goal_id", "revision", "digest", "created_at", "updated_at", "initial_selection", "entries", "removed"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "goal_id": {"type": "string", "pattern": "^GOAL-(?:[0-9]{4,}|[0-9]{4}-[0-9]{2}-[a-z0-9][a-z0-9-]*)$"},
+    "revision": {"type": "integer", "minimum": 1, "description": "Raised by one on every write."},
+    "digest": {"$ref": "#/$defs/sha256", "description": "The fingerprint of entries and removed together: the compact reference every summary cites."},
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"},
+    "initial_selection": {"$ref": "#/$defs/initial_selection"},
+    "entries": {"type": "array", "description": "The active set. Goal close reads only these.", "items": {"$ref": "#/$defs/entry"}},
+    "removed": {"type": "array", "description": "Entries taken out of the active set with their history intact. Goal close never reads them.", "items": {"$ref": "#/$defs/removed_entry"}}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "behavior_id": {"type": "string", "pattern": "^B-[0-9a-f]{8}$"},
+    "entry_id": {"type": "string", "pattern": "^T-[0-9a-f]{8}$", "description": "T- and the first eight hex digits of the fingerprint of the identity, so it stays the same across revisions and worktrees."},
+    "run_id": {"type": "string", "pattern": "^RUN-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}(?:-[0-9]+)?$"},
+    "actor": {"enum": ["agent", "controller", "human"]},
+    "relative_path": {"type": "string", "minLength": 1, "pattern": "^(?![/\\\\])(?!.*\\\\)(?!(?:.*/)?\\.\\.(?:/|$)).+$", "description": "Repository-relative, in forward slashes, with no parent step."},
+    "initial_selection": {
+      "type": "object",
+      "required": ["by", "at", "kind", "reason", "imported_run_id"],
+      "properties": {
+        "by": {"$ref": "#/$defs/actor"},
+        "at": {"type": "string", "format": "date-time"},
+        "kind": {"enum": ["agent", "empty", "migrated", "migrated_pending"]},
+        "reason": {"type": ["string", "null"]},
+        "imported_run_id": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/run_id"}]}
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {"properties": {"kind": {"const": "agent"}, "reason": {"type": "null"}, "imported_run_id": {"type": "null"}}},
+        {"properties": {"kind": {"enum": ["empty", "migrated_pending"]}, "reason": {"type": "string", "minLength": 20}, "imported_run_id": {"type": "null"}}},
+        {"properties": {"kind": {"const": "migrated"}, "reason": {"type": "null"}, "imported_run_id": {"$ref": "#/$defs/run_id"}}}
+      ]
+    },
+    "source_test": {
+      "description": "A test a source registration names: its file and literal title.",
+      "type": "object",
+      "required": ["kind", "file", "title"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"const": "test"},
+        "file": {"$ref": "#/$defs/relative_path"},
+        "title": {"type": "string", "minLength": 1}
+      }
+    },
+    "positioned_test": {
+      "description": "A test whose own file computes its title, so no literal title names it: the file and the line and column its registration starts at.",
+      "type": "object",
+      "required": ["kind", "file", "line", "column"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"const": "test"},
+        "file": {"$ref": "#/$defs/relative_path"},
+        "line": {"type": "integer", "minimum": 1},
+        "column": {"type": "integer", "minimum": 1}
+      }
+    },
+    "listed_test": {
+      "description": "A test a runner lists: the id it gives (pytest, Playwright, gdd-list) and the file that id is in.",
+      "type": "object",
+      "required": ["kind", "file", "listed_id"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"const": "test"},
+        "file": {"$ref": "#/$defs/relative_path"},
+        "listed_id": {"type": "string", "minLength": 1}
+      }
+    },
+    "group": {
+      "description": "The sorted files one indivisible invocation covers, for exit-only results or an entry with only a coarse_command. entry_pattern names the owning .gdd/tests.json pattern, so a configuration change is visible.",
+      "type": "object",
+      "required": ["kind", "files", "entry_pattern"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"const": "group"},
+        "files": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/relative_path"}},
+        "entry_pattern": {"type": "string", "minLength": 1}
+      }
+    },
+    "run_ref": {
+      "description": "The run a transition cites. inputs_digest is the fingerprint of the test_digest and the sorted digests of every file anchored to the behaviors the entry verifies, taken when the run finished; goal close recomputes it at HEAD.",
+      "type": "object",
+      "required": ["run_id", "evidence_id", "invocation_id", "commit", "dirty", "inputs_digest"],
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {"$ref": "#/$defs/run_id"},
+        "evidence_id": {"type": ["string", "null"], "minLength": 1, "description": "Null for a run a person started with test all, which records no evidence node of its own."},
+        "invocation_id": {"type": "string", "minLength": 1},
+        "commit": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"},
+        "dirty": {"type": "boolean"},
+        "inputs_digest": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "detail": {
+      "type": "object",
+      "required": ["reason", "behaviors", "paths", "attribution"],
+      "additionalProperties": false,
+      "properties": {
+        "reason": {"type": ["string", "null"]},
+        "behaviors": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/behavior_id"}},
+        "paths": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/relative_path"}},
+        "attribution": {"enum": ["case", "group_exit", "none", null]}
+      }
+    },
+    "observed_transition": {
+      "description": "A move to PASS or FAIL. Only a run the controller recorded can write one, or the controller returning an entry to the pass of the run it already cited (reach_recovered), so it always cites that run, says how the result is attributed, and is never by an agent.",
+      "type": "object",
+      "required": ["at", "from", "to", "cause", "by", "run", "detail"],
+      "additionalProperties": false,
+      "properties": {
+        "at": {"type": "string", "format": "date-time"},
+        "from": {"enum": ["PENDING", "PASS", "FAIL", null]},
+        "to": {"enum": ["PASS", "FAIL"]},
+        "cause": {"enum": ["run_pass", "run_fail", "migrated", "reach_recovered"]},
+        "by": {"enum": ["controller", "human"]},
+        "run": {"$ref": "#/$defs/run_ref"},
+        "detail": {
+          "allOf": [
+            {"$ref": "#/$defs/detail"},
+            {"properties": {"attribution": {"enum": ["case", "group_exit"]}}}
+          ]
+        }
+      }
+    },
+    "unobserved_transition": {
+      "description": "A move to PENDING or REMOVED. A run may be cited when it was the reason, such as a skip or a missing result.",
+      "type": "object",
+      "required": ["at", "from", "to", "cause", "by", "run", "detail"],
+      "additionalProperties": false,
+      "properties": {
+        "at": {"type": "string", "format": "date-time"},
+        "from": {"enum": ["PENDING", "PASS", "FAIL", null]},
+        "to": {"enum": ["PENDING", "REMOVED"]},
+        "cause": {"$ref": "#/$defs/unobserved_cause"},
+        "by": {"$ref": "#/$defs/actor"},
+        "run": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/run_ref"}]},
+        "detail": {"$ref": "#/$defs/detail"}
+      }
+    },
+    "unobserved_cause": {
+      "enum": [
+        "selected", "agent_added", "controller_added", "migrated",
+        "run_skipped", "run_not_reported", "run_ambiguous", "run_incomplete",
+        "changed_during_run", "run_inputs_unstable", "test_changed", "test_registration_changed", "test_run_unauthenticated", "agent_affected", "controller_affected", "removed"
+      ]
+    },
+    "registration_digest": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/sha256"}], "description": "Optional SHA-256 of a position-keyed registration source outside identity, used to detect shifted registrations."},
+    "transition": {
+      "oneOf": [{"$ref": "#/$defs/observed_transition"}, {"$ref": "#/$defs/unobserved_transition"}]
+    },
+    "history": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Oldest first. The last transition's to equals the entry's status; the controller holds that on every write.",
+      "items": {"$ref": "#/$defs/transition"}
+    },
+    "selection_source": {"enum": ["agent", "controller", "migration"]},
+    "test_digest": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/sha256"}], "description": "SHA-256 of the test file, or of the sorted file digests for a group, when status was last set; null when it could not be read."},
+    "test_entry_shape": {
+      "properties": {
+        "identity": {"oneOf": [{"$ref": "#/$defs/source_test"}, {"$ref": "#/$defs/positioned_test"}, {"$ref": "#/$defs/listed_test"}]},
+        "verifies": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/behavior_id"}, "description": "Behaviors named by the test's verifies anchor at the last write."}
+      }
+    },
+    "group_entry_shape": {
+      "properties": {
+        "identity": {"$ref": "#/$defs/group"},
+        "verifies": {"type": "array", "maxItems": 0}
+      }
+    },
+    "entry": {
+      "type": "object",
+      "required": ["entry_id", "identity", "status", "selection_source", "verifies", "test_digest", "history"],
+      "additionalProperties": false,
+      "properties": {
+        "entry_id": {"$ref": "#/$defs/entry_id"},
+        "identity": {"type": "object"},
+        "status": {"enum": ["PENDING", "PASS", "FAIL"]},
+        "selection_source": {"$ref": "#/$defs/selection_source"},
+        "verifies": {"type": "array"},
+        "test_digest": {"$ref": "#/$defs/test_digest"},
+        "registration_digest": {"$ref": "#/$defs/registration_digest"},
+        "history": {"$ref": "#/$defs/history"}
+      },
+      "oneOf": [{"$ref": "#/$defs/test_entry_shape"}, {"$ref": "#/$defs/group_entry_shape"}]
+    },
+    "removed_entry": {
+      "type": "object",
+      "required": ["entry_id", "identity", "status", "selection_source", "verifies", "test_digest", "history"],
+      "additionalProperties": false,
+      "properties": {
+        "entry_id": {"$ref": "#/$defs/entry_id"},
+        "identity": {"type": "object"},
+        "status": {"const": "REMOVED"},
+        "selection_source": {"$ref": "#/$defs/selection_source"},
+        "verifies": {"type": "array"},
+        "test_digest": {"$ref": "#/$defs/test_digest"},
+        "registration_digest": {"$ref": "#/$defs/registration_digest"},
+        "history": {"$ref": "#/$defs/history"}
+      },
+      "oneOf": [{"$ref": "#/$defs/test_entry_shape"}, {"$ref": "#/$defs/group_entry_shape"}]
+    }
+  }
+}

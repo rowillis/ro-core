@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/area.schema.json",
+  "title": "GDD Area",
+  "type": "object",
+  "required": ["schema_version", "id", "name", "description", "status", "approvals", "history", "created_at", "updated_at"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "id": {"type": "string", "pattern": "^AREA-[a-z0-9][a-z0-9-]*$", "maxLength": 45},
+    "name": {"type": "string", "minLength": 3, "maxLength": 80},
+    "description": {"type": "string", "maxLength": 400},
+    "status": {"enum": ["proposed", "confirmed", "merged"]},
+    "merged_into": {"type": "string", "pattern": "^AREA-[a-z0-9][a-z0-9-]*$"},
+    "approvals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["action", "approved_by", "at"],
+        "properties": {
+          "action": {"enum": ["confirm", "rename", "merge", "seed"]},
+          "approved_by": {"type": "string", "minLength": 1},
+          "at": {"type": "string", "format": "date-time"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["at", "actor", "action"],
+        "properties": {
+          "at": {"type": "string", "format": "date-time"},
+          "actor": {"type": "string", "minLength": 1},
+          "action": {"enum": ["propose", "confirm", "rename", "merge", "seed"]},
+          "approved_by": {"type": "string", "minLength": 1},
+          "from": {"type": "string"},
+          "to": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"}
+  },
+  "additionalProperties": false
+}

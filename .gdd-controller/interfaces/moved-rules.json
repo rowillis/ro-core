@@ -1,0 +1,2087 @@
+{
+ "base_commit": "eb265364eb06f1cfb61f732abc962d34595a3c23",
+ "source": ".gdd-controller/interfaces/instructions.md",
+ "rules": [
+  {
+   "rule": "Outcome-preserving control is specified in .gdd-controller/controller/outcome-preserving-control.md, and every route it names is implemented:",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "`gdd decide propose`, `gdd proposal assess` and `gdd decide resolve` settle outcome-preserving decisions without asking a person, and `gdd handoff` starts a continuation.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Use live help for exact flags and honor controller refusals.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Documentation supplies no execution authority and no agent-authored human approval.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Process designer:",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "Process designer: Rodney Willis Every change to canonical `.gdd` state is made by running `./gdd <command>`."
+    }
+   ]
+  },
+  {
+   "rule": "Rodney Willis",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "Process designer: Rodney Willis Every change to canonical `.gdd` state is made by running `./gdd <command>`."
+    }
+   ]
+  },
+  {
+   "rule": "Every change to canonical `.gdd` state is made by running `./gdd <command>`.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Never hand-edit `.gdd` files.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "Never hand-edit `.gdd` files. Read `.gdd-controller/controller/command-contract.md` for the command surface"
+    }
+   ]
+  },
+  {
+   "rule": "Read `.gdd-controller/controller/command-contract.md` for the command surface, `constitution.md` for the ratified rules, and the relevant capability contract before deciding what to run.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "The controller is a dependency-free Node.js 22.13+ ES module; do not introduce Python, a daemon, a build step, or an external dependency.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Your judgement decides the goal, the criteria, the work, and whether a claim is honest.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "The controller decides identifiers, transitions, fingerprints, schema conformance, ordering, and idempotency.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "A refusal from the controller names a precondition that was not met — fix the precondition or run a different command; do not route around it.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "When a need is not yet a measurable outcome, use the `idea-*` commands and `idea-contract.md`.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-plan.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Ideas are optional discovery records, not goals, phase gates, work graphs, or completion evidence.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-plan.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "An idea is a remainder, not a ticket that dies when work starts.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-plan.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`idea to-plan` peels a stream: a plan document under `.gdd/plans/` with three levels of specificity — concept, then workflows, then specifications — that you and the user edit directly.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-plan.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A simple plan converts 1:1 with `plan to-goal`.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-plan.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A stream plan emits goals with `plan emit` and stays until `plan close`.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-plan.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "The idea stays `open`.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-plan.md",
+     "always_loaded": false,
+     "carrier": "The idea stays `open`. Emitting a plan does not consume it."
+    }
+   ]
+  },
+  {
+   "rule": "Parking it stops further peeling and marks linked in-flight plans `Disposition:",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-plan.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Parked`; it does not cancel goals.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-plan.md",
+     "always_loaded": false,
+     "carrier": "Parking it stops further peeling and marks linked in-flight plans `Disposition: Parked`; it does not cancel goals."
+    }
+   ]
+  },
+  {
+   "rule": "See `plan-rules.md` for what refuses and what each command writes, `plan-policy.md` for the rationale, and `idea-contract.md`.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-plan.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A goal started from a plan records a digest of the plan's Concept, Workflows and Specifications as they read then; emitting another slice does not change it.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-plan.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`gdd status` and `goal close` report `plan_changed_after_emission` when those sections have since changed, and `plan_unavailable` when the plan cannot be compared.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-plan.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Neither is a refusal: read what changed and judge whether the goal still matches its plan.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-plan.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`idea to-goal` peels a goal when the contract is already derivable.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-goal.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Either command may run many times against the same idea.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-goal.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A plan is a default, not a gate: no predicate consults one, and nothing refuses because one is absent — but every goal names a checkable root, so `goal start` refuses `missing_root` unless it is given `--from-plan` naming a live, fully drafted plan, `--from-defect` naming a behavior that currently carries one, or `--legacy-source` for work that predates this process.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-goal.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "When there was never an idea and the contract is clear, the root is whichever of those the work actually has: a defect the goal fixes — captured with `behavior capture --statement … --defect …` first where no behavior covers the area yet — or a plan drafted for it.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-goal.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "See `goal-start.md`.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-goal.md",
+     "always_loaded": false,
+     "carrier": "where no behavior covers the area yet — or a plan drafted for it. See /ro-goal."
+    }
+   ]
+  },
+  {
+   "rule": "A goal, idea, or release is named for the month it was created and what it is about — `GOAL-2026-08-ship-the-rate-limiter` — so two branches never mint the same identifier and a merge never renumbers anything.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-goal.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Never rename a goal or release: it is in commit messages and events from the first command onward.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-goal.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "An idea may be renamed with `idea rename` until a plan or goal is peeled from it.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-goal.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Anywhere one is expected, any fragment matching a single identifier will do, so `--goal rate-limiter` is enough.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-goal.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Each goal and idea carries a readable projection beside its snapshots — `goal.md` beside `goal.json`, `idea.md` beside `idea.json` — that the controller rewrites on every state change.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Read one when a person needs to see the state; cite `goal.json`, `graph.json`, or `idea.json` when correctness is at stake.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Never edit a projection: it is generated output, the next command overwrites it, and an edited one misstates the state beside it.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`gdd render` rebuilds them from stored state.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Operating loop:",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "Operating loop: 1. `gdd status` — active goal, criteria, open work, findings, decisions."
+    }
+   ]
+  },
+  {
+   "rule": "`gdd status` — active goal, criteria, open work, findings, decisions.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "`gdd next --json` — the single next bounded action from the selection policy, including its exact `run` command and `session` instruction.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "When `next.run` is present, execute that command to hand the action to the role and rung selected from `.gdd/models.json`.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "The five roles are `tasker` (routine, mechanical work), `coder` (`implement`, `deliver`, `operate`, `document`), `planner` (`clarify`, `architecture`, `design`, `plan`), `advisor` (`verify`, a high-reasoning check of the planner's work) and `certifier` (the bundled `scripts/certify.sh`, through `certify run`), under `.gdd-controller/controller/model-assignment-policy.md`.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "No policy document names a model; the ladder does, and `gdd models set --approved-by` changes it.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`gdd run` launches the first reachable rung, hosted or local, as that role's agent able to run every `./gdd` command (workspace-write for `coder`; every other role cannot edit the repository except through the controller where the provider has an allow-list, claude and copilot, and runs workspace-write on codex and grok), hands it the role's instructions with `status`, `next` and the node, and falls through to the next rung on a non-zero exit or `--timeout`; the rung records its own work through the controller, and `run.started` and `run.finished` reach the goal's log and `gdd cost`.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`--dry-run` prints the rung and its command line.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Read the recorded result before continuing.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Retained safety and checkpoint waits end a stretch; voluntary acceptance alone does not require a wait or block other eligible work.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Never bypass a live refusal.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "Never bypass a live refusal. Start a later coordinating session from `./gdd handoff --goal <goal>` instead of relying on the previous session's history."
+    }
+   ]
+  },
+  {
+   "rule": "Start a later coordinating session from `./gdd handoff --goal <goal>` instead of relying on the previous session's history.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Otherwise repeat from `gdd next --json` until `gdd audit` passes, then run `gdd goal close`.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "At every continuation boundary, identify the ending period from its recorded stretch start and boundary, including any already admitted action's recorded overrun result.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Tell the user what completed during that period and its supporting verification, then what remains: work, open findings, blockers, pending decisions and delivery, merging or cleanup obligations.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Use existing session and goal events and evidence with handoff/status records; do not present cumulative snapshots as period accomplishments or unverified worker claims as completed work.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Say when nothing completed; disclose unavailable or unknown period history rather than inventing progress.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Include current status, criterion changes, ignored findings, unresolved obligations, the stop reason, next action or actual human choice needed, and the decision digest/full-record link.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "For multi-goal coordination, report each included goal and release obligations.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Existing timing, retained safety stops and controller refusals still apply.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A provider's inclusion in `.gdd/models.json` is implicit authorization to send that provider the data needed for requested work.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Do not request separate provider-transmission permission.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Follow the existing role, ladder, rotation, and fallback rules when selecting a model; inclusion does not change model selection.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Explicit user instructions restricting a provider or the data sent take precedence.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "When a request is precise and bounded enough to state a measurable outcome and success criteria without further human clarification, follow `.gdd-controller/controller/autonomous-behavior-refinement-policy.md`: the person is present only for capture and its immediate challenge, and everything after their explicit go-ahead drafts unattended, still recognizing that policy's own nine `RISK_TRIGGERS` in whichever phase one surfaces.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "A request that is not yet this precise and bounded stays on the ordinary operating loop above.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Process configuration changes and local operating environment changes do not require goals.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Only non-configuration changes to the repository's source code require goals.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Apply configuration and environment changes directly within the person's authorization; do not require an idea, plan, or goal for them.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "This exemption does not permit hand-editing canonical `.gdd` state or bypassing a command's human authorization requirements, and it does not permit editing `.gdd-controller/` in an adopter repository.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "A request that also changes non-configuration source code requires a goal for that source-code work.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Before making a non-configuration source-code change, check `gdd status` for an active goal and judge whether the request falls inside its outcome.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "When none covers it, say so before implementing, and offer to capture an idea or start a goal.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Proceed without a goal only when the person explicitly authorizes that exception.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "There is no proceed option, because proceeding does not keep the change.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "To report a bug in the GDD process itself — the controller, its commands, policies, skills or generated instructions, not the application this repository builds — an agent may email `gdd-bugs@agentmail.to`.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-bug.md",
+     "always_loaded": false,
+     "carrier": "To report a bug in the GDD process itself — the controller, its commands, policies, skills or generated instructions, not the application this repository builds — prefer running `./gdd bug report --title \"…\" --description \"…\" --repro \"…\" --dry-run`"
+    }
+   ]
+  },
+  {
+   "rule": "A bot listens on that address, evaluates each report, and logs it when it is valid.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-bug.md",
+     "always_loaded": false,
+     "carrier": "Run `./gdd help bug report` to discover all parameters (`--severity`, `--evidence`, `--evidence-file`, `--include-status`, `--stdin-json`, `--reporter`, `--idempotency-key`) and optional `GDD_BUG_API_KEY` or `~/.config/gdd/config.json` setup for customer-attributed tracking."
+    }
+   ]
+  },
+  {
+   "rule": "State what you ran, what GDD did, what it should have done and why, and the GDD version `gdd version` prints.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-bug.md",
+     "always_loaded": false,
+     "carrier": "If you cannot run `./gdd bug report` (or if public rate limits are exhausted), you may email `gdd-bugs@agentmail.to` with the same details (what you ran, what GDD did, what it should have done and why, and the GDD version `./gdd version` prints)."
+    }
+   ]
+  },
+  {
+   "rule": "Send only what the report needs: never secrets or credentials, and no repository content beyond the smallest excerpt that shows the problem.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-bug.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A bug in the application is not a process bug; file it against the behavior it falsifies with `gdd behavior report-defect`.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-bug.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`.gdd/outcomes/` states what the product does for its users — one present-tense outcome per record, filed under a functional area a person confirmed (`gdd outcomes`, `gdd areas`).",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Outcomes are the purpose; behaviors are the technical rules that support them.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Define outcomes as early as possible — an idea's desired outcomes, a plan's `### Outcome delta` — so intent stays human.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A goal names the outcomes it delivers or changes (`--outcome-id`), or declares itself `--technical` with a reason.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "An outcome discovered during implementation is proposed with `outcome propose --goal` and counts only once a person confirms it:",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`goal accept` refuses `outcome_unreviewed` until each is confirmed, restated, or rejected.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Areas and outcomes are confirmed with `--approved-by`, never by an autonomous grant.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "See `.gdd-controller/controller/outcome-rules.md`.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`.gdd/behaviors/` is the durable record of the technical rules the application follows — one identified statement per rule, each supporting an outcome (`--supports O-…`) or marked plumbing that names the outcome it protects (`--plumbing-protects O-… --plumbing-reason …`).",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A rule a user would notice if it broke is not plumbing, and plumbing is never a way to avoid tracing an outcome.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "It is an input to your work, not an archive of it:",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "**Before changing code, and before specifying a stream, read the behaviors that govern the area** — `gdd behaviors --applies-to <path>`.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A behavior with no `defect` is binding: breaking it is a regression whether or not a test covers it.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "At `plan specify`, write the plan's `### Behavior delta` subsection — partitioning that result into Keep, Replace, Amend, and Establish — then name Keep with `--preserves` and Replace with `--retires`.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Those become promises on each emitted goal.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`goal close --changed <path>` refuses if an overlapping active behavior was neither preserved (with evidence), retired, waived with `--unaffected '<behavior-ref>|<why>'` — a waiver names its reason, and one shorter than twenty characters refuses — nor established or amended by the closing goal.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "**A behavior carrying a `defect` is a description, not a requirement.** It records what the application does today and an open bug saying it should not.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Changing it is the point, and leaving it alone is not the safe default.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "The fix corrects the statement with `behavior amend --statement \"…\" --resolves-defect`; a goal preserving it cannot close until that happens.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "**A bug is a claim that a recorded behavior is false.** File it against the behavior it falsifies with `gdd behavior report-defect --behavior B-… --report \"…\"`, never against whichever goal is active.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Where no behavior covers the area yet, capture the true and undesired statement first — `behavior capture --statement \"…\" --defect \"…\"` — and file against that.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A capability the application never claimed falsifies nothing and is not a bug: that is new functionality, through idea, plan, and goal.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Two recorded behaviors that cannot both be true, or that say the same thing, are a **conflict**, recorded on both records with `gdd behavior report-conflict --behavior B-… --with B-… --kind contradiction|duplicate --report \"…\" --goal <goal-id>`; it holds that goal open until the pair is resolved by amending the wrong record, reporting a defect against the code, or retiring the duplicate, each naming the counterpart and the goal — and a disagreement about intent goes through `decide request`, never `--approved-by`.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "**After implementation lands, record what it established** — `gdd behavior capture --statement \"…\" --applies-to \"…\" --supports <outcome-id> --goal <goal-id>` — while the rule is still in front of you.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A behavior states what the application *does*, in the present tense, as a fact.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Never record something that is not true yet: changing what the application does is a goal, and the catalog follows the code rather than leading it.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "**Classify every declaration you add or change.** A `// governs:",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "B-…[, B-…]` comment above it, or `// governs: none` when nothing there decides a rule.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A test file carries `// verifies:",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false,
+     "carrier": "A test file carries `// verifies: B-…` on each test case that checks a behavior, nothing on its helpers, and never `governs:`."
+    }
+   ]
+  },
+  {
+   "rule": "B-…` on each test case that checks a behavior, nothing on its helpers, and never `governs:`.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`goal close` refuses a changed declaration that states neither.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Anchor each behavior you capture at every declaration that decides it — not its caller, not the file as a whole — before the goal closes; `goal close` refuses one you captured or amended with no anchor over a path it applies to.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "See `.gdd-controller/controller/file-grain-behaviors.md`.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "See `.gdd-controller/controller/behavior-rules.md` for the refusals, what each command writes, the four buckets, and the anchor forms; `.gdd-controller/controller/behavior-policy.md` holds the rationale.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Code produced under the `implement` capability follows `.gdd-controller/controller/code-quality-policy.md`: implement what you claim rather than stub it, fail loudly instead of swallowing an error, reuse before writing, and match the surrounding repository's own convention above any general style preference — including this policy's.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A behavior change ships with the regression coverage that proves it and proves nothing adjacent broke.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Code that reads input it does not control recognizes a closed set of forms and refuses the rest, or falls back safely on it; never infer meaning from input that matched no form, and ship a test that feeds the default branch an unrecognized form (rule 17).",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "The reuse search leaves a trace: when a `--changed` file holds a declaration absent at the goal's `base_commit`, `work done` requires `--reused <path>:<name>` (repeatable, each verified to exist in the working tree) naming what the new code extended or called, or exactly one `--reused 'none|<why>'` with a reason of at least twenty characters; silence refuses `reuse_unstated` and names the new declarations, and the claim is rendered in the certification brief as **Reuse claimed** for the certifier to falsify.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A change that only edits existing declarations is never asked.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Every work item names the success criterion it serves, or says plainly that it serves none.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`work add --satisfies` only guesses; `work done` binds with `--claim \"<how it served the criterion>\"` or `--out-of-scope \"<why it served none>\"`, each at least twenty characters, and refuses `criterion_unstated` with neither, because a certifier judges the claim and an item with none cannot be judged.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Out-of-scope work closes freely, so the honest answer never costs more than a false claim.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Every `finding add` needs `--why`, a sentence saying why it blocks or does not (`finding_unjustified` without it); the controller computes blocking from the criteria `--affects` names, records whether your stance agreed, and refuses `nonblocking_unverifiable` for `--non-blocking` naming no criterion, since nothing could check it.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Rejected claims and overridden stances are counted per rung and model in `gdd cost`, with no penalty attached.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`gdd status` and `gdd next` answer in counts; ask for rows with `--full`.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "See `goal-add-work`, `goal-finding` and `command-contract.md`.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "read `.gdd-controller/controller/command-contract.md` plus `./gdd work --help` / `./gdd finding --help` for full work and finding flags"
+    }
+   ]
+  },
+  {
+   "rule": "Never file or repair a finding for churn on code just written.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Goal close and certify do not run it, and a goal that never runs it can still close.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Run the fewest tests that verify the work, then keep moving; while working, run only the tests for the code you changed.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A goal's required tests are its test registry: fill it with `gdd test registry init --goal G` (`--empty --reason` when none apply), add each test you write with `test registry add`, and return a passing test your change affects with `test registry pending`; `gdd test registry show` lists each with its status and the reason behind it.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`gdd test run --goal G` runs only its PENDING and FAIL entries, and `goal close` accepts passes recorded on different commits, or on a dirty tree, as long as each test reads the same at `HEAD`.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A later commit alone does not reset a pass, so a commit that affects no test needs no rerun.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A runner that can only run the whole suite waits for a person's `gdd test all --goal G`.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`certify brief` and `certify run` show a registry goal's counts and start no run.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A goal in flight from before registries has `targeted_run_required` and keeps the older rule until `test registry init` migrates it: there a goal test run (`gdd test run --goal G`) runs only the tests the goal's changes affect when the controller can select them, and the whole configured suite only when it cannot, `goal close` needs a passing goal test run on a clean checkout at the closing commit, and `certify brief` and `certify run` record a goal test run themselves when the goal has no current clean passing one, so a commit made after certification forces that run again.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A coding agent never starts a whole-suite run to commit or merge.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "A metadata or documentation commit needs no test run.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Whole suites are for a person or their scheduler through `gdd test all`, for CI on its own, and for `release verify`.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "`gdd run --role advisor` reuses a current run or records a targeted one and never starts a whole-suite run; `test all` and `release verify` run the whole suite by design.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Concurrent suites cause flaky failures that waste the run, so `test all`, coarse and multi-group `test run`, and `release verify` queue on the machine's suite lock (`$GDD_HOME/suite.lock`, `~/.gdd` when unset): a waiting run says on stderr whose run it waits behind, and `--no-wait` refuses `suite_busy` instead of waiting.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Never start a whole-suite run outside the controller while another is running, and never delete the lock while its holder is alive.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "That rule is about whole-suite runs only; it never means waiting for other agents before running targeted tests or dispatching other work.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "When a person has decided a finding, record the decision directly (`finding resolve`, `finding ignore`) rather than dispatching a rung to do it.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Never stop a rung without first checking `git status` for edits it left behind; an uncommitted file invalidates the next run.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Do not invent phase gates, approval checkpoints, release-owned work state, or shadow trackers.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "`--approved-by` asserts that a person authorized the action; supply it only when a human actually did, under `.gdd-controller/controller/human-control-policy.md`.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Treat a worker's completion claim as unverified until supported by admissible evidence.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Before asking anyone to accept a goal, print its **Before you accept** list to them whole, as the controller gave it.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Do not summarise it, reorder it, or leave out an entry you judge unimportant.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Ask only after it has been shown.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "Do not summarise it, reorder it, or leave out an entry you judge unimportant. Ask only after it has been shown."
+    }
+   ]
+  },
+  {
+   "rule": "A release may hold goals still in flight, not yet satisfied — `release create` and `release add-goal` accept any goal that can still be driven to completion — but `release verify`, `ready`, and `deploy` still require every grouped goal to be satisfied or accepted before it ships, and a release never owns work state of its own.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Speak plainly.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "Speak plainly. Say the thing. Do not announce, frame, or characterize it first."
+    }
+   ]
+  },
+  {
+   "rule": "Say the thing.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "Speak plainly. Say the thing. Do not announce, frame, or characterize it first."
+    }
+   ]
+  },
+  {
+   "rule": "Do not announce, frame, or characterize it first.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Always use simple, clear language, preferring non-technical descriptions that may be accompanied by a technical explanation.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "In chat, progress and checkpoint reports, decision explanations and other human-facing prose, name an item by its current title or its own statement/question before its exact identifier in parentheses:",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "`Implement the communication directive (WORK-0001)`.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Qualify local identifiers with their actual owning goal, idea or plan when ambiguity is possible; show that owner's readable name and exact identifier nearby.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Do not attribute an idea's questions to a peeled goal.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "When a description cannot be obtained, use `Description unavailable (<exact identifier>)` and explain the known source or missing context; invent neither a description nor an identifier.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Treat labels as literal text and escape them for the display.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Keep exact identifiers and syntax in canonical records, machine output, executable commands, links, anchors and fingerprints.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Every decision request states what needs deciding and the affected behavior, lists all allowed choices, and explains each choice's practical consequences using available evidence.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Distinguish recorded context from independently confirmed facts and known consequences from uncertainty.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Give a defensible recommendation with reasons when supported; otherwise say that no supported recommendation is available and name the missing information.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Read the full decision record when a summary omits context.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Do not invent options, impacts, advice or authority to make an explanation sound complete.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Include technical details when they help the person assess the impact.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Explain progress, satisfaction, QA results and remaining work in terms of what works, what the checks showed, and what remains unresolved.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Checkpoint reports retain the decision digest and full-record link.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Plain wording preserves criterion meaning, risks, uncertainty, evidence and approval boundaries.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "It grants no execution authority and records no human answer.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Before asking for acceptance, show the controller's complete **Before you accept** list unchanged, in its original order; surrounding explanation cannot replace it or change the reviewed digest.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Cut before sending:",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "Cut before sending: - Intent preambles — \"Now let me…\", \"I'll go ahead and…\", \"Next I want to…\"."
+    }
+   ]
+  },
+  {
+   "rule": "Intent preambles — \"Now let me…\", \"I'll go ahead and…\", \"Next I want to…\".",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "State the action or its result, not your plan to take it.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Significance framing — \"the piece that was entirely missing\", \"the decisive test\", \"here's the important part\".",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Content carries its own weight.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "Significance framing — \"the piece that was entirely missing\", \"the decisive test\", \"here's the important part\". Content carries its own weight."
+    }
+   ]
+  },
+  {
+   "rule": "Meta-commentary about the reply — \"Two things I want to be straight about\", \"To be clear\", \"I should flag\".",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Say the two things.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "Meta-commentary about the reply — \"Two things I want to be straight about\", \"To be clear\", \"I should flag\". Say the two things."
+    }
+   ]
+  },
+  {
+   "rule": "Retrospective callbacks the reader already lived through — \"the bug that broke v1\", \"as I mentioned earlier\".",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Empty transitions — a leading \"Now\", \"So\", \"With that done\".",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Keep: the finding, the number, the path, the caveat that changes a decision, the uncertainty that is real.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Brevity that drops a caveat is omission, not brevity.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "Test: delete the first clause of each sentence.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false
+    }
+   ]
+  },
+  {
+   "rule": "If the meaning survives, it was packaging.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "Test: delete the first clause of each sentence. If the meaning survives, it was packaging."
+    }
+   ]
+  },
+  {
+   "rule": "When the process itself needs to change, write the request plainly for the user: what the process does today, what it should do instead, and why.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "There is no proceed option, because proceeding does not keep the change.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "`.gdd/` is separate — goal state, ideas, plans, and behaviors belong to this repository, and the controller writes them.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "**`process_source` — the one repository that builds GDD, and yours only if `gdd repo` printed `\"kind\":",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "\"process_source\"`.** There is one copy of the controller, at `.gdd-controller/`.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Edit it here.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "There is one copy of the controller, at `.gdd-controller/`. Edit it here."
+    }
+   ]
+  },
+  {
+   "rule": "Client surfaces (`CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`, and everything under `.claude/skills/`, `.claude/commands/`, `.codex/`, `.pi/`, and `.github/prompts/`) are rendered from `interfaces/`.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Edit the interface source and run `gdd surfaces build`; editing a generated file directly fails `gdd surfaces check` and the process audit.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Each instruction surface ends with a stamp naming the digest of the `constitution.md` it was rendered from.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "`surfaces check` exits non-zero on any drift and gives the reason for each path:",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "`stale` when the text differs, `constitution_stale` when only the stamp differs because `constitution.md` changed, and `constitution_unstamped` when the stamp line is absent or malformed.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "For `constitution_stale`, check the instructions still agree with the constitution, then rebuild.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "Before committing:",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "Before committing: ```bash ./gdd surfaces check"
+    }
+   ]
+  },
+  {
+   "rule": "./gdd surfaces check && node .gdd-controller/validators/validate.mjs --process-root .gdd-controller --workspace . --ci --all --allow-empty",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "CI may run its own checks independently on pull requests and main pushes.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "This file is generated from `.gdd-controller/interfaces/instructions.md`.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true
+    }
+   ]
+  },
+  {
+   "rule": "The commands under {{COMMAND_SURFACE}} tell you which controller command a request maps to and what content to supply.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "tell you which controller command a request maps to and what content to supply."
+    }
+   ]
+  },
+  {
+   "rule": "Apply the session admission boundary before new dispatch: finish and record an already admitted bounded action at its deadline, then give the continuation report below and wait for explicit human go-ahead.",
+   "destinations": [],
+   "retired": "The admission boundary no longer ends in waiting for an explicit go-ahead; the core now says to run `gdd session continue` unless a person is awaited."
+  },
+  {
+   "rule": "When `next.session.end` is true, give the continuation report below with its reason and end this coordinating session.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "When `next.session.end` is true, give the continuation report described in `/ro-run` with its reason and end this coordinating session."
+    }
+   ]
+  },
+  {
+   "rule": "Acknowledge continuation already explicitly authorized and resume from durable state without duplicate approval; silence or an unanswered request authorizes no new stretch.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "resume from durable state without duplicate approval"
+    }
+   ]
+  },
+  {
+   "rule": "`gdd repo` reports whether a repository builds the process (`process_source`) or installed it (`adopter`), from a `.gdd-source.json` marker at the root — absence means `adopter`.",
+   "destinations": [],
+   "retired": "Repository-kind detection is gone from the adopter surface: each kind's render holds only its own section, and the marker rule lives in `gdd repo`."
+  },
+  {
+   "rule": "**In an `adopter` repository, do not edit `.gdd-controller/`.** The next distribution upgrade unzips the bundle over the install, so the edit is overwritten with no error and no record that it existed.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "`.gdd-controller/` and the generated client surfaces arrived from a distribution bundle, and the next upgrade replaces them wholesale."
+    }
+   ]
+  },
+  {
+   "rule": "Say that, and offer the two routes that survive: state the change plainly as a request — what the process does today, what it should do instead, and why — so a person can carry it to the process-source repository and it arrives back here by upgrade, or capture an idea here.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "write the request plainly for the user: what the process does today, what it should do instead, and why."
+    }
+   ]
+  },
+  {
+   "rule": "This covers `.gdd-controller/` only — `.gdd/` holds goal state, ideas, and plans, which belong to the repository and are already governed by the rule that only the controller writes them.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "`.gdd/` is separate — goal state, ideas, plans, and behaviors belong to this repository, and the controller writes them."
+    }
+   ]
+  },
+  {
+   "rule": "`work done` runs the same overlap check, the anchor check and the plan-delta checks first and writes nothing when one refuses; give the waiver as `--unaffected` and an unforecast change as `--deviation` on that `work done`, where they are recorded and hold at close.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/behavior-capture-guide.md",
+     "always_loaded": false,
+     "carrier": "`work done` runs the same overlap check, the anchor check and the plan-delta checks first and writes nothing when one refuses"
+    }
+   ]
+  },
+  {
+   "rule": "A quality comparison is `./gdd quality`, not `ripwire --quality-delta`.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "An agent who would have run `ripwire --quality-delta` runs this instead."
+    }
+   ]
+  },
+  {
+   "rule": "One run is one comparison: omit the range to compare the working tree with HEAD, or pass `--range A..B` for that pair.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "Omitting `--range` compares the working tree with HEAD."
+    }
+   ]
+  },
+  {
+   "rule": "Goal base, foundation parent, and integration parent are three runs.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "The goal base, the foundation parent, and the integration parent are three runs."
+    }
+   ]
+  },
+  {
+   "rule": "The command prints every row with ripwire's kind and path unchanged.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "reprints every row with ripwire's kind and path unchanged"
+    }
+   ]
+  },
+  {
+   "rule": "A row is outside the gate only when every path is a controller goal file (`.gdd/goals/**/graph.json`, `goal.json`, `events.jsonl`, or `goal.md`, even when the bytes differ) or a file under a directory named `reviews` that is identical at both ends.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "A row is outside the gate only when it names at least one path and every path is ineligible: - A controller goal file is ineligible even when its bytes differ. The path is under `.gdd/goals/` and the basename is `graph.json`, `goal.json`, `events.jsonl`, or `goal.md`."
+    }
+   ]
+  },
+  {
+   "rule": "Those rows do not make the command exit 2.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "Exit 2 means a non-churn row ripwire marked gating is still inside the gate."
+    }
+   ]
+  },
+  {
+   "rule": "`short-horizon-churn` rows are informational and never gate, even when ripwire marks them gating: text appends ` informational`, JSON sets `informational: true`, and existing outside-the-gate markings still apply.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "`short-horizon-churn` rows are informational and never gate, even when ripwire marks them gating."
+    }
+   ]
+  },
+  {
+   "rule": "Other rows ripwire marks gating still exit 2 for a product path, a row with no path, a clone that includes product source, or a review file that differs.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "A product path, a row with no path, a clone that includes product source"
+    }
+   ]
+  },
+  {
+   "rule": "When ripwire is absent the command says the comparison did not run and exits 0.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "Exit 0 means ripwire is absent, or the report was read and no such row remains. When ripwire is absent the command says the comparison did not run."
+    }
+   ]
+  },
+  {
+   "rule": "An unreadable report refuses `quality_report_unreadable`.",
+   "destinations": [
+    {
+     "file": ".claude/commands/ro-run.md",
+     "always_loaded": false,
+     "carrier": "A report it cannot parse refuses `quality_report_unreadable`"
+    }
+   ]
+  },
+  {
+   "rule": "Finish every code and record change before certification starts, and make no commits between certification and `goal close`; let those commands write their own records.",
+   "destinations": [
+    {
+     "file": ".gdd-controller/controller/close-procedure.md",
+     "always_loaded": false,
+     "carrier": "make no other commits between certification and `goal close`"
+    }
+   ]
+  },
+  {
+   "rule": "`gdd repo` prints `kind`:",
+   "destinations": [],
+   "retired": "The kind-switching preface was removed: an adopter render holds no process-source section, so there is nothing to choose between."
+  },
+  {
+   "rule": "`process_source` for the single repository that authors this process, `adopter` for every repository that installed it.",
+   "destinations": [],
+   "retired": "The kind-switching preface was removed: an adopter render holds no process-source section, so there is nothing to choose between."
+  },
+  {
+   "rule": "A repository is an `adopter` unless a `.gdd-source.json` marker at its root says otherwise.",
+   "destinations": [],
+   "retired": "The kind-switching preface was removed: an adopter render holds no process-source section, so there is nothing to choose between."
+  },
+  {
+   "rule": "Exactly one of the two sections below describes the workspace you are in; the other describes a different repository and is not an instruction to you.",
+   "destinations": [],
+   "retired": "The two-section notice was removed: each kind's render holds only its own section."
+  },
+  {
+   "rule": "Check `kind` before acting on either.",
+   "destinations": [],
+   "retired": "The kind-switching preface was removed: an adopter render holds no process-source section, so there is nothing to check."
+  },
+  {
+   "rule": "**`adopter` — every repository that installed GDD.** `.gdd-controller/` and the generated client surfaces arrived from a distribution bundle, and the next upgrade replaces them wholesale.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "`.gdd-controller/` and the generated client surfaces arrived from a distribution bundle, and the next upgrade replaces them wholesale."
+    }
+   ]
+  },
+  {
+   "rule": "Do not edit anything under `.gdd-controller/`, and do not read the `process_source` paragraph below as permission to — it is addressed to a repository you are not in.",
+   "destinations": [],
+   "retired": "The warning not to read the process-source paragraph as permission was removed with that paragraph from the adopter render; the edit prohibition itself is carried by the next entry."
+  },
+  {
+   "rule": "An edit here is overwritten with no error and no record that it existed.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "Do not edit anything under `.gdd-controller/`: an edit is overwritten with no error and no record that it existed."
+    }
+   ]
+  },
+  {
+   "rule": "A person carries that to the process-source repository, where it is incorporated and arrives here by upgrade; `gdd idea capture` keeps it durable in this repository meanwhile.",
+   "destinations": [
+    {
+     "file": "CLAUDE.md",
+     "always_loaded": true,
+     "carrier": "A person carries that to the process-source repository, where it arrives here by upgrade; `gdd idea capture` keeps it durable in this repository meanwhile."
+    }
+   ]
+  }
+ ]
+}

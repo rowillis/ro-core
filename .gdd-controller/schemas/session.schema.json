@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/session.schema.json",
+  "title": "GDD session",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^SESSION-[a-f0-9]{24}$"
+    },
+    "goal_ids": {
+      "type": "array",
+      "minItems": 0,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "stretch": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "interval_ms": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "interval_source": {
+      "enum": [
+        "default",
+        "repository",
+        "session"
+      ]
+    },
+    "approved_by": {
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "continuation": {
+      "type": "object",
+      "properties": {
+        "actor": { "type": "string", "minLength": 1 },
+        "report_event": { "type": "string", "minLength": 1 },
+        "report_reference": { "type": "string", "minLength": 1 }
+      },
+      "required": ["actor", "report_event", "report_reference"],
+      "additionalProperties": false
+    },
+    "agreed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "started_at": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "recorded_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "state": {
+      "enum": [
+        "running",
+        "checkpoint_wait",
+        "recovery_wait"
+      ]
+    },
+    "waits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "enum": [
+              "safety",
+              "checkpoint"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ended_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "reason",
+          "reference",
+          "started_at",
+          "ended_at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "active_action": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "goal_id": {
+              "type": ["string", "null"],
+              "minLength": 1
+            },
+            "started_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "command": {
+              "enum": [
+                "run",
+                "certify run",
+                "proposal assess",
+                "goal amend",
+                "decide resolve",
+                "work waive",
+                "finding waive",
+                "behavior remove"
+              ]
+            },
+            "role": {
+              "type": "string"
+            },
+            "subject": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "delegated": {
+              "type": "boolean"
+            },
+            "delegated_pid": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "owner_pid": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "id",
+            "goal_id",
+            "started_at"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "authorization_operation": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "goal_ids",
+    "stretch",
+    "interval_ms",
+    "interval_source",
+    "approved_by",
+    "agreed_at",
+    "started_at",
+    "recorded_at",
+    "state",
+    "waits",
+    "active_action",
+    "authorization_operation"
+  ],
+  "additionalProperties": false
+}

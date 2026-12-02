@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "id": "GOAL-2026-08-add-account-recovery",
+  "title": "Add account recovery",
+  "outcome": "A verified user can regain access without staff intervention.",
+  "success": [
+    {"id": "SC-0001", "statement": "A verified recovery request results in a single-use recovery path."},
+    {"id": "SC-0002", "statement": "Expired or reused recovery credentials are rejected."}
+  ],
+  "constraints": [
+    {"id": "CON-0001", "statement": "Existing authenticated sessions remain unchanged."}
+  ],
+  "scope": {"in": ["recovery request", "recovery completion", "user interface"], "out": ["identity-provider replacement"]},
+  "risk": {"level": "medium", "triggers": ["user_facing_interaction_change"]},
+  "authority": {"autonomous_repairs": true, "scope_change": "human", "preauthorized_actions": []},
+  "status": "active",
+  "branch": "goal/goal-2026-08-add-account-recovery",
+  "created_at": "2026-08-07T00:00:00Z",
+  "updated_at": "2026-08-07T00:00:00Z"
+}

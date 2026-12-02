@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/graph.schema.json",
+  "title": "GDD Work Graph",
+  "type": "object",
+  "required": ["schema_version", "goal_id", "nodes", "edges", "next_sequences"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "goal_id": {"type": "string", "pattern": "^GOAL-(?:[0-9]{4,}|[0-9]{4}-[0-9]{2}-[a-z0-9][a-z0-9-]*)$"},
+    "nodes": {"type": "array", "items": {"$ref": "#/$defs/node"}},
+    "edges": {"type": "array", "items": {"$ref": "#/$defs/edge"}},
+    "next_sequences": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}}
+  },
+  "$defs": {
+    "node": {
+      "type": "object",
+      "required": ["id", "type", "title", "status", "attributes", "created_at", "updated_at"],
+      "properties": {
+        "id": {"type": "string", "minLength": 3},
+        "type": {"enum": ["goal", "success_criterion", "constraint", "risk", "decision", "hypothesis", "requirement", "architecture_element", "specification", "work_item", "source_change", "test", "review", "evidence", "finding"]},
+        "title": {"type": "string", "minLength": 1},
+        "status": {"enum": ["proposed", "ready", "active", "pending", "verified", "resolved", "blocked", "invalidated", "superseded", "rejected", "done", "failed", "waived", "carried", "ignored"]},
+        "attributes": {"type": "object", "properties": {"certification_provenance": {"$ref": "#/$defs/certificationProvenance"}, "agent_resolution": {"$ref": "#/$defs/agentResolution"}, "proposal_application": {"$ref": "#/$defs/proposalApplication"}, "proposal_action": {"$ref": "#/$defs/proposalAction"}, "route": {"enum": ["person", "agent"]}, "outcome_touched": {"enum": ["true", "false", "unknown"]}, "routing": {"enum": ["person", "assessment"]}}},
+        "created_at": {"type": "string", "format": "date-time"},
+        "updated_at": {"type": "string", "format": "date-time"}
+      },
+      "additionalProperties": false
+    },
+    "certificationProvenance": {
+      "type": "object",
+      "required": [
+        "protocol",
+        "effective_verdict",
+        "raw_verdict",
+        "transcript_fingerprint",
+        "brief_fingerprint",
+        "assessment_fingerprint",
+        "result",
+        "code_fingerprint",
+        "contract_fingerprint",
+        "receipt_event_id",
+        "receipt_fingerprint"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "gdd-certification/1"
+        },
+        "effective_verdict": {
+          "enum": [
+            "PASS",
+            "FAIL"
+          ]
+        },
+        "raw_verdict": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "DEFER"
+          ]
+        },
+        "result": {
+          "type": "string"
+        },
+        "receipt_event_id": {
+          "type": "string",
+          "pattern": "^EVT-[0-9]{6,}$"
+        },
+        "brief_fingerprint": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "transcript_fingerprint": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "assessment_fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "code_fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "contract_fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "receipt_fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "edge": {
+      "type": "object",
+      "required": ["source", "target", "relation", "created_at"],
+      "properties": {
+        "source": {"type": "string"},
+        "target": {"type": "string"},
+        "relation": {"enum": ["derived_from", "satisfies", "constrained_by", "depends_on", "implements", "implemented_by", "tested_by", "verifies", "reviewed_by", "blocked_by", "invalidated_by", "supersedes"]},
+        "created_at": {"type": "string", "format": "date-time"}
+      },
+      "additionalProperties": false
+    },
+    "agentResolution": {
+      "type": "object",
+      "required": ["by","actor","proposal_id","revision","digest","selected","rejected","rationale","assessment","reviewed_fingerprint","outcome_ids","constraint_ids","evidence_refs","coverage_before","coverage_after","amendment_digest","at"],
+      "properties": {
+        "by": {"const":"agent"},
+        "actor": {"type":"string","minLength":1},
+        "proposal_id": {"type":"string","minLength":1},
+        "revision": {"type":"integer","minimum":1},
+        "digest": {"type":"string","minLength":1},
+        "selected": {"type":"string","minLength":1},
+        "rejected": {"type":"array","minItems":1,"items":{"type":"object","required":["option","reason"],"properties":{"option":{"type":"string","minLength":1},"reason":{"type":"string","minLength":1}},"additionalProperties":false}},
+        "rationale": {"type":"string","minLength":1},
+        "assessment": {"type":"string","minLength":1},
+        "nonce": {"type":"string","pattern":"^[0-9a-f]{32}$"},
+        "reviewed_fingerprint": {"type":"string","minLength":1},
+        "outcome_ids": {"type":"array","items":{"type":"string","minLength":1},"uniqueItems":true},
+        "constraint_ids": {"type":"array","items":{"type":"string","minLength":1},"uniqueItems":true},
+        "evidence_refs": {"type":"array","items":{"type":"string","minLength":1},"uniqueItems":true},
+        "coverage_before": {"type":"object","required":["delivered_behavior","remaining_checks","removed_checks","removal_reason"],"properties":{"delivered_behavior":{"type":"string","minLength":1},"remaining_checks":{"type":"array","items":{"type":"string","minLength":1},"uniqueItems":true,"minItems":1},"removed_checks":{"type":"array","items":{"type":"string","minLength":1},"uniqueItems":true},"removal_reason":{"type":"string","minLength":1}},"additionalProperties":false},
+        "coverage_after": {"type":"object","required":["delivered_behavior","remaining_checks","removed_checks","removal_reason"],"properties":{"delivered_behavior":{"type":"string","minLength":1},"remaining_checks":{"type":"array","items":{"type":"string","minLength":1},"uniqueItems":true,"minItems":1},"removed_checks":{"type":"array","items":{"type":"string","minLength":1},"uniqueItems":true},"removal_reason":{"type":"string","minLength":1}},"additionalProperties":false},
+        "amendment_digest": {"type":["string","null"]},
+        "at": {"type":"string","format":"date-time"}
+      },
+      "additionalProperties": false
+    },
+    "proposalApplication": {
+      "type": "object",
+      "required": ["decision_id","proposal_id","proposal_digest","amendment_digest","resolution","mappings","coverage_before","coverage_after","operation_id","at"],
+      "properties": {
+        "decision_id": {"type":"string","minLength":1},
+        "proposal_id": {"type":"string","minLength":1},
+        "proposal_digest": {"type":"string","minLength":1},
+        "amendment_digest": {"type":"string","minLength":1},
+        "assessment": {"type":"string","pattern":"^EVD-[0-9]{4,}$"},
+        "reviewed_fingerprint": {"type":"string","minLength":1},
+        "resolution": {"$ref":"#/$defs/agentResolution"},
+        "mappings": {"type":"object","additionalProperties":{"type":"string","minLength":1}},
+        "coverage_before": {"type":"object","required":["delivered_behavior","remaining_checks","removed_checks","removal_reason"],"properties":{"delivered_behavior":{"type":"string","minLength":1},"remaining_checks":{"type":"array","items":{"type":"string","minLength":1},"uniqueItems":true,"minItems":1},"removed_checks":{"type":"array","items":{"type":"string","minLength":1},"uniqueItems":true},"removal_reason":{"type":"string","minLength":1}},"additionalProperties":false},
+        "coverage_after": {"type":"object","required":["delivered_behavior","remaining_checks","removed_checks","removal_reason"],"properties":{"delivered_behavior":{"type":"string","minLength":1},"remaining_checks":{"type":"array","items":{"type":"string","minLength":1},"uniqueItems":true,"minItems":1},"removed_checks":{"type":"array","items":{"type":"string","minLength":1},"uniqueItems":true},"removal_reason":{"type":"string","minLength":1}},"additionalProperties":false},
+        "operation_id": {"type":"string","minLength":1},
+        "at": {"type":"string","format":"date-time"}
+      },
+      "additionalProperties": false
+    },
+    "proposalAction": {
+      "type": "object",
+      "required": ["command","subject_id","payload","decision_id","proposal_id","at"],
+      "properties": {
+        "command": {"enum":["work waive","finding waive","behavior remove"]},
+        "subject_id": {"type":"string","minLength":1},
+        "payload": {"type":"object"},
+        "decision_id": {"type":"string","minLength":1},
+        "proposal_id": {"type":"string","minLength":1},
+        "at": {"type":"string","format":"date-time"}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

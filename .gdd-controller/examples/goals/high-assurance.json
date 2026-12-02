@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "id": "GOAL-2026-08-move-regulated-records-to-a-new-store",
+  "title": "Move regulated records to a new store",
+  "outcome": "Regulated records are served from the new store with verified confidentiality, integrity, and recovery.",
+  "success": [
+    {"id": "SC-0001", "statement": "All in-scope records migrate with verified counts and hashes."},
+    {"id": "SC-0002", "statement": "Only authorized service identities can access the new store."},
+    {"id": "SC-0003", "statement": "Rollback restores the prior service within the agreed recovery window."}
+  ],
+  "constraints": [
+    {"id": "CON-0001", "statement": "No record may be logged in plaintext."}
+  ],
+  "scope": {"in": ["storage", "migration", "access policy", "rollback", "deployment"], "out": ["record schema redesign"]},
+  "risk": {"level": "high", "triggers": ["trust_boundary_or_regulated_data_change", "destructive_or_irreversible_effect", "stateful_or_high_consequence_delivery"]},
+  "authority": {"autonomous_repairs": true, "scope_change": "human", "preauthorized_actions": []},
+  "status": "active",
+  "branch": "goal/goal-2026-08-move-regulated-records-to-a-new-store",
+  "created_at": "2026-08-07T00:00:00Z",
+  "updated_at": "2026-08-07T00:00:00Z"
+}

@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/outcome-seed.schema.json",
+  "title": "GDD Outcome Seed",
+  "type": "object",
+  "required": ["schema_version", "repository", "study", "created_at", "actor", "areas", "outcomes", "links"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "repository": {"type": "string", "minLength": 1},
+    "study": {"type": "string", "minLength": 1},
+    "created_at": {"type": "string", "format": "date-time"},
+    "actor": {"type": "string", "minLength": 1},
+    "areas": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["key", "slug", "name"],
+        "properties": {
+          "key": {"type": "string", "minLength": 1},
+          "slug": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "maxLength": 40},
+          "name": {"type": "string", "minLength": 3, "maxLength": 80},
+          "description": {"type": "string", "maxLength": 400}
+        },
+        "additionalProperties": false
+      }
+    },
+    "outcomes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["label", "area", "kind", "statement"],
+        "properties": {
+          "label": {"type": "string", "minLength": 1},
+          "area": {"type": "string", "minLength": 1},
+          "kind": {"enum": ["delivered", "standing"]},
+          "statement": {"type": "string", "minLength": 10, "maxLength": 400},
+          "sources": {
+            "type": "object",
+            "properties": {
+              "goal_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^GOAL-(?:[0-9]{4,}|[0-9]{4}-[0-9]{2}-[a-z0-9][a-z0-9-]*)$"}},
+              "idea_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^IDEA-(?:[0-9]{4,}|[0-9]{4}-[0-9]{2}-[a-z0-9][a-z0-9-]*)$"}},
+              "plans": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["behavior"],
+        "properties": {
+          "behavior": {"type": "string", "pattern": "^B-[0-9a-f]{8}$"},
+          "supports": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+          "plumbing": {
+            "type": "object",
+            "required": ["protects", "reason"],
+            "properties": {
+              "protects": {"type": "string", "minLength": 1},
+              "reason": {"type": "string", "minLength": 20}
+            },
+            "additionalProperties": false
+          },
+          "retire": {"type": "string", "minLength": 20}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

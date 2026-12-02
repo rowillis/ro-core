@@ -1,0 +1,6 @@
+.gdd-controller/** merge=ours -diff
+.gdd/sessions/events.jsonl merge=union
+.gdd/behaviors/verifications.jsonl merge=union
+.gdd/behaviors/B-*.json merge=gdd-behavior
+.gdd/outcomes/O-*.json merge=gdd-outcome
+.gdd/goals/*/events.jsonl merge=gdd-events

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/test-inputs.schema.json",
+  "title": "GDD Test Inputs",
+  "description": "A repository's own path patterns for folders a test runner writes its caches to, added to the built-in ones. A matching file is left out of a goal test run's input snapshot, a declared claim that it does not affect test outcomes.",
+  "type": "object",
+  "required": ["schema_version", "patterns"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "patterns": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1, "maxLength": 300}
+    }
+  },
+  "additionalProperties": false
+}

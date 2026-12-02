@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/tests.schema.json",
+  "title": "GDD Test Configuration",
+  "description": "The test commands gdd test configure records. A test file belongs to the first entry whose pattern matches its repository-relative path.",
+  "type": "object",
+  "required": ["schema_version", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["pattern", "results"],
+        "oneOf": [
+          {"required": ["command"], "not": {"required": ["coarse_command"]}},
+          {"required": ["coarse_command"]}
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "pattern": {"type": "string", "minLength": 1},
+          "command": {"type": "string", "minLength": 1},
+          "coarse_command": {"type": "string", "minLength": 1},
+          "results": {"enum": ["tap", "junit", "exit", "node"]},
+          "list_command": {"type": "string", "minLength": 1},
+          "list_format": {"enum": ["pytest-collect", "vitest-json", "playwright-json", "gdd-list"]},
+          "comment": {"enum": ["#", "//", "--"]}
+        }
+      }
+    },
+    "pre_verify": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "command"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 80},
+          "command": {"type": "string", "minLength": 1},
+          "timeout_ms": {"type": "integer", "minimum": 1000, "maximum": 1800000}
+        }
+      }
+    }
+  }
+}

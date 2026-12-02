@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.0",
+  "entries": [
+    {
+      "pattern": "**/*.rs",
+      "results": "exit",
+      "command": "set -- {files}; cargo test"
+    }
+  ]
+}

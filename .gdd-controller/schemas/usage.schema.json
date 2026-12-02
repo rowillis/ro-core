@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/usage.schema.json",
+  "title": "GDD Usage Record",
+  "description": "One usage record: the tokens and time one provider's model spent for one subject, stored as counts. Written under .gdd/usage/<kind>/<slug>/<sha256>.json by `gdd usage record` (source reported) and the provider readers (source read). It holds no dollar figure, no prompt or response text and no path.",
+  "type": "object",
+  "required": ["schema_version", "subject", "node_id", "round", "role", "provider", "model", "reasoning", "source", "backfilled", "started_at", "ended_at", "tokens", "as_reported", "time_ms", "worker", "recorded_by", "recorded_at"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "subject": {
+      "type": "object",
+      "required": ["kind", "id"],
+      "properties": {
+        "kind": {"enum": ["goal", "plan", "idea", "overhead", "unattributed"]},
+        "id": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"}
+      },
+      "additionalProperties": false
+    },
+    "node_id": {"type": ["string", "null"], "pattern": "^[A-Z]+-[0-9]{4,}$"},
+    "round": {"type": ["integer", "null"], "minimum": 1},
+    "role": {"enum": ["tasker", "coder", "planner", "advisor", "certifier", "coordinator", null]},
+    "provider": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+    "model": {"type": "string", "minLength": 1, "maxLength": 200},
+    "reasoning": {"enum": ["low", "medium", "high", "xhigh", null]},
+    "source": {"enum": ["read", "reported"]},
+    "split_ways": {"type": "integer", "minimum": 2, "description": "For a read record: its tool-call stretches had events from this many goals, and this record holds an even share."},
+    "attribution": {"enum": ["walked", "given"], "description": "For a read record: whether the subject came from the session's own controller invocations or from the command line."},
+    "read_empty": {"const": true, "description": "A scoped replacement with no current usage; suppresses resurrected stale records after a merge and contributes no measurement."},
+    "read_scope": {"enum": ["subject"], "description": "A scoped repair replaces only this subject. Absent means a whole-worker replacement, including legacy reads."},
+    "read_ended_at": {"type": "string", "format": "date-time", "description": "End of the whole worker measurement used to rank a scoped repair."},
+    "read_removed": {
+      "type": "array", "minItems": 1,
+      "description": "Ranking witnesses for whole-read members deleted by this subject's repairs. Preserves surviving siblings' end and stable tie-break without rewriting them or restoring measurements.",
+      "items": {
+        "type": "object", "required": ["recorded_at", "transcript_sha256", "ended_at", "record_sha256"],
+        "properties": {
+          "recorded_at": {"type": "string", "format": "date-time"},
+          "transcript_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+          "ended_at": {"type": "string", "format": "date-time"},
+          "record_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        }, "additionalProperties": false
+      }
+    },
+    "backfilled": {"type": "boolean"},
+    "started_at": {"type": "string", "format": "date-time"},
+    "ended_at": {"type": "string", "format": "date-time"},
+    "tokens": {
+      "type": "object",
+      "properties": {
+        "input": {"$ref": "#/$defs/count"},
+        "cache_read": {"$ref": "#/$defs/count"},
+        "cache_write_5m": {"$ref": "#/$defs/count"},
+        "cache_write_1h": {"$ref": "#/$defs/count"},
+        "cache_write": {"$ref": "#/$defs/count"},
+        "output": {"$ref": "#/$defs/count"},
+        "reasoning": {"$ref": "#/$defs/count"}
+      },
+      "additionalProperties": false
+    },
+    "tokens_missing": {
+      "type": "object",
+      "description": "Per token type, how many of the session's messages or turns lacked it while others gave it: the type's total is partial.",
+      "properties": {
+        "input": {"$ref": "#/$defs/count"},
+        "cache_read": {"$ref": "#/$defs/count"},
+        "cache_write_5m": {"$ref": "#/$defs/count"},
+        "cache_write_1h": {"$ref": "#/$defs/count"},
+        "cache_write": {"$ref": "#/$defs/count"},
+        "output": {"$ref": "#/$defs/count"},
+        "reasoning": {"$ref": "#/$defs/count"}
+      },
+      "additionalProperties": false
+    },
+    "cache_rewrite": {
+      "type": "object",
+      "properties": {
+        "cache_write_5m": {"$ref": "#/$defs/count"},
+        "cache_write_1h": {"$ref": "#/$defs/count"},
+        "unjudged": {"$ref": "#/$defs/count"}
+      },
+      "additionalProperties": false
+    },
+    "as_reported": {
+      "type": "object",
+      "description": "The source's own field names and numbers, untouched. Numbers only, so no text can enter through it.",
+      "additionalProperties": {"$ref": "#/$defs/count"}
+    },
+    "turns": {"$ref": "#/$defs/count"},
+    "turn_lines": {
+      "type": "array",
+      "minItems": 1,
+      "description": "One line per turn when every usage message of this record is a single turn. Absent when any message is an aggregate, so a partial list is never stored as if it were complete. Counts and times only: no text.",
+      "items": {
+        "type": "object",
+        "required": ["n", "tokens", "started_at", "ended_at", "duration_ms"],
+        "properties": {
+          "n": {"type": "integer", "minimum": 1},
+          "tokens": {
+            "type": "object",
+            "properties": {
+              "input": {"$ref": "#/$defs/count"},
+              "cache_read": {"$ref": "#/$defs/count"},
+              "cache_write_5m": {"$ref": "#/$defs/count"},
+              "cache_write_1h": {"$ref": "#/$defs/count"},
+              "cache_write": {"$ref": "#/$defs/count"},
+              "output": {"$ref": "#/$defs/count"},
+              "reasoning": {"$ref": "#/$defs/count"}
+            },
+            "additionalProperties": false
+          },
+          "started_at": {"type": "string", "format": "date-time"},
+          "ended_at": {"type": "string", "format": "date-time"},
+          "duration_ms": {"$ref": "#/$defs/count"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "tool_uses": {"$ref": "#/$defs/count"},
+    "time_ms": {
+      "type": "object",
+      "properties": {
+        "model": {"$ref": "#/$defs/count"},
+        "tool": {"$ref": "#/$defs/count"},
+        "blocked": {"$ref": "#/$defs/count"},
+        "awaiting_person": {"$ref": "#/$defs/count"},
+        "awaiting_coordinator": {"$ref": "#/$defs/count"},
+        "unclassified": {"$ref": "#/$defs/count"}
+      },
+      "additionalProperties": false
+    },
+    "worker": {
+      "type": "object",
+      "properties": {
+        "agent_id": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[A-Za-z0-9._-]+$"},
+        "session_id": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[A-Za-z0-9._-]+$"}
+      },
+      "additionalProperties": false
+    },
+    "transcript_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "recorded_by": {"type": "string", "minLength": 1},
+    "recorded_at": {"type": "string", "format": "date-time"}
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {"not": {"required": ["read_scope"], "properties": {"source": {"const": "reported"}}}},
+    {"not": {"required": ["read_ended_at"], "properties": {"source": {"const": "reported"}}}},
+    {"oneOf": [{"not": {"required": ["read_removed"]}}, {"required": ["read_removed", "read_scope", "read_ended_at"], "properties": {"source": {"const": "read"}}}]}
+  ],
+  "oneOf": [
+    {"not": {"required": ["read_empty"]}},
+    {"required": ["read_empty", "read_scope", "read_ended_at"], "properties": {
+      "source": {"const": "read"}, "tokens": {"const": {}}, "as_reported": {"const": {}}, "time_ms": {"const": {}}
+    }}
+  ],
+  "$defs": {
+    "count": {"type": "integer", "minimum": 0}
+  }
+}

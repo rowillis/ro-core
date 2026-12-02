@@ -1,0 +1,143 @@
+{
+  "schema_version": "1.0",
+  "runner": "validators/validate.mjs",
+  "controller": "gdd.mjs",
+  "validators": [
+    {
+      "id": "graph_integrity",
+      "applies": {
+        "always": true
+      },
+      "blocking": true
+    },
+    {
+      "id": "work_terminal",
+      "applies": {
+        "always": true
+      },
+      "blocking": true
+    },
+    {
+      "id": "criterion_evidence",
+      "applies": {
+        "always": true
+      },
+      "blocking": true
+    },
+    {
+      "id": "constraint_evidence",
+      "applies": {
+        "constraints_exist": true
+      },
+      "blocking": true
+    },
+    {
+      "id": "blocking_findings",
+      "applies": {
+        "always": true
+      },
+      "blocking": true
+    },
+    {
+      "id": "pending_decisions",
+      "applies": {
+        "always": true
+      },
+      "blocking": true
+    },
+    {
+      "id": "invalidation_closure",
+      "applies": {
+        "always": true
+      },
+      "blocking": true
+    },
+    {
+      "id": "preserved_behavior_defects",
+      "applies": {
+        "goal_preserves_a_behavior": true
+      },
+      "blocking": true
+    },
+    {
+      "id": "preserved_behavior_conflicts",
+      "applies": {
+        "goal_preserves_a_behavior": true
+      },
+      "blocking": true
+    },
+    {
+      "id": "from_defect_resolution",
+      "applies": {
+        "goal_names_a_defect_behavior": true
+      },
+      "blocking": true
+    },
+    {
+      "id": "retry_exhaustion",
+      "applies": {
+        "always": true
+      },
+      "blocking": true
+    },
+    {
+      "id": "independent_review",
+      "applies": {
+        "risk_in": [
+          "medium",
+          "high"
+        ],
+        "or_any_trigger": [
+          "authority_expansion_or_external_commitment",
+          "breaking_contract_or_high_blast_radius_migration"
+        ]
+      },
+      "blocking": true
+    },
+    {
+      "id": "certification_required",
+      "applies": {
+        "goal_certification_required": true
+      },
+      "blocking": true
+    },
+    {
+      "id": "trust_boundary",
+      "applies": {
+        "trigger": "trust_boundary_or_regulated_data_change"
+      },
+      "blocking": true
+    },
+    {
+      "id": "recovery",
+      "applies": {
+        "any_trigger": [
+          "destructive_or_irreversible_effect",
+          "stateful_or_high_consequence_delivery"
+        ]
+      },
+      "blocking": true
+    },
+    {
+      "id": "accessibility",
+      "applies": {
+        "trigger": "user_facing_interaction_change"
+      },
+      "blocking": true
+    },
+    {
+      "id": "deployment",
+      "applies": {
+        "deployed_release_contains_goal": true
+      },
+      "blocking": true
+    },
+    {
+      "id": "usage_recorded",
+      "applies": {
+        "live_goal_with_run_finished": true
+      },
+      "blocking": true
+    }
+  ]
+}

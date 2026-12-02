@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/session-event.schema.json",
+  "title": "GDD session-event",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^EVT-(?:[0-9]{6}|h[0-9a-f]{16})$"
+    },
+    "type": {
+      "enum": [
+        "checkpoint.configured",
+        "session.started",
+        "session.reconciled",
+        "session.resumed",
+        "session.updated"
+      ]
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "actor": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "session_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "intent",
+        "result",
+        "record"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "intent": {
+          "type": "string",
+          "minLength": 1
+        },
+        "result": {
+          "type": "object"
+        },
+        "record": {
+          "type": "object",
+          "description": "Validated against checkpoint.schema.json or session.schema.json according to the event type before writing or replaying."
+        }
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "type",
+    "timestamp",
+    "actor",
+    "operation_id",
+    "session_id",
+    "payload"
+  ],
+  "additionalProperties": false
+}

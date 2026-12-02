@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/behavior-verification.schema.json",
+  "title": "GDD Behavior Verification",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "behavior_id",
+    "goal_id",
+    "evidence_id",
+    "fingerprint",
+    "commit",
+    "statement_fingerprint",
+    "at"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "id": { "type": "string", "pattern": "^VER-[0-9a-f]{16}$" },
+    "behavior_id": { "type": "string", "pattern": "^B-[0-9a-f]{8}$" },
+    "goal_id": { "type": "string", "pattern": "^GOAL-(?:[0-9]{4,}|[0-9]{4}-[0-9]{2}-[a-z0-9][a-z0-9-]*)$" },
+    "evidence_id": { "type": "string", "pattern": "^EVD-[0-9]{4,}$" },
+    "fingerprint": { "type": "string", "minLength": 32 },
+    "commit": { "type": ["string", "null"], "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$" },
+    "statement_fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "at": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+}

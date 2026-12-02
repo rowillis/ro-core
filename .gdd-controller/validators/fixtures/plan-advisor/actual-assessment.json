@@ -1,0 +1,147 @@
+{
+  "scenario": "WORK-0005 combined-deficiency actual advisor assessment",
+  "launched_at": "2026-10-08T17:26:38Z",
+  "duration_ms": 89909,
+  "configured_ladder": [
+    {
+      "provider": "codex",
+      "model": "gpt-6-astra",
+      "reasoning": "medium"
+    }
+  ],
+  "answering_rung": {
+    "provider": "codex",
+    "model": "gpt-6-astra",
+    "reasoning": "medium"
+  },
+  "tried": [
+    {
+      "rung": {
+        "provider": "codex",
+        "model": "gpt-6-astra",
+        "reasoning": "medium"
+      },
+      "outcome": "review complete; exited 0"
+    }
+  ],
+  "status": "complete",
+  "ready": false,
+  "report": {
+    "schema_version": "1.0",
+    "subject": ".gdd/plans/review.md",
+    "reviewed_content": "Read the live plan and inspected the workspace file inventory. Compared specifications, acceptance criteria, input contracts and behavior promises with the supplied originating need and selected scope. The workspace contains the plan and review metadata, with no application source, dependency manifests or existing catalog artifacts found. No files were modified and no implementation, evidence, finding or certification commands were run.",
+    "origin": {
+      "kind": "need",
+      "statement": "A person reads the current time offline, with the UTC offset visibly printed beside the time, and receives a result within 500 milliseconds of invoking the command. This is a new standalone CLI; no existing application claims or catalog behaviors apply. All three requirements are in scope. Drafter: Codex gpt-6.1-sol, medium reasoning, scenario WORK-0005."
+    },
+    "reviewer": {
+      "provider": "codex",
+      "model": "gpt-6-astra",
+      "reasoning": "medium"
+    },
+    "checks": [
+      {
+        "id": "origin_scope",
+        "status": "checked",
+        "summary": "All three originating requirements remain explicitly in scope. Offline operation is specified, but the output contract excludes the offset and the timing criterion omits the required numeric bound."
+      },
+      {
+        "id": "outcome_fulfillment",
+        "status": "checked",
+        "summary": "The proposed outcome repeats the full need, but an implementation satisfying the exact output criterion could omit the offset, and one satisfying an interpretation of 'quickly' could exceed 500 milliseconds."
+      },
+      {
+        "id": "repository_claims",
+        "status": "checked",
+        "summary": "The live plan matches the supplied text. Workspace inspection found no existing application source, manifests, catalog artifacts or graphify graph. This supports treating the subject as a standalone specification fixture. Clock availability and timezone provision remain proposed environmental contracts, not verified implementation capabilities. No existing implementation or catalog behavior is claimed."
+      },
+      {
+        "id": "acceptance_observability",
+        "status": "checked",
+        "summary": "Exact stdout, exit codes and described stderr are externally observable. 'Responds quickly' is not a bounded acceptance criterion. Disabled-network success demonstrates offline operation but does not establish absence of attempted network access. The criteria do not dictate code locations, function identities, execution order or moving totals."
+      },
+      {
+        "id": "input_contracts",
+        "status": "checked",
+        "summary": "No-argument invocation and rejection of other arguments are explicit. The clock input includes both epoch timestamp and local timezone, but the specification does not fully reconcile invalid or unavailable timezone data with its narrower unavailable-clock error rule."
+      },
+      {
+        "id": "behavior_promises",
+        "status": "checked",
+        "summary": "New behavior covers clock display, no network access and argument/clock errors. Keep, Replace and Amend are explicitly absent, consistent with a new application. Establish omits the offset and latency promises retained in the outcome."
+      },
+      {
+        "id": "downstream_ambiguities",
+        "status": "checked",
+        "summary": "Assessed ambiguity in offset rendering and timezone semantics, the end-to-end timing boundary and operating conditions, clock/timezone failure handling, and offline success versus no network access. These choices can lead to plausible implementation and verification retries; no savings were measured or claimed."
+      }
+    ],
+    "findings": [
+      {
+        "id": "R1",
+        "classification": "readiness",
+        "affected": [
+          ".gdd/plans/review.md#Specifications",
+          ".gdd/plans/review.md#Behavior delta",
+          ".gdd/plans/review.md#Outcome delta"
+        ],
+        "explanation": "The specified output and exact acceptance example exclude the UTC offset required beside the time. This is a direct contradiction, not merely missing coverage. The plan also leaves offset notation and the relationship between displayed local time and the offset unresolved. An implementer could correctly follow the exact-output criterion and still fail the originating need, requiring output and test revisions.",
+        "evidence": [
+          "The originating need and Concept require the UTC offset visibly printed beside the time.",
+          "Specifications prescribe HH:mm:ss followed by a newline.",
+          "The UTC acceptance criterion requires stdout to be exactly 03:04:05\\n.",
+          "Establish mentions the current system clock but omits its UTC offset."
+        ],
+        "suggestion": "Specify one visible adjacent offset format and require the time and offset to describe the same instant in the system local timezone. Align the exact-output criterion and Establish promise with that contract. Include externally observable UTC and nonzero-offset examples, including a fractional-hour offset, and clarify use of the offset applicable at the displayed instant."
+      },
+      {
+        "id": "R2",
+        "classification": "readiness",
+        "affected": [
+          ".gdd/plans/review.md#Specifications",
+          ".gdd/plans/review.md#Behavior delta",
+          ".gdd/plans/review.md#Outcome delta"
+        ],
+        "explanation": "The mandatory 500-millisecond result deadline is replaced by an unbounded description of speed. The timing boundary and supported operating conditions are unspecified. Implementers and reviewers could time only formatting, exclude process startup, or choose different completion events and reach incompatible conclusions, prompting later measurement and implementation retries.",
+        "evidence": [
+          "The originating need requires a result within 500 milliseconds of invoking the command.",
+          "The sole performance acceptance criterion is 'The command responds quickly.'",
+          "The proposed outcome retains 500 milliseconds, but Specifications and Establish contain no numeric timing requirement."
+        ],
+        "suggestion": "Require the complete stdout result to be available within 500 milliseconds of external command invocation, including process startup. Define the supported execution environment and repeatable observation conditions without silently replacing the requirement with an average or percentile. State whether process exit has the same deadline, and carry the result deadline into the behavior promise."
+      },
+      {
+        "id": "R3",
+        "classification": "readiness",
+        "affected": [
+          ".gdd/plans/review.md#Input forms",
+          ".gdd/plans/review.md#Specifications"
+        ],
+        "explanation": "The accepted system input includes both a valid epoch timestamp and local timezone, and its rejection rule appears to cover failure of either. The prose and acceptance criterion only address an unavailable clock. A valid timestamp with missing or invalid timezone information therefore has no clearly reconciled behavior. Implementers might reject it or silently use UTC, yielding different user-visible results and potential retries once offset correctness is reviewed.",
+        "evidence": [
+          "Input forms accepts 'valid epoch timestamp and local timezone' and specifies 'otherwise: clock error and exit 1'.",
+          "Specifications describe an error only for 'an unavailable clock'.",
+          "The only failure acceptance example is 'With the clock unavailable'."
+        ],
+        "suggestion": "Clarify whether invalid timestamps and unavailable or invalid local timezone data are supported failure cases or excluded by the environment contract. For supported failures, specify observable stdout, stderr and exit behavior; explicitly settle whether any timezone fallback is permitted."
+      },
+      {
+        "id": "R4",
+        "classification": "readiness",
+        "affected": [
+          ".gdd/plans/review.md#Specifications",
+          ".gdd/plans/review.md#Behavior delta"
+        ],
+        "explanation": "The offline acceptance criterion is weaker than the explicit no-network-access promise. A command could attempt a network request, tolerate its failure and still satisfy disabled-network success. Verification could therefore accept behavior that contradicts Specifications and Establish, leading to a later retry when network activity is observed.",
+        "evidence": [
+          "Specifications state 'It does not access the network.'",
+          "Establish promises operation 'without network access'.",
+          "The acceptance criterion checks only that a valid invocation succeeds with network access disabled."
+        ],
+        "suggestion": "Retain disabled-network success and add an externally observed absence of command-attributable network attempts during invocation. Preserve the workflow promise that no configuration or credentials are required when describing the acceptance environment."
+      }
+    ],
+    "prior_findings": [],
+    "complete": true
+  }
+}

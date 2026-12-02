@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "variants": {
+    "unified": {
+      "claude": {"instructions": "CLAUDE.md", "skills": ".claude/skills"},
+      "claude-commands": {"instructions": "CLAUDE.md", "commands": ".claude/commands"},
+      "codex": {"instructions": "AGENTS.md", "skills": ".codex/skills"},
+      "pi": {"instructions": "AGENTS.md", "skills": ".pi/skills"},
+      "copilot": {"instructions": ".github/copilot-instructions.md", "prompts": ".github/prompts"},
+      "grok": {"instructions": "AGENTS.md", "skills": ".grok/skills"},
+      "antigravity": {"instructions": "AGENTS.md", "skills": ".agents/skills"}
+    }
+  },
+  "profiles": {
+    "single-person": "single-person/README.md",
+    "multi-person": "multi-person/README.md"
+  }
+}

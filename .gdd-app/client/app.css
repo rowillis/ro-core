@@ -1,0 +1,838 @@
+/* Process designer: Rodney Willis */
+/* Whisper-Cool Obsidian Dark and Soft Paper Light design system tokens,
+   Krub/Inter + JetBrains Mono typography, and semantic status aliases. */
+/* governs: B-5b41d66f */
+:root {
+  color-scheme: light dark;
+  --font-sans: "Krub", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --bg: #f6f7f9;
+  --bg-subtle: #eceef2;
+  --surface: #ffffff;
+  --raised: #f2f4f7;
+  --surface-hover: #f2f4f7;
+  --code-bg: #eff1f5;
+  --text: #101218;
+  --text-soft: #2d313b;
+  --muted: #5c6270;
+  --faint: #848b9b;
+  --border: #dde1e8;
+  --border-strong: #c5cbd6;
+  --primary: #2f71e3;
+  --primary-hover: #245ec4;
+  --on-primary: #ffffff;
+  --accent: #2563eb;
+  --info: #2563eb;
+  --ok: #15803d;
+  --success: #15803d;
+  --warn: #b45309;
+  --warning: #b45309;
+  --bad: #dc2626;
+  --danger: #dc2626;
+  --human: #6d28d9;
+  --held-bg: rgba(180, 83, 9, 0.09);
+  --void-bg: rgba(109, 40, 217, 0.09);
+  --void-fg: #6d28d9;
+
+  /* Section 2 of the prototype names its colours --color-*. They are aliases
+     onto the tokens above, not a second palette: the alias is declared once
+     and resolves at use, so the dark-mode blocks that redefine --info and
+     friends move these with them. */
+  --color-status-info: var(--info);
+  --color-status-success: var(--ok);
+  --color-warning: var(--warn);
+  --color-caution: var(--bad);
+  --color-human: var(--human);
+  --color-neutral-400: var(--faint);
+  --color-neutral-500: var(--muted);
+  --color-neutral-300: var(--border-strong);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-text: var(--text);
+  --color-divider: var(--border);
+  --color-accent: var(--accent);
+  --radius-sm: 4px;
+  --radius-md: 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #07080a;
+    --bg-subtle: #101116;
+    --surface: #14161d;
+    --raised: #1b1e26;
+    --surface-hover: #1b1e26;
+    --code-bg: #0f1115;
+    --text: #ffffff;
+    --text-soft: #e3e5eb;
+    --muted: #9296a1;
+    --faint: #6c717d;
+    --border: #22252f;
+    --border-strong: #313543;
+    --primary: #2f71e3;
+    --primary-hover: #3b7ef0;
+    --on-primary: #ffffff;
+    --accent: #508ef6;
+    --info: #508ef6;
+    --ok: #45d483;
+    --success: #45d483;
+    --warn: #f5a623;
+    --warning: #f5a623;
+    --bad: #f87171;
+    --danger: #f87171;
+    --human: #a78bfa;
+    --held-bg: rgba(245, 166, 35, 0.11);
+    --void-bg: rgba(167, 139, 250, 0.12);
+    --void-fg: #c4b5fd;
+  }
+}
+
+/* The header's theme button sets data-theme, which wins over the OS setting
+   either way: "light" is excluded from the block above, "dark" gets it here. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #07080a;
+  --bg-subtle: #101116;
+  --surface: #14161d;
+  --raised: #1b1e26;
+  --surface-hover: #1b1e26;
+  --code-bg: #0f1115;
+  --text: #ffffff;
+  --text-soft: #e3e5eb;
+  --muted: #9296a1;
+  --faint: #6c717d;
+  --border: #22252f;
+  --border-strong: #313543;
+  --primary: #2f71e3;
+  --primary-hover: #3b7ef0;
+  --on-primary: #ffffff;
+  --accent: #508ef6;
+  --info: #508ef6;
+  --ok: #45d483;
+  --success: #45d483;
+  --warn: #f5a623;
+  --warning: #f5a623;
+  --bad: #f87171;
+  --danger: #f87171;
+  --human: #a78bfa;
+  --held-bg: rgba(245, 166, 35, 0.11);
+  --void-bg: rgba(167, 139, 250, 0.12);
+  --void-fg: #c4b5fd;
+}
+:root[data-theme="light"] { color-scheme: light; }
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text-soft);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.66;
+  letter-spacing: 0.01em;
+}
+code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  background: var(--code-bg);
+  padding: 1px 4px;
+  border-radius: var(--radius-sm);
+}
+pre {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+pre code {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+a { color: var(--accent); }
+
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: var(--bg-subtle); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+nav { display: flex; gap: 4px; }
+.nav { padding: 6px 10px; border-radius: 6px; text-decoration: none; color: var(--muted); font-weight: 600; font-size: 13px; }
+.nav:hover { background: var(--surface-hover); color: var(--text); }
+.nav.current { background: var(--surface); color: var(--text); }
+.scope { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-left: auto; }
+#peel-search { padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font-size: 13px; min-width: 220px; }
+
+/* Full width. The pipeline map is the widest thing in the app and the one
+   whose text gets cut; a centred 1100px column threw that width away. */
+main { max-width: none; margin: 0; padding: 24px 16px 80px; }
+main.loading { color: var(--faint); }
+h1 { font-size: 22px; margin: 0 0 4px; color: var(--text); letter-spacing: 0.005em; }
+h2 { font-size: 16px; margin: 24px 0 8px; color: var(--text); letter-spacing: 0.005em; }
+h3, h4 { color: var(--text); letter-spacing: 0.005em; }
+.lede { color: var(--text-soft); margin: 0 0 20px; font-size: 14px; line-height: 1.66; letter-spacing: 0.01em; }
+.empty { color: var(--faint); padding: 32px 0; }
+
+.rows { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; background: var(--surface); flex-wrap: wrap; transition: opacity 150ms ease, border-color 150ms ease; }
+.rows.nested { margin: 8px 0 8px 15px; border-left: 1px solid var(--border); padding-left: 6px; }
+.meta { color: var(--faint); font-size: 12px; }
+
+.levels { display: flex; gap: 4px; }
+.level { font-size: 11px; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: .02em; }
+.level.drafted { background: var(--ok); color: var(--surface); opacity: .85; }
+.level.undrafted { color: var(--faint); border: 1px dashed var(--border-strong); }
+
+.chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+.chip-good { background: var(--ok); color: var(--surface); }
+.chip-live { background: var(--info); color: var(--surface); }
+.chip-held { background: var(--held-bg); color: var(--warn); }
+.chip-struck { background: var(--border); color: var(--muted); text-decoration: line-through; }
+.chip-void { background: var(--void-bg); color: var(--void-fg); }
+.chip-critical { background: var(--bad); color: var(--surface); }
+.chip-unknown { background: var(--bad); color: var(--surface); outline: 2px dashed var(--surface); outline-offset: -3px; }
+
+.proportion { display: inline-flex; align-items: center; gap: 6px; min-width: 140px; }
+.proportion::before { content: ""; display: block; width: 60px; height: 6px; border-radius: 3px; background: var(--border); }
+.proportion-bar { display: block; height: 6px; border-radius: 3px; background: var(--primary); margin-left: -60px; max-width: 60px; }
+.proportion-label { font-size: 12px; color: var(--muted); }
+
+.refusal { border: 1px solid var(--bad); border-radius: 8px; padding: 16px; background: var(--surface); }
+.refusal-code { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--bad); font-weight: 700; margin: 0 0 4px; }
+
+.group { border-left: 2px solid var(--border); padding-left: 12px; margin: 8px 0; }
+.group-0 { border-left: none; padding-left: 0; }
+
+.audit-goal { border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 12px; background: var(--surface); box-shadow: none; }
+.audit-checks { list-style: none; margin: 12px 0 0; padding: 0; }
+.audit-check { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.audit-explain { color: var(--muted); font-size: 13px; }
+.audit-errors { flex-basis: 100%; margin: 4px 0 0 20px; color: var(--bad); font-size: 13px; }
+
+.kind { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--human); font-weight: 700; min-width: 80px; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 20px 0 16px; flex-wrap: wrap; }
+.tab { border: none; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); padding: 8px 4px; margin-right: 12px; cursor: pointer; border-bottom: 2px solid transparent; }
+.tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.idea-eval { border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 10px; background: var(--surface); }
+
+.tbl-wrap { margin-top: 12px; overflow-x: auto; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { padding: 4px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+.tbl th { color: var(--faint); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
+.tbl .cell-num { text-align: right; font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tbl .fs-xs { font-size: 11px; }
+.tbl .faint { color: var(--faint); }
+.tbl .nowrap { white-space: nowrap; }
+
+/* Accepting satisfied goals: the selection bar over the goal list, and the
+   batch result with its tally and three buckets. */
+.selbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 12px; margin: 0 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--raised); }
+.selbar[data-active] { border-color: var(--human); }
+.selbar-split { color: var(--muted); font-size: 0.875rem; flex: 1; min-width: 0; }
+.row[data-selected] { background: var(--raised); }
+.result-tally { display: flex; gap: 12px; margin: 12px 0; }
+.tally { padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; }
+.tally .t-n { font-weight: 700; }
+.tally[data-bucket="succeeded"] .t-n { color: var(--ok); }
+.tally[data-bucket="refused"] .t-n { color: var(--bad); }
+.buckets { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.bucket { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--surface); }
+.bucket h4 { margin: 0 0 4px; text-transform: capitalize; }
+.bucket-why, .bucket-empty { color: var(--muted); font-size: 0.8125rem; margin: 0 0 8px; }
+.bucket-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.unsent { margin-top: 12px; border: 1px dashed var(--warn); border-radius: 8px; padding: 10px 12px; }
+.unsent h4 { margin: 0 0 4px; }
+
+/* The write surface: the overlay host, the approval card and the accept form,
+   the outcome and batch result panels, and the controls inside them. The
+   overlay sits outside <main>, so it matches main's gutter itself. */
+#overlay:not(:empty) { margin: 16px 0 0; padding: 0 16px; }
+.card, .outcome { border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; margin-bottom: 16px; background: var(--surface); box-shadow: none; }
+.card[data-tier="T2"], .card[data-tier="T2-controller"], .card[data-tier="T2-app"] { border-color: var(--human); }
+.card h2, .outcome h2 { margin: 0 0 8px; }
+.card p, .outcome p { margin: 0 0 10px; }
+.outcome-good { border-color: var(--ok); }
+.outcome-refused { border-color: var(--bad); }
+.result[data-shape="partial"] { border-color: var(--warn); }
+.result[data-shape="clean"] { border-color: var(--ok); }
+.gate { color: var(--muted); font-size: 13px; }
+.argv { list-style: none; margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--code-bg); display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.argv li code { color: var(--text); background: transparent; padding: 0; }
+.approver { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.approver input { padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-weight: 400; max-width: 360px; }
+.approver input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
+.card button, .outcome button, .selbar button, main .actions button { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 14px; border-radius: 6px; cursor: pointer; }
+main [data-field]:focus,
+#models-approver:focus,
+main [data-model-action]:focus,
+#models-confirm-title:focus,
+#overlay button:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card button.primary, .outcome button.primary, .selbar button.primary, main .actions button.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.card button.primary:hover:not(:disabled),
+.outcome button.primary:hover:not(:disabled),
+.selbar button.primary:hover:not(:disabled),
+main .actions button.primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+/* The accept panel opens above the fold, so the button that opened it stays
+   marked: the click reads as having landed even once the view moves. */
+button.pressed { opacity: 0.6; }
+main .actions button.primary.pressed { background: var(--primary); border-color: var(--primary); }
+.card button:disabled, .selbar button:disabled { opacity: .45; cursor: not-allowed; }
+.stderr { max-height: 200px; overflow: auto; padding: 8px 10px; border-radius: 6px; background: var(--code-bg); font-family: var(--font-mono); font-size: 12px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.cb { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--primary); }
+.selbar label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.bucket-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bucket-list li p { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--muted); }
+
+.theme-toggle { border: 1px solid var(--border); background: var(--surface); color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+.theme-toggle:hover { color: var(--text); }
+.confirm-lines { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.confirm-lines li p { margin: 0 0 4px; }
+
+/* Rendered markdown (formatting.js): plan sections, goal and idea statements. */
+.tab-panel p { color: var(--text-soft); line-height: 1.66; letter-spacing: 0.01em; }
+.tab-panel table { border-collapse: collapse; margin: 12px 0; font-size: 14px; display: block; overflow-x: auto; max-width: 100%; }
+.tab-panel th, .tab-panel td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
+.tab-panel th { background: var(--raised); }
+.tab-panel pre, figure.diagram pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.tab-panel pre code, figure.diagram pre code { color: var(--text); white-space: pre; background: transparent; padding: 0; }
+.tab-panel a, .row a, .lede a { color: var(--accent); }
+/* A diagram scrolls inside its own frame and never widens the page; the SVG
+   keeps its natural width. */
+figure.diagram { margin: 16px 0; max-width: 100%; overflow-x: auto; }
+figure.diagram svg { max-width: none !important; height: auto; }
+.diagram-error { color: var(--bad); font-size: 13px; margin: 4px 0 0; }
+.formatting-note { color: var(--faint); font-size: 13px; margin: 0 0 8px; }
+
+/* A proposed outcome waits on a person: highlighted wherever a goal's outcomes are listed. */
+.row.outcome-proposed { border-color: var(--warn); background: var(--held-bg); }
+.accept-outcomes-goal { margin-bottom: 10px; }
+
+.review-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.decision-details { flex-basis: 100%; }
+
+/* ---- Section 2: the status vocabulary (client/status-vocab.js) ---- */
+/* One dot, one chip, one chevron, shared by every screen. The colour arrives
+   as --dot-color / --chip-color from the display state, so a screen never
+   picks a hue and the six states cannot drift apart between screens. */
+.sc-dot {
+  width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block;
+  box-sizing: border-box; border: 2px solid var(--dot-color);
+}
+.sc-fill-filled { background: var(--dot-color); }
+.sc-fill-hollow { background: transparent; }
+.sc-fill-dashed { background: transparent; border-style: dashed; }
+/* Only the running state carries the halo. */
+.sc-halo { box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot-color) 28%, transparent); }
+
+.status-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+  padding: 2px 9px 2px 7px; border-radius: 999px;
+  color: var(--chip-color);
+  border: 1px solid color-mix(in srgb, var(--chip-color) 40%, transparent);
+  background: color-mix(in srgb, var(--chip-color) 10%, transparent);
+}
+.sc-glyph { font-family: var(--font-mono); opacity: 0.75; }
+.sc-word { color: inherit; }
+/* A row drawn from a status the app does not recognise says so rather than
+   blending in: the raw word, struck through with a dashed edge. */
+.status-chip.sc-unknown { border-style: dashed; font-style: italic; }
+
+/* One chevron, 20px, rotating 90 degrees when its section is open. */
+/* governs: B-3d33f6c3 */
+.sc-chevron {
+  width: 20px; height: 20px; flex: none; border: 0; padding: 0; margin: 0;
+  background: none; color: var(--muted); cursor: pointer; line-height: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.sc-chevron svg { transition: transform 120ms ease; }
+.sc-chevron[aria-expanded="true"] svg { transform: rotate(90deg); }
+/* A chevron inside a labelled toggle turns with that toggle. */
+[aria-expanded="true"] > .sc-chevron svg { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .sc-chevron svg { transition: none; } }
+.sc-chevron:hover { color: var(--text); }
+
+/* ---- Learn mode (client/help.js, section 4.1) ---- */
+/* The cursor says the mode is on; the outline says which element will answer. */
+:root[data-learn="on"] body { cursor: help; }
+:root[data-learn="on"] [data-help] { outline: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+:root[data-learn="on"] [data-help]:hover { outline: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+/* The suppression itself is in JS, capturing: CSS alone would hide hover state. */
+
+.learn-bar {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60;
+  display: flex; align-items: center; gap: 12px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: 999px;
+  padding: 8px 10px 8px 16px; font-size: 13px; font-weight: 600;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+.learn-done {
+  font: inherit; font-weight: 700; cursor: pointer;
+  border: 0; border-radius: 999px; padding: 5px 14px;
+  background: var(--primary); color: var(--on-primary);
+}
+.learn-done:hover { background: var(--primary-hover); }
+
+.help-pop {
+  position: fixed; z-index: 61; max-width: 360px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: 8px;
+  padding: 12px 14px; box-shadow: 0 10px 28px rgb(0 0 0 / 22%);
+}
+.help-pop h4 { margin: 0 0 6px; font-size: 13px; }
+.help-pop p { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.help-pop p:last-child { margin-bottom: 0; }
+/* A key with no entry says so on the screen rather than opening an empty box. */
+.help-pop-missing { border-color: var(--bad); }
+.help-pop-missing h4 { color: var(--bad); }
+
+/* The top bar (section 3.1): release filter, running chip with its checkpoint
+   countdown, freshness label and the Learn mode toggle. */
+/* governs: B-3bdd4d02, B-3bec4bbf */
+.release-chip, .running-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+.release-chip select { border: 0; background: transparent; color: var(--text); font: inherit; font-weight: 600; max-width: 22ch; }
+.chip-label { color: var(--muted); font-weight: 600; text-transform: lowercase; }
+.chip-part { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.running-chip { text-decoration: none; }
+.running-chip.idle { color: var(--color-neutral-500); }
+.running-chip.due { border-color: var(--color-caution); }
+.countdown.tone-ample { color: var(--color-status-info); }
+.countdown.tone-soon { color: var(--color-warning); }
+.countdown.tone-due { color: var(--color-caution); font-weight: 700; }
+.countdown.tone-unknown { color: var(--color-neutral-500); font-style: italic; }
+.freshness { font-family: var(--font-mono); font-size: 11px; color: var(--color-neutral-500); font-variant-numeric: tabular-nums; }
+.learn-toggle { margin-left: auto; width: 26px; height: 26px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); font-weight: 700; cursor: pointer; }
+.learn-toggle.current { background: var(--info); border-color: var(--info); color: var(--surface); }
+
+/* The V2 Goal screen: the three-step track beside the run panel, and the five
+   tabs below them. Nothing here carries meaning of its own — every colour
+   comes from a display state's --dot-color, so a state added to the
+   vocabulary needs no rule here. */
+/* governs: none */
+.goal-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+  gap: 1rem;
+  align-items: start;
+  margin: 1rem 0;
+}
+@media (max-width: 52rem) {
+  .goal-split { grid-template-columns: minmax(0, 1fr); }
+}
+
+.breadcrumb { color: var(--muted); font-size: 0.85rem; margin: 0 0 0.25rem; }
+.pills { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.25rem 0 0.4rem; }
+/* The identifiers the heading no longer carries: quiet, one line, under the
+   pills, so the title reads as a sentence and the ids stay checkable. */
+.goal-identifiers { color: var(--muted); font-size: 0.8rem; margin: 0 0 0.75rem; }
+.goal-identifiers code { font-size: 0.8rem; }
+
+/* The prototype runs the three states across, not down: Running, Satisfied
+   and Accepted side by side, each a cell with its dot and label over its own
+   count. Stacked, the three lines read as a list of facts rather than as one
+   track a goal moves along. */
+.track { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; box-shadow: none; }
+.track-steps {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0;
+}
+.track-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.2rem 0.45rem;
+  align-items: baseline;
+  padding: 0.7rem 0.85rem;
+  border-right: 1px solid var(--border);
+}
+.track-step:last-child { border-right: 0; }
+.track-step .meta { grid-column: 2; color: var(--muted); font-size: 0.8rem; line-height: 1.45; }
+@media (max-width: 52rem) {
+  .track-steps { grid-template-columns: minmax(0, 1fr); }
+  .track-step { border-right: 0; border-bottom: 1px solid var(--border); }
+  .track-step:last-child { border-bottom: 0; }
+}
+/* The step the goal is in, and the ones it is past. The marker is a left rule
+   rather than a colour on the text: the dot already carries the state. */
+.track-here { box-shadow: inset 3px 0 0 var(--info); }
+.track-done strong { color: var(--muted); }
+
+.panel { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.75rem 1rem; }
+.panel h2 { font-size: 0.95rem; margin: 0 0 0.5rem; }
+.panel .meta { display: block; color: var(--muted); font-size: 0.85rem; }
+.checkpoint .clock { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 1.6rem; margin: 0 0 0.25rem; }
+.clock-ample { color: var(--ok); }
+.clock-soon { color: var(--warn); }
+.clock-due, .clock-over { color: var(--bad); }
+.bar { height: 0.4rem; background: var(--border); border-radius: 0.2rem; overflow: hidden; margin: 0.4rem 0; }
+.bar-fill { height: 100%; background: var(--info); }
+
+.work-active { background: var(--raised); border-radius: 0.3rem; }
+.behavior-group { margin: 0.5rem 0 0.5rem 0.75rem; border-left: 1px solid var(--border); padding-left: 0.75rem; }
+.behavior-group > h3 { font-size: 0.9rem; margin: 0.4rem 0; }
+
+/* The Defects screen (journey 4). Every colour resolves through a token or
+   through a display state's own --chip-color, so nothing here can disagree
+   with the status vocabulary. */
+/* governs: none */
+.filter-bar { display: flex; gap: 0.4rem; margin: 0.6rem 0 0.9rem; flex-wrap: wrap; }
+.filter-choice {
+  font: inherit; cursor: pointer; padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: transparent; color: var(--muted);
+}
+.filter-choice:hover { border-color: var(--border-strong); }
+.filter-choice.current {
+  border-color: var(--border-strong); background: var(--raised);
+  color: var(--text); font-weight: 600;
+}
+/* The prototype draws a defect as one row of four columns under one set of
+   headings -- outcome, behavior, defect, fix -- with an arrow between each
+   pair. Stacked as paragraphs, the chain had to be restated on every card and
+   each row ran half a screen tall. */
+.defect-head, .defect-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) 16px minmax(0, 1fr) 16px minmax(0, 1fr) 16px 15rem;
+  align-items: start;
+  gap: 0 0.6rem;
+}
+.defect-head {
+  margin: 0 0 0.5rem; padding: 0 0.8rem;
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted);
+}
+.defect-row {
+  border-left: 2px solid var(--color-caution);
+  padding: 0.7rem 0.8rem; margin: 0 0 0.5rem;
+  background: var(--raised); border-radius: 0.4rem;
+  font-size: 0.85rem; line-height: 1.45;
+}
+.defect-arrow { color: var(--faint); text-align: center; }
+.defect-cell { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.defect-cell .meta { font-size: 0.72rem; }
+.defect-cell a { text-decoration: none; }
+.defect-cell a:hover { text-decoration: underline; }
+.defect-report { margin: 0; color: var(--color-caution); font-weight: 600; }
+/* A behavior statement in this repository runs to a paragraph, and four of them
+   side by side is a wall of link text nobody reads. Clamped to four lines here;
+   the behavior screen shows the sentence whole. The clamp's own ellipsis is
+   what marks the cut. */
+/* governs: none */
+.defect-cell > a, .defect-cell > .defect-outcome, .defect-report {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+/* The paths a behavior applies to run to dozens of files on the controller's
+   own rules. Two lines here; the behavior screen lists them all. */
+/* governs: none */
+.defect-paths {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; word-break: break-all;
+}
+.defect-fix { margin: 0; font-size: 0.8rem; }
+@media (max-width: 70rem) {
+  .defect-head { display: none; }
+  .defect-row { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  .defect-arrow { display: none; }
+}
+.defect-channels { margin-top: 1.4rem; border-top: 1px solid var(--border); padding-top: 0.8rem; }
+
+/* The Outcomes screen: a rail of areas beside the outcomes filed under one. */
+/* governs: none */
+.outcomes-layout {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 1.2rem;
+  align-items: start;
+}
+/* governs: none */
+.rail {
+  border-right: 1px solid var(--border);
+  background: var(--bg-subtle);
+  border-radius: 0.4rem 0 0 0.4rem;
+  padding: 0.9rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+/* governs: none */
+.rail-label {
+  margin: 0 0 0.4rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* governs: none */
+.rail-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.4rem;
+  align-items: center;
+  text-align: left;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 0.32rem 0.45rem;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* governs: none */
+.rail-row:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+/* governs: none */
+.rail-row.current { background: var(--surface-hover); color: var(--text); font-weight: 600; }
+/* governs: none */
+.rail-name { overflow-wrap: anywhere; }
+/* governs: none */
+.rail-count { color: var(--muted); font-size: 0.82rem; }
+/* governs: none */
+.rail-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-caution);
+}
+/* governs: none */
+.outcomes-pane { min-width: 0; }
+/* The prototype puts the area name and its one-line summary on one baseline,
+   so the pane opens with a single line of heading rather than two. */
+/* governs: none */
+.outcomes-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.9rem;
+}
+.outcomes-head h1 { margin: 0; }
+.outcomes-head .meta { margin: 0; }
+/* governs: none */
+.outcome-row { padding: 0; margin: 0.15rem 0; }
+/* governs: none */
+.outcome-head {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 90px 120px;
+  gap: 0.75rem;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0.6rem 0.85rem;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* governs: none */
+.outcome-head:hover { background: var(--surface-hover); }
+/* governs: none */
+.outcome-statement { overflow-wrap: anywhere; }
+/* governs: none */
+.outcome-defect-cell { font-size: 0.85rem; }
+/* governs: none */
+.outcome-defects { color: var(--color-caution); }
+/* governs: none */
+.outcome-body { padding: 0 0.9rem 0.7rem 2.6rem; }
+/* governs: none */
+.outcome-rule {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  margin: 0.2rem 0;
+  font-size: 0.88rem;
+  align-items: baseline;
+}
+
+/* The Pipeline home and the Thread screen (sections 3.2 and 3.3). */
+/* governs: none */
+.release-card { border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem 1rem; margin: 0.75rem 0; }
+.release-card h2 { margin: 0 0 0.25rem; font-size: 1.05rem; }
+.seg-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--border); margin: 0.5rem 0; }
+.seg-bar .seg { min-width: 2px; }
+.tally { list-style: none; display: flex; gap: 0.75rem; padding: 0; margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--muted); }
+.needs { margin: 0.75rem 0; }
+.needs-head { background: none; border: 0; color: inherit; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0; }
+.needs-badge { min-width: 22px; padding: 2px 8px; border-radius: 999px; background: var(--color-warning); color: var(--surface); font-size: 0.8rem; font-weight: 700; text-align: center; }
+.need-cards { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.need-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-md); border-top: 3px solid var(--need-color); }
+.need-kind { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--need-color); }
+.need-title { font-size: 14px; font-weight: 600; color: var(--text); }
+.need-why { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.need-act { margin-top: auto; }
+.need-btn { display: inline-block; font-size: 12px; font-weight: 600; padding: 4px 10px; border: 1px solid var(--border-strong); border-radius: 6px; text-decoration: none; color: inherit; background: none; font-family: inherit; cursor: pointer; }
+.need-goals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--color-divider); padding-top: 8px; }
+.need-goals a { font-size: 12px; line-height: 1.4; }
+.need-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* The branch map. Fixed pixel lanes, not a flexible grid: the Goals column of
+   row 9 must sit under the Goals column of row 2 or the map cannot be scanned
+   down the page. The row scrolls sideways instead of reflowing. */
+.map-controls { display: flex; gap: 14px; align-items: center; margin: 0.75rem 0 0; }
+.map-controls h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.map-controls .switch { margin-left: auto; }
+.switch, .map-controls .ghost { display: flex; align-items: center; gap: 8px; background: none; border: 0; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; padding: 2px 0; }
+.switch-track { position: relative; width: 30px; height: 16px; border-radius: 999px; background: var(--border-strong); transition: background 0.12s; flex: none; }
+.switch.on .switch-track { background: var(--primary); }
+.switch-knob { position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 999px; background: var(--on-primary); transition: left 0.12s; }
+.switch.on .switch-knob { left: 16px; }
+
+.bm-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 4px 0 10px; font-size: 12px; color: var(--muted); }
+.bm-legend-item { display: flex; align-items: center; gap: 6px; }
+.bm-key { display: inline-block; width: 12px; height: 12px; border-radius: 999px; background: var(--dot-color); flex: none; }
+.bm-key-hollow, .bm-key-dashed { width: 8px; height: 8px; background: var(--color-bg); border: 2px solid var(--dot-color); }
+.bm-key-dashed { border-style: dashed; }
+.bm-key-halo { box-shadow: 0 0 0 4px color-mix(in srgb, var(--dot-color) 30%, transparent); }
+
+.bm-scroll { overflow-x: auto; }
+.bm-min { min-width: 1450px; }
+/* Indented by the chevron's own width and nothing more: the thread's name
+   is a header above the row now, not a column beside it. */
+.bm-cols { position: relative; height: 18px; margin-left: 28px; }
+/* One thread on its own screen has no name column, so its map starts at the
+   left edge and is drawn at the roomier geometry. */
+.bm-min-thread { min-width: 1500px; }
+.bm-min-thread .bm-cols { margin-left: 0; }
+.bm-thread-row { padding-top: 4px; }
+.bm-col { position: absolute; top: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-neutral-500); }
+.threads { list-style: none; padding: 0; margin: 0; }
+.thread { border-top: 1px solid var(--color-divider); padding: 6px 0 10px; }
+.thread.dimmed { opacity: 0.3; }
+.bm-head { display: flex; align-items: center; gap: 6px; padding: 2px 0 4px; }
+.bm-body { padding-left: 28px; }
+.bm-thread-title { font-size: 13.5px; font-weight: 600; line-height: 1.3; text-decoration: none; color: inherit; }
+.bm-thread-title:hover { color: var(--accent); }
+.next-step { font-size: 0.8rem; color: var(--muted); }
+
+.bm-canvas { position: relative; }
+.bm-svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.bm-label { position: absolute; text-decoration: none; }
+.bm-stage { height: 46px; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; }
+.bm-kind { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-neutral-500); }
+.bm-stage-text { font-size: 12.5px; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* Two lines: the title, then the release under it. Anchored at the top so
+   the title stays on the dot's own line and the release hangs below. */
+.bm-lane { display: flex; flex-direction: column; align-items: flex-start; gap: 0; white-space: nowrap; overflow: hidden; }
+.bm-lane-text { max-width: 100%; font-size: 12.5px; font-weight: 500; padding: 0 4px; background: var(--color-bg); border-radius: 3px; overflow: hidden; text-overflow: ellipsis; }
+.bm-lane-sub { max-width: 100%; font-size: 11.5px; padding: 0 4px; background: var(--color-bg); border-radius: 3px; overflow: hidden; text-overflow: ellipsis; }
+a.bm-label:hover .bm-lane-text, a.bm-label:hover .bm-stage-text { text-decoration: underline; }
+
+.thread-pills { position: relative; height: 56px; }
+.pill-group { position: absolute; top: 18px; display: flex; gap: 6px; }
+.thread-pills .pill { min-width: 26px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--border-strong); background: var(--color-bg); }
+.thread-pills .pill-running { background: var(--color-status-info); color: var(--surface); border-color: var(--color-status-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-status-info) 30%, transparent); }
+.thread-pills .pill-satisfied { background: var(--color-warning); color: var(--surface); border-color: var(--color-warning); }
+.thread-pills .pill-accepted { background: var(--color-status-success); color: var(--surface); border-color: var(--color-status-success); }
+.thread-pills .pill-queued { background: var(--color-bg); color: var(--color-text); border-color: var(--color-neutral-400); }
+.thread-pills .pill-unplanned { background: transparent; color: var(--muted); border: 2px dashed var(--color-neutral-500); }
+.thread-pills .pill-defect { background: var(--color-caution); color: var(--surface); border-color: var(--color-caution); }
+.thread-pills .pill-held { background: var(--color-human); color: var(--surface); border-color: var(--color-human); }
+
+/* The Cost screen: stat tiles, stacked bars with their legends, and the table. */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+.tile { background: var(--raised); border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.7rem 0.8rem; }
+.tile-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.tile-value { font-size: 1.5rem; font-weight: 650; margin-top: 0.2rem; color: var(--text); font-variant-numeric: tabular-nums; }
+.tile-note { font-size: 0.75rem; color: var(--faint); margin-top: 0.2rem; }
+.cost-bar { display: flex; height: 0.6rem; border-radius: 0.3rem; overflow: hidden; background: var(--border); margin: 0.4rem 0; }
+.cost-bar-part { height: 100%; min-width: 2px; }
+.legend { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.8rem; color: var(--muted); margin-bottom: 1rem; }
+.legend > span { display: flex; align-items: center; gap: 0.35rem; }
+.swatch { width: 0.65rem; height: 0.65rem; border-radius: 0.15rem; display: inline-block; }
+.tone-0 { background: var(--accent); }
+/* --accent and --info share a value, so the second segment is a lighter blend of it. */
+.tone-1 { background: color-mix(in srgb, var(--accent) 50%, var(--surface)); }
+.tone-2 { background: var(--ok); }
+.tone-3 { background: var(--warn); }
+.tone-4 { background: var(--human); }
+.tone-5 { background: var(--border-strong); }
+.cost-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+.cost-table th { text-align: left; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); padding: 0.4rem 0.6rem 0.4rem 0; }
+.cost-table td { border-bottom: 1px solid var(--border); padding: 0.4rem 0.6rem 0.4rem 0; vertical-align: top; }
+.period-bar { display: inline-flex; border: 1px solid var(--border); border-radius: 0.4rem; overflow: hidden; margin: 0.5rem 0 0.25rem; }
+.period-seg { background: var(--surface); color: var(--muted); border: 0; border-right: 1px solid var(--border); padding: 0.35rem 0.8rem; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.period-seg:last-child { border-right: 0; }
+.period-seg.on { background: var(--primary); color: var(--on-primary); }
+.period-seg:disabled { color: var(--faint); cursor: default; }
+
+/* The Cost screen, at the prototype's shape: title, period toggle and scope
+   note on one line; the token split beside the role split; the expensive-goal
+   table as quiet rows with the numbers right-aligned and tabular. */
+.screen-head { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.screen-head h1 { margin: 0; }
+.screen-head .period-bar { margin: 0; }
+.screen-head .meta { margin: 0; }
+.cost-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; margin: 1rem 0 1.25rem; align-items: start; }
+.cost-split .panel { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.9rem 1rem; }
+.cost-split .panel > h2:first-child { margin-top: 0; }
+@media (max-width: 60rem) { .cost-split { grid-template-columns: minmax(0, 1fr); } }
+.cost-split .legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem 1rem; margin-bottom: 0; }
+.cost-split .legend li { display: flex; align-items: center; gap: 0.4rem; }
+.cost-split .legend li code { margin-left: auto; font-variant-numeric: tabular-nums; }
+.cost-table th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.cost-table th + th, .cost-table td + td { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.cost-table td { vertical-align: middle; }
+.cost-goal { max-width: 0; width: 60%; }
+.cost-goal a { display: block; font-weight: 600; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cost-goal a:hover { text-decoration: underline; }
+.cost-goal .meta { display: block; font-size: 0.72rem; }
+.cost-goal .meta code { font-size: 0.72rem; }
+
+/* The Behavior screen (section 3.6), at the prototype's two-column shape. */
+/* governs: none */
+.behavior-ident { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0 0 0.5rem; }
+.behavior-statement {
+  margin: 0 0 1.25rem;
+  max-width: 56rem;
+  font-size: 1.05rem;
+  line-height: 1.66;
+  letter-spacing: 0.01em;
+  color: var(--text-soft);
+}
+.behavior-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24rem;
+  gap: 1.5rem;
+  align-items: start;
+}
+.behavior-main { display: flex; flex-direction: column; gap: 1.25rem; }
+.behavior-main h2, .behavior-aside h2 { margin: 0 0 0.5rem; font-size: 0.95rem; }
+.behavior-aside { display: flex; flex-direction: column; gap: 0.9rem; }
+.behavior-aside .panel {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.9rem 1rem;
+}
+.behavior-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.behavior-files li {
+  background: var(--raised);
+  border-radius: 0.3rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.8rem;
+}
+@media (max-width: 70rem) {
+  .behavior-split { grid-template-columns: minmax(0, 1fr); }
+}
+/* governs: none */
+.behavior-outcome {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  background: var(--raised);
+  border-radius: 0.5rem;
+  padding: 0.7rem 0.8rem;
+  text-decoration: none;
+  color: inherit;
+}
+/* --raised and --surface-hover share a value, so the hover steps to --bg-subtle. */
+.behavior-outcome:hover { background: var(--bg-subtle); }
+
+/* Before you accept, read as prose: headings, rows and ordinary body text, not
+   a terminal dump. The <pre> remains for text that does not parse. */
+.before-accept .review-owner { font-weight: 600; margin: 0 0 14px; }
+.before-accept .review-group { margin: 0 0 16px; }
+.before-accept .review-group h3 { font-size: 14px; margin: 0 0 6px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--faint); }
+.before-accept .review-count { font-weight: 400; }
+.before-accept .review-rows { margin: 0; padding-left: 20px; }
+.before-accept .review-rows li { margin: 0 0 6px; line-height: 1.66; letter-spacing: 0.01em; color: var(--text-soft); overflow-wrap: anywhere; white-space: pre-wrap; }

@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "id": "IDEA-2026-08-support-ambiguous-needs-before-goal",
+  "title": "Support ambiguous needs before goal creation",
+  "status": "open",
+  "revision": 1,
+  "need": "Users need a durable way to evaluate and refine an uncertain need before committing to a goal.",
+  "beneficiaries": ["GDD users with an emerging problem or opportunity"],
+  "desired_outcomes": [],
+  "signals": [
+    {
+      "id": "SIG-0001",
+      "statement": "The existing process starts only after a measurable goal can be stated.",
+      "reference": ".gdd-controller/controller/goal-contract.md",
+      "strength": "indicative"
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "ASM-0001",
+      "statement": "A small pre-goal record will preserve useful context without becoming another gated lifecycle.",
+      "assessment": "uncertain",
+      "evidence_refs": []
+    }
+  ],
+  "open_questions": [
+    {
+      "id": "Q-0001",
+      "question": "Which discovery operations provide enough value to justify canonical state?",
+      "status": "open",
+      "answer": null
+    }
+  ],
+  "constraints": ["Do not create a second work graph before goal promotion."],
+  "risks": ["The idea layer could become a mandatory approval funnel."],
+  "solution_options": [],
+  "evaluations": [],
+  "specifications": [],
+  "plan_ids": [],
+  "goal_ids": [],
+  "source": "example",
+  "next_sequences": {
+    "SIG": 2,
+    "ASM": 2,
+    "Q": 2,
+    "OPT": 1,
+    "EVAL": 1,
+    "SPEC": 1,
+    "PLAN": 1
+  },
+  "created_at": "2026-08-08T00:00:00Z",
+  "updated_at": "2026-08-08T00:00:00Z"
+}

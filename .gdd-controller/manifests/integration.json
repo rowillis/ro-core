@@ -1,0 +1,402 @@
+{
+  "schema_version": "1.0",
+  "output": {
+    "schema": "schemas/command-output.schema.json",
+    "success": "Every command prints one JSON object on stdout with ok: true and command naming it, unless it offers a human rendering and --json was not given.",
+    "refusal": "A refusal prints {ok: false, code, message, details} on stdout and exits 1; code is one of the command's refusal_codes or global_refusal_codes. A few reads (audit, surfaces check, authorizations --action) also exit 1 with ok: false in their own result shape, which is a finding they report, not a refusal.",
+    "per_command": "unspecified",
+    "exit_codes": {
+      "0": "ok",
+      "1": "refusal, or a result with ok: false",
+      "2": "internal error, stack on stderr"
+    }
+  },
+  "paths": {
+    "context": {
+      "description": "Checkout-local pointer to the active goal."
+    },
+    "goalsRoot": {
+      "description": "One directory per goal."
+    },
+    "ideasRoot": {
+      "description": "One directory per idea (working-tree storage)."
+    },
+    "releasesRoot": {
+      "description": "One file per release."
+    },
+    "goalRoot": {
+      "description": "A goal's directory."
+    },
+    "goal": {
+      "description": "The goal snapshot.",
+      "schema": "goal.schema.json"
+    },
+    "graph": {
+      "description": "The goal's work graph: criteria, work, evidence, findings, decisions.",
+      "schema": "graph.schema.json"
+    },
+    "goalEvents": {
+      "description": "The goal's append-only event log, one JSON event per line.",
+      "schema": "event.schema.json"
+    },
+    "registry": {
+      "description": "The goal test registry: the tests a goal requires, their status and the history behind each. Written only by the controller, whole, with a registry.updated event carrying its fingerprint; goal close reads it instead of a single run.",
+      "schema": "test-registry.schema.json"
+    },
+    "autonomyReport": {
+      "description": "Generated at goal close on an autonomous goal; never edited."
+    },
+    "goalDocument": {
+      "description": "Readable projection of goal.json and graph.json, rewritten on every change; never edited."
+    },
+    "plansRoot": {
+      "description": "Plan documents, hand-edited markdown."
+    },
+    "ideaRoot": {
+      "description": "An idea's directory."
+    },
+    "idea": {
+      "description": "The idea snapshot.",
+      "schema": "idea.schema.json"
+    },
+    "ideaEvents": {
+      "description": "The idea's append-only event log.",
+      "schema": "idea-event.schema.json"
+    },
+    "ideaDocument": {
+      "description": "Readable projection of idea.json; never edited."
+    },
+    "release": {
+      "description": "A release grouping goals.",
+      "schema": "release.schema.json"
+    },
+    "behaviorsRoot": {
+      "description": "One file per recorded behavior."
+    },
+    "behavior": {
+      "description": "A recorded behavior of the application.",
+      "schema": "behavior.schema.json"
+    },
+    "behaviorVerifications": {
+      "description": "Strictly append-only NDJSON log of behavior verification stamps.",
+      "schema": "behavior-verification.schema.json"
+    },
+    "outcomesRoot": {
+      "description": "One file per recorded outcome."
+    },
+    "outcome": {
+      "description": "An outcome: what the product does for its users, filed under an area.",
+      "schema": "outcome.schema.json"
+    },
+    "areasRoot": {
+      "description": "One file per functional area."
+    },
+    "area": {
+      "description": "A person-confirmed functional area outcomes are filed under.",
+      "schema": "area.schema.json"
+    },
+    "ledger": {
+      "description": "The legacy-migration ledger."
+    },
+    "certification": {
+      "description": "Checkout-local certifier configuration written by certify configure."
+    },
+    "models": {
+      "description": "The committed model ladder per role, with optional per-role rotation.",
+      "schema": "models.schema.json"
+    },
+    "autonomy": {
+      "description": "The repository's standing grant for autonomous runs."
+    },
+    "envelope": {
+      "description": "The repository operating envelope certification is judged inside.",
+      "schema": "envelope.schema.json"
+    },
+    "envelopeEvents": {
+      "description": "History of envelope changes, one JSON event per line."
+    },
+    "testPaths": {
+      "description": "The repository's own test-harness path patterns, added to the built-in test patterns; a matching file carries // verifies: and never // governs:. Written by test-paths set --approved-by.",
+      "schema": "test-paths.schema.json"
+    },
+    "testPathsEvents": {
+      "description": "History of test-paths changes, one JSON event per line."
+    },
+    "testInputs": {
+      "description": "The repository's own folders a test runner writes its caches to, added to the built-in ones and left out of a goal test run's input snapshot; a listed folder is a claim that its files do not affect test outcomes. Written by test-inputs set --approved-by.",
+      "schema": "test-inputs.schema.json"
+    },
+    "testInputsEvents": {
+      "description": "History of test-inputs changes, one JSON event per line."
+    },
+    "tests": {
+      "description": "Test command configuration, committed with the repository. Written by test configure --approved-by, and by install when the target has no file and a root marker names a stack. Each entry is the first match for a test file.",
+      "schema": "tests.schema.json"
+    },
+    "testRuns": {
+      "description": "Directory of test-run records, one JSON file per gdd test all or gdd test run. The record, the .log beside it and its scratch directory are listed in the repository's shared exclude file, so they stay out of commits; gdd test prune removes a goal's superseded ones."
+    },
+    "testRun": {
+      "description": "A versioned test run: schema 2.0 records commit, duration, groups and invocations, runner-reported instances, completion, report validity, source binding and runtime counts separately from static annotation coverage. Exit mode records only a coarse group verdict. Schema 1.0 remains readable as legacy/source-inferred and is never targeted-eligible. Named RUN-<UTC yyyymmddThhmmssZ>-<commit prefix>[-suffix].json with collision allocation.",
+      "schema": "test-run.schema.json"
+    },
+    "certifyReceipts": {
+      "description": "Gitignored, single-use receipts proving a certify run happened, consumed by evidence record --kind certification."
+    },
+    "certifyLast": {
+      "description": "Gitignored: the most recent receipt per goal and subject, carried into the next round's brief."
+    },
+    "reviewsRoot": {
+      "description": "Gitignored: one reviewer stderr log per certify run, named <subject>-<timestamp>.stderr.log."
+    },
+    "runsRoot": {
+      "description": "Gitignored: one directory per gdd run, .gdd/runs/<goal>/<timestamp>-<role>/, holding the brief and each launched rung's stdout and stderr."
+    },
+    "checkpoints": {
+      "description": "Human-configured repository checkpoint interval.",
+      "schema": "checkpoint.schema.json"
+    },
+    "sessionsRoot": {
+      "description": "Operational session snapshots and timing history; no work graph."
+    },
+    "session": {
+      "description": "Human-agreed current stretch and persisted timing boundary.",
+      "schema": "session.schema.json"
+    },
+    "sessionEvents": {
+      "description": "Append-only checkpoint configuration and session timing events.",
+      "schema": "session-event.schema.json"
+    }
+  },
+  "environment": {
+    "GDD_TEST_JOBS": {
+      "description": "When set to a positive whole number, at most that many of a goal test run's per-file invocations run at once and --test-concurrency=<N> is injected on direct node --test invocations; unset or empty, the platform adapter default (one fewer than available parallelism on POSIX, capped at 8 on win32, at least 1). GDD_TEST_JOBS=1 runs them one at a time. Anything else refuses invalid_value before execution (including --dry-run) across test run, test all, and release verify."
+    },
+    "GDD_TEST_RUN_RECORD_LIMIT": {
+      "description": "When set to a positive whole number of bytes, a test run record whose stored text passes it is refused test_run_record_too_large and no record is written. It can only lower the 48 MiB ceiling, never raise it."
+    },
+    "GDD_CLAIM_HOST": {
+      "description": "The machine name goal claim records on refs/gdd/claims/<goal> and compares against the holder; the hostname when unset. Letters, digits, dots, dashes and underscores only; anything else refuses invalid_value naming GDD_CLAIM_HOST."
+    },
+    "GDD_HOME": {
+      "description": "The machine's user-level folder, holding suite.lock; an absolute path, ~/.gdd when unset. Anything else refuses invalid_value naming GDD_HOME."
+    },
+    "GDD_SUITE_WAIT_SECONDS": {
+      "description": "A positive whole number of seconds a whole-suite, coarse or multi-group run waits for the suite lock before refusing suite_busy; 7200 when unset. Anything else refuses invalid_value."
+    },
+    "GDD_SUITE_LOCK_HELD": {
+      "description": "Set by the controller on the commands a run executes while it holds the suite lock, to that lock's path; a run started beneath it with the same lock path is part of the holder's run and takes no lock."
+    },
+    "GDD_CLAUDE_SESSION_ROOT": {
+      "description": "When set, gdd cost and gdd run read Claude Code session jsonl files from this directory instead of ~/.claude/projects, and do not scan the other providers' default homes."
+    },
+    "GDD_CODEX_SESSION_ROOT": {
+      "description": "When set, gdd cost and gdd run read Codex rollout jsonl files from this directory instead of ~/.codex/sessions, and do not scan the other providers' default homes."
+    },
+    "GDD_GROK_SESSION_ROOT": {
+      "description": "When set, gdd cost and gdd run read Grok usage.json files from this directory instead of ~/.grok/sessions, and do not scan the other providers' default homes."
+    },
+    "GDD_GEMINI_SESSION_ROOT": {
+      "description": "When set, gdd run and gdd certify run read agy transcript.jsonl files (<conversation_id>/.system_generated/logs/transcript.jsonl) directly by ACP sessionId from this directory instead of ~/.gemini/antigravity-cli/brain, and do not scan the other providers' default homes."
+    },
+    "GDD_CERTIFY_ACP_META_DIR": {
+      "description": "Set by certify run for scripts/certify.sh: parent-owned temporary directory where each attempted ACP certifier rung writes its <rung_index>-<provider>.acp.json sidecar for post-round sessionId and usage ingestion before cleanup."
+    },
+    "GDD_ACP_PROVIDER": {
+      "description": "Set by scripts/rung.sh for scripts/acp-rung.mjs (read in lib/acp-adapters.mjs): the ACP provider name (for example, gemini)."
+    },
+    "GDD_ACP_COMMAND": {
+      "description": "Set by scripts/rung.sh for scripts/acp-rung.mjs (read in lib/acp-adapters.mjs): resolved executable path or command name of the ACP server."
+    },
+    "GDD_ACP_MODEL": {
+      "description": "Set by scripts/rung.sh for scripts/acp-rung.mjs (read in lib/acp-adapters.mjs): configured ladder model identifier passed to the ACP adapter."
+    },
+    "GDD_ACP_REASONING": {
+      "description": "Set by scripts/rung.sh for scripts/acp-rung.mjs (read in lib/acp-adapters.mjs): optional configured reasoning/thought effort level."
+    },
+    "GDD_ACP_ROLE": {
+      "description": "Set by scripts/rung.sh for scripts/acp-rung.mjs (read in lib/acp-adapters.mjs): active GDD role name (tasker, coder, planner, advisor, or certifier)."
+    },
+    "GDD_ACP_SANDBOX": {
+      "description": "Set by scripts/rung.sh for scripts/acp-rung.mjs (read in lib/acp-adapters.mjs): sandbox mode for the ACP turn (read-only or workspace-write)."
+    },
+    "GDD_ACP_CONTROLLER": {
+      "description": "Set by scripts/rung.sh for scripts/acp-rung.mjs (read in lib/acp-adapters.mjs): 1 when running under gdd run with controller command access; empty for certify.sh."
+    },
+    "GDD_ACP_WORKSPACE": {
+      "description": "Set by scripts/rung.sh for scripts/acp-rung.mjs (read in lib/acp-adapters.mjs): workspace root path handed to the ACP server."
+    },
+    "GDD_ACP_BRIEF_DIR": {
+      "description": "Set by scripts/rung.sh for scripts/acp-rung.mjs (read in lib/acp-adapters.mjs): optional external brief parent directory added with --add-dir when outside the workspace."
+    },
+    "GDD_ACP_PROMPT_FILE": {
+      "description": "Set by scripts/rung.sh for scripts/acp-rung.mjs (read in lib/acp-adapters.mjs): UTF-8 prompt file read and transmitted over ACP stdin JSON-RPC (empty on --dry-run)."
+    },
+    "GDD_ACP_META_FILE": {
+      "description": "Set by scripts/rung.sh for scripts/acp-rung.mjs (read in lib/acp-adapters.mjs): JSON sidecar output path receiving { protocol, provider, sessionId, model, reasoning, stopReason, usage, startedAt, endedAt }."
+    },
+    "GDD_ACP_DESC_JSON": {
+      "description": "Set by lib/run.mjs, scripts/certify.sh, and scripts/rung.sh for scripts/acp-rung.mjs (read in lib/acp-adapters.mjs): JSON-encoded protocol: \"acp\" provider description for described ACP rungs; empty for built-in ACP providers."
+    },
+    "GDD_GATES_RUNNING": {
+      "description": "Set to 1 on every gate child; a certification brief assembled while it is non-empty runs no gate and says so."
+    },
+    "GDD_CERTIFY_PREFERRED_RUNG": {
+      "description": "Set by certify run from the pending correction report: exact recorded answering rung identity. The bundled non-sweep runner prefers it only when still present in the authorized ladder; ordinary review and sweep receive null."
+    },
+    "GDD_CERTIFY_OMIT_RUNGS": {
+      "description": "Set by certify run: a JSON array of the rungs already tried and spent for this subject, which the bundled runner drops from the certifier ladder before choosing a rung."
+    },
+    "GDD_CERTIFY_ROUND": {
+      "description": "Set by certify run for the reviewer: the subject's review round, which the certifier ladder's rotation reads to pick its starting rung."
+    },
+    "GDD_CERTIFICATION_CONFIG": {
+      "description": "Path to a certification config that overrides the checkout and repository layers when --certification-config is not given; certify brief, certify run and their receipts name the applied layer as certification_source."
+    },
+    "GDD_CERTIFY_RUNG_TIMEOUT": {
+      "description": "Optional positive integer seconds after which scripts/certify.sh abandons a rung that printed no verdict; unset or empty means no timeout."
+    },
+    "GDD_RUN_PROVIDER": {
+      "description": "Set by gdd run for scripts/run-rung.sh: the rung's provider: codex, claude, grok, copilot or local."
+    },
+    "GDD_RUN_MODEL": {
+      "description": "Set by gdd run for scripts/run-rung.sh: the rung's model."
+    },
+    "GDD_RUN_REASONING": {
+      "description": "Set by gdd run for scripts/run-rung.sh: the rung's reasoning level, empty when a local rung names none."
+    },
+    "GDD_RUN_COMMAND": {
+      "description": "Set by gdd run for scripts/run-rung.sh: the CLI models resolve found for the rung."
+    },
+    "GDD_RUN_HARNESS": {
+      "description": "Set by gdd run for scripts/run-rung.sh: the harness a served or local rung launches through, codex, claude or copilot; empty for a hosted rung."
+    },
+    "GDD_RUN_FORMAT": {
+      "description": "Set by gdd run for scripts/run-rung.sh: a local rung's format, openai or anthropic; empty for a hosted rung."
+    },
+    "GDD_RUN_BASE_URL": {
+      "description": "Set by gdd run for scripts/run-rung.sh: a local rung's resolved harness base URL; empty for a hosted rung."
+    },
+    "GDD_RUN_API_KEY_ENV": {
+      "description": "Set by gdd run for scripts/run-rung.sh: the environment variable a local rung's key is read from; empty for none."
+    },
+    "GDD_RUN_CONTEXT_LENGTH": {
+      "description": "Set by gdd run for scripts/run-rung.sh: the context length the local server reported for the model; empty when it reported none."
+    },
+    "GDD_RUN_DESCRIBED": {
+      "description": "Set by gdd run for scripts/run-rung.sh: 1 when the rung's provider is described in .gdd/models.json and launched from its description; empty for a built-in or local rung."
+    },
+    "GDD_RUN_ARGC": {
+      "description": "Set by gdd run for scripts/run-rung.sh: how many launch words a described provider's rung runs after its command, given as GDD_RUN_ARG_0 onward; 0 for any other rung."
+    },
+    "GDD_RUN_SANDBOX": {
+      "description": "Set by gdd run for scripts/run-rung.sh: the role's sandbox: workspace-write for coder, read-only for every other role."
+    },
+    "GDD_RUN_ROLE": {
+      "description": "Set by gdd run for scripts/run-rung.sh: the role running this rung (tasker, coder, planner, advisor, or certifier)."
+    },
+    "GDD_RUN_PROMPT": {
+      "description": "Set by gdd run for scripts/run-rung.sh: the run brief the rung is handed."
+    },
+    "GDD_RUN_BRIEF": {
+      "description": "Set by gdd run for scripts/run-rung.sh: path to the on-disk brief file when brief-file delivery is used (empty for inline)."
+    },
+    "GDD_RUN_PROMPT_MODE": {
+      "description": "Set by gdd run for scripts/run-rung.sh: brief delivery mode (`inline` or `brief-file`)."
+    },
+    "GDD_RUN_TIMEOUT": {
+      "description": "Set by gdd run for scripts/run-rung.sh: seconds before the rung's process group is killed; empty for no timeout."
+    },
+    "GDD_RUN_STDOUT": {
+      "description": "Set by gdd run for scripts/run-rung.sh: the file the rung's stdout is written to."
+    },
+    "GDD_RUN_STDERR": {
+      "description": "Set by gdd run for scripts/run-rung.sh: the file the rung's stderr is written to."
+    },
+    "GDD_RUN_DRY_RUN": {
+      "description": "Set by gdd run for scripts/run-rung.sh: 1 to print the rung's command line and run nothing."
+    },
+    "GDD_SESSION_ID": {
+      "description": "Controller-propagated repository session identity for an admitted bounded invocation; it cannot start or resume a stretch."
+    },
+    "GDD_SESSION_ACTION": {
+      "description": "Controller-propagated admitted action identity; only its assigned nested reviewer can use it once, and fresh worker dispatch remains guarded."
+    },
+    "GDD_NATIVE_VITEST_CONTROL": {
+      "description": "Controller-owned native Vitest control file containing the authenticated process plan and selected retry identities."
+    },
+    "GDD_NATIVE_VITEST_LEAF": {
+      "description": "Identity of the exact planned native Vitest process whose terminal observations are being reported."
+    },
+    "GDD_NATIVE_VITEST_REPORT": {
+      "description": "Fresh controller-owned output path for the native Vitest terminal reporter."
+    },
+    "GDD_NATIVE_VITEST_FULL_FILE": {
+      "description": "Controller preload marks a complete current file/project retry so its terminal reporter retains full-file inventory evidence; literal-name retries clear the marker."
+    },
+    "GDD_NATIVE_WORKSPACE": {
+      "description": "Absolute repository root used to bind native Vitest process, file and project observations."
+    },
+    "GDD_BUG_API_URL": {
+      "description": "Overrides the GDD process bug-report intake endpoint URL (default: https://gdd-bugs-intake.rowillis.workers.dev/v1/gdd-bugs); takes precedence over user config bug_api_url."
+    },
+    "GDD_BUG_API_KEY": {
+      "description": "Optional customer Bearer API key for attributed ./gdd bug report intake and personalized follow-up (omitted for zero-setup anonymous reporting); takes precedence over user config bug_api_key and is never required for --dry-run or printed in output."
+    }
+  },
+  "artifacts": {
+    "certification_brief": {
+      "description": "The contract a reviewer judges, printed by certify brief and written to a temporary file for the duration of certify run.",
+      "producer": "certify brief, certify run"
+    },
+    "certification_receipt": {
+      "description": "A certify run's receipt in .gdd/.certify-receipts.json, consumed by evidence record --kind certification.",
+      "producer": "certify run"
+    },
+    "reviewer_stderr_log": {
+      "description": "The reviewer's stderr under .gdd/reviews/<goal>/, referenced from the certify run result by path and size.",
+      "producer": "certify run"
+    },
+    "evidence": {
+      "description": "Evidence nodes in graph.json, of the kinds in evidence_kinds.",
+      "producer": "evidence record"
+    },
+    "testing_document": {
+      "description": "Reserved: the testing document a goal will produce once that capability is implemented. Consumers must not rely on it yet.",
+      "status": "reserved",
+      "implemented": false
+    }
+  },
+  "integration_points": {
+    "models_ladder": {
+      "description": "Each role's ordered rungs in .gdd/models.json, resolved by models resolve --role R [--round N]; changed only by models set --approved-by.",
+      "path": ".gdd/models.json",
+      "schema": "models.schema.json"
+    },
+    "models_rotation": {
+      "description": "A role's optional rotation: the rung index each review round starts on in turn, read with GDD_CERTIFY_ROUND.",
+      "path": ".gdd/models.json"
+    },
+    "operating_envelope": {
+      "description": "The repository envelope every certification brief is judged inside, shown by envelope show and changed by envelope set --approved-by; a goal may narrow or widen it.",
+      "path": ".gdd/envelope.json",
+      "schema": "envelope.schema.json"
+    },
+    "certification_config": {
+      "description": "The reviewer certify run invokes, resolved in layers: an override (--certification-config, else GDD_CERTIFICATION_CONFIG), then the checkout-local .gdd/certification.json, then the repository-scoped file certify configure --scope repository writes in the repository's common directory; briefs, runs and receipts name the applied layer as certification_source. With none, certify run refuses certifier_not_configured.",
+      "path": ".gdd/certification.json",
+      "override_flag": "--certification-config",
+      "override_env": "GDD_CERTIFICATION_CONFIG"
+    },
+    "bundle_identity": {
+      "description": "The bundle's version, source commit and content digest, reported by gdd version.",
+      "path": ".gdd-controller/manifests/bundle.json",
+      "schema": "bundle-manifest.schema.json"
+    },
+    "contract": {
+      "description": "This document, printed by gdd contract.",
+      "path": ".gdd-controller/manifests/contract.json",
+      "schema": "contract.schema.json"
+    }
+  }
+}

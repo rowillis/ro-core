@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/contract.schema.json",
+  "title": "GDD Contract",
+  "description": "Generated from the controller source by gdd contract --write; shipped at .gdd-controller/manifests/contract.json.",
+  "$defs": {
+    "flags": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["kind"],
+        "additionalProperties": false,
+        "properties": {"kind": {"enum": ["single", "repeatable", "boolean"]}}
+      }
+    },
+    "codes": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}}
+  },
+  "type": "object",
+  "required": ["schema_version", "name", "commands", "global_flags", "global_refusal_codes", "underivable_refusal_sites", "output", "schemas", "artifacts", "environment", "integration_points"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "name": {"const": "gdd"},
+    "commands": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["flags", "refusal_codes"],
+        "additionalProperties": false,
+        "properties": {
+          "flags": {"$ref": "#/$defs/flags"},
+          "refusal_codes": {"$ref": "#/$defs/codes"}
+        }
+      }
+    },
+    "global_flags": {"$ref": "#/$defs/flags"},
+    "global_refusal_codes": {"$ref": "#/$defs/codes"},
+    "underivable_refusal_sites": {"type": "integer", "minimum": 0},
+    "output": {"type": "object", "required": ["schema", "per_command", "exit_codes"]},
+    "schemas": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["id", "path", "sha256"],
+        "properties": {
+          "id": {"type": ["string", "null"]},
+          "path": {"type": "string"},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        }
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "required": ["evidence_kinds", "files", "produced"],
+      "properties": {
+        "evidence_kinds": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "files": {"type": "object"},
+        "produced": {
+          "type": "object",
+          "required": ["testing_document"],
+          "properties": {
+            "testing_document": {
+              "type": "object",
+              "required": ["status", "implemented"],
+              "properties": {"status": {"const": "reserved"}, "implemented": {"const": false}}
+            }
+          }
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["read_by", "description"],
+        "properties": {
+          "read_by": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+          "description": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "escalation": {
+      "type": "object",
+      "required": ["act_alone", "independent_assessment", "person"],
+      "additionalProperties": false,
+      "properties": {
+        "act_alone": {"type": "array", "items": {"type": "string"}},
+        "independent_assessment": {"type": "array", "items": {"type": "string"}},
+        "person": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "integration_points": {"type": "object"}
+  }
+}

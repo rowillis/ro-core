@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/command-output.schema.json",
+  "title": "GDD Command Output",
+  "description": "The envelope every gdd command prints on stdout as JSON. The fields beside ok and command are per command and unspecified by this schema.",
+  "$defs": {
+    "success": {
+      "type": "object",
+      "required": ["ok", "command"],
+      "properties": {
+        "ok": {"const": true},
+        "command": {"type": "string", "minLength": 1}
+      }
+    },
+    "refusal": {
+      "type": "object",
+      "required": ["ok", "code", "message", "details"],
+      "additionalProperties": false,
+      "properties": {
+        "ok": {"const": false},
+        "code": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "message": {"type": "string"},
+        "details": {"type": "object"}
+      }
+    }
+  },
+  "type": "object",
+  "required": ["ok"]
+}

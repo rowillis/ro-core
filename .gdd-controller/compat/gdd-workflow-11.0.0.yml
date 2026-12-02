@@ -1,0 +1,36 @@
+name: GDD Process
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The job reads the repository and nothing else. Anything the workflow adds
+# later states its own scope rather than inheriting the default token.
+permissions:
+  contents: read
+
+# Supersede in-flight pull-request runs; let pushes to main finish, because
+# those runs are the record that a merged commit validated.
+concurrency:
+  group: gdd-process-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The job id is the check name a branch ruleset requires. Renaming it breaks
+  # every ruleset that names it, so it stays `gdd-process`.
+  gdd-process:
+    runs-on: ubuntu-latest
+    steps:
+      # Actions are pinned to a commit, not a tag: a tag moves, and a moved tag
+      # runs code nobody reviewed. The trailing comment is the human-readable
+      # version the SHA resolves to.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22.13"
+      - name: Validate process and goal state
+        run: node .gdd-controller/validators/validate.mjs --process-root .gdd-controller --workspace . --ci --all --allow-empty
+      - name: Surfaces must match the interface source
+        run: node .gdd-controller/gdd.mjs surfaces check
+      - name: Exercise the controller
+        run: node --test .gdd-controller/validators/*.test.mjs

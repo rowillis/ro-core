@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/models.schema.json",
+  "title": "GDD Model Ladder",
+  "description": "Five roles, each an ordered non-empty list of rungs, and optionally described providers: a hosted rung names a built-in or described provider, model and reasoning; a served rung names provider served, the harness that runs it, the wire format, the endpoint serving the model, the model, and optionally reasoning, the environment variable holding the key and the probe path; a local rung is the served rung's older form, with no harness or probe. Written by `gdd models set` under approval and seeded by `gdd init`.",
+  "type": "object",
+  "required": ["schema_version", "roles"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "roles": {
+      "type": "object",
+      "required": ["tasker", "coder", "planner", "advisor", "certifier"],
+      "properties": {
+        "tasker": {"$ref": "#/$defs/ladder"},
+        "coder": {"$ref": "#/$defs/ladder"},
+        "planner": {"$ref": "#/$defs/ladder"},
+        "advisor": {"$ref": "#/$defs/ladder"},
+        "certifier": {"$ref": "#/$defs/ladder"}
+      },
+      "additionalProperties": false
+    },
+    "rotate": {
+      "type": "object",
+      "description": "Optional per-role rotation: rung indexes into that role's ladder. Round N starts on rotate[(N-1) mod length]. Written by `gdd models set --rotate`.",
+      "properties": {
+        "tasker": {"$ref": "#/$defs/rotation"},
+        "coder": {"$ref": "#/$defs/rotation"},
+        "planner": {"$ref": "#/$defs/rotation"},
+        "advisor": {"$ref": "#/$defs/rotation"},
+        "certifier": {"$ref": "#/$defs/rotation"}
+      },
+      "additionalProperties": false
+    },
+    "providers": {
+      "type": "object",
+      "description": "Described providers by name, each launched from its description by `gdd run`. Written by `gdd models provider add|remove` under approval. A name is lowercase letters, digits and dashes, and never codex, claude, grok, gemini, copilot, served or local.",
+      "additionalProperties": {"$ref": "#/$defs/provider_description"}
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "ladder": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/rung"}
+    },
+    "rotation": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "integer", "minimum": 0}
+    },
+    "rung": {
+      "description": "A hosted rung, a served rung, or the served rung's local alias, told apart by provider.",
+      "oneOf": [{"$ref": "#/$defs/hosted_rung"}, {"$ref": "#/$defs/served_rung"}, {"$ref": "#/$defs/local_rung"}]
+    },
+    "model": {"type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9@][A-Za-z0-9._:/+@-]*$"},
+    "reasoning": {"enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max"]},
+    "words": {"type": "array", "items": {"type": "string"}},
+    "provider_description": {
+      "oneOf": [
+        {"$ref": "#/$defs/cli_provider_description"},
+        {"$ref": "#/$defs/acp_provider_description"}
+      ]
+    },
+    "cli_provider_description": {
+      "type": "object",
+      "description": "CLI provider description (default when protocol is omitted or cli). command is the executable looked up on PATH; launch is the words after it, where {model}, {workspace} and {prompt} are replaced inside a word and the whole words {reasoning} and {permissions} by the rung's reasoning words and the role's permission words. read_only null means the provider cannot hold a read-only role. usage names the session reader for its transcripts, or none. api_key_env, optional, names the environment variable holding the provider's key, never the key: {api_key_env} in launch words is replaced by that name, and the rung is unreachable while the variable is unset.",
+      "required": ["command", "launch", "permissions", "reasoning", "usage"],
+      "properties": {
+        "protocol": {"const": "cli"},
+        "command": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$"},
+        "launch": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "permissions": {
+          "type": "object",
+          "required": ["read_only", "workspace_write"],
+          "properties": {
+            "read_only": {"type": ["array", "null"], "items": {"type": "string"}},
+            "workspace_write": {"$ref": "#/$defs/words"}
+          },
+          "additionalProperties": false
+        },
+        "reasoning": {
+          "type": "object",
+          "required": ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+          "properties": {
+            "none": {"$ref": "#/$defs/words"}, "minimal": {"$ref": "#/$defs/words"}, "low": {"$ref": "#/$defs/words"},
+            "medium": {"$ref": "#/$defs/words"}, "high": {"$ref": "#/$defs/words"}, "xhigh": {"$ref": "#/$defs/words"}, "max": {"$ref": "#/$defs/words"}
+          },
+          "additionalProperties": false
+        },
+        "usage": {"enum": ["claude", "codex", "grok", "none"]},
+        "api_key_env": {"$ref": "#/$defs/api_key_env"}
+      },
+      "additionalProperties": false
+    },
+    "acp_provider_description": {
+      "type": "object",
+      "description": "ACP v1 stdio provider description (protocol: acp). command is looked up on PATH with optional args. permissions closes read_only (plan, deny-all, or null to refuse read-only/certifier placement) and workspace_write (accept-edits or allow-all). config_options optionally maps ACP configIds (model, reasoning, mode). usage names acp for direct sidecar ingestion, an existing transcript reader, or none.",
+      "required": ["protocol", "command", "permissions", "usage"],
+      "properties": {
+        "protocol": {"const": "acp"},
+        "command": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$"},
+        "args": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "permissions": {
+          "type": "object",
+          "required": ["read_only", "workspace_write"],
+          "properties": {
+            "read_only": {"enum": ["plan", "deny-all", null]},
+            "workspace_write": {"enum": ["accept-edits", "allow-all"]}
+          },
+          "additionalProperties": false
+        },
+        "config_options": {
+          "type": "object",
+          "properties": {
+            "model": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+            "reasoning": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+            "mode": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]}
+          },
+          "additionalProperties": false
+        },
+        "usage": {"enum": ["acp", "claude", "codex", "grok", "gemini", "none"]},
+        "api_key_env": {"$ref": "#/$defs/api_key_env"}
+      },
+      "additionalProperties": false
+    },
+    "hosted_rung": {
+      "type": "object",
+      "description": "provider is a built-in provider (codex, claude, grok, gemini, copilot) or a provider described under providers. A gemini rung takes only the levels agy --effort takes: low, medium, high, xhigh and max.",
+      "required": ["provider", "model", "reasoning"],
+      "not": {"required": ["provider", "reasoning"], "properties": {"provider": {"const": "gemini"}, "reasoning": {"enum": ["none", "minimal"]}}},
+      "properties": {
+        "provider": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$", "not": {"enum": ["served", "local"]}},
+        "model": {"$ref": "#/$defs/model"},
+        "reasoning": {"$ref": "#/$defs/reasoning"}
+      },
+      "additionalProperties": false
+    },
+    "endpoint": {"type": "string", "pattern": "^https?://[^/?#@\\s]+(/[^?#\\s]*[^/?#\\s])?$"},
+    "api_key_env": {"type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$"},
+    "served_rung": {
+      "type": "object",
+      "description": "A model served from an endpoint, run by the harness it names pointed at endpoint. The harness and format pairs are closed: codex with openai, claude with anthropic, copilot with either. probe is the path the endpoint lists its models at, or none to skip the probe. No key is ever stored: api_key_env names the environment variable that holds it.",
+      "required": ["provider", "harness", "format", "endpoint", "model"],
+      "properties": {
+        "provider": {"const": "served"},
+        "harness": {"enum": ["codex", "claude", "copilot"]},
+        "format": {"enum": ["openai", "anthropic"]},
+        "endpoint": {"$ref": "#/$defs/endpoint"},
+        "model": {"$ref": "#/$defs/model"},
+        "reasoning": {"$ref": "#/$defs/reasoning"},
+        "api_key_env": {"$ref": "#/$defs/api_key_env"},
+        "probe": {"oneOf": [{"const": "none"}, {"type": "string", "pattern": "^/[^?#\\s]*$"}]}
+      },
+      "allOf": [
+        {"not": {"properties": {"harness": {"const": "codex"}, "format": {"const": "anthropic"}}}},
+        {"not": {"properties": {"harness": {"const": "claude"}, "format": {"const": "openai"}}}}
+      ],
+      "additionalProperties": false
+    },
+    "local_rung": {
+      "type": "object",
+      "description": "The served rung's older form, read as a served rung so every ladder committed before served existed resolves unchanged: its harness is codex for format openai and claude for anthropic, and it probes its format's default path.",
+      "required": ["provider", "format", "endpoint", "model"],
+      "properties": {
+        "provider": {"const": "local"},
+        "format": {"enum": ["openai", "anthropic"]},
+        "endpoint": {"$ref": "#/$defs/endpoint"},
+        "model": {"$ref": "#/$defs/model"},
+        "reasoning": {"$ref": "#/$defs/reasoning"},
+        "api_key_env": {"$ref": "#/$defs/api_key_env"}
+      },
+      "additionalProperties": false
+    }
+  }
+}

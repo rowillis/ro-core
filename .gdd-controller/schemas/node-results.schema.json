@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "protocol",
+        "invocation_id",
+        "event",
+        "node_version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "const": "gdd-node-results/1"
+        },
+        "invocation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event": {
+          "const": "start"
+        },
+        "node_version": {
+          "type": "string",
+          "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "protocol",
+        "invocation_id",
+        "event",
+        "ordinal",
+        "result_id",
+        "parent_id",
+        "title",
+        "nesting",
+        "kind",
+        "runner_type",
+        "outcome",
+        "location",
+        "native_id",
+        "diagnostic"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "const": "gdd-node-results/1"
+        },
+        "invocation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event": {
+          "const": "result"
+        },
+        "ordinal": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "result_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parent_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "title": {
+          "type": "string"
+        },
+        "nesting": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kind": {
+          "enum": [
+            "test",
+            "container"
+          ]
+        },
+        "runner_type": {
+          "enum": [
+            "test",
+            "suite"
+          ]
+        },
+        "source_registration": {
+          "const": false
+        },
+        "outcome": {
+          "enum": [
+            "pass",
+            "fail",
+            "skip",
+            "todo"
+          ]
+        },
+        "location": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "column": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "not": {
+                "const": {}
+              }
+            }
+          ]
+        },
+        "native_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "diagnostic": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "protocol",
+        "invocation_id",
+        "event",
+        "results",
+        "success",
+        "totals"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "const": "gdd-node-results/1"
+        },
+        "invocation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event": {
+          "const": "complete"
+        },
+        "results": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "success": {
+          "type": "boolean"
+        },
+        "totals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tests",
+            "failed",
+            "passed",
+            "cancelled",
+            "skipped",
+            "todo",
+            "topLevel",
+            "suites"
+          ],
+          "properties": {
+            "tests": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "failed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "passed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cancelled": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "skipped": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "todo": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "topLevel": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "suites": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    }
+  ]
+}

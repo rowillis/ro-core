@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/checkpoint.schema.json",
+  "title": "GDD checkpoint",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "interval_ms": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "approved_by": {
+      "type": "string",
+      "minLength": 1
+    },
+    "recorded_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "schema_version",
+    "interval_ms",
+    "approved_by",
+    "recorded_at"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gdd/idea.schema.json",
+  "title": "GDD Idea",
+  "type": "object",
+  "required": ["schema_version", "id", "title", "status", "revision", "need", "beneficiaries", "desired_outcomes", "signals", "assumptions", "open_questions", "constraints", "risks", "solution_options", "evaluations", "specifications", "plan_ids", "goal_ids", "source", "next_sequences", "created_at", "updated_at"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "id": {"type": "string", "pattern": "^IDEA-(?:[0-9]{4,}|[0-9]{4}-[0-9]{2}-[a-z0-9][a-z0-9-]*)$"},
+    "title": {"type": "string", "minLength": 2},
+    "status": {"enum": ["open", "parked", "discarded"]},
+    "revision": {"type": "integer", "minimum": 1},
+    "need": {"type": "string", "minLength": 5},
+    "beneficiaries": {"type": "array", "items": {"type": "string"}},
+    "desired_outcomes": {"type": "array", "items": {"type": "string"}},
+    "outcome_ids": {"type": "array", "items": {"type": "string", "pattern": "^O-[0-9a-f]{8}$"}, "uniqueItems": true},
+    "signals": {"type": "array", "items": {"$ref": "#/$defs/signal"}},
+    "assumptions": {"type": "array", "items": {"$ref": "#/$defs/assumption"}},
+    "open_questions": {"type": "array", "items": {"$ref": "#/$defs/question"}},
+    "constraints": {"type": "array", "items": {"type": "string"}},
+    "risks": {"type": "array", "items": {"type": "string"}},
+    "solution_options": {"type": "array", "items": {"$ref": "#/$defs/option"}},
+    "evaluations": {"type": "array", "items": {"$ref": "#/$defs/evaluation"}},
+    "specifications": {"type": "array", "items": {"$ref": "#/$defs/specification"}},
+    "plan_ids": {"type": "array", "items": {"type": "string", "minLength": 8}, "uniqueItems": true},
+    "goal_ids": {"type": "array", "items": {"type": "string", "pattern": "^GOAL-(?:[0-9]{4,}|[0-9]{4}-[0-9]{2}-[a-z0-9][a-z0-9-]*)$"}, "uniqueItems": true},
+    "tags": {"type": "array", "maxItems": 10, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 50, "pattern": "^[a-z0-9](?:-?[a-z0-9])*$"}},
+    "former_ids": {"type": "array", "items": {"type": "string", "pattern": "^IDEA-(?:[0-9]{4,}|[0-9]{4}-[0-9]{2}-[a-z0-9][a-z0-9-]*)$"}, "uniqueItems": true},
+    "source": {"type": "string", "minLength": 1},
+    "next_sequences": {"type": "object", "required": ["SIG", "ASM", "Q", "OPT", "EVAL", "SPEC", "PLAN"], "additionalProperties": {"type": "integer", "minimum": 1}},
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"},
+    "priority": {
+      "type": "object",
+      "required": ["band", "rank"],
+      "properties": {
+        "band": {"enum": ["now", "next", "later"]},
+        "rank": {"type": "integer", "minimum": 1, "maximum": 3}
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "signal": {
+      "type": "object",
+      "required": ["id", "statement", "reference", "strength"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^SIG-[0-9]{4,}$"},
+        "statement": {"type": "string", "minLength": 3},
+        "reference": {"type": "string"},
+        "strength": {"enum": ["anecdotal", "indicative", "strong"]}
+      },
+      "additionalProperties": false
+    },
+    "assumption": {
+      "type": "object",
+      "required": ["id", "statement", "assessment", "evidence_refs"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^ASM-[0-9]{4,}$"},
+        "statement": {"type": "string", "minLength": 3},
+        "assessment": {"enum": ["supported", "uncertain", "contradicted"]},
+        "evidence_refs": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
+    "question": {
+      "type": "object",
+      "required": ["id", "question", "status", "answer"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^Q-[0-9]{4,}$"},
+        "question": {"type": "string", "minLength": 3},
+        "status": {"enum": ["open", "answered"]},
+        "answer": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+    },
+    "option": {
+      "type": "object",
+      "required": ["id", "title", "description", "benefits", "costs", "risks", "assessment"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^OPT-[0-9]{4,}$"},
+        "title": {"type": "string", "minLength": 2},
+        "description": {"type": "string", "minLength": 3},
+        "benefits": {"type": "array", "items": {"type": "string"}},
+        "costs": {"type": "array", "items": {"type": "string"}},
+        "risks": {"type": "array", "items": {"type": "string"}},
+        "assessment": {"enum": ["unassessed", "viable", "preferred", "rejected"]}
+      },
+      "additionalProperties": false
+    },
+    "dimension": {
+      "type": "object",
+      "required": ["name", "assessment", "rationale", "references"],
+      "properties": {
+        "name": {"type": "string", "minLength": 2},
+        "assessment": {"enum": ["supported", "uncertain", "contradicted"]},
+        "rationale": {"type": "string", "minLength": 3},
+        "references": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
+    "evaluation": {
+      "type": "object",
+      "required": ["id", "idea_revision", "focus", "dimensions", "recommendation", "summary", "conducted_at"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^EVAL-[0-9]{4,}$"},
+        "idea_revision": {"type": "integer", "minimum": 1},
+        "focus": {"type": "string", "minLength": 2},
+        "dimensions": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/dimension"}},
+        "recommendation": {"enum": ["continue", "refine", "park", "discard"]},
+        "summary": {"type": "string", "minLength": 3},
+        "conducted_at": {"type": "string", "format": "date-time"}
+      },
+      "additionalProperties": false
+    },
+    "planned_work": {
+      "type": "object",
+      "required": ["id", "statement", "kind", "priority", "depends_on"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^PLAN-[0-9]{4,}$"},
+        "statement": {"type": "string", "minLength": 3},
+        "kind": {"type": "string", "minLength": 2},
+        "priority": {"type": "integer", "minimum": 0},
+        "depends_on": {"type": "array", "items": {"type": "string", "pattern": "^PLAN-[0-9]{4,}$"}, "uniqueItems": true}
+      },
+      "additionalProperties": false
+    },
+    "specification": {
+      "type": "object",
+      "required": ["id", "status", "idea_revision", "selected_option_id", "summary", "major_work", "validation_strategy", "rollout", "recovery", "unresolved_question_ids", "created_at"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^SPEC-[0-9]{4,}$"},
+        "status": {"enum": ["current", "stale"]},
+        "idea_revision": {"type": "integer", "minimum": 1},
+        "selected_option_id": {"type": ["string", "null"], "pattern": "^OPT-[0-9]{4,}$"},
+        "summary": {"type": "string", "minLength": 3},
+        "major_work": {"type": "array", "items": {"$ref": "#/$defs/planned_work"}},
+        "validation_strategy": {"type": "array", "items": {"type": "string"}},
+        "rollout": {"type": "array", "items": {"type": "string"}},
+        "recovery": {"type": "array", "items": {"type": "string"}},
+        "unresolved_question_ids": {"type": "array", "items": {"type": "string", "pattern": "^Q-[0-9]{4,}$"}, "uniqueItems": true},
+        "created_at": {"type": "string", "format": "date-time"}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
