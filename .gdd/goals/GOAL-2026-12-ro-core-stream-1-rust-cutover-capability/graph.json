@@ -353,7 +353,7 @@
       "id": "FIND-0001",
       "type": "finding",
       "title": "Parity suite's ACP v1 stdio lifecycle and client-side session/request_permission plan/reject-all checks exercise test-local scaffolding, not shipped ro code",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -378,16 +378,17 @@
           },
           "at": "2026-12-02T17:21:20.216Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Implemented real ACP v1 JSON-RPC stdio client (initialize -> session/new -> session/prompt + session/request_permission via ReadOnlyGate::authorize) in crates/ro-cli/src/acp.rs (RungProtocol::AcpV1, e1ba88c) and replaced test-local ACP scaffolding in parity_32_1_3.rs with real compiled ro run invocations against crates/ro-integration-tests/src/bin/acp_stub_agent.rs; verified by clean test run RUN-20261202T173554Z-22767aab."
       },
       "created_at": "2026-12-02T17:21:20.216Z",
-      "updated_at": "2026-12-02T17:21:20.216Z"
+      "updated_at": "2026-12-02T17:40:20.499Z"
     },
     {
       "id": "FIND-0002",
       "type": "finding",
       "title": "Compiled ro CLI refuses --now with test_clock_unavailable_in_release_build, not the unrecognized-flag parse refusal SC-0003 names; FixedClock cfg(test) placement has no enforcing test",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -412,10 +413,11 @@
           },
           "at": "2026-12-02T17:21:28.690Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Settled DEC-0001 via PROP-0001 and independent assessment EVD-0005, amending SC-0003 to align exact --now error code (test_clock_unavailable_in_release_build) with shipped B-0bf8e637, and added parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests; verified by RUN-20261202T173554Z-22767aab."
       },
       "created_at": "2026-12-02T17:21:28.690Z",
-      "updated_at": "2026-12-02T17:21:28.690Z"
+      "updated_at": "2026-12-02T17:40:20.941Z"
     },
     {
       "id": "EVD-0004",
@@ -836,6 +838,46 @@
       },
       "created_at": "2026-12-02T17:34:19.219Z",
       "updated_at": "2026-12-02T17:34:19.219Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "fingerprint": "sha256:4fe3e1f360781d7aac53e5dc4d8f7b530e1a081e5fdc01877da694395dcd8c86",
+        "commit": "22767aab17d926ab35c68b191781e80a280dcf7b",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 254711,
+        "run_id": "RUN-20261202T173554Z-22767aab",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 4,
+        "registry_digest": "96df3cfb08aa4414309691a8ed931c14dd8b629b9d985133f4a7350587964bf1",
+        "entries_pass": 2,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 2,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T173554Z-22767aab.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "168b1895aefac32b64e32f9db7517098f44a88e529c1b2065fe8eb62856866fa"
+      },
+      "created_at": "2026-12-02T17:35:54.692Z",
+      "updated_at": "2026-12-02T17:35:54.692Z"
     }
   ],
   "edges": [
@@ -972,18 +1014,6 @@
       "created_at": "2026-12-02T17:15:35.033Z"
     },
     {
-      "source": "WORK-0003",
-      "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T17:21:20.216Z"
-    },
-    {
-      "source": "SC-0004",
-      "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T17:21:20.216Z"
-    },
-    {
       "source": "EVD-0004",
       "target": "WORK-0003",
       "relation": "verifies",
@@ -994,11 +1024,17 @@
       "target": "FIND-0003",
       "relation": "blocked_by",
       "created_at": "2026-12-02T17:21:43.705Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:35:54.692Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 6,
+    "EVD": 7,
     "FIND": 4,
     "DEC": 2,
     "RISK": 1,
