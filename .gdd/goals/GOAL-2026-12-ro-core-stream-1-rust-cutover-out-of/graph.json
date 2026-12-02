@@ -123,7 +123,7 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify ro-authority out-of-band proofs trust-root fail-closed nonce replay and ApprovalReceipt persistence",
-      "status": "ready",
+      "status": "failed",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -137,7 +137,7 @@
         "plan_row": 453
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T06:51:17.641Z"
+      "updated_at": "2026-12-02T06:54:11.875Z"
     },
     {
       "id": "SRC-0001",
@@ -466,6 +466,85 @@
       },
       "created_at": "2026-12-02T06:51:10.073Z",
       "updated_at": "2026-12-02T06:51:10.073Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test fail for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0002",
+        "fingerprint": "956d9d6adb9c6ae64b4acabd0aa1b1d08d818346a350d68ca956791c97f9ee4b",
+        "summary": "Advisor review at 66929cf (gate EVD-0005, T-7d669ed9 exit-only pass): SC-0001/0002/0004 hold. SC-0003 fails: is_regulated_lock_active in verifier.rs accepts any structurally valid unsigned receipt in .ro/approval-receipts.jsonl, so a forged receipt plus DowngradedToSolo entry clears the lock and a missing trust root yields Solo, not approval_trust_root_missing. Static review; probe file write blocked.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T06:54:11.875Z",
+      "updated_at": "2026-12-02T06:54:11.875Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "test failure for WORK-0002",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor review at 66929cf (gate EVD-0005, T-7d669ed9 exit-only pass): SC-0001/0002/0004 hold. SC-0003 fails: is_regulated_lock_active in verifier.rs accepts any structurally valid unsigned receipt in .ro/approval-receipts.jsonl, so a forged receipt plus DowngradedToSolo entry clears the lock and a missing trust root yields Solo, not approval_trust_root_missing. Static review; probe file write blocked.",
+        "subject_id": "WORK-0002",
+        "evidence_id": "EVD-0006",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T06:54:11.875Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T06:54:11.875Z",
+      "updated_at": "2026-12-02T06:54:11.875Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "Forged unsigned ApprovalReceipt plus DowngradedToSolo history entry in .ro/ clears the Regulated lock, so a missing host trust root falls back to Solo and accepts TTY-only approval instead of refusing with approval_trust_root_missing",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "Forged unsigned ApprovalReceipt plus DowngradedToSolo history entry in .ro/ clears the Regulated lock, so a missing host trust root falls back to Solo and accepts TTY-only approval instead of refusing with approval_trust_root_missing",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0003 requires failing closed once Regulated is recorded in authority-history. The FIND-0002 fix only checks receipt shape; receipts carry no signature and the downgrade's proof is never re-verified, so anyone who can write two JSON lines into .ro/ defeats the lock. The regression test covers only empty, missing, wrong-schema and wrong-repo receipts, not a well-formed forged one. Fix: bind the downgrade record to re-verifiable signed proof (or an out-of-repo marker) and add a forged-receipt test.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000038",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T06:54:16.439Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T06:54:16.439Z",
+      "updated_at": "2026-12-02T06:54:16.439Z"
     }
   ],
   "edges": [
@@ -564,12 +643,42 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
       "relation": "verifies",
       "created_at": "2026-12-02T06:51:10.073Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:54:11.875Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0006",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:54:11.875Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0007",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:54:16.439Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0007",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:54:16.439Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "FIND-0007",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:54:16.439Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 6,
-    "FIND": 6,
+    "EVD": 7,
+    "FIND": 8,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
