@@ -1,0 +1,173 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "kind": "plan",
+    "id": "2026-12-ro-core-hardening-and-acceptance-ux"
+  },
+  "node_id": null,
+  "round": null,
+  "role": "advisor",
+  "provider": "gemini",
+  "model": "gemini-4-neon-high",
+  "reasoning": null,
+  "source": "read",
+  "attribution": "given",
+  "backfilled": false,
+  "started_at": "2026-12-02T20:18:26.000Z",
+  "ended_at": "2026-12-02T20:21:07.000Z",
+  "tokens": {
+    "input": 236877,
+    "cache_read": 1855640,
+    "output": 24193
+  },
+  "as_reported": {
+    "input_tokens": 236877,
+    "cache_read_tokens": 1855640,
+    "output_tokens": 24193
+  },
+  "turns": 12,
+  "turn_lines": [
+    {
+      "n": 1,
+      "tokens": {
+        "input": 56562,
+        "cache_read": 0,
+        "output": 1156
+      },
+      "started_at": "2026-12-02T20:18:26.000Z",
+      "ended_at": "2026-12-02T20:18:27.000Z",
+      "duration_ms": 1000
+    },
+    {
+      "n": 2,
+      "tokens": {
+        "input": 29144,
+        "cache_read": 56563,
+        "output": 753
+      },
+      "started_at": "2026-12-02T20:18:27.000Z",
+      "ended_at": "2026-12-02T20:18:39.000Z",
+      "duration_ms": 12000
+    },
+    {
+      "n": 3,
+      "tokens": {
+        "input": 29635,
+        "cache_read": 85708,
+        "output": 715
+      },
+      "started_at": "2026-12-02T20:18:39.000Z",
+      "ended_at": "2026-12-02T20:18:49.000Z",
+      "duration_ms": 10000
+    },
+    {
+      "n": 4,
+      "tokens": {
+        "input": 26157,
+        "cache_read": 115344,
+        "output": 454
+      },
+      "started_at": "2026-12-02T20:18:49.000Z",
+      "ended_at": "2026-12-02T20:18:59.000Z",
+      "duration_ms": 10000
+    },
+    {
+      "n": 5,
+      "tokens": {
+        "input": 23651,
+        "cache_read": 141502,
+        "output": 636
+      },
+      "started_at": "2026-12-02T20:18:59.000Z",
+      "ended_at": "2026-12-02T20:19:07.000Z",
+      "duration_ms": 8000
+    },
+    {
+      "n": 6,
+      "tokens": {
+        "input": 20093,
+        "cache_read": 165154,
+        "output": 635
+      },
+      "started_at": "2026-12-02T20:19:07.000Z",
+      "ended_at": "2026-12-02T20:19:16.000Z",
+      "duration_ms": 9000
+    },
+    {
+      "n": 7,
+      "tokens": {
+        "input": 19028,
+        "cache_read": 185248,
+        "output": 524
+      },
+      "started_at": "2026-12-02T20:19:16.000Z",
+      "ended_at": "2026-12-02T20:19:26.000Z",
+      "duration_ms": 10000
+    },
+    {
+      "n": 8,
+      "tokens": {
+        "input": 15601,
+        "cache_read": 204277,
+        "output": 6619
+      },
+      "started_at": "2026-12-02T20:19:26.000Z",
+      "ended_at": "2026-12-02T20:19:33.000Z",
+      "duration_ms": 7000
+    },
+    {
+      "n": 9,
+      "tokens": {
+        "input": 8482,
+        "cache_read": 219879,
+        "output": 90
+      },
+      "started_at": "2026-12-02T20:19:33.000Z",
+      "ended_at": "2026-12-02T20:20:32.000Z",
+      "duration_ms": 59000
+    },
+    {
+      "n": 10,
+      "tokens": {
+        "input": 2458,
+        "cache_read": 226312,
+        "output": 161
+      },
+      "started_at": "2026-12-02T20:20:32.000Z",
+      "ended_at": "2026-12-02T20:20:52.000Z",
+      "duration_ms": 20000
+    },
+    {
+      "n": 11,
+      "tokens": {
+        "input": 3212,
+        "cache_read": 226721,
+        "output": 527
+      },
+      "started_at": "2026-12-02T20:20:52.000Z",
+      "ended_at": "2026-12-02T20:20:59.000Z",
+      "duration_ms": 7000
+    },
+    {
+      "n": 12,
+      "tokens": {
+        "input": 2854,
+        "cache_read": 228932,
+        "output": 11923
+      },
+      "started_at": "2026-12-02T20:20:59.000Z",
+      "ended_at": "2026-12-02T20:21:07.000Z",
+      "duration_ms": 8000
+    }
+  ],
+  "tool_uses": 47,
+  "time_ms": {
+    "model": 161000
+  },
+  "worker": {
+    "session_id": "9c8b349f-8dcc-4cfc-8270-efe4198b5eac"
+  },
+  "transcript_sha256": "d0ec763620a580e2baada220f2d3f7ad57b6267a5721bd292acdc622f6894e6a",
+  "recorded_by": "controller",
+  "recorded_at": "2026-12-02T20:18:25.378Z"
+}
