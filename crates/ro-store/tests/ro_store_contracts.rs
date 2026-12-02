@@ -1495,10 +1495,9 @@ fn os_lock_handles_duration_max_shared_concurrency_and_locked_index_rebuild() {
         .expect("exclusive lock succeeds once shared guards drop");
     drop(ex_ok);
 
-    // 3. FIND-0013: Direct RoIndex::rebuild_from_canonical acquires .store.lock and fails with
-    // LockContentionTimeout if another holder keeps .store.lock held? Notice DEFAULT_LOCK_TIMEOUT
-    // is 5s, so verify via held guard dropped after 100ms in a helper thread that direct rebuild
-    // waits for .store.lock and then completes cleanly (no truncation race).
+    // 3. FIND-0013: Direct RoIndex::rebuild_from_canonical acquires .store.lock and:
+    // (a) waits for a transiently held .store.lock and completes once released; and
+    // (b) fails with LockContentionTimeout (leaving existing index untouched) when .store.lock is held past timeout.
     let store = RoStore::open(dir.path()).expect("open RoStore");
     store
         .write_goal(&GoalRecord {
@@ -1518,12 +1517,14 @@ fn os_lock_handles_duration_max_shared_concurrency_and_locked_index_rebuild() {
     let db_path = ro_dir.join("ro-index.sqlite");
     let (ready_tx, ready_rx) = std::sync::mpsc::channel();
     let (tx, rx) = std::sync::mpsc::channel();
+    let ro_dir_bg = ro_dir.clone();
+    let db_path_bg = db_path.clone();
     let t = std::thread::spawn(move || {
-        let idx = RoIndex::open(&db_path).expect("open index");
+        let idx = RoIndex::open(&db_path_bg).expect("open index");
         ready_tx.send(()).expect("signal ready");
         let started = std::time::Instant::now();
         let stats = idx
-            .rebuild_from_canonical(&ro_dir)
+            .rebuild_from_canonical(&ro_dir_bg)
             .expect("rebuild after .store.lock released");
         tx.send((started.elapsed(), stats)).expect("send result");
     });
@@ -1537,4 +1538,46 @@ fn os_lock_handles_duration_max_shared_concurrency_and_locked_index_rebuild() {
         "expected rebuild_from_canonical to block on .store.lock, waited {waited:?}"
     );
     assert_eq!(stats.goals, 1);
+
+    // Add GOAL-LOCKED-2 directly to canonical JSON without updating the index yet.
+    let g2 = GoalRecord {
+        schema_version: STORE_SCHEMA_VERSION.to_string(),
+        goal_id: "GOAL-LOCKED-2".to_string(),
+        title: "Locked rebuild 2".to_string(),
+        status: GoalStatus::Active,
+        outcome_id: "O-2".to_string(),
+        provenance: None,
+        created_at: "2026-12-02T00:00:01Z".to_string(),
+        updated_at: "2026-12-02T00:00:01Z".to_string(),
+    };
+    atomic_write_json(&ro_dir.join("goals/GOAL-LOCKED-2/goal.json"), &g2)
+        .expect("write second canonical goal");
+
+    let held_past_timeout = store
+        .lock_exclusive(Duration::from_secs(6))
+        .expect("hold .store.lock past rebuild timeout");
+    let idx = RoIndex::open(&db_path).expect("open index");
+    let err = idx
+        .rebuild_from_canonical(&ro_dir)
+        .expect_err("rebuild_from_canonical must refuse with LockContentionTimeout while .store.lock is held");
+    assert_eq!(err.code(), StoreErrorCode::LockContentionTimeout);
+    assert_eq!(
+        idx.query_goals(&GoalFilter::default())
+            .expect("query index after refused rebuild")
+            .len(),
+        1,
+        "refused rebuild must leave existing SQLite index untouched"
+    );
+    drop(held_past_timeout);
+
+    let stats2 = idx
+        .rebuild_from_canonical(&ro_dir)
+        .expect("rebuild succeeds once .store.lock is released");
+    assert_eq!(stats2.goals, 2);
+    assert_eq!(
+        idx.query_goals(&GoalFilter::default())
+            .expect("query index after successful rebuild")
+            .len(),
+        2
+    );
 }

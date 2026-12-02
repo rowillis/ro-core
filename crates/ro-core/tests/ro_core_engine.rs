@@ -2312,6 +2312,305 @@ fn concurrent_goal_accept_stale_race_preserves_receipt_and_records_refusal_event
 }
 
 #[test]
+fn concurrent_decide_resolve_and_certify_verified_stale_races_preserve_receipts_and_emit_refusals() {
+    use ro_authority::tty::{InteractiveConfirmationReader, TtyPromptRequest};
+
+    struct InstantTtyReader;
+    impl InteractiveConfirmationReader for InstantTtyReader {
+        fn confirm(
+            &self,
+            req: &TtyPromptRequest<'_>,
+            now_unix_secs: u64,
+        ) -> Result<ApprovalProof, ro_authority::error::AuthorityError> {
+            Ok(ApprovalProof::TtyInteractiveAck {
+                approver_id: req.approver_id.to_string(),
+                ack_at: now_unix_secs,
+            })
+        }
+    }
+
+    struct RacingDecideTtyReader {
+        ws: std::path::PathBuf,
+        home: std::path::PathBuf,
+        clock_secs: u64,
+    }
+    impl InteractiveConfirmationReader for RacingDecideTtyReader {
+        fn confirm(
+            &self,
+            req: &TtyPromptRequest<'_>,
+            now_unix_secs: u64,
+        ) -> Result<ApprovalProof, ro_authority::error::AuthorityError> {
+            let c2 = TestClock(self.clock_secs + 1);
+            let instant = InstantTtyReader;
+            let eng2 = RoEngine::open(&self.ws, &c2)
+                .expect("open racing decide eng2")
+                .with_tty_reader(&instant);
+            eng2.decide_resolve(
+                "GOAL-RACE2",
+                "DEC-0001",
+                "opt-b",
+                "raced resolution",
+                "agent-b",
+                Some(&self.home),
+                Some(ApprovalSubmission::InteractiveTty {
+                    approver_id: "rodney".to_string(),
+                }),
+            )
+            .expect("competing decide_resolve succeeds before eng1 locks");
+            Ok(ApprovalProof::TtyInteractiveAck {
+                approver_id: req.approver_id.to_string(),
+                ack_at: now_unix_secs,
+            })
+        }
+    }
+
+    struct RacingAcceptBeforeCertTtyReader {
+        ws: std::path::PathBuf,
+        home: std::path::PathBuf,
+        clock_secs: u64,
+    }
+    impl InteractiveConfirmationReader for RacingAcceptBeforeCertTtyReader {
+        fn confirm(
+            &self,
+            req: &TtyPromptRequest<'_>,
+            now_unix_secs: u64,
+        ) -> Result<ApprovalProof, ro_authority::error::AuthorityError> {
+            let c2 = TestClock(self.clock_secs + 2);
+            let instant = InstantTtyReader;
+            let eng2 = RoEngine::open(&self.ws, &c2)
+                .expect("open racing cert-accept eng2")
+                .with_tty_reader(&instant);
+            let (accepted, _) = eng2
+                .goal_accept(
+                    "GOAL-RACE2",
+                    "agent-b",
+                    &self.home,
+                    ApprovalSubmission::InteractiveTty {
+                        approver_id: "rodney".to_string(),
+                    },
+                )
+                .expect("competing goal_accept succeeds before eng1 locks certify");
+            assert_eq!(accepted.goal.status, GoalStatus::Accepted);
+            Ok(ApprovalProof::TtyInteractiveAck {
+                approver_id: req.approver_id.to_string(),
+                ack_at: now_unix_secs,
+            })
+        }
+    }
+
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let clock = TestClock(1_733_000_000);
+    let instant = InstantTtyReader;
+    let engine = RoEngine::init(
+        dir.path(),
+        "race2-repo",
+        None,
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init solo")
+    .with_tty_reader(&instant);
+
+    engine.area_add("AREA-R2", "Race2 Area", "desc").expect("area add");
+    engine
+        .area_confirm(
+            "AREA-R2",
+            "agent",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect("area confirm");
+    engine
+        .outcome_add(
+            "O-R2",
+            "Race2 outcome.",
+            Some("AREA-R2".to_string()),
+            vec!["1 race2 test".to_string()],
+        )
+        .expect("outcome add");
+    engine
+        .outcome_confirm(
+            "O-R2",
+            "agent",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect("outcome confirm");
+    engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-RACE2".to_string(),
+            title: "Race2 test".to_string(),
+            outcome_id: "O-R2".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::Unlinked,
+                deliverable_ref: None,
+                tracker_ref: None,
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: Some("race2".to_string()),
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["SC1".to_string()],
+            constraints: vec![],
+            actor: "agent".to_string(),
+        })
+        .expect("goal create");
+    engine
+        .behavior_add("B-R2", "O-R2", "Race2 guard", vec!["src/race2.rs".to_string()])
+        .expect("behavior add");
+    let work = engine
+        .work_add(
+            "GOAL-RACE2",
+            "Race2 guard",
+            "engineering",
+            "implement",
+            vec!["src/race2.rs".to_string()],
+            "agent",
+        )
+        .expect("work add");
+    engine.work_start("GOAL-RACE2", &work.id, "agent").expect("work start");
+    fs::create_dir_all(dir.path().join("src")).expect("mkdir src");
+    fs::write(
+        dir.path().join("src/race2.rs"),
+        "// governs: B-R2\n// verifies: B-R2\npub fn r2() {}\n",
+    )
+    .expect("write anchored src");
+    engine
+        .work_done(
+            "GOAL-RACE2",
+            &work.id,
+            vec!["src/race2.rs".to_string()],
+            "done",
+            "agent",
+        )
+        .expect("work done");
+
+    // 1. Race decide_resolve while TTY confirmation is open.
+    let dec = engine
+        .decide_request(
+            "GOAL-RACE2",
+            "Choose option?",
+            vec!["opt-a".to_string(), "opt-b".to_string()],
+            true,
+            "agent",
+        )
+        .expect("decide_request");
+    assert_eq!(dec.id, "DEC-0001");
+
+    let decide_racer = RacingDecideTtyReader {
+        ws: dir.path().to_path_buf(),
+        home: home.path().to_path_buf(),
+        clock_secs: 1_733_000_010,
+    };
+    let eng_dec = RoEngine::open(dir.path(), &clock)
+        .expect("open eng_dec")
+        .with_tty_reader(&decide_racer);
+    let dec_err = eng_dec
+        .decide_resolve(
+            "GOAL-RACE2",
+            "DEC-0001",
+            "opt-a",
+            "stale choice",
+            "agent-a",
+            Some(home.path()),
+            Some(ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            }),
+        )
+        .expect_err("stale decide_resolve must fail closed");
+    assert_eq!(dec_err.code_str(), "invalid_state_transition");
+
+    let receipts_after_decide = fs::read_to_string(dir.path().join(".ro/approval-receipts.jsonl"))
+        .expect("read receipts after decide race")
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .count();
+    assert!(
+        receipts_after_decide >= 4,
+        "decide race must keep both competing and refused receipts, got {receipts_after_decide}"
+    );
+
+    // Finish closing GOAL-RACE2 so it can race goal_accept vs certify_record_verified.
+    engine
+        .evidence_record(
+            "GOAL-RACE2",
+            &work.id,
+            EvidenceKind::Test,
+            EvidenceVerdict::Pass,
+            "ok",
+            "agent",
+            Some("abc123".to_string()),
+            false,
+        )
+        .expect("evidence record");
+    engine
+        .test_record_run("GOAL-RACE2", true, false, Some("abc123".to_string()), "ok", "agent")
+        .expect("test run");
+    engine
+        .certify_record(
+            "GOAL-RACE2",
+            EvidenceVerdict::Pass,
+            false,
+            Some("abc123".to_string()),
+            "ok",
+            "certifier",
+        )
+        .expect("initial certify");
+    engine.goal_close("GOAL-RACE2", "agent").expect("goal close");
+
+    // 2. Race certify_record_verified while another actor accepts the goal.
+    let cert_racer = RacingAcceptBeforeCertTtyReader {
+        ws: dir.path().to_path_buf(),
+        home: home.path().to_path_buf(),
+        clock_secs: 1_733_000_020,
+    };
+    let eng_cert = RoEngine::open(dir.path(), &clock)
+        .expect("open eng_cert")
+        .with_tty_reader(&cert_racer);
+    let cert_err = eng_cert
+        .certify_record_verified(
+            "GOAL-RACE2",
+            EvidenceVerdict::Pass,
+            false,
+            Some("abc123".to_string()),
+            "stale cert",
+            "agent-a",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect_err("stale certify_record_verified must fail closed");
+    assert_eq!(cert_err.code_str(), "invalid_state_transition");
+
+    let receipts_after_cert = fs::read_to_string(dir.path().join(".ro/approval-receipts.jsonl"))
+        .expect("read receipts after cert race")
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .count();
+    assert!(
+        receipts_after_cert >= receipts_after_decide + 2,
+        "cert race must retain both competing goal_accept and refused certify receipts"
+    );
+
+    let events = engine.goal_events("GOAL-RACE2").expect("read goal events");
+    let stale_actions: Vec<&str> = events
+        .iter()
+        .filter(|e| e.event_type == "human_action.stale_state_refused")
+        .filter_map(|e| e.payload["action"].as_str())
+        .collect();
+    assert!(
+        stale_actions.contains(&"decide.resolve") && stale_actions.contains(&"certify.record"),
+        "expected both decide.resolve and certify.record stale refusal events, got {stale_actions:?}"
+    );
+}
+
+#[test]
 fn duplicate_goal_create_refuses_without_modifying_existing_state() {
     let dir = TempDir::new().expect("tempdir");
     let clock = TestClock(1_733_000_000);

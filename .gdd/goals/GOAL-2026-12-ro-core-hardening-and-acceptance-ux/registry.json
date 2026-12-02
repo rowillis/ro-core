@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
-  "revision": 6,
-  "digest": "79cf2fc27f1b0778161eabdabdb3feb045b5edd1b61e7146c996ad03ec9d6fed",
+  "revision": 7,
+  "digest": "57d6adec2280772c6dd74f26819266b29a3c106947c369864fe80c8784185639",
   "created_at": "2026-12-02T20:49:30.771Z",
-  "updated_at": "2026-12-02T21:12:11.133Z",
+  "updated_at": "2026-12-02T21:27:22.185Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T20:49:30.771Z",
@@ -66,7 +66,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "2c96659e6c577db206e4654fdc3e19783961628e24f9480220aa5e89318140e5",
@@ -188,6 +188,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T21:27:22.185Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Verify upgraded FIND-0001, FIND-0003, and FIND-0004 regression tests",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]

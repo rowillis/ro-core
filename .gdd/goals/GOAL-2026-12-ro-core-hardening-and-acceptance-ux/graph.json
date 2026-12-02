@@ -17,45 +17,45 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "Concurrent mutations against the same goal preserve every added work item without lost updates, concurrent post-verification races retain the `ApprovalReceipt` with a stale-state refusal event and return `invalid_state_transition`, canonical index rebuilds refuse with `lock_contention_timeout` while `.store.lock` is held and succeed once released, OS lock acquisition handles `Duration::MAX` without panicking, and shared OS locks allow concurrent readers while excluding exclusive writers across POSIX and Windows.",
-      "status": "pending",
+      "status": "failed",
       "attributes": {
         "statement": "Concurrent mutations against the same goal preserve every added work item without lost updates, concurrent post-verification races retain the `ApprovalReceipt` with a stale-state refusal event and return `invalid_state_transition`, canonical index rebuilds refuse with `lock_contention_timeout` while `.store.lock` is held and succeed once released, OS lock acquisition handles `Duration::MAX` without panicking, and shared OS locks allow concurrent readers while excluding exclusive writers across POSIX and Windows."
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:23:57.335Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "`ro goal create` with an already-existing goal identifier refuses with `goal_already_exists` leaving prior state untouched, `.ro/config-pins.json` saves atomically without leaving broken pin files, `ro migrate-from-gdd` imports GDD `32.1.3`+ `\"verified\"` criteria as `satisfied: true` and honors `goal.json` status even when `graph.json` lacks a `\"goal\"` node, and `**/*.rs` globs match nested source files across `ro behavior list` and `ro audit`.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro goal create` with an already-existing goal identifier refuses with `goal_already_exists` leaving prior state untouched, `.ro/config-pins.json` saves atomically without leaving broken pin files, `ro migrate-from-gdd` imports GDD `32.1.3`+ `\"verified\"` criteria as `satisfied: true` and honors `goal.json` status even when `graph.json` lacks a `\"goal\"` node, and `**/*.rs` globs match nested source files across `ro behavior list` and `ro audit`."
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:24:00.329Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "Child environment resolution rejects `HOME` and `PATH` as `api_key_env` with `env_var_not_allowlisted`, HTTP loopback health probes against a slow-drip local listener time out within the configured total wall-clock budget, and surface synchronization rejects empty `generator_version` or empty template `id` with `surface_manifest_invalid` without creating files on disk.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Child environment resolution rejects `HOME` and `PATH` as `api_key_env` with `env_var_not_allowlisted`, HTTP loopback health probes against a slow-drip local listener time out within the configured total wall-clock budget, and surface synchronization rejects empty `generator_version` or empty template `id` with `surface_manifest_invalid` without creating files on disk."
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:24:00.329Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "`ro run --role R --harness H` fails closed when `(R, H)` is absent from pinned `models.json` while omitted `--harness` resolves the first matching rung for `R`, validates `rung.harness` before `ReadOnlyGate`, and enforces identical read-only gate refusals with or without `--harness`; `ro area add` preserves exact ID and name casing on stdout; failed `ro test run` and `ro certify run` persist failure records and exit `1` on stdout with `\"ok\": false` while keeping child `exit_code` intact; `ro mcp serve --json` produces zero non-JSON-RPC output on EOF; compiled `ro` CLI checks verify `ro mcp manifest|serve` and `ro --certification-config` refusal directly; and the `32.1.3` parity harness always builds current workspace binaries before executing.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro run --role R --harness H` fails closed when `(R, H)` is absent from pinned `models.json` while omitted `--harness` resolves the first matching rung for `R`, validates `rung.harness` before `ReadOnlyGate`, and enforces identical read-only gate refusals with or without `--harness`; `ro area add` preserves exact ID and name casing on stdout; failed `ro test run` and `ro certify run` persist failure records and exit `1` on stdout with `\"ok\": false` while keeping child `exit_code` intact; `ro mcp serve --json` produces zero non-JSON-RPC output on EOF; compiled `ro` CLI checks verify `ro mcp manifest|serve` and `ro --certification-config` refusal directly; and the `32.1.3` parity harness always builds current workspace binaries before executing."
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:24:00.329Z"
     },
     {
       "id": "CON-0001",
@@ -589,6 +589,255 @@
       },
       "created_at": "2026-12-02T21:19:32.143Z",
       "updated_at": "2026-12-02T21:19:32.143Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "SC-0001 index-rebuild refusal clause has no test: nothing shows rebuild_from_canonical refusing with lock_contention_timeout while .store.lock is held",
+      "status": "pending",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "SC-0001 index-rebuild refusal clause has no test: nothing shows rebuild_from_canonical refusing with lock_contention_timeout while .store.lock is held",
+        "affected_node_ids": [
+          "SC-0001"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0001 requires that canonical index rebuilds refuse with lock_contention_timeout while .store.lock is held. The only test (os_lock_handles_duration_max_shared_concurrency_and_locked_index_rebuild in crates/ro-store/tests/ro_store_contracts.rs) releases the held guard after 140ms and asserts only that the rebuild waited and then succeeded; its own comment concedes the refusal is not checked because DEFAULT_LOCK_TIMEOUT is 5s. A change that made rebuild wait forever or return a different error would pass every test, so the criterion cannot be marked satisfied on current evidence. Needed: a test that holds .store.lock past the rebuild timeout and asserts StoreErrorCode::LockContentionTimeout with the index unchanged.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000018",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T21:23:33.637Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T21:23:33.637Z",
+      "updated_at": "2026-12-02T21:23:33.637Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "No Windows run exists at HEAD ee1bcb5 for the SC-0001 'across POSIX and Windows' shared-lock and Duration::MAX claims",
+      "status": "pending",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "No Windows run exists at HEAD ee1bcb5 for the SC-0001 'across POSIX and Windows' shared-lock and Duration::MAX claims",
+        "affected_node_ids": [
+          "SC-0001"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0001 and the goal outcome claim shared OS locks admit concurrent readers and exclude writers across POSIX and Windows, and the outcome says cross-platform checks were run. The only controller gate at HEAD is the local macOS registry run T-dd00a908 (exit code only). HEAD ee1bcb5 is not on any remote branch, so the windows-latest CI job that would run windows_fs::shared_os_locks_allow_concurrent_readers_and_exclude_writers has not run against this code. The Windows half of the criterion is unverified. Needed: a windows-latest CI result at the reviewed commit, or a recorded person attestation of one, as in earlier slices.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000018",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T21:23:39.256Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T21:23:39.256Z",
+      "updated_at": "2026-12-02T21:23:39.256Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "Config-pin atomic-save test does not exercise atomicity; it fails on the old code only because the old code did not create the .ro/ directory",
+      "status": "pending",
+      "attributes": {
+        "classification": "risk",
+        "blocking": false,
+        "summary": "Config-pin atomic-save test does not exercise atomicity; it fails on the old code only because the old code did not create the .ro/ directory",
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "config_pin_save_is_atomic_and_slow_drip_loopback_enforces_wall_clock_deadline saves into a fresh TempDir and checks that only config-pins.json is left. The old std::fs::write fails there only because .ro/ does not exist. If .ro/ already existed, a plain non-atomic write would pass the same assertions. The code itself (NamedTempFile in the same directory, fsync, persist, parent-dir fsync) is correct by reading, so this is non-blocking. A stronger test would pre-create .ro/ with an existing valid pin file and show that a failed or interrupted save leaves the prior bytes intact.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000018",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T21:23:43.703Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T21:23:43.703Z",
+      "updated_at": "2026-12-02T21:23:43.703Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "Concurrent-mutation test catches lost updates only by chance, and the stale-state race is tested for goal.accept only",
+      "status": "pending",
+      "attributes": {
+        "classification": "risk",
+        "blocking": false,
+        "summary": "Concurrent-mutation test catches lost updates only by chance, and the stale-state race is tested for goal.accept only",
+        "affected_node_ids": [
+          "SC-0001"
+        ],
+        "blocking_claim": {
+          "reason": "Commits d7d2b37, 66fe6f2 and 7cf4649 cut concurrent_work_add_mutations_serialize_without_lost_updates to 2 rounds of 3 workers. Without the goal lock, a lost update or duplicate WORK id is likely but not certain, so the test can pass on unserialized code. A mutation probe could not be run because scratch-copy writes need approval in this session. The post-verification stale-state refusal (receipt retained, human_action.stale_state_refused event) is tested only for goal.accept; the same new paths in decide.resolve and certify.record have no race test. The code reads correctly: every goal-detail mutator takes .goal.lock. So this is non-blocking, but a deterministic interleaving test (as the goal.accept test does with a racing TTY reader) would make SC-0001 robust.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000018",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T21:23:47.917Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T21:23:47.917Z",
+      "updated_at": "2026-12-02T21:23:47.917Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "independent_review fail for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "fail",
+        "subject_id": "SC-0001",
+        "fingerprint": "d786e79e26ef310d44e4a11c36cb53e2407b330e300705496d78e475f27516be",
+        "summary": "Advisor review of ee1bcb5: goal-lock serialization, Duration::MAX checked_add, stale goal.accept refusal and locked rebuild read correctly; their tests fail without the change. Fails: no test shows rebuild refusing with lock_contention_timeout (FIND-0001); no Windows run at HEAD for the shared-lock claim (FIND-0002). Non-blocking: the concurrency test catches lost updates only by chance (FIND-0004).",
+        "references": [
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-integration-tests/tests/windows_fs.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:23:57.335Z",
+      "updated_at": "2026-12-02T21:23:57.335Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "independent_review failure for SC-0001",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor review of ee1bcb5: goal-lock serialization, Duration::MAX checked_add, stale goal.accept refusal and locked rebuild read correctly; their tests fail without the change. Fails: no test shows rebuild refusing with lock_contention_timeout (FIND-0001); no Windows run at HEAD for the shared-lock claim (FIND-0002). Non-blocking: the concurrency test catches lost updates only by chance (FIND-0004).",
+        "subject_id": "SC-0001",
+        "evidence_id": "EVD-0006",
+        "blocking": true,
+        "affected_node_ids": [
+          "SC-0001"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T21:23:57.335Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T21:23:57.335Z",
+      "updated_at": "2026-12-02T21:23:57.335Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "94c1b0611519c1da898a7587af2423147afa1293105f35f02e4b8234553b9f44",
+        "summary": "Advisor review of ee1bcb5: each clause has a test that fails on the pre-change code (duplicate goal create, migrate verified/goal.json status, **/*.rs glob, reserved api_key_env, slow-drip deadline, empty generator/template id, strict --harness, area casing, test/certify exit 1, mcp serve silent EOF). Parity harness now always builds. Non-blocking: the atomic pin-save test does not exercise atomicity (FIND-0003).",
+        "references": [
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-exec/tests/con03_exec.rs",
+          "crates/ro-exec/tests/con04_pinning_and_endpoints.rs",
+          "crates/ro-surfaces/tests/surface_manager.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:24:00.329Z",
+      "updated_at": "2026-12-02T21:24:00.329Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "cc32b3ebd08d9d28ccb408b18d805f7ccab0d06f11ee2e09a3a76cefe58d88e5",
+        "summary": "Advisor review of ee1bcb5: each clause has a test that fails on the pre-change code (duplicate goal create, migrate verified/goal.json status, **/*.rs glob, reserved api_key_env, slow-drip deadline, empty generator/template id, strict --harness, area casing, test/certify exit 1, mcp serve silent EOF). Parity harness now always builds. Non-blocking: the atomic pin-save test does not exercise atomicity (FIND-0003).",
+        "references": [
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-exec/tests/con03_exec.rs",
+          "crates/ro-exec/tests/con04_pinning_and_endpoints.rs",
+          "crates/ro-surfaces/tests/surface_manager.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:24:00.329Z",
+      "updated_at": "2026-12-02T21:24:00.329Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "f18ca1106e0f34e586ab4b11ea738ebd422eda1c917f9c06ca2de2b389c290a8",
+        "summary": "Advisor review of ee1bcb5: each clause has a test that fails on the pre-change code (duplicate goal create, migrate verified/goal.json status, **/*.rs glob, reserved api_key_env, slow-drip deadline, empty generator/template id, strict --harness, area casing, test/certify exit 1, mcp serve silent EOF). Parity harness now always builds. Non-blocking: the atomic pin-save test does not exercise atomicity (FIND-0003).",
+        "references": [
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-exec/tests/con03_exec.rs",
+          "crates/ro-exec/tests/con04_pinning_and_endpoints.rs",
+          "crates/ro-surfaces/tests/surface_manager.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:24:00.329Z",
+      "updated_at": "2026-12-02T21:24:00.329Z"
     }
   ],
   "edges": [
@@ -789,12 +1038,54 @@
       "target": "SRC-0003",
       "relation": "implements",
       "created_at": "2026-12-02T21:19:32.143Z"
+    },
+    {
+      "source": "SC-0001",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T21:23:33.637Z"
+    },
+    {
+      "source": "SC-0001",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T21:23:39.256Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:23:57.335Z"
+    },
+    {
+      "source": "SC-0001",
+      "target": "FIND-0005",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T21:23:57.335Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:24:00.329Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:24:00.329Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:24:00.329Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 6,
-    "FIND": 1,
+    "EVD": 10,
+    "FIND": 6,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,

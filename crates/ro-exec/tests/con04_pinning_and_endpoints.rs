@@ -333,9 +333,13 @@ fn loopback_http_probe_succeeds_within_cap_and_refuses_oversized_response() {
 
 #[test]
 fn config_pin_save_is_atomic_and_slow_drip_loopback_enforces_wall_clock_deadline() {
-    // 1. FIND-0014: ConfigPinStore::save_to_file atomically writes and leaves zero temp files.
+    // 1. FIND-0014 / FIND-0003: ConfigPinStore::save_to_file atomically writes over pre-existing
+    // `.ro/config-pins.json`, leaves zero temp files, and preserves prior directory state if persist fails.
     let dir = TempDir::new().expect("tempdir");
-    let pin_path = dir.path().join(".ro/config-pins.json");
+    let ro_dir = dir.path().join(".ro");
+    fs::create_dir_all(&ro_dir).expect("pre-create .ro dir");
+    let pin_path = ro_dir.join("config-pins.json");
+
     let mut store = ConfigPinStore::new();
     let sample_bytes = br#"{"schema_version":"1.0","entries":[]}"#;
     store
@@ -347,15 +351,50 @@ fn config_pin_save_is_atomic_and_slow_drip_loopback_enforces_wall_clock_deadline
             approved_by: "rodney".to_string(),
             pinned_at: "2026-12-02T00:00:00Z".to_string(),
         })
-        .expect("insert pin");
-    store.save_to_file(&pin_path).expect("atomic save_to_file");
+        .expect("insert pin 1");
+    store.save_to_file(&pin_path).expect("initial atomic save_to_file");
+
+    let model_bytes = br#"{"schema_version":"1.0","rungs":[]}"#;
+    store
+        .insert(ConfigPinRecord {
+            kind: ConfigKind::Models,
+            path: ".ro/models.json".to_string(),
+            sha256: compute_sha256_digest(model_bytes),
+            approval_receipt_id: "APPR-2".to_string(),
+            approved_by: "rodney".to_string(),
+            pinned_at: "2026-12-02T00:00:01Z".to_string(),
+        })
+        .expect("insert pin 2");
+    store.save_to_file(&pin_path).expect("overwrite existing atomic save_to_file");
+
     let reloaded = ConfigPinStore::load_from_file(&pin_path).expect("reload saved pins");
-    assert_eq!(reloaded.pins.len(), 1);
-    let ro_entries: Vec<String> = fs::read_dir(dir.path().join(".ro"))
+    assert_eq!(reloaded.pins.len(), 2);
+    let ro_entries: Vec<String> = fs::read_dir(&ro_dir)
         .expect("read .ro")
         .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
         .collect();
     assert_eq!(ro_entries, vec!["config-pins.json".to_string()]);
+
+    // When target replacement fails (e.g., target path is a non-empty directory), no `.tmp`
+    // files are left behind and existing state under `.ro/` remains intact.
+    let dir2 = TempDir::new().expect("tempdir 2");
+    let ro_dir2 = dir2.path().join(".ro");
+    let blocking_dir = ro_dir2.join("config-pins.json");
+    fs::create_dir_all(&blocking_dir).expect("create blocking target dir");
+    fs::write(blocking_dir.join("keep.txt"), b"prior-intact").expect("write keep marker");
+    let err = store
+        .save_to_file(&blocking_dir)
+        .expect_err("persist over non-empty directory must fail");
+    assert_eq!(err.code(), ExecErrorCode::Io);
+    assert_eq!(
+        fs::read_to_string(blocking_dir.join("keep.txt")).expect("keep marker intact"),
+        "prior-intact"
+    );
+    let ro_entries2: Vec<String> = fs::read_dir(&ro_dir2)
+        .expect("read .ro 2")
+        .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(ro_entries2, vec!["config-pins.json".to_string()]);
 
     // 2. FIND-0009: slow-drip loopback server trickling bytes below per-read timeout still fails
     // within total wall-clock budget.
