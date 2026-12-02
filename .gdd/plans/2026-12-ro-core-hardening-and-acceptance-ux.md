@@ -5,6 +5,12 @@ Plan: Ro-core-hardening-and-acceptance-ux
 > Idea: IDEA-2026-12-ro-core-hardening-and-acceptance-ux
 > Created: 2026-12-02
 > Preserves: B-33d7a639, B-76792827, B-f561e319, B-69609a91, B-f84248fd, B-96fac8f1, B-8f569804, B-974d9aa0, B-dd4146d7, B-b89ea4ef, B-06ae8a8c, B-25f0e11d, B-50a547a2, B-557b9ed2, B-acf1cf27
+> Approved-by: Rodney Willis
+> Approved: 2026-12-02T20:34:51.526Z v1 sha256:74ca218d1b927bd322215ecdaa57d289e42078682f0216a81119933faaf0a661
+> Goals: GOAL-2026-12-ro-core-hardening-and-acceptance-ux, GOAL-2026-12-ro-core-acceptance-ux
+> Goal: GOAL-2026-12-ro-core-hardening-and-acceptance-ux, GOAL-2026-12-ro-core-acceptance-ux
+> Slice 1: emitted GOAL-2026-12-ro-core-hardening-and-acceptance-ux
+> Slice 2: emitted GOAL-2026-12-ro-core-acceptance-ux
 
 ## Concept
 
@@ -197,12 +203,12 @@ Constraint: [SDEC-08-SCOPE]
 
 ### Work
 
-- **Acquire per-goal OS locks across RoEngine mutators and fix atomic ConfigPinStore writes** — implement — `crates/ro-store/src/lock.rs, crates/ro-store/src/index.rs, crates/ro-store/src/store.rs, crates/ro-exec/src/config_pin.rs, crates/ro-core/src/engine.rs, crates/ro-core/src/error.rs` — slice 1
-- **Fix duplicate goal refusal, 32.1.3+ verified criteria migration, recursive glob matching, strict harness selection, area casing, failed run exit codes, env/endpoint/surface preflights, silent MCP EOF, and parity binary freshness** — implement — `crates/ro-exec/src/env.rs, crates/ro-exec/src/endpoint.rs, crates/ro-surfaces/src/manager.rs, crates/ro-core/src/migrate.rs, crates/ro-core/src/traceability.rs, crates/ro-cli/src/acp.rs, crates/ro-cli/src/commands.rs, crates/ro-cli/src/lib.rs, crates/ro-integration-tests/tests/parity_32_1_3.rs` — slice 1
-- **Verify all 14 hardening fixes across ro-store, ro-exec, ro-surfaces, ro-core, ro-cli, windows_fs, and parity_32_1_3** — verify — `crates/ro-store/tests/ro_store_contracts.rs, crates/ro-exec/tests/**, crates/ro-surfaces/tests/surface_manager.rs, crates/ro-core/tests/ro_core_engine.rs, crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-integration-tests/tests/**` — slice 1
-- **Add FindingRecord consequence field and Markdown BeforeYouAcceptReport with uncovered code and unlinked behavior checks in ro-core, ro-cli, and ro-mcp** — implement — `crates/ro-core/src/types.rs, crates/ro-core/src/acceptance.rs, crates/ro-core/src/lib.rs, crates/ro-core/src/engine.rs, crates/ro-cli/src/args.rs, crates/ro-cli/src/commands.rs, crates/ro-mcp/src/registry.rs, crates/ro-mcp/src/staging.rs, crates/ro-mcp/src/server.rs` — slice 2
-- **Update managed ro-surfaces agent templates with narrow outcome, short behavior, consequence, and acceptance-report guidance** — implement — `crates/ro-surfaces/templates/**, crates/ro-surfaces/tests/surface_manager.rs` — slice 2
-- **Verify Markdown acceptance reports, finding consequences, uncovered code and unlinked behavior detection, and surface guidance** — verify — `crates/ro-core/tests/ro_core_engine.rs, crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-mcp/tests/ro_mcp_con02.rs, crates/ro-surfaces/tests/surface_manager.rs, crates/ro-integration-tests/tests/parity_32_1_3.rs` — slice 2
+- **Acquire per-goal OS locks across RoEngine mutators and fix atomic ConfigPinStore writes** — implement — `crates/ro-store/src/lock.rs, crates/ro-store/src/index.rs, crates/ro-store/src/store.rs, crates/ro-exec/src/config_pin.rs, crates/ro-core/src/engine.rs, crates/ro-core/src/error.rs` — GOAL-2026-12-ro-core-hardening-and-acceptance-ux/WORK-0001
+- **Fix duplicate goal refusal, 32.1.3+ verified criteria migration, recursive glob matching, strict harness selection, area casing, failed run exit codes, env/endpoint/surface preflights, silent MCP EOF, and parity binary freshness** — implement — `crates/ro-exec/src/env.rs, crates/ro-exec/src/endpoint.rs, crates/ro-surfaces/src/manager.rs, crates/ro-core/src/migrate.rs, crates/ro-core/src/traceability.rs, crates/ro-cli/src/acp.rs, crates/ro-cli/src/commands.rs, crates/ro-cli/src/lib.rs, crates/ro-integration-tests/tests/parity_32_1_3.rs` — GOAL-2026-12-ro-core-hardening-and-acceptance-ux/WORK-0002
+- **Verify all 14 hardening fixes across ro-store, ro-exec, ro-surfaces, ro-core, ro-cli, windows_fs, and parity_32_1_3** — verify — `crates/ro-store/tests/ro_store_contracts.rs, crates/ro-exec/tests/**, crates/ro-surfaces/tests/surface_manager.rs, crates/ro-core/tests/ro_core_engine.rs, crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-integration-tests/tests/**` — GOAL-2026-12-ro-core-hardening-and-acceptance-ux/WORK-0003
+- **Add FindingRecord consequence field and Markdown BeforeYouAcceptReport with uncovered code and unlinked behavior checks in ro-core, ro-cli, and ro-mcp** — implement — `crates/ro-core/src/types.rs, crates/ro-core/src/acceptance.rs, crates/ro-core/src/lib.rs, crates/ro-core/src/engine.rs, crates/ro-cli/src/args.rs, crates/ro-cli/src/commands.rs, crates/ro-mcp/src/registry.rs, crates/ro-mcp/src/staging.rs, crates/ro-mcp/src/server.rs` — GOAL-2026-12-ro-core-acceptance-ux/WORK-0001
+- **Update managed ro-surfaces agent templates with narrow outcome, short behavior, consequence, and acceptance-report guidance** — implement — `crates/ro-surfaces/templates/**, crates/ro-surfaces/tests/surface_manager.rs` — GOAL-2026-12-ro-core-acceptance-ux/WORK-0002
+- **Verify Markdown acceptance reports, finding consequences, uncovered code and unlinked behavior detection, and surface guidance** — verify — `crates/ro-core/tests/ro_core_engine.rs, crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-mcp/tests/ro_mcp_con02.rs, crates/ro-surfaces/tests/surface_manager.rs, crates/ro-integration-tests/tests/parity_32_1_3.rs` — GOAL-2026-12-ro-core-acceptance-ux/WORK-0003
 
 ### Outcome delta
 
