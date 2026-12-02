@@ -608,6 +608,130 @@ fn sc0003_atomic_writes_jsonl_events_wal_index_and_clean_rebuild() {
     assert_eq!(rebuilt_events, vec![e1, e2]);
 }
 
+#[test]
+fn sc0003_jsonl_append_and_rebuild_recover_from_torn_tail() {
+    let dir = TempDir::new().expect("tempdir");
+
+    // 1. Torn partial tail after valid records: subsequent append must truncate tail, not merge.
+    let log_path = dir.path().join("torn_after_valid.jsonl");
+    append_jsonl_event(&log_path, &json!({"seq": 1})).expect("append 1");
+    append_jsonl_event(&log_path, &json!({"seq": 2})).expect("append 2");
+    {
+        let mut f = fs::OpenOptions::new()
+            .append(true)
+            .open(&log_path)
+            .expect("open log");
+        f.write_all(b"{\"seq\": 3, \"torn\":").expect("write torn tail");
+    }
+    let err = read_jsonl_events::<serde_json::Value>(&log_path).unwrap_err();
+    assert_eq!(err.code(), StoreErrorCode::CorruptEventLog);
+
+    append_jsonl_event(&log_path, &json!({"seq": 4})).expect("append after torn tail");
+    let items: Vec<serde_json::Value> =
+        read_jsonl_events(&log_path).expect("read after torn tail recovery");
+    assert_eq!(items, vec![json!({"seq": 1}), json!({"seq": 2}), json!({"seq": 4})]);
+
+    // 2. Torn first line (no newline anywhere in file): subsequent append truncates to 0 first.
+    let first_torn = dir.path().join("torn_first_line.jsonl");
+    fs::write(&first_torn, b"{\"seq\": 0, \"partial\":").expect("write torn first line");
+    append_jsonl_event(&first_torn, &json!({"seq": 1})).expect("append after torn first line");
+    let first_items: Vec<serde_json::Value> =
+        read_jsonl_events(&first_torn).expect("read after torn first line recovery");
+    assert_eq!(first_items, vec![json!({"seq": 1})]);
+
+    // 3. Unterminated tail that happens to be valid JSON (missing '\n'): strict read rejects it
+    //    and subsequent append truncates it instead of concatenating two JSON objects on one line.
+    let no_nl = dir.path().join("missing_newline.jsonl");
+    fs::write(&no_nl, b"{\"seq\":1}\n{\"seq\":2}").expect("write unterminated json");
+    let no_nl_err = read_jsonl_events::<serde_json::Value>(&no_nl).unwrap_err();
+    assert_eq!(no_nl_err.code(), StoreErrorCode::CorruptEventLog);
+    append_jsonl_event(&no_nl, &json!({"seq": 3})).expect("append after missing newline");
+    let no_nl_items: Vec<serde_json::Value> =
+        read_jsonl_events(&no_nl).expect("read after missing newline recovery");
+    assert_eq!(no_nl_items, vec![json!({"seq": 1}), json!({"seq": 3})]);
+
+    // 4. End-to-end RoStore recovery: both append_event and direct rebuild_index survive a torn
+    //    tail without poisoning other goals or diverging from SQLite ro-index.
+    let store = RoStore::open(dir.path()).expect("open RoStore");
+    let make_event = |goal_id: &str, event_id: &str, ts: &str| EventRecord {
+        schema_version: STORE_SCHEMA_VERSION.to_string(),
+        event_id: event_id.to_string(),
+        goal_id: goal_id.to_string(),
+        event_type: "work.updated".to_string(),
+        actor: "coder".to_string(),
+        timestamp: ts.to_string(),
+        payload: json!({"id": event_id}),
+    };
+    let e1 = make_event("GOAL-1", "EVT-1", "2026-12-02T00:01:00Z");
+    let e2 = make_event("GOAL-1", "EVT-2", "2026-12-02T00:02:00Z");
+    let e3 = make_event("GOAL-1", "EVT-3", "2026-12-02T00:03:00Z");
+    let e_other = make_event("GOAL-2", "EVT-9", "2026-12-02T00:04:00Z");
+
+    store.append_event(&e1).expect("append e1");
+    store.append_event(&e2).expect("append e2");
+    store.append_event(&e_other).expect("append e_other");
+
+    let g1_log = store.ro_dir().join("goals").join("GOAL-1").join("events.jsonl");
+    {
+        let mut f = fs::OpenOptions::new()
+            .append(true)
+            .open(&g1_log)
+            .expect("open g1 log");
+        f.write_all(b"{\"schema_version\":\"1.0\",\"event_id\":\"EVT-CRASH")
+            .expect("inject torn tail before append");
+    }
+
+    // Subsequent append_event recovers the torn tail and keeps canonical log & SQLite aligned.
+    store.append_event(&e3).expect("append e3 after torn tail");
+    assert_eq!(store.read_events("GOAL-1").expect("read g1"), vec![e1.clone(), e2.clone(), e3.clone()]);
+    let stats_after_append = store.rebuild_index().expect("rebuild after append recovery");
+    assert_eq!(stats_after_append.events, 4);
+    assert_eq!(
+        store
+            .index()
+            .query_events(&EventFilter {
+                goal_id: Some("GOAL-1".to_string()),
+                ..Default::default()
+            })
+            .expect("query g1 after append rebuild"),
+        vec![e1.clone(), e2.clone(), e3.clone()]
+    );
+
+    // Direct rebuild_index after a torn tail (with no subsequent append) also recovers cleanly.
+    {
+        let mut f = fs::OpenOptions::new()
+            .append(true)
+            .open(&g1_log)
+            .expect("open g1 log");
+        f.write_all(b"{\"schema_version\":\"1.0\",\"event_id\":\"EVT-TORN-REBUILD")
+            .expect("inject torn tail before rebuild");
+    }
+    let stats_after_rebuild = store
+        .rebuild_index()
+        .expect("rebuild_index must recover unterminated torn tail");
+    assert_eq!(stats_after_rebuild.events, 4);
+    assert_eq!(store.read_events("GOAL-1").expect("read g1 after rebuild"), vec![e1, e2, e3]);
+    assert_eq!(store.read_events("GOAL-2").expect("read g2 after rebuild"), vec![e_other]);
+
+    // A genuinely corrupt newline-terminated line must still fail closed on read and rebuild.
+    {
+        let mut f = fs::OpenOptions::new()
+            .append(true)
+            .open(&g1_log)
+            .expect("open g1 log");
+        f.write_all(b"{\"corrupt\":\n")
+            .expect("inject corrupt terminated line");
+    }
+    assert_eq!(
+        store.read_events("GOAL-1").unwrap_err().code(),
+        StoreErrorCode::CorruptEventLog
+    );
+    assert_eq!(
+        store.rebuild_index().unwrap_err().code(),
+        StoreErrorCode::CorruptEventLog
+    );
+}
+
 // ---------------------------------------------------------------------------
 // SC-0004: Strict zip validation rejecting traversal, symlinks, .git, collisions, digest mismatch
 // ---------------------------------------------------------------------------

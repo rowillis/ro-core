@@ -286,7 +286,7 @@
       "id": "FIND-0001",
       "type": "finding",
       "title": "JSONL event append is not crash-safe after a torn write: append_jsonl_event (crates/ro-store/src/atomic.rs:69-98) appends straight after an unterminated partial tail, so the next valid event is merged into a corrupt line; read_jsonl_events then refuses the whole log and RoIndex::rebuild_from_canonical (index.rs:359) fails for every goal, while the SQLite index still lists the merged event. No truncation/repair or trailing-newline guard exists anywhere in src. The SC-0003 test only shows a torn tail is detected on read, never that a subsequent append or rebuild survives it.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -311,10 +311,11 @@
           },
           "at": "2026-12-02T05:27:48.318Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Added fsynced unterminated-tail truncation (repair_jsonl_tail) in crates/ro-store/src/atomic.rs, called in append_jsonl_event and RoIndex::rebuild_from_canonical (crates/ro-store/src/index.rs), enforced trailing-newline validation in read_jsonl_events, and verified with sc0003_jsonl_append_and_rebuild_recover_from_torn_tail (cargo test --offline -p ro-store: 13 passed)."
       },
       "created_at": "2026-12-02T05:27:48.318Z",
-      "updated_at": "2026-12-02T05:27:48.318Z"
+      "updated_at": "2026-12-02T05:33:04.885Z"
     },
     {
       "id": "FIND-0002",
@@ -396,6 +397,23 @@
       },
       "created_at": "2026-12-02T05:28:11.793Z",
       "updated_at": "2026-12-02T05:28:11.793Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "test pass for FIND-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0001",
+        "fingerprint": "2e20cb74249f15f57e695be2effe68e65681212f4b8f5ed1068064f11bea8cf6",
+        "summary": "Wrote failing test sc0003_jsonl_append_and_rebuild_recover_from_torn_tail first (failed with CorruptEventLog before fix), implemented unterminated-tail truncation/repair in atomic.rs and index.rs, and re-ran cargo test --offline -p ro-store: 1 unit test + 12 integration tests passed (0 failed).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:32:38.886Z",
+      "updated_at": "2026-12-02T05:32:38.886Z"
     }
   ],
   "edges": [
@@ -514,18 +532,6 @@
       "created_at": "2026-12-02T05:24:22.183Z"
     },
     {
-      "source": "WORK-0003",
-      "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T05:27:48.318Z"
-    },
-    {
-      "source": "SC-0003",
-      "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T05:27:48.318Z"
-    },
-    {
       "source": "EVD-0003",
       "target": "WORK-0003",
       "relation": "verifies",
@@ -536,11 +542,17 @@
       "target": "FIND-0003",
       "relation": "blocked_by",
       "created_at": "2026-12-02T05:28:11.793Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "FIND-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:32:38.886Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 4,
+    "EVD": 5,
     "FIND": 4,
     "DEC": 1,
     "RISK": 1,

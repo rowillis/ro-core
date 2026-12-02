@@ -5,7 +5,7 @@ use std::path::Path;
 
 use rusqlite::{params, Connection, OptionalExtension};
 
-use crate::atomic::{read_json, read_jsonl_events};
+use crate::atomic::{read_json, read_jsonl_events, repair_jsonl_tail};
 use crate::error::StoreError;
 use crate::store::{
     BehaviorFilter, BehaviorRecord, BehaviorStatus, EventFilter, EventRecord, GoalFilter,
@@ -356,6 +356,7 @@ impl RoIndex {
                 }
                 let events_file = goal_dir.join("events.jsonl");
                 if events_file.exists() {
+                    repair_jsonl_tail(&events_file)?;
                     let goal_events: Vec<EventRecord> = read_jsonl_events(&events_file)?;
                     events.extend(goal_events);
                 }
