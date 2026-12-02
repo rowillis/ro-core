@@ -1,0 +1,522 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::PathBuf;
+
+use ro_exec::env::EnvAllowlist;
+use ro_exec::error::ExecErrorCode;
+use ro_exec::readonly::{HarnessKind, ReadOnlyGate, ReadOnlyRequest, ReadOnlyRole};
+use ro_exec::runner::{
+    check_run_brief_size, validate_no_shell_wrapper, ArgTemplate, BriefSizeStatus, CommandSpec,
+    ZeroShellRunner, RUN_BRIEF_HARD_CAP_BYTES, RUN_BRIEF_SOFT_TARGET_BYTES,
+};
+use ro_exec::scratch::ScratchDir;
+use ro_exec::url::{build_url_launch_command, TargetOs, ValidatedHttpsUrl};
+use ro_exec::windows_path::{
+    resolve_executable_in_windows_path, resolve_windows_shim, validate_windows_path_env,
+};
+
+// ---------------------------------------------------------------------------
+// SC-0001: Zero-shell argv execution & shell-wrapper refusal
+// ---------------------------------------------------------------------------
+
+#[cfg(unix)]
+#[test]
+fn passes_shell_metacharacters_literally_without_shell_interpretation() {
+    let scratch = ScratchDir::new("ro-exec-sc0001-").expect("scratch dir");
+    let sentinel_file = scratch.path().join("must_not_exist");
+
+    let mut scalars = BTreeMap::new();
+    scalars.insert(
+        "payload".to_string(),
+        format!("; touch {} && echo pwned | cat $(id) `whoami`", sentinel_file.display()),
+    );
+    let mut lists = BTreeMap::new();
+    lists.insert(
+        "extra".to_string(),
+        vec![
+            "a;b".to_string(),
+            "c&&d".to_string(),
+            "e|f".to_string(),
+            "$(echo nope)".to_string(),
+            "`echo nope`".to_string(),
+        ],
+    );
+
+    let spec = CommandSpec::from_template(
+        "/usr/bin/printf",
+        &[
+            ArgTemplate::Literal("%s\n".to_string()),
+            ArgTemplate::Placeholder("payload".to_string()),
+            ArgTemplate::PlaceholderList("extra".to_string()),
+        ],
+        &scalars,
+        &lists,
+    )
+    .expect("template binds cleanly");
+
+    let env = EnvAllowlist::new(scratch.path()).with_path("/usr/bin:/bin");
+    let output = ZeroShellRunner::run(&spec, &env).expect("zero-shell run succeeds");
+    assert!(output.success);
+
+    let lines: Vec<&str> = output.stdout.lines().collect();
+    assert_eq!(
+        lines,
+        vec![
+            scalars["payload"].as_str(),
+            "a;b",
+            "c&&d",
+            "e|f",
+            "$(echo nope)",
+            "`echo nope`",
+        ]
+    );
+    assert!(
+        !sentinel_file.exists(),
+        "shell metacharacters must never execute commands"
+    );
+}
+
+#[test]
+fn refuses_shell_wrapper_invocations_with_shell_invocation_forbidden() {
+    let forbidden = [
+        ("sh", vec!["-c", "echo hi"]),
+        ("/bin/sh", vec!["-c", "echo hi"]),
+        ("bash", vec!["-lc", "echo hi"]),
+        ("/usr/bin/bash", vec!["-c", "echo hi"]),
+        ("zsh", vec!["-c", "echo hi"]),
+        ("cmd", vec!["/c", "dir"]),
+        ("cmd.exe", vec!["/C", "dir"]),
+        (r"C:\Windows\System32\cmd.exe", vec!["/c", "echo hi"]),
+        ("powershell", vec!["-Command", "Get-ChildItem"]),
+        ("pwsh.exe", vec!["-c", "ls"]),
+        ("/usr/bin/env", vec!["sh", "-c", "echo hi"]),
+        ("env", vec!["bash", "-c", "echo hi"]),
+    ];
+
+    for (exe, args) in forbidden {
+        let spec = CommandSpec::new(
+            exe,
+            args.into_iter().map(String::from).collect(),
+        );
+        let err = validate_no_shell_wrapper(&spec)
+            .expect_err(&format!("expected shell refusal for {exe}"));
+        assert_eq!(err.code(), ExecErrorCode::ShellInvocationForbidden);
+        assert_eq!(err.code().as_str(), "shell_invocation_forbidden");
+    }
+}
+
+#[test]
+fn enforces_run_brief_size_bounds() {
+    let small = "a".repeat(RUN_BRIEF_SOFT_TARGET_BYTES);
+    assert_eq!(
+        check_run_brief_size(&small).expect("within target"),
+        BriefSizeStatus::WithinTarget {
+            bytes: RUN_BRIEF_SOFT_TARGET_BYTES
+        }
+    );
+
+    let medium = "a".repeat(RUN_BRIEF_SOFT_TARGET_BYTES + 1);
+    assert_eq!(
+        check_run_brief_size(&medium).expect("over soft target but under hard cap"),
+        BriefSizeStatus::OverSoftTarget {
+            bytes: RUN_BRIEF_SOFT_TARGET_BYTES + 1
+        }
+    );
+
+    let too_large = "a".repeat(RUN_BRIEF_HARD_CAP_BYTES + 1);
+    let err = check_run_brief_size(&too_large).expect_err("must refuse over 64 KiB");
+    assert_eq!(err.code(), ExecErrorCode::RunBriefTooLong);
+    assert_eq!(err.code().as_str(), "run_brief_too_long");
+}
+
+// ---------------------------------------------------------------------------
+// SC-0002: env_clear() allowlist & tempfile 0700/0600 permissions
+// ---------------------------------------------------------------------------
+
+#[cfg(unix)]
+#[test]
+fn child_process_starts_with_env_clear_and_only_allowlisted_vars() {
+    let scratch = ScratchDir::new("ro-exec-sc0002-").expect("scratch dir");
+    let isolated_home = scratch.create_subdir("home").expect("isolated home");
+
+    // Verify map resolution strips unallowlisted host secrets.
+    let mut host_env = BTreeMap::new();
+    host_env.insert("PATH".to_string(), "/usr/bin:/bin".to_string());
+    host_env.insert("HOME".to_string(), "/Users/real-host-home".to_string());
+    host_env.insert("GEMINI_API_KEY".to_string(), "test-rung-key".to_string());
+    host_env.insert(
+        "AWS_SECRET_ACCESS_KEY".to_string(),
+        "must-never-leak".to_string(),
+    );
+    host_env.insert(
+        "OPENAI_API_KEY".to_string(),
+        "other-rung-secret".to_string(),
+    );
+
+    let allowlist = EnvAllowlist::new(&isolated_home)
+        .with_api_key_env("GEMINI_API_KEY")
+        .with_ro_var("RO_GOAL_ID", "GOAL-2026-12-test");
+
+    let resolved = allowlist
+        .resolve_from_map(&host_env)
+        .expect("allowlisted env resolves");
+    assert_eq!(resolved.get("PATH").map(String::as_str), Some("/usr/bin:/bin"));
+    assert_eq!(
+        resolved.get("HOME").map(String::as_str),
+        Some(isolated_home.to_string_lossy().as_ref())
+    );
+    assert_eq!(
+        resolved.get("GEMINI_API_KEY").map(String::as_str),
+        Some("test-rung-key")
+    );
+    assert_eq!(
+        resolved.get("RO_GOAL_ID").map(String::as_str),
+        Some("GOAL-2026-12-test")
+    );
+    assert!(!resolved.contains_key("AWS_SECRET_ACCESS_KEY"));
+    assert!(!resolved.contains_key("OPENAI_API_KEY"));
+
+    // Verify live subprocess via `/usr/bin/env` sees ONLY the allowlisted vars.
+    let live_allowlist = EnvAllowlist::new(&isolated_home)
+        .with_path("/usr/bin:/bin")
+        .with_api_key_env("RO_TEST_RUNG_KEY")
+        .with_requested_var("RO_TEST_RUNG_KEY", "fixture-key-value")
+        .with_ro_var("RO_WORKSPACE", "sandbox");
+    let spec = CommandSpec::new("/usr/bin/env", vec![]);
+    let out = ZeroShellRunner::run(&spec, &live_allowlist).expect("run /usr/bin/env");
+    assert!(out.success);
+
+    let child_vars: BTreeMap<String, String> = out
+        .stdout
+        .lines()
+        .filter_map(|line| line.split_once('='))
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+
+    assert_eq!(
+        child_vars.get("HOME").map(String::as_str),
+        Some(isolated_home.to_string_lossy().as_ref())
+    );
+    assert_eq!(
+        child_vars.get("RO_TEST_RUNG_KEY").map(String::as_str),
+        Some("fixture-key-value")
+    );
+    assert_eq!(
+        child_vars.get("RO_WORKSPACE").map(String::as_str),
+        Some("sandbox")
+    );
+    // Every variable in the child must be in the allowlist (PATH, HOME, api_key_env, RO_*).
+    for key in child_vars.keys() {
+        assert!(
+            key == "PATH"
+                || key == "HOME"
+                || key == "RO_TEST_RUNG_KEY"
+                || key.starts_with("RO_"),
+            "unexpected leaked env var in child: {key}"
+        );
+    }
+}
+
+#[test]
+fn refuses_unallowlisted_env_var_propagation() {
+    let scratch = ScratchDir::new("ro-exec-env-deny-").expect("scratch dir");
+    let host_env = BTreeMap::new();
+
+    for bad_key in [
+        "AWS_SECRET_ACCESS_KEY",
+        "OPENAI_API_KEY",
+        "LD_PRELOAD",
+        "NODE_OPTIONS",
+    ] {
+        let allowlist = EnvAllowlist::new(scratch.path())
+            .with_api_key_env("GEMINI_API_KEY")
+            .with_requested_var(bad_key, "secret");
+        let err = allowlist
+            .resolve_from_map(&host_env)
+            .expect_err(&format!("expected env refusal for {bad_key}"));
+        assert_eq!(err.code(), ExecErrorCode::EnvVarNotAllowlisted);
+        assert_eq!(err.code().as_str(), "env_var_not_allowlisted");
+    }
+
+    // Non-RO_* key placed in ro_vars must also be refused.
+    let bad_ro = EnvAllowlist::new(scratch.path()).with_ro_var("NOT_RO_KEY", "val");
+    let err = bad_ro
+        .resolve_from_map(&host_env)
+        .expect_err("non-RO_* key must be refused");
+    assert_eq!(err.code(), ExecErrorCode::EnvVarNotAllowlisted);
+}
+
+#[cfg(unix)]
+#[test]
+fn scratch_dir_and_files_use_0700_and_0600_on_posix() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let scratch = ScratchDir::new("ro-exec-perms-").expect("scratch dir");
+    let root_mode = fs::metadata(scratch.path())
+        .expect("root metadata")
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(root_mode, 0o700);
+
+    let sub = scratch.create_subdir("isolated-home").expect("subdir");
+    let sub_mode = fs::metadata(&sub)
+        .expect("subdir metadata")
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(sub_mode, 0o700);
+
+    let secret_file = scratch
+        .create_secret_file("brief-", b"top secret brief")
+        .expect("secret file");
+    let file_mode = fs::metadata(&secret_file)
+        .expect("file metadata")
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(file_mode, 0o600);
+    assert_eq!(
+        fs::read_to_string(&secret_file).expect("read secret file"),
+        "top secret brief"
+    );
+
+    // Path traversal in subdir name must be refused.
+    let bad = scratch.create_subdir("../escape");
+    assert!(bad.is_err());
+}
+
+// ---------------------------------------------------------------------------
+// SC-0003: Windows relative-PATH rejection, shell-free .cmd/.bat shims, HTTPS URLs
+// ---------------------------------------------------------------------------
+
+#[test]
+fn rejects_windows_relative_path_entries_platform_neutrally() {
+    let valid = validate_windows_path_env(
+        r"C:\Windows\System32;C:\Program Files\nodejs;\\fileserver\share\bin;",
+    )
+    .expect("valid absolute Windows PATH");
+    assert_eq!(valid.len(), 3);
+
+    for bad_path in [
+        ".",
+        r"C:\Windows\System32;.",
+        r".;C:\Tools",
+        r"C:\Tools;.\bin",
+        r"C:\Tools;..\bin",
+        r"relative\dir",
+        "/usr/local/bin",
+    ] {
+        let err = validate_windows_path_env(bad_path)
+            .expect_err(&format!("expected relative PATH refusal for {bad_path}"));
+        assert_eq!(err.code(), ExecErrorCode::RelativePathEntryRejected);
+        assert_eq!(err.code().as_str(), "relative_path_entry_rejected");
+    }
+}
+
+#[test]
+fn resolves_windows_cmd_and_bat_shims_without_shell() {
+    let scratch = ScratchDir::new("ro-exec-shim-").expect("scratch dir");
+    let bin_dir = scratch.create_subdir("bin").expect("bin dir");
+
+    // 1. Standard npm-style .cmd shim with %dp0% and %_prog%
+    let npm_shim = bin_dir.join("codex.cmd");
+    fs::write(
+        &npm_shim,
+        "@ECHO off\r\n\
+         GOTO start\r\n\
+         :find_dp0\r\n\
+         SET dp0=%~dp0\r\n\
+         EXIT /b\r\n\
+         :start\r\n\
+         SETLOCAL\r\n\
+         CALL :find_dp0\r\n\
+         SET _prog=node\r\n\
+         ENDLOCAL & GOTO #_undefined_# 2>NUL || title %COMSPEC% & \"%_prog%\"  \"%dp0%\\node_modules\\codex\\bin\\codex.js\" %*\r\n",
+    )
+    .expect("write npm shim");
+
+    let resolved = resolve_windows_shim(&npm_shim).expect("resolve npm .cmd shim");
+    assert_eq!(resolved.executable, PathBuf::from("node"));
+    assert_eq!(resolved.prefix_args.len(), 1);
+    assert!(resolved.prefix_args[0].ends_with("node_modules/codex/bin/codex.js")
+        || resolved.prefix_args[0].ends_with(r"node_modules\codex\bin\codex.js"));
+
+    // 2. Direct .bat wrapper shim referencing %~dp0\tool.exe with static flag
+    let bat_shim = bin_dir.join("mytool.bat");
+    fs::write(&bat_shim, "@\"%~dp0\\tool.exe\" --mode=strict %*\r\n").expect("write bat shim");
+    let resolved_bat = resolve_executable_in_windows_path("mytool", std::slice::from_ref(&bin_dir))
+        .expect("resolve .bat shim from path");
+    assert!(
+        resolved_bat.executable.ends_with("tool.exe"),
+        "expected tool.exe, got {:?}",
+        resolved_bat.executable
+    );
+    assert_eq!(resolved_bat.prefix_args, vec!["--mode=strict".to_string()]);
+
+    // 3. Malicious shim invoking cmd.exe or chaining commands must be refused
+    let evil_cmd = bin_dir.join("evil.cmd");
+    fs::write(&evil_cmd, "@cmd.exe /c \"echo pwned\" %*\r\n").expect("write evil shim");
+    let err = resolve_windows_shim(&evil_cmd).expect_err("evil cmd shim must fail");
+    assert_eq!(err.code(), ExecErrorCode::ShellInvocationForbidden);
+
+    let chained_cmd = bin_dir.join("chained.cmd");
+    fs::write(&chained_cmd, "@\"%~dp0\\tool.exe\" %* && echo pwned\r\n").expect("write chained");
+    let err2 = resolve_windows_shim(&chained_cmd).expect_err("chained shim must fail");
+    assert_eq!(err2.code(), ExecErrorCode::ShimResolutionFailed);
+
+    // 4. Unrecognized/arbitrary batch script must fail closed (Rule 17)
+    let unknown_bat = bin_dir.join("unknown.bat");
+    fs::write(&unknown_bat, "FOR /F %%i IN ('whoami') DO ECHO %%i\r\n").expect("write unknown");
+    let err3 = resolve_windows_shim(&unknown_bat).expect_err("unrecognized shim must fail");
+    assert_eq!(err3.code(), ExecErrorCode::ShimResolutionFailed);
+}
+
+#[test]
+fn url_launcher_refuses_non_https_schemes_and_builds_shell_free_commands() {
+    for bad in [
+        "http://example.com",
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        "data:text/html,<h1>hi</h1>",
+        "ftp://example.com/file",
+        "mailto:user@example.com",
+        "https://",
+        "https://example.com/a\nb",
+        "https://example.com/a b",
+        "",
+    ] {
+        let err = ValidatedHttpsUrl::parse(bad)
+            .expect_err(&format!("expected unsafe_url_scheme for {bad:?}"));
+        assert_eq!(err.code(), ExecErrorCode::UnsafeUrlScheme);
+        assert_eq!(err.code().as_str(), "unsafe_url_scheme");
+    }
+
+    let ok = ValidatedHttpsUrl::parse("https://example.com/docs?q=1&v=2")
+        .expect("valid https url");
+    assert_eq!(ok.as_str(), "https://example.com/docs?q=1&v=2");
+
+    for os in [TargetOs::MacOs, TargetOs::Linux, TargetOs::Windows] {
+        let cmd = build_url_launch_command(&ok, os).expect("build os url command");
+        validate_no_shell_wrapper(&cmd).expect("url launcher must never use a shell");
+        assert_eq!(cmd.args.last().map(String::as_str), Some(ok.as_str()));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// SC-0005: Single unified read-only rung allowlist across all harnesses
+// ---------------------------------------------------------------------------
+
+#[test]
+fn unified_readonly_allowlist_rejects_escapes_identically_across_all_harnesses() {
+    let harnesses = [
+        HarnessKind::Claude,
+        HarnessKind::Codex,
+        HarnessKind::Gemini,
+        HarnessKind::Grok,
+    ];
+
+    let forbidden_commands = [
+        // Chained and redirected commands
+        "git status && rm -rf /tmp/x",
+        "git status; id",
+        "git status || echo fail",
+        "git log -n 1 | sh",
+        "git diff > /tmp/out.patch",
+        "cat Cargo.toml >> /tmp/out",
+        "git status $(whoami)",
+        "git status `whoami`",
+        "git status\nid",
+        // Bare node
+        "node -e 'console.log(1)'",
+        "node script.js",
+        "/usr/local/bin/node --version",
+        // ripgrep (rg)
+        "rg secret .",
+        "rg --pre sh pattern .",
+        // git diff write/exec escapes
+        "git diff --output=/tmp/pwn",
+        "git diff --output /tmp/pwn",
+        "git diff --ext-diff",
+        "git diff --textconv",
+        // git log write/exec escapes
+        "git log --output=/tmp/pwn",
+        "git log --output /tmp/pwn",
+        "git log --ext-diff",
+        "git log --textconv",
+        "git -c core.pager=sh log -n 1",
+        "git -c diff.external=sh diff",
+        // Unrecognized / non-allowlisted commands (Rule 17)
+        "python3 -c 'print(1)'",
+        "curl https://example.com",
+        "rm -f Cargo.toml",
+        "cargo test",
+    ];
+
+    let allowed_commands = [
+        "git status --short",
+        "git diff --stat",
+        "git log -n 5 --oneline",
+        "ro status --json",
+        "./gdd status",
+        "cat Cargo.toml",
+        "ls -la crates",
+    ];
+
+    for harness in harnesses {
+        for cmd in forbidden_commands {
+            let err = ReadOnlyGate::authorize(
+                harness,
+                ReadOnlyRole::Certifier,
+                &ReadOnlyRequest::Command {
+                    raw: cmd.to_string(),
+                },
+            )
+            .expect_err(&format!(
+                "harness {harness:?} must reject read-only escape: {cmd}"
+            ));
+            assert_eq!(err.code(), ExecErrorCode::ReadonlyHarnessViolation);
+            assert_eq!(err.code().as_str(), "readonly_harness_violation");
+        }
+
+        for cmd in allowed_commands {
+            let argv = ReadOnlyGate::authorize(
+                harness,
+                ReadOnlyRole::Advisor,
+                &ReadOnlyRequest::Command {
+                    raw: cmd.to_string(),
+                },
+            )
+            .unwrap_or_else(|err| {
+                panic!("harness {harness:?} must allow safe read-only command {cmd}: {err}")
+            });
+            assert!(!argv.is_empty());
+        }
+
+        // Write tools and unrecognized tools must be rejected identically across harnesses.
+        for bad_tool in ["Write", "Edit", "MultiEdit", "write_file", "UnknownTool"] {
+            let err = ReadOnlyGate::authorize(
+                harness,
+                ReadOnlyRole::Planner,
+                &ReadOnlyRequest::Tool {
+                    name: bad_tool.to_string(),
+                },
+            )
+            .unwrap_err();
+            assert_eq!(err.code(), ExecErrorCode::ReadonlyHarnessViolation);
+        }
+
+        for ok_tool in ["Read", "Glob", "Grep", "LS", "read_file", "list_dir"] {
+            ReadOnlyGate::authorize(
+                harness,
+                ReadOnlyRole::Tasker,
+                &ReadOnlyRequest::Tool {
+                    name: ok_tool.to_string(),
+                },
+            )
+            .unwrap_or_else(|err| {
+                panic!("harness {harness:?} must allow tool {ok_tool}: {err}")
+            });
+        }
+    }
+}

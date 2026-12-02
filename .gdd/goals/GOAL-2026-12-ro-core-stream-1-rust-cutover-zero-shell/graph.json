@@ -116,7 +116,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement zero-shell argv runner env_clear allowlist Windows PATH shim resolution and read-only rung gate in ro-exec",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -129,10 +129,17 @@
           "Cargo.lock",
           "crates/ro-exec/**"
         ],
-        "plan_row": 455
+        "plan_row": 455,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented CON-03 zero-shell Command::new(exe).args(argv) runner, env_clear() allowlist, 0700/0600 tempfile scratch isolation, platform-neutral Windows relative-PATH rejection and shell-free .cmd/.bat shim resolution, https://-only URL launcher, and unified read-only rung allowlist across all harnesses, verified by 10 passing tests in cargo test --offline -p ro-exec covering SC-0001, SC-0002, SC-0003, and SC-0005.",
+          "scope": "in",
+          "at": "2026-12-02T07:48:52.333Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T05:09:45.236Z"
+      "updated_at": "2026-12-02T07:49:07.092Z"
     },
     {
       "id": "WORK-0002",
@@ -173,6 +180,50 @@
       },
       "created_at": "2026-12-02T05:09:45.236Z",
       "updated_at": "2026-12-02T05:09:45.236Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "11 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "crates/ro-exec/Cargo.toml",
+          "crates/ro-exec/src/env.rs",
+          "crates/ro-exec/src/error.rs",
+          "crates/ro-exec/src/lib.rs",
+          "crates/ro-exec/src/readonly.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-exec/src/scratch.rs",
+          "crates/ro-exec/src/url.rs",
+          "crates/ro-exec/src/windows_path.rs",
+          "crates/ro-exec/tests/con03_exec.rs"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "New ro-exec crate implementing CON-03 subprocess execution, env allowlist, Windows PATH/shim resolver, HTTPS URL launcher, 0700/0600 scratch isolation, and unified read-only rung gate with no pre-existing exec helpers in ro-store or ro-authority"
+        }
+      },
+      "created_at": "2026-12-02T07:48:52.333Z",
+      "updated_at": "2026-12-02T07:48:52.333Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "ee0aa94b6becb7a8fdd1fbb56549ef24baddbb7599543fb122b4e301e3c65b9b",
+        "summary": "cargo test --offline -p ro-exec: 10 passed, 0 failed in tests/con03_exec.rs (observed 10/10 failing on assertions before implementation, then 10/10 passing after implementation); cargo clippy --offline -p ro-exec --all-targets -- -D warnings: 0 warnings; ./gdd surfaces check --json: drift [], orphans [], nested [].",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:49:07.092Z",
+      "updated_at": "2026-12-02T07:49:07.092Z"
     }
   ],
   "edges": [
@@ -247,11 +298,29 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
       "relation": "derived_from",
       "created_at": "2026-12-02T05:09:45.236Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T07:48:52.333Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-02T07:48:52.333Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:49:07.092Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 1,
+    "EVD": 2,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
@@ -259,7 +328,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 2,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,
