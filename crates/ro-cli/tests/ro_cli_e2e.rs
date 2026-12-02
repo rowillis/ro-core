@@ -2913,3 +2913,169 @@ fn find0012_strict_cli_arg_parsing_and_bool_flag_equals_values() {
         );
     }
 }
+
+#[test]
+fn find0013_cli_refuses_dangling_symlink_and_backslash_traversal() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let outside = TempDir::new().expect("outside");
+    let ws = dir.path();
+    let h = home.path();
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "ro-core", "--json"]),
+        "init",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "add",
+                "--id",
+                "O-1",
+                "--statement",
+                "Confinement",
+                "--json",
+            ],
+        ),
+        "outcome add",
+    );
+
+    // 1. Backslash traversal in handoff.json components must be refused.
+    let handoff_backslash = ws.join("handoff-backslash.json");
+    fs::write(
+        &handoff_backslash,
+        serde_json::to_string_pretty(&json!({
+            "schema_version": suite_contracts::CONTRACT_SCHEMA_VERSION,
+            "deliverable_id": "DEL-02",
+            "version": 1,
+            "target_repo": "ro-core",
+            "pinned_outcomes": [
+                { "outcome_id": "OUT-04", "version": 1, "statement": "Outcome statement", "origin": "engineering", "success_metrics": ["m1"] }
+            ],
+            "components": [r"sub\..\..\etc\passwd"],
+            "contracts": [],
+            "journeys": [],
+            "done_means": [],
+            "adrs": [],
+            "nfr_bands": [],
+            "non_goals": []
+        }))
+        .unwrap(),
+    )
+    .expect("write handoff-backslash.json");
+
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-1",
+                "--title",
+                "T",
+                "--outcome",
+                "O-1",
+                "--provenance",
+                "planned",
+                "--deliverable",
+                "DEL-02@v1",
+                "--owner",
+                "rodney",
+                "--handoff",
+                handoff_backslash.to_str().unwrap(),
+                "--json",
+            ],
+        ),
+        "handoff_capability_mismatch",
+        "FIND-0013 repro: backslash traversal in handoff.json must be refused",
+    );
+
+    // 2. Dangling symlink in handoff.json components and config digest must be refused.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+
+        fs::create_dir_all(ws.join("components")).expect("mkdir components");
+        let escape_target = outside.path().join("nonexistent-outside");
+        symlink(&escape_target, ws.join("components/escape")).expect("create dangling symlink");
+
+        let handoff_symlink = ws.join("handoff-symlink.json");
+        fs::write(
+            &handoff_symlink,
+            serde_json::to_string_pretty(&json!({
+                "schema_version": suite_contracts::CONTRACT_SCHEMA_VERSION,
+                "deliverable_id": "DEL-02",
+                "version": 1,
+                "target_repo": "ro-core",
+                "pinned_outcomes": [
+                    { "outcome_id": "OUT-04", "version": 1, "statement": "Outcome statement", "origin": "engineering", "success_metrics": ["m1"] }
+                ],
+                "components": ["components/escape"],
+                "contracts": [],
+                "journeys": [],
+                "done_means": [],
+                "adrs": [],
+                "nfr_bands": [],
+                "non_goals": []
+            }))
+            .unwrap(),
+        )
+        .expect("write handoff-symlink.json");
+
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "goal",
+                    "create",
+                    "--id",
+                    "GOAL-1",
+                    "--title",
+                    "T",
+                    "--outcome",
+                    "O-1",
+                    "--provenance",
+                    "planned",
+                    "--deliverable",
+                    "DEL-02@v1",
+                    "--owner",
+                    "rodney",
+                    "--handoff",
+                    handoff_symlink.to_str().unwrap(),
+                    "--json",
+                ],
+            ),
+            "handoff_capability_mismatch",
+            "FIND-0013 repro: dangling symlink in handoff.json must be refused",
+        );
+
+        let outside_cfg = outside.path().join("outside-tests.json");
+        fs::write(&outside_cfg, r#"{"schema_version":"1.0","entries":[]}"#)
+            .expect("write outside cfg");
+        symlink(&outside_cfg, ws.join(".ro/symlink-tests.json")).expect("symlink cfg");
+
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "config",
+                    "digest",
+                    "--kind",
+                    "tests",
+                    "--path",
+                    ".ro/symlink-tests.json",
+                    "--json",
+                ],
+            ),
+            "path_outside_workspace",
+            "config digest must refuse symlinked config path",
+        );
+    }
+}

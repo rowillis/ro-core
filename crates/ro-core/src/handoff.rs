@@ -128,20 +128,16 @@ fn validate_capability_entry(
             detail: format!("handoff {kind} entry must not be empty"),
         });
     }
-    // Any entry with path-like characters or traversal tokens must stay strictly inside workspace.
-    if entry.contains('/')
-        || entry.contains('\\')
-        || entry.contains("..")
-        || entry.contains('\0')
-        || entry.starts_with('~')
-        || (entry.len() >= 2 && entry.as_bytes()[1] == b':')
-    {
-        ensure_rel_path_within_workspace(workspace_root, entry).map_err(|err| {
-            CoreError::HandoffCapabilityMismatch {
-                detail: format!("handoff {kind} path {entry:?} rejected: {err}"),
-            }
-        })?;
+    if entry.starts_with('~') {
+        return Err(CoreError::HandoffCapabilityMismatch {
+            detail: format!("handoff {kind} path {entry:?} rejected: home prefix is forbidden"),
+        });
     }
+    ensure_rel_path_within_workspace(workspace_root, entry).map_err(|err| {
+        CoreError::HandoffCapabilityMismatch {
+            detail: format!("handoff {kind} path {entry:?} rejected: {err}"),
+        }
+    })?;
     if !declared.is_empty() && !declared.iter().any(|d| d == entry) {
         return Err(CoreError::HandoffCapabilityMismatch {
             detail: format!(

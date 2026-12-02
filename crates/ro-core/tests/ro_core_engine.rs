@@ -1702,6 +1702,268 @@ fn goal_close_and_next_require_latest_clean_non_stale_test_run_and_cert() {
     assert_eq!(closed.goal.status, GoalStatus::Satisfied);
 }
 
+#[test]
+fn find0013_path_confinement_rejects_dangling_symlinks_and_backslash_traversal() {
+    use ro_core::traceability::{ensure_rel_path_within_workspace, scan_anchors_in_file};
+
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let outside = TempDir::new().expect("outside");
+    let clock = TestClock(1_796_220_900);
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core",
+        Some("repo-find0013".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+    let repo = engine.repo_config().expect("repo_config");
+
+    engine
+        .outcome_add(
+            "O-1",
+            "Path confinement outcome",
+            Some("AREA-1".to_string()),
+            vec!["No workspace escape".to_string()],
+        )
+        .expect("outcome_add");
+    engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-1".to_string(),
+            title: "Path confinement goal".to_string(),
+            outcome_id: "O-1".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::TrackedUnplanned,
+                deliverable_ref: None,
+                tracker_ref: Some("BUG-13".to_string()),
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["Paths stay within workspace".to_string()],
+            constraints: Vec::new(),
+            actor: "rodney".to_string(),
+        })
+        .expect("goal_create");
+    engine
+        .work_add("GOAL-1", "Work item", "implement", "core", Vec::new(), "coder")
+        .expect("work_add");
+    engine
+        .work_start("GOAL-1", "WORK-0001", "coder")
+        .expect("work_start");
+
+    // 1. POSIX backslash traversal must be refused across all entrypoints.
+    let backslash_traversal = r"sub\..\..\etc\passwd";
+    assert_eq!(
+        ensure_rel_path_within_workspace(dir.path(), backslash_traversal)
+            .unwrap_err()
+            .code_str(),
+        "path_outside_workspace",
+        "ensure_rel_path_within_workspace must refuse backslash traversal"
+    );
+    assert_eq!(
+        scan_anchors_in_file(dir.path(), backslash_traversal)
+            .unwrap_err()
+            .code_str(),
+        "path_outside_workspace",
+        "scan_anchors_in_file must refuse backslash traversal"
+    );
+    assert_eq!(
+        engine
+            .work_done(
+                "GOAL-1",
+                "WORK-0001",
+                vec![backslash_traversal.to_string()],
+                "attempted traversal",
+                "coder",
+            )
+            .unwrap_err()
+            .code_str(),
+        "path_outside_workspace",
+        "work_done must refuse backslash traversal"
+    );
+    assert_eq!(
+        engine
+            .config_verify(ConfigKind::Tests, backslash_traversal)
+            .unwrap_err()
+            .code_str(),
+        "path_outside_workspace",
+        "config_verify must refuse backslash traversal"
+    );
+
+    let mut handoff_backslash = sample_handoff("ro-core");
+    handoff_backslash.components = vec![backslash_traversal.to_string()];
+    assert_eq!(
+        validate_handoff_against_repo(&handoff_backslash, &repo, dir.path())
+            .unwrap_err()
+            .code_str(),
+        "handoff_capability_mismatch",
+        "handoff validation must refuse backslash traversal in components"
+    );
+
+    // Home-dir expansion prefixes must also be refused.
+    assert_eq!(
+        ensure_rel_path_within_workspace(dir.path(), "~/secret.json")
+            .unwrap_err()
+            .code_str(),
+        "path_outside_workspace"
+    );
+    let mut handoff_home = sample_handoff("ro-core");
+    handoff_home.contracts = vec!["~/secret.json".to_string()];
+    assert_eq!(
+        validate_handoff_against_repo(&handoff_home, &repo, dir.path())
+            .unwrap_err()
+            .code_str(),
+        "handoff_capability_mismatch"
+    );
+
+    // 2. Dangling & live symlinks (including single-segment and nested paths) must be refused.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+
+        fs::create_dir_all(dir.path().join("components")).expect("create components dir");
+        fs::create_dir_all(dir.path().join("src")).expect("create src dir");
+
+        let nonexistent_outside = outside.path().join("nonexistent-outside");
+        let dangling_nested = dir.path().join("components/escape");
+        symlink(&nonexistent_outside, &dangling_nested).expect("create dangling nested symlink");
+
+        let dangling_top = dir.path().join("escape");
+        symlink(&nonexistent_outside, &dangling_top).expect("create dangling top symlink");
+
+        let live_outside_file = outside.path().join("secret.rs");
+        fs::write(&live_outside_file, "// governs: B-1\n").expect("write outside file");
+        let live_link = dir.path().join("src/link.rs");
+        symlink(&live_outside_file, &live_link).expect("create live file symlink");
+
+        let live_outside_cfg = outside.path().join("tests.json");
+        fs::write(&live_outside_cfg, r#"{"schema_version":"1.0","entries":[]}"#)
+            .expect("write outside cfg");
+        let live_cfg_link = dir.path().join(".ro/tests-link.json");
+        symlink(&live_outside_cfg, &live_cfg_link).expect("create live cfg symlink");
+
+        let dangling_cfg_link = dir.path().join(".ro/dangling-tests.json");
+        symlink(&nonexistent_outside, &dangling_cfg_link).expect("create dangling cfg symlink");
+
+        for bad in [
+            "components/escape",
+            "components/escape/nested.rs",
+            r"components\escape",
+            "escape",
+            "src/link.rs",
+        ] {
+            assert_eq!(
+                ensure_rel_path_within_workspace(dir.path(), bad)
+                    .unwrap_err()
+                    .code_str(),
+                "path_outside_workspace",
+                "ensure_rel_path_within_workspace must refuse symlink path {bad:?}"
+            );
+        }
+
+        // Handoff validation must refuse both nested and top-level dangling symlinks.
+        for bad_comp in ["components/escape", "escape"] {
+            let mut h = sample_handoff("ro-core");
+            h.components = vec![bad_comp.to_string()];
+            assert_eq!(
+                validate_handoff_against_repo(&h, &repo, dir.path())
+                    .unwrap_err()
+                    .code_str(),
+                "handoff_capability_mismatch",
+                "handoff validation must refuse dangling symlink component {bad_comp:?}"
+            );
+        }
+
+        // work_done must refuse dangling symlink path.
+        assert_eq!(
+            engine
+                .work_done(
+                    "GOAL-1",
+                    "WORK-0001",
+                    vec!["components/escape".to_string()],
+                    "dangling symlink",
+                    "coder",
+                )
+                .unwrap_err()
+                .code_str(),
+            "path_outside_workspace"
+        );
+
+        // scan_anchors_in_file must refuse live and dangling symlinks.
+        assert_eq!(
+            scan_anchors_in_file(dir.path(), "src/link.rs")
+                .unwrap_err()
+                .code_str(),
+            "path_outside_workspace"
+        );
+        assert_eq!(
+            scan_anchors_in_file(dir.path(), "components/escape")
+                .unwrap_err()
+                .code_str(),
+            "path_outside_workspace"
+        );
+
+        // config_pin and config_verify must refuse live and dangling symlinks.
+        let ks = setup_regulated_approver(&engine, home.path(), "rodney", "owner");
+        let dummy_sha = ro_exec::config_pin::compute_sha256_digest(b"{}");
+        let action_digest = compute_action_digest("config.pin", "tests", dummy_sha.as_bytes());
+        let token = sign_person_token(
+            &ks,
+            "rodney",
+            "rodney",
+            "owner",
+            &action_digest,
+            clock.now_unix_secs(),
+            clock.now_unix_secs() + 300,
+            "0123456789abcdef0123456789abcdef",
+        )
+        .expect("sign token");
+        assert_eq!(
+            engine
+                .config_pin(
+                    ConfigKind::Tests,
+                    ".ro/tests-link.json",
+                    "agent",
+                    home.path(),
+                    ApprovalSubmission::Proof(ApprovalProof::PersonSigned(token.clone())),
+                )
+                .unwrap_err()
+                .code_str(),
+            "path_outside_workspace"
+        );
+        assert_eq!(
+            engine
+                .config_pin(
+                    ConfigKind::Tests,
+                    ".ro/dangling-tests.json",
+                    "agent",
+                    home.path(),
+                    ApprovalSubmission::Proof(ApprovalProof::PersonSigned(token)),
+                )
+                .unwrap_err()
+                .code_str(),
+            "path_outside_workspace"
+        );
+        assert_eq!(
+            engine
+                .config_verify(ConfigKind::Tests, ".ro/tests-link.json")
+                .unwrap_err()
+                .code_str(),
+            "path_outside_workspace"
+        );
+        assert_eq!(
+            engine
+                .config_verify(ConfigKind::Tests, ".ro/dangling-tests.json")
+                .unwrap_err()
+                .code_str(),
+            "path_outside_workspace"
+        );
+    }
+}
+
 fn copy_dir_recursive(src: &Path, dst: &Path) {
     fs::create_dir_all(dst).expect("create dst dir");
     for entry in fs::read_dir(src).expect("read src dir") {

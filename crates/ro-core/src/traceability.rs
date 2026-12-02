@@ -2,8 +2,10 @@
 //! workspace path confinement, and glob/prefix path matching.
 
 use std::collections::BTreeSet;
-use std::fs;
-use std::path::{Component, Path};
+use std::path::{Path, PathBuf};
+
+use ro_store::error::StoreError;
+use ro_store::safe_fs::{read_workspace_file_nofollow, resolve_workspace_rel_path};
 
 use crate::error::CoreError;
 
@@ -71,70 +73,53 @@ fn is_behavior_id_token(token: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// Reads a workspace-confined file and scans it for `governs:` and `verifies:` anchors.
+fn map_safe_fs_error(err: StoreError) -> CoreError {
+    match err {
+        StoreError::PathTraversal { .. } | StoreError::SymlinkOrReparsePointForbidden { .. } => {
+            CoreError::PathOutsideWorkspace {
+                detail: err.to_string(),
+            }
+        }
+        StoreError::Io(io_err) => CoreError::Io(io_err),
+        other => CoreError::Store(other),
+    }
+}
+
+/// Reads a workspace-confined file using `O_NOFOLLOW` / `FILE_FLAG_OPEN_REPARSE_POINT`
+/// and scans it for `governs:` and `verifies:` anchors.
 /// Non-UTF-8 (binary) files yield empty anchors rather than failing audit.
 pub fn scan_anchors_in_file(workspace_root: &Path, rel_path: &str) -> Result<FileAnchors, CoreError> {
-    ensure_rel_path_within_workspace(workspace_root, rel_path)?;
-    let full_path = workspace_root.join(rel_path);
-    let bytes = fs::read(&full_path)?;
+    let bytes = read_rel_path_within_workspace(workspace_root, rel_path)?;
     match std::str::from_utf8(&bytes) {
         Ok(text) => Ok(scan_anchors_in_text(text)),
         Err(_) => Ok(FileAnchors::default()),
     }
 }
 
+/// Validates and resolves `rel_path` strictly inside `workspace_root` via `ro_store::safe_fs`,
+/// normalizing backslashes and refusing traversal, absolute/drive/home prefixes, NUL bytes,
+/// and symlinks/NTFS reparse points (including dangling symlinks).
+pub fn resolve_rel_path_within_workspace(
+    workspace_root: &Path,
+    rel_path: &str,
+) -> Result<PathBuf, CoreError> {
+    resolve_workspace_rel_path(workspace_root, rel_path).map_err(map_safe_fs_error)
+}
+
+/// Reads a regular file strictly inside `workspace_root` via `ro_store::safe_fs` using
+/// `O_NOFOLLOW` / `FILE_FLAG_OPEN_REPARSE_POINT` (never following symlinks or NTFS reparse points).
+pub fn read_rel_path_within_workspace(
+    workspace_root: &Path,
+    rel_path: &str,
+) -> Result<Vec<u8>, CoreError> {
+    read_workspace_file_nofollow(workspace_root, rel_path).map_err(map_safe_fs_error)
+}
+
 /// Verifies that `rel_path` is a clean relative path that does not escape `workspace_root`
-/// via `..`, absolute paths, Windows drive prefixes, NUL bytes, or out-of-workspace symlinks.
+/// via `..`, backslashes, absolute/drive/home prefixes, NUL bytes, or symlinks/reparse points
+/// (including dangling symlinks).
 pub fn ensure_rel_path_within_workspace(workspace_root: &Path, rel_path: &str) -> Result<(), CoreError> {
-    if rel_path.is_empty()
-        || rel_path.trim().is_empty()
-        || rel_path.contains('\0')
-        || rel_path.starts_with('/')
-        || rel_path.starts_with('\\')
-        || (rel_path.len() >= 2 && rel_path.as_bytes()[1] == b':')
-    {
-        return Err(CoreError::PathOutsideWorkspace {
-            detail: format!("invalid or absolute path: {rel_path:?}"),
-        });
-    }
-
-    let path = Path::new(rel_path);
-    for comp in path.components() {
-        match comp {
-            Component::Normal(_) | Component::CurDir => {}
-            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                return Err(CoreError::PathOutsideWorkspace {
-                    detail: format!("path traversal or non-relative component in {rel_path:?}"),
-                });
-            }
-        }
-    }
-
-    // If the target or any existing ancestor exists, confirm its canonical path stays under workspace_root.
-    if let Ok(canon_root) = fs::canonicalize(workspace_root) {
-        let candidate = workspace_root.join(path);
-        let mut probe = candidate.as_path();
-        loop {
-            if probe.exists() {
-                if let Ok(canon_probe) = fs::canonicalize(probe) {
-                    if !canon_probe.starts_with(&canon_root) {
-                        return Err(CoreError::PathOutsideWorkspace {
-                            detail: format!(
-                                "path {rel_path:?} resolves outside workspace root via symlink"
-                            ),
-                        });
-                    }
-                }
-                break;
-            }
-            match probe.parent() {
-                Some(parent) if !parent.as_os_str().is_empty() => probe = parent,
-                _ => break,
-            }
-        }
-    }
-
-    Ok(())
+    resolve_rel_path_within_workspace(workspace_root, rel_path).map(|_| ())
 }
 
 /// Matches a normalized forward-slash relative path against a behavior `applies_to` pattern.

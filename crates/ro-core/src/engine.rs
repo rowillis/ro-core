@@ -9,7 +9,7 @@ use ro_authority::error::AuthorityError;
 use ro_authority::tty::{InteractiveConfirmationReader, NonInteractiveReader, TtyPromptRequest};
 use ro_authority::verifier::{ApprovalRequest, ApprovalSubmission, AuthorityVerifier};
 use ro_exec::config_pin::{
-    compute_sha256_digest, load_pinned_config, ConfigKind, ConfigPinRecord, ConfigPinStore,
+    compute_sha256_digest, verify_config_bytes, ConfigKind, ConfigPinRecord, ConfigPinStore,
     VerifiedConfig,
 };
 use ro_store::atomic::{atomic_write_json, read_json};
@@ -27,7 +27,8 @@ use crate::clock::{now_iso8601, Clock};
 use crate::error::CoreError;
 use crate::handoff::{validate_handoff_against_repo, validate_provenance};
 use crate::traceability::{
-    ensure_rel_path_within_workspace, path_matches_pattern, scan_anchors_in_file,
+    ensure_rel_path_within_workspace, path_matches_pattern, read_rel_path_within_workspace,
+    resolve_rel_path_within_workspace, scan_anchors_in_file,
 };
 use crate::types::{
     validate_safe_id, AreaRecord, AuditReport, CertificationRecord, CriterionRecord,
@@ -1295,12 +1296,12 @@ impl<'a> RoEngine<'a> {
         let mut governed_behaviors_required = BTreeSet::new();
 
         for rel_path in &checked_paths {
-            ensure_rel_path_within_workspace(&self.workspace_root, rel_path)?;
-            let full_path = self.workspace_root.join(rel_path);
-            let anchors = if full_path.is_file() {
-                scan_anchors_in_file(&self.workspace_root, rel_path)?
-            } else {
-                Default::default()
+            let full_path = resolve_rel_path_within_workspace(&self.workspace_root, rel_path)?;
+            let anchors = match fs::symlink_metadata(&full_path) {
+                Ok(meta) if meta.is_file() => {
+                    scan_anchors_in_file(&self.workspace_root, rel_path)?
+                }
+                _ => Default::default(),
             };
             all_governs.extend(anchors.governs.iter().cloned());
             all_verifies.extend(anchors.verifies.iter().cloned());
@@ -1456,9 +1457,7 @@ impl<'a> RoEngine<'a> {
         home_dir: &Path,
         approval: ApprovalSubmission,
     ) -> Result<(ConfigPinRecord, ApprovalReceipt), CoreError> {
-        ensure_rel_path_within_workspace(&self.workspace_root, config_rel_path)?;
-        let full_path = self.workspace_root.join(config_rel_path);
-        let bytes = fs::read(&full_path)?;
+        let bytes = read_rel_path_within_workspace(&self.workspace_root, config_rel_path)?;
         let sha256 = compute_sha256_digest(&bytes);
 
         let action_digest = compute_action_digest("config.pin", kind.as_str(), sha256.as_bytes());
@@ -1498,8 +1497,8 @@ impl<'a> RoEngine<'a> {
         ensure_rel_path_within_workspace(&self.workspace_root, config_rel_path)?;
         let pin_store_path = self.store.ro_dir().join("config-pins.json");
         let pins = ConfigPinStore::load_from_file(&pin_store_path)?;
-        let full_path = self.workspace_root.join(config_rel_path);
-        Ok(load_pinned_config(kind, &full_path, &pins)?)
+        let bytes = read_rel_path_within_workspace(&self.workspace_root, config_rel_path)?;
+        Ok(verify_config_bytes(kind, &bytes, &pins)?)
     }
 
     pub fn surfaces_check(&self) -> Result<CheckReport, CoreError> {

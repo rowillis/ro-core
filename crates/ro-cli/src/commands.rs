@@ -13,7 +13,7 @@ use ro_authority::verifier::{ApprovalSubmission, AuthorityVerifier};
 use ro_core::clock::{Clock, SystemClock};
 use ro_core::engine::{CreateGoalInput, RoEngine};
 use ro_core::handoff::parse_handoff_json;
-use ro_core::traceability::ensure_rel_path_within_workspace;
+use ro_core::traceability::read_rel_path_within_workspace;
 use ro_core::types::{
     EvidenceKind, EvidenceVerdict, FindingSeverity, IdeaStatus, RepoCapabilities, RO_CORE_VERSION,
 };
@@ -1027,10 +1027,7 @@ fn cmd_config(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             args.validate("config digest", 2, &["kind", "path"], &[], false)?;
             let kind = ConfigKind::parse(args.req_opt("kind")?)?;
             let rel_path = args.req_opt("path")?;
-            ensure_rel_path_within_workspace(engine.workspace_root(), rel_path)?;
-            let bytes = fs::read(engine.workspace_root().join(rel_path)).map_err(|e| {
-                CliError::io(format!("failed to read config file {rel_path:?}: {e}"))
-            })?;
+            let bytes = read_rel_path_within_workspace(engine.workspace_root(), rel_path)?;
             let sha256 = compute_sha256_digest(&bytes);
             let action_digest =
                 compute_action_digest("config.pin", kind.as_str(), sha256.as_bytes());

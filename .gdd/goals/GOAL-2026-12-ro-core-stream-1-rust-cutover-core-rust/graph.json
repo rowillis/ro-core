@@ -1970,7 +1970,7 @@
       "id": "FIND-0013",
       "type": "finding",
       "title": "`crates/ro-core/src/traceability.rs::ensure_rel_path_within_workspace` duplicates `ro_store::safe_fs` path confinement without `symlink_metadata`/`O_NOFOLLOW` or backslash normalization, allowing dangling out-of-workspace symlinks and POSIX backslash traversal (`sub\\..\\..\\etc\\passwd`) through `DEL-*@vN` Handoff capability validation, `work_done`, `scan_anchors_in_file`, and `config_pin`/`config_verify` (`crates/ro-core/src/traceability.rs:62-122`; `crates/ro-core/src/handoff.rs:120-153`). Repro: `ln -s /tmp/nonexistent-outside <ws>/components/escape` (or set `\"components\": [\"sub\\\\..\\\\..\\\\etc\\\\passwd\"]` in `handoff.json`) and run `ro goal create --id GOAL-1 --title T --outcome O-1 --provenance planned --deliverable DEL-02@v1 --owner rodney --handoff handoff.json --json`.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -2022,10 +2022,20 @@
           "producer": null,
           "at": "2026-12-02T15:40:52.736Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Delegated traceability path confinement to ro_store::safe_fs (resolve_workspace_rel_path, read_workspace_file_nofollow, normalize_relative_path) with backslash normalization, per-component symlink_metadata (dangling symlinks), and O_NOFOLLOW reads across handoff, work_done, audit/scan_anchors, config_pin/verify, and CLI config digest. Verified by find0013_path_confinement_rejects_dangling_symlinks_and_backslash_traversal and find0013_cli_refuses_dangling_symlink_and_backslash_traversal.",
+          "evidence": [
+            "EVD-0031"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T16:34:54.581Z"
+        },
+        "resolution": "Delegated traceability path confinement to ro_store::safe_fs (resolve_workspace_rel_path, read_workspace_file_nofollow, normalize_relative_path) with backslash normalization, per-component symlink_metadata (dangling symlinks), and O_NOFOLLOW reads across handoff, work_done, audit/scan_anchors, config_pin/verify, and CLI config digest. Verified by find0013_path_confinement_rejects_dangling_symlinks_and_backslash_traversal and find0013_cli_refuses_dangling_symlink_and_backslash_traversal."
       },
       "created_at": "2026-12-02T15:40:52.736Z",
-      "updated_at": "2026-12-02T15:40:52.736Z"
+      "updated_at": "2026-12-02T16:34:54.581Z"
     },
     {
       "id": "EVD-0026",
@@ -2111,6 +2121,23 @@
       },
       "created_at": "2026-12-02T16:23:29.053Z",
       "updated_at": "2026-12-02T16:23:29.053Z"
+    },
+    {
+      "id": "EVD-0031",
+      "type": "evidence",
+      "title": "test pass for FIND-0013",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0013",
+        "fingerprint": "7ee3a84d5bde8cfa39ee0265d5e635a6646f1d1abcff8f440470791d6602c9c9",
+        "summary": "Observed find0013_path_confinement_rejects_dangling_symlinks_and_backslash_traversal fail before fix (backslash traversal accepted). After fix: cargo test -p ro-core --test ro_core_engine (13 passed), cargo test -p ro-cli --test ro_cli_e2e find0013_cli_refuses_dangling_symlink_and_backslash_traversal (1 passed), cargo test -p ro-integration-tests --test windows_fs (5 passed).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T16:33:46.947Z",
+      "updated_at": "2026-12-02T16:33:46.947Z"
     }
   ],
   "edges": [
@@ -2449,11 +2476,17 @@
       "target": "FIND-0012",
       "relation": "verifies",
       "created_at": "2026-12-02T16:23:29.053Z"
+    },
+    {
+      "source": "EVD-0031",
+      "target": "FIND-0013",
+      "relation": "verifies",
+      "created_at": "2026-12-02T16:33:46.947Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 31,
+    "EVD": 32,
     "FIND": 14,
     "DEC": 1,
     "RISK": 1,
