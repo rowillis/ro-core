@@ -123,13 +123,13 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify ro-authority out-of-band proofs trust-root fail-closed nonce replay and ApprovalReceipt persistence",
-      "status": "failed",
+      "status": "ready",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
         "priority": 50,
         "capability": "verify",
-        "retry_count": 0,
+        "retry_count": 1,
         "retry_limit": 3,
         "paths": [
           "crates/ro-authority/**"
@@ -137,7 +137,7 @@
         "plan_row": 453
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T06:39:22.262Z"
+      "updated_at": "2026-12-02T06:51:17.641Z"
     },
     {
       "id": "SRC-0001",
@@ -426,6 +426,46 @@
       },
       "created_at": "2026-12-02T06:48:44.445Z",
       "updated_at": "2026-12-02T06:48:44.445Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+        "fingerprint": "sha256:f9da8eda7e6a521b32e501ccbd27919dfddd8d4d2180311fc667f50cfc8c9d83",
+        "commit": "e38122038a549457bb0b54331f47fc8ce3f20efd",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 5110,
+        "run_id": "RUN-20261202T065110Z-e3812203",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 4,
+        "registry_digest": "34e80e6ffc12f20e88baf8b957986cdb5044308111ca8be0d8aa8ac6d0072c02",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T065110Z-e3812203.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "dd28be40e65e99b0cb9a758c2d5ce54e1bb36144bbe143ad1f0eed2fd10282bf"
+      },
+      "created_at": "2026-12-02T06:51:10.073Z",
+      "updated_at": "2026-12-02T06:51:10.073Z"
     }
   ],
   "edges": [
@@ -518,11 +558,17 @@
       "target": "FIND-0001",
       "relation": "verifies",
       "created_at": "2026-12-02T06:48:44.445Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:51:10.073Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 5,
+    "EVD": 6,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,
