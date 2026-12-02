@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
-  "revision": 4,
-  "digest": "a63dfd789165591666a517b18aaf24ce93427e020eaf53ba3cd1c80ef3d84c68",
+  "revision": 5,
+  "digest": "2b5df9d62e9e33e86ed7dc9480ffae69a059efc59ad97dc38626c423599e9f10",
   "created_at": "2026-12-02T07:58:08.297Z",
-  "updated_at": "2026-12-02T08:15:10.524Z",
+  "updated_at": "2026-12-02T08:15:11.140Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T07:58:08.297Z",
@@ -36,7 +36,7 @@
       "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
-      "test_digest": "eaa4fb40607952af89072d5ae83326cbcd6046d0270d284fb04f8a1b8c6eecfa",
+      "test_digest": "feb19a7af74d60885270be5c461ab34946a28bac0cc2e80663506beb8959270d",
       "history": [
         {
           "at": "2026-12-02T07:58:08.297Z",
@@ -106,6 +106,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T08:15:11.140Z",
+          "from": "PENDING",
+          "to": "PENDING",
+          "cause": "run_inputs_unstable",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T081511Z-828b6270",
+            "evidence_id": "EVD-0007",
+            "invocation_id": "RUN-20261202T081511Z-828b6270:inv-12",
+            "commit": "828b627091ed1b909fdec033c617f9c71576306e",
+            "dirty": false,
+            "inputs_digest": "a119558b1794f70197d7bbb427d76bce5025c769873274b6f3f418ad1b0929ec"
+          },
+          "detail": {
+            "reason": "the run's inputs changed while it ran, so it supplies no pass; the run result's unstable_inputs names them",
+            "behaviors": [],
+            "paths": [],
+            "attribution": "none"
           }
         }
       ]
