@@ -1,0 +1,131 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+  "revision": 1,
+  "digest": "d772eeb987e8daadd8b5e2ba23e30d687dd1b5dc4b7836d67110c00db76a19af",
+  "created_at": "2026-12-02T17:15:30.045Z",
+  "updated_at": "2026-12-02T17:15:30.045Z",
+  "initial_selection": {
+    "by": "agent",
+    "at": "2026-12-02T17:15:30.045Z",
+    "reason": null,
+    "imported_run_id": null,
+    "kind": "agent"
+  },
+  "entries": [
+    {
+      "entry_id": "T-a464286a",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/src/lib.rs",
+          "crates/ro-cli/src/main.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/src/clock.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/error.rs",
+          "crates/ro-core/src/handoff.rs",
+          "crates/ro-core/src/lib.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-exec/src/config_pin.rs",
+          "crates/ro-exec/src/endpoint.rs",
+          "crates/ro-exec/src/env.rs",
+          "crates/ro-exec/src/error.rs",
+          "crates/ro-exec/src/lib.rs",
+          "crates/ro-exec/src/readonly.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-exec/src/scratch.rs",
+          "crates/ro-exec/src/url.rs",
+          "crates/ro-exec/src/windows_path.rs",
+          "crates/ro-exec/tests/con03_exec.rs",
+          "crates/ro-exec/tests/con04_pinning_and_endpoints.rs",
+          "crates/ro-integration-tests/src/lib.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+          "crates/ro-integration-tests/tests/windows_fs.rs",
+          "crates/ro-mcp/src/error.rs",
+          "crates/ro-mcp/src/jail.rs",
+          "crates/ro-mcp/src/lib.rs",
+          "crates/ro-mcp/src/main.rs",
+          "crates/ro-mcp/src/registry.rs",
+          "crates/ro-mcp/src/server.rs",
+          "crates/ro-mcp/src/staging.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-surfaces/src/error.rs",
+          "crates/ro-surfaces/src/lib.rs",
+          "crates/ro-surfaces/src/manager.rs",
+          "crates/ro-surfaces/src/manifest.rs",
+          "crates/ro-surfaces/src/templates.rs",
+          "crates/ro-surfaces/tests/surface_manager.rs"
+        ],
+        "entry_pattern": "**/*.rs"
+      },
+      "status": "PENDING",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "25bc6020c8c7ea5cb7df49f2a46aa25a04e6ccc257697fe93154df28db59e6d5",
+      "history": [
+        {
+          "at": "2026-12-02T17:15:30.045Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-1e9658ba",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/src/contracts.rs",
+          "crates/ro-store/src/error.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/lib.rs",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/safe_fs.rs",
+          "crates/ro-store/src/store.rs",
+          "crates/ro-store/src/unicode_nfd.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs"
+        ],
+        "entry_pattern": "crates/ro-store/**/*.rs"
+      },
+      "status": "PENDING",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "dfed384a3708f858dfbca3f48b08fee147230fe4b218a419e5b71ff8d7949846",
+      "history": [
+        {
+          "at": "2026-12-02T17:15:30.045Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
+    }
+  ],
+  "removed": []
+}
