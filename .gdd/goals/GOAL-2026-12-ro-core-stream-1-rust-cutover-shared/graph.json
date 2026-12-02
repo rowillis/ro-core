@@ -328,7 +328,7 @@
       "id": "FIND-0002",
       "type": "finding",
       "title": "No test feeds a non-symlink special entry (FIFO, device, socket file-type bits) to the zip validator; the validate_entry_type branch that maps those modes to archive_symlink_forbidden (crates/ro-store/src/archive.rs:114-121) is unexercised. The symlink case is covered.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "risk",
         "blocking": false,
@@ -353,10 +353,11 @@
           },
           "at": "2026-12-02T05:27:52.228Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Added FIFO/char-device/block-device/socket special-mode zip rejection tests in commit 431d38e (FIND-0008), verified by RUN-20261202T061238Z-8f91981f."
       },
       "created_at": "2026-12-02T05:27:52.228Z",
-      "updated_at": "2026-12-02T05:27:52.228Z"
+      "updated_at": "2026-12-02T06:13:03.602Z"
     },
     {
       "id": "EVD-0003",
@@ -467,7 +468,7 @@
       "id": "FIND-0004",
       "type": "finding",
       "title": "Zip validation accepts an archive holding both a file 'a' and a file under 'a/' (e.g. 'a/b'); extract_zip_verified then fails part-way with an I/O error and leaves the already-written entry in the destination, so not every rejected archive leaves the destination untouched.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "risk",
         "blocking": false,
@@ -492,16 +493,17 @@
           },
           "at": "2026-12-02T05:36:24.663Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Implemented pre-extraction case-folded file-vs-directory prefix collision rejection in archive.rs at commit 40fb8bf (FIND-0007), verified by RUN-20261202T061238Z-8f91981f."
       },
       "created_at": "2026-12-02T05:36:24.663Z",
-      "updated_at": "2026-12-02T05:36:24.663Z"
+      "updated_at": "2026-12-02T06:13:04.113Z"
     },
     {
       "id": "FIND-0005",
       "type": "finding",
       "title": "Collision check folds names with to_lowercase only; Unicode-normalization variants (NFC vs NFD spelling of the same name, e.g. 'café') pass validation yet map to one file on normalization-insensitive filesystems such as macOS APFS, so the second entry silently overwrites the first.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "risk",
         "blocking": false,
@@ -526,10 +528,11 @@
           },
           "at": "2026-12-02T05:36:28.230Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Implemented pure-Rust Unicode canonical NFD collision folding in archive.rs + unicode_nfd.rs at commit 6877a07 (FIND-0009), verified by RUN-20261202T061238Z-8f91981f."
       },
       "created_at": "2026-12-02T05:36:28.230Z",
-      "updated_at": "2026-12-02T05:36:28.230Z"
+      "updated_at": "2026-12-02T06:13:04.583Z"
     },
     {
       "id": "EVD-0006",
@@ -1428,7 +1431,7 @@
       "id": "FIND-0010",
       "type": "finding",
       "title": "No controller-produced gate result or test covers SC-0005 (`./gdd surfaces check --json` at the repository root reporting drift:[], orphans:[], nested:[]) at HEAD ecbb1614c25aaadca35c6fe72c20f28e99815d62. Gates at HEAD records only T-2c0f7071 (`cargo test --offline -p ro-store`), .gdd/tests.json defines no surfaces check entry, EVD-0001/EVD-0002/EVD-0006 are producer assertions, and EVD-0011 is a previous stage advisor summary at commit cb58a502 without controller-captured command output. Reproducing command (inspecting gate registry): cat .gdd/tests.json .gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-shared/registry.json",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1470,10 +1473,20 @@
           "producer": null,
           "at": "2026-12-02T05:53:03.559Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Added ./gdd surfaces check --json assertion (drift:[], orphans:[], nested:[]) to .gdd/tests.json crates/ro-store/**/*.rs command and passed clean controller test run RUN-20261202T061238Z-8f91981f at 8f91981.",
+          "evidence": [
+            "EVD-0021"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T06:13:03.122Z"
+        },
+        "resolution": "Added ./gdd surfaces check --json assertion (drift:[], orphans:[], nested:[]) to .gdd/tests.json crates/ro-store/**/*.rs command and passed clean controller test run RUN-20261202T061238Z-8f91981f at 8f91981."
       },
       "created_at": "2026-12-02T05:53:03.559Z",
-      "updated_at": "2026-12-02T05:53:03.559Z"
+      "updated_at": "2026-12-02T06:13:03.122Z"
     },
     {
       "id": "EVD-0017",
@@ -1542,6 +1555,46 @@
       },
       "created_at": "2026-12-02T06:10:26.492Z",
       "updated_at": "2026-12-02T06:10:26.492Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
+        "fingerprint": "sha256:b76e9c2e6d945977662faf61c6800c0a0395e6fb36e885b1a2eacac0e6b47d40",
+        "commit": "8f91981f9866696e0bd3a99991e694219025478c",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 4056,
+        "run_id": "RUN-20261202T061238Z-8f91981f",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 5,
+        "registry_digest": "92df0ab36da1d96844b78374b9401c2ddd7cabebb8a43ad1c3f5024b1560f96d",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T061238Z-8f91981f.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "88ca91e0b13a3b44c673a09a29297fa227b62f96bb954c96b520d93e138ae7ef"
+      },
+      "created_at": "2026-12-02T06:12:38.826Z",
+      "updated_at": "2026-12-02T06:12:38.826Z"
     }
   ],
   "edges": [
@@ -1802,11 +1855,17 @@
       "target": "FIND-0009",
       "relation": "verifies",
       "created_at": "2026-12-02T06:10:26.492Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:12:38.826Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 21,
+    "EVD": 22,
     "FIND": 11,
     "DEC": 1,
     "RISK": 1,
