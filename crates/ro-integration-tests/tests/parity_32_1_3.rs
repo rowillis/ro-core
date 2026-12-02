@@ -1535,6 +1535,9 @@ fn carried_32_1_3_security_invariants_acp_stdio_permission_tokenizer_brief_cap_a
     assert_eq!(soft_out["brief_status"], "over_soft_target");
 
     // CLI `ro run` over 64 KiB hard cap fails with `run_brief_too_long`.
+    // Pass via `--brief-file` so OS argv limits (32 KiB on Windows CreateProcessW) are not hit.
+    let over_hard_path = ws.join("over-hard-brief.txt");
+    fs::write(&over_hard_path, &over_hard).expect("write over_hard brief");
     assert_err_json(
         &run_ro(
             ws,
@@ -1545,8 +1548,8 @@ fn carried_32_1_3_security_invariants_acp_stdio_permission_tokenizer_brief_cap_a
                 "planner",
                 "--harness",
                 "acp",
-                "--brief",
-                &over_hard,
+                "--brief-file",
+                over_hard_path.to_str().unwrap(),
                 "--dry-run",
                 "--json",
             ],

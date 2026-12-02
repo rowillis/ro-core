@@ -861,13 +861,13 @@ fn all_25_commands_offline_human_and_json_parity_without_node() {
     );
 
     // 17. config (pin + verify + list) + 18. test (register + run) + 19. certify (run)
-    let echo_exe = if cfg!(windows) { "where" } else { "/bin/echo" };
+    let ro_cmd_exe = staged_ro_bin(h).to_string_lossy().to_string();
     let tests_cfg_path = ws.join(".ro/tests.json");
     write_json(
         &tests_cfg_path,
         &json!({
             "schema_version": "1.0",
-            "command": [echo_exe, "targeted-test-ok"]
+            "command": [ro_cmd_exe, "version"]
         }),
     );
     let digest_resp = assert_ok_json(
@@ -966,8 +966,8 @@ fn all_25_commands_offline_human_and_json_parity_without_node() {
                 "B-1001",
                 "--json",
                 "--",
-                echo_exe,
-                "ok",
+                &ro_cmd_exe,
+                "version",
             ],
         ),
         "test register",
@@ -999,7 +999,7 @@ fn all_25_commands_offline_human_and_json_parity_without_node() {
         &cert_cfg_path,
         &json!({
             "schema_version": "1.0",
-            "command": [echo_exe, "certified-ok"]
+            "command": [ro_cmd_exe, "version"]
         }),
     );
     let cert_digest = assert_ok_json(
@@ -1108,7 +1108,7 @@ fn all_25_commands_offline_human_and_json_parity_without_node() {
                 "harness": "acp",
                 "endpoint": "https://api.example.com/v1",
                 "api_key_env": "RO_DEMO_API_KEY",
-                "command": [echo_exe, "acp-rung-ok"]
+                "command": [ro_cmd_exe, "version"]
             }]
         }),
     );
@@ -1208,7 +1208,7 @@ fn all_25_commands_offline_human_and_json_parity_without_node() {
     assert!(run_res["stdout"]
         .as_str()
         .unwrap()
-        .contains("acp-rung-ok"));
+        .contains("ro "));
 
     // 24. surfaces (sync + check)
     assert_ok_json(&run_ro(ws, h, &["surfaces", "sync", "--json"]), "surfaces sync");
@@ -1876,6 +1876,8 @@ fn execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no
         );
     }
 
+    let over_hard_path = ws.join("over-hard-brief.txt");
+    fs::write(&over_hard_path, &over_hard).expect("write over_hard brief");
     assert_err_json(
         &run_ro(
             ws,
@@ -1888,8 +1890,8 @@ fn execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no
                 "acp",
                 "--config",
                 ".ro/models.json",
-                "--brief",
-                &over_hard,
+                "--brief-file",
+                over_hard_path.to_str().unwrap(),
                 "--json",
             ],
         ),
@@ -2117,12 +2119,15 @@ fn run_ro_in_pty(
 ) -> (Output, String) {
     use std::ffi::{c_char, c_int, c_ulong, CStr};
     use std::io::{Read, Write};
-    use std::os::fd::{AsRawFd, FromRawFd};
+    use std::os::fd::FromRawFd;
+    use std::os::unix::fs::OpenOptionsExt;
     use std::os::unix::process::CommandExt;
     use std::process::Stdio;
     use std::thread;
 
     const O_RDWR: c_int = 0x0002;
+    const F_SETFD: c_int = 2;
+    const FD_CLOEXEC: c_int = 1;
     #[cfg(target_os = "macos")]
     const O_NOCTTY: c_int = 0x20000;
     #[cfg(not(target_os = "macos"))]
@@ -2140,11 +2145,13 @@ fn run_ro_in_pty(
         fn ptsname(fd: c_int) -> *const c_char;
         fn setsid() -> c_int;
         fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
+        fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
     }
 
     let (master_fd, slave_path) = unsafe {
         let master = posix_openpt(O_RDWR | O_NOCTTY);
         assert!(master >= 0, "posix_openpt failed");
+        assert_eq!(fcntl(master, F_SETFD, FD_CLOEXEC), 0, "fcntl CLOEXEC failed");
         assert_eq!(grantpt(master), 0, "grantpt failed");
         assert_eq!(unlockpt(master), 0, "unlockpt failed");
         let name_ptr = ptsname(master);
@@ -2156,9 +2163,9 @@ fn run_ro_in_pty(
     let slave_file = fs::OpenOptions::new()
         .read(true)
         .write(true)
+        .custom_flags(O_NOCTTY)
         .open(&slave_path)
         .expect("open pty slave");
-    let slave_fd = slave_file.as_raw_fd();
 
     let mut cmd = Command::new(staged_ro_bin(home));
     cmd.arg("--workspace")
@@ -2175,7 +2182,7 @@ fn run_ro_in_pty(
             if setsid() == -1 {
                 return Err(std::io::Error::last_os_error());
             }
-            if ioctl(slave_fd, TIOCSCTTY, 0 as c_int) == -1 {
+            if ioctl(0, TIOCSCTTY, 0 as c_int) == -1 {
                 return Err(std::io::Error::last_os_error());
             }
             Ok(())
@@ -2183,6 +2190,8 @@ fn run_ro_in_pty(
     }
 
     let child = cmd.spawn().expect("spawn ro in pty");
+    // Drop parent's handle to `slave_file` immediately so Linux PTY master sees EOF once child exits.
+    drop(cmd);
 
     let master_thread = thread::spawn(move || {
         let mut master_file = unsafe { fs::File::from_raw_fd(master_fd) };
