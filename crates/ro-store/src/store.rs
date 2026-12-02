@@ -101,8 +101,21 @@ pub struct RebuildStats {
     pub events: usize,
 }
 
-fn validate_safe_id(label: &str, id: &str) -> Result<(), StoreError> {
+fn validate_schema_version(version: &str) -> Result<(), StoreError> {
+    if version != STORE_SCHEMA_VERSION {
+        return Err(StoreError::SchemaViolation {
+            detail: format!(
+                "unsupported schema_version {version:?}; expected {STORE_SCHEMA_VERSION:?}"
+            ),
+        });
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_safe_id(label: &str, id: &str) -> Result<(), StoreError> {
     if id.is_empty()
+        || id.trim().is_empty()
+        || id == "."
         || id.contains('/')
         || id.contains('\\')
         || id.contains("..")
@@ -113,6 +126,36 @@ fn validate_safe_id(label: &str, id: &str) -> Result<(), StoreError> {
         });
     }
     Ok(())
+}
+
+impl GoalRecord {
+    pub fn validate(&self) -> Result<(), StoreError> {
+        validate_schema_version(&self.schema_version)?;
+        validate_safe_id("goal_id", &self.goal_id)?;
+        if let Some(prov) = &self.provenance {
+            prov.validate().map_err(|err| StoreError::SchemaViolation {
+                detail: err.to_string(),
+            })?;
+        }
+        Ok(())
+    }
+}
+
+impl BehaviorRecord {
+    pub fn validate(&self) -> Result<(), StoreError> {
+        validate_schema_version(&self.schema_version)?;
+        validate_safe_id("behavior_id", &self.behavior_id)?;
+        Ok(())
+    }
+}
+
+impl EventRecord {
+    pub fn validate(&self) -> Result<(), StoreError> {
+        validate_schema_version(&self.schema_version)?;
+        validate_safe_id("event_id", &self.event_id)?;
+        validate_safe_id("goal_id", &self.goal_id)?;
+        Ok(())
+    }
 }
 
 /// Durable local `.ro/` store combining OS kernel FD locks, `fsync`ed atomic persistence, and
@@ -144,12 +187,7 @@ impl RoStore {
     }
 
     pub fn write_goal(&self, goal: &GoalRecord) -> Result<(), StoreError> {
-        validate_safe_id("goal_id", &goal.goal_id)?;
-        if let Some(prov) = &goal.provenance {
-            prov.validate().map_err(|err| StoreError::SchemaViolation {
-                detail: err.to_string(),
-            })?;
-        }
+        goal.validate()?;
         let _guard = self.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         let goal_path = self.ro_dir.join("goals").join(&goal.goal_id).join("goal.json");
         atomic_write_json(&goal_path, goal)?;
@@ -160,11 +198,21 @@ impl RoStore {
     pub fn read_goal(&self, goal_id: &str) -> Result<GoalRecord, StoreError> {
         validate_safe_id("goal_id", goal_id)?;
         let goal_path = self.ro_dir.join("goals").join(goal_id).join("goal.json");
-        read_json(&goal_path)
+        let goal: GoalRecord = read_json(&goal_path)?;
+        goal.validate()?;
+        if goal.goal_id != goal_id {
+            return Err(StoreError::SchemaViolation {
+                detail: format!(
+                    "goal_id mismatch: expected {goal_id:?}, found {:?}",
+                    goal.goal_id
+                ),
+            });
+        }
+        Ok(goal)
     }
 
     pub fn write_behavior(&self, behavior: &BehaviorRecord) -> Result<(), StoreError> {
-        validate_safe_id("behavior_id", &behavior.behavior_id)?;
+        behavior.validate()?;
         let _guard = self.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         let path = self
             .ro_dir
@@ -181,12 +229,21 @@ impl RoStore {
             .ro_dir
             .join("behaviors")
             .join(format!("{behavior_id}.json"));
-        read_json(&path)
+        let behavior: BehaviorRecord = read_json(&path)?;
+        behavior.validate()?;
+        if behavior.behavior_id != behavior_id {
+            return Err(StoreError::SchemaViolation {
+                detail: format!(
+                    "behavior_id mismatch: expected {behavior_id:?}, found {:?}",
+                    behavior.behavior_id
+                ),
+            });
+        }
+        Ok(behavior)
     }
 
     pub fn append_event(&self, event: &EventRecord) -> Result<(), StoreError> {
-        validate_safe_id("goal_id", &event.goal_id)?;
-        validate_safe_id("event_id", &event.event_id)?;
+        event.validate()?;
         let _guard = self.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         let events_path = self
             .ro_dir
@@ -201,7 +258,19 @@ impl RoStore {
     pub fn read_events(&self, goal_id: &str) -> Result<Vec<EventRecord>, StoreError> {
         validate_safe_id("goal_id", goal_id)?;
         let events_path = self.ro_dir.join("goals").join(goal_id).join("events.jsonl");
-        read_jsonl_events(&events_path)
+        let events: Vec<EventRecord> = read_jsonl_events(&events_path)?;
+        for event in &events {
+            event.validate()?;
+            if event.goal_id != goal_id {
+                return Err(StoreError::SchemaViolation {
+                    detail: format!(
+                        "event goal_id mismatch: expected {goal_id:?}, found {:?}",
+                        event.goal_id
+                    ),
+                });
+            }
+        }
+        Ok(events)
     }
 
     pub fn rebuild_index(&self) -> Result<RebuildStats, StoreError> {

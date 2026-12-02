@@ -732,6 +732,335 @@ fn sc0003_jsonl_append_and_rebuild_recover_from_torn_tail() {
     );
 }
 
+#[test]
+fn sc0003_rejects_unsupported_schema_version_across_read_write_and_rebuild() {
+    // 1. GoalRecord with unrecognized schema_version fails on write, read, and rebuild.
+    {
+        let dir = TempDir::new().expect("tempdir");
+        let store = RoStore::open(dir.path()).expect("open RoStore");
+        let bad_goal = GoalRecord {
+            schema_version: "99.0".to_string(),
+            goal_id: "GOAL-1".to_string(),
+            title: "Bad version".to_string(),
+            status: GoalStatus::Active,
+            outcome_id: "O-1".to_string(),
+            provenance: None,
+            created_at: "2026-12-02T00:00:00Z".to_string(),
+            updated_at: "2026-12-02T00:00:00Z".to_string(),
+        };
+        assert_eq!(
+            store.write_goal(&bad_goal).unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+
+        let gdir = store.ro_dir().join("goals").join("GOAL-1");
+        fs::create_dir_all(&gdir).expect("mkdir goal dir");
+        fs::write(
+            gdir.join("goal.json"),
+            serde_json::to_vec_pretty(&bad_goal).expect("serialize bad goal"),
+        )
+        .expect("write bad goal.json");
+        assert_eq!(
+            store.read_goal("GOAL-1").unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+        assert_eq!(
+            store.rebuild_index().unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+    }
+
+    // 2. BehaviorRecord with unrecognized schema_version fails on write, read, and rebuild.
+    {
+        let dir = TempDir::new().expect("tempdir");
+        let store = RoStore::open(dir.path()).expect("open RoStore");
+        let bad_behavior = BehaviorRecord {
+            schema_version: "2.0".to_string(),
+            behavior_id: "B-1".to_string(),
+            outcome_id: "O-1".to_string(),
+            statement: "Bad version".to_string(),
+            status: BehaviorStatus::Active,
+            applies_to: vec!["crates/ro-store/src/store.rs".to_string()],
+            created_at: "2026-12-02T00:00:00Z".to_string(),
+            updated_at: "2026-12-02T00:00:00Z".to_string(),
+        };
+        assert_eq!(
+            store.write_behavior(&bad_behavior).unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+
+        fs::write(
+            store.ro_dir().join("behaviors").join("B-1.json"),
+            serde_json::to_vec_pretty(&bad_behavior).expect("serialize bad behavior"),
+        )
+        .expect("write bad behavior.json");
+        assert_eq!(
+            store.read_behavior("B-1").unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+        assert_eq!(
+            store.rebuild_index().unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+    }
+
+    // 3. EventRecord with unrecognized schema_version fails on append, read, and rebuild.
+    {
+        let dir = TempDir::new().expect("tempdir");
+        let store = RoStore::open(dir.path()).expect("open RoStore");
+        let bad_event = EventRecord {
+            schema_version: "0.9".to_string(),
+            event_id: "EVT-1".to_string(),
+            goal_id: "GOAL-1".to_string(),
+            event_type: "work.started".to_string(),
+            actor: "coder".to_string(),
+            timestamp: "2026-12-02T00:00:00Z".to_string(),
+            payload: json!({}),
+        };
+        assert_eq!(
+            store.append_event(&bad_event).unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+
+        let gdir = store.ro_dir().join("goals").join("GOAL-1");
+        fs::create_dir_all(&gdir).expect("mkdir goal dir");
+        let mut line = serde_json::to_string(&bad_event).expect("serialize bad event");
+        line.push('\n');
+        fs::write(gdir.join("events.jsonl"), line).expect("write bad events.jsonl");
+        assert_eq!(
+            store.read_events("GOAL-1").unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+        assert_eq!(
+            store.rebuild_index().unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+    }
+}
+
+#[test]
+fn sc0003_rejects_invalid_goal_provenance_on_read_write_and_rebuild() {
+    let dir = TempDir::new().expect("tempdir");
+    let store = RoStore::open(dir.path()).expect("open RoStore");
+
+    let invalid_prov = GoalProvenance {
+        kind: GoalProvenanceKind::Planned,
+        deliverable_ref: None,
+        tracker_ref: None,
+        accountable_owner: "".to_string(),
+        break_glass_reason: None,
+        reconciliation_ref: None,
+    };
+    let bad_goal = GoalRecord {
+        schema_version: STORE_SCHEMA_VERSION.to_string(),
+        goal_id: "GOAL-1".to_string(),
+        title: "Invalid provenance".to_string(),
+        status: GoalStatus::Active,
+        outcome_id: "O-1".to_string(),
+        provenance: Some(invalid_prov),
+        created_at: "2026-12-02T00:00:00Z".to_string(),
+        updated_at: "2026-12-02T00:00:00Z".to_string(),
+    };
+    assert_eq!(
+        store.write_goal(&bad_goal).unwrap_err().code(),
+        StoreErrorCode::SchemaViolation
+    );
+
+    let gdir = store.ro_dir().join("goals").join("GOAL-1");
+    fs::create_dir_all(&gdir).expect("mkdir goal dir");
+    fs::write(
+        gdir.join("goal.json"),
+        serde_json::to_vec_pretty(&bad_goal).expect("serialize bad goal"),
+    )
+    .expect("write hand-edited goal.json");
+
+    assert_eq!(
+        store.read_goal("GOAL-1").unwrap_err().code(),
+        StoreErrorCode::SchemaViolation
+    );
+    assert_eq!(
+        store.rebuild_index().unwrap_err().code(),
+        StoreErrorCode::SchemaViolation
+    );
+}
+
+#[test]
+fn sc0003_rejects_dot_unsafe_and_mismatched_ids_across_store_operations() {
+    let dir = TempDir::new().expect("tempdir");
+    let store = RoStore::open(dir.path()).expect("open RoStore");
+
+    for bad_id in [".", "..", "", "   ", "a/b", "a\\b", "a\0b"] {
+        let bad_goal = GoalRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            goal_id: bad_id.to_string(),
+            title: "Bad id".to_string(),
+            status: GoalStatus::Active,
+            outcome_id: "O-1".to_string(),
+            provenance: None,
+            created_at: "2026-12-02T00:00:00Z".to_string(),
+            updated_at: "2026-12-02T00:00:00Z".to_string(),
+        };
+        assert_eq!(
+            store.write_goal(&bad_goal).unwrap_err().code(),
+            StoreErrorCode::SchemaViolation,
+            "write_goal should reject {bad_id:?}"
+        );
+        assert_eq!(
+            store.read_goal(bad_id).unwrap_err().code(),
+            StoreErrorCode::SchemaViolation,
+            "read_goal should reject {bad_id:?}"
+        );
+
+        let bad_behavior = BehaviorRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            behavior_id: bad_id.to_string(),
+            outcome_id: "O-1".to_string(),
+            statement: "Bad id".to_string(),
+            status: BehaviorStatus::Active,
+            applies_to: vec![],
+            created_at: "2026-12-02T00:00:00Z".to_string(),
+            updated_at: "2026-12-02T00:00:00Z".to_string(),
+        };
+        assert_eq!(
+            store.write_behavior(&bad_behavior).unwrap_err().code(),
+            StoreErrorCode::SchemaViolation,
+            "write_behavior should reject {bad_id:?}"
+        );
+        assert_eq!(
+            store.read_behavior(bad_id).unwrap_err().code(),
+            StoreErrorCode::SchemaViolation,
+            "read_behavior should reject {bad_id:?}"
+        );
+
+        let bad_event_goal = EventRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            event_id: "EVT-1".to_string(),
+            goal_id: bad_id.to_string(),
+            event_type: "work.started".to_string(),
+            actor: "coder".to_string(),
+            timestamp: "2026-12-02T00:00:00Z".to_string(),
+            payload: json!({}),
+        };
+        assert_eq!(
+            store.append_event(&bad_event_goal).unwrap_err().code(),
+            StoreErrorCode::SchemaViolation,
+            "append_event should reject goal_id {bad_id:?}"
+        );
+        assert_eq!(
+            store.read_events(bad_id).unwrap_err().code(),
+            StoreErrorCode::SchemaViolation,
+            "read_events should reject {bad_id:?}"
+        );
+
+        let bad_event_id = EventRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            event_id: bad_id.to_string(),
+            goal_id: "GOAL-1".to_string(),
+            event_type: "work.started".to_string(),
+            actor: "coder".to_string(),
+            timestamp: "2026-12-02T00:00:00Z".to_string(),
+            payload: json!({}),
+        };
+        assert_eq!(
+            store.append_event(&bad_event_id).unwrap_err().code(),
+            StoreErrorCode::SchemaViolation,
+            "append_event should reject event_id {bad_id:?}"
+        );
+    }
+
+    // Ensure "." did not create `.ro/goals/goal.json` outside a goal subdirectory.
+    assert!(
+        !store.ro_dir().join("goals").join("goal.json").exists(),
+        "must not write .ro/goals/goal.json for goal_id '.'"
+    );
+
+    // Mismatched ID inside a canonical file vs its path must fail closed on read and rebuild.
+    {
+        let dir2 = TempDir::new().expect("tempdir");
+        let store2 = RoStore::open(dir2.path()).expect("open RoStore");
+        let gdir = store2.ro_dir().join("goals").join("GOAL-1");
+        fs::create_dir_all(&gdir).expect("mkdir goal dir");
+        let mismatched = GoalRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            goal_id: "GOAL-OTHER".to_string(),
+            title: "Mismatched".to_string(),
+            status: GoalStatus::Active,
+            outcome_id: "O-1".to_string(),
+            provenance: None,
+            created_at: "2026-12-02T00:00:00Z".to_string(),
+            updated_at: "2026-12-02T00:00:00Z".to_string(),
+        };
+        fs::write(
+            gdir.join("goal.json"),
+            serde_json::to_vec_pretty(&mismatched).expect("serialize"),
+        )
+        .expect("write mismatched goal");
+        assert_eq!(
+            store2.read_goal("GOAL-1").unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+        assert_eq!(
+            store2.rebuild_index().unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+    }
+
+    {
+        let dir3 = TempDir::new().expect("tempdir");
+        let store3 = RoStore::open(dir3.path()).expect("open RoStore");
+        let mismatched = BehaviorRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            behavior_id: "B-OTHER".to_string(),
+            outcome_id: "O-1".to_string(),
+            statement: "Mismatched".to_string(),
+            status: BehaviorStatus::Active,
+            applies_to: vec![],
+            created_at: "2026-12-02T00:00:00Z".to_string(),
+            updated_at: "2026-12-02T00:00:00Z".to_string(),
+        };
+        fs::write(
+            store3.ro_dir().join("behaviors").join("B-1.json"),
+            serde_json::to_vec_pretty(&mismatched).expect("serialize"),
+        )
+        .expect("write mismatched behavior");
+        assert_eq!(
+            store3.read_behavior("B-1").unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+        assert_eq!(
+            store3.rebuild_index().unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+    }
+
+    {
+        let dir4 = TempDir::new().expect("tempdir");
+        let store4 = RoStore::open(dir4.path()).expect("open RoStore");
+        let gdir = store4.ro_dir().join("goals").join("GOAL-1");
+        fs::create_dir_all(&gdir).expect("mkdir goal dir");
+        let mismatched = EventRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            event_id: "EVT-1".to_string(),
+            goal_id: "GOAL-OTHER".to_string(),
+            event_type: "work.started".to_string(),
+            actor: "coder".to_string(),
+            timestamp: "2026-12-02T00:00:00Z".to_string(),
+            payload: json!({}),
+        };
+        let mut line = serde_json::to_string(&mismatched).expect("serialize");
+        line.push('\n');
+        fs::write(gdir.join("events.jsonl"), line).expect("write mismatched event");
+        assert_eq!(
+            store4.read_events("GOAL-1").unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+        assert_eq!(
+            store4.rebuild_index().unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+    }
+}
+
 // ---------------------------------------------------------------------------
 // SC-0004: Strict zip validation rejecting traversal, symlinks, .git, collisions, digest mismatch
 // ---------------------------------------------------------------------------

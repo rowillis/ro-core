@@ -122,6 +122,7 @@ impl RoIndex {
     }
 
     pub fn upsert_goal(&self, goal: &GoalRecord) -> Result<(), StoreError> {
+        goal.validate()?;
         let json = serde_json::to_string(goal).map_err(|err| StoreError::SchemaViolation {
             detail: err.to_string(),
         })?;
@@ -154,6 +155,7 @@ impl RoIndex {
     }
 
     pub fn upsert_behavior(&self, behavior: &BehaviorRecord) -> Result<(), StoreError> {
+        behavior.validate()?;
         let json = serde_json::to_string(behavior).map_err(|err| StoreError::SchemaViolation {
             detail: err.to_string(),
         })?;
@@ -195,6 +197,7 @@ impl RoIndex {
     }
 
     pub fn insert_event(&self, event: &EventRecord) -> Result<(), StoreError> {
+        event.validate()?;
         let json = serde_json::to_string(event).map_err(|err| StoreError::SchemaViolation {
             detail: err.to_string(),
         })?;
@@ -249,6 +252,7 @@ impl RoIndex {
                 serde_json::from_str(&raw).map_err(|err| StoreError::SchemaViolation {
                     detail: err.to_string(),
                 })?;
+            parsed.validate()?;
             results.push(parsed);
         }
         Ok(results)
@@ -294,6 +298,7 @@ impl RoIndex {
                 serde_json::from_str(&raw).map_err(|err| StoreError::SchemaViolation {
                     detail: err.to_string(),
                 })?;
+            parsed.validate()?;
             results.push(parsed);
         }
         Ok(results)
@@ -329,6 +334,7 @@ impl RoIndex {
                 serde_json::from_str(&raw).map_err(|err| StoreError::SchemaViolation {
                     detail: err.to_string(),
                 })?;
+            parsed.validate()?;
             results.push(parsed);
         }
         Ok(results)
@@ -349,15 +355,42 @@ impl RoIndex {
             goal_dirs.sort();
 
             for goal_dir in goal_dirs {
+                let dir_name = goal_dir.file_name().and_then(|n| n.to_str());
                 let goal_file = goal_dir.join("goal.json");
                 if goal_file.exists() {
                     let goal: GoalRecord = read_json(&goal_file)?;
+                    goal.validate()?;
+                    if let Some(name) = dir_name {
+                        if goal.goal_id != name {
+                            return Err(StoreError::SchemaViolation {
+                                detail: format!(
+                                    "goal_id mismatch in {}: expected {name:?}, found {:?}",
+                                    goal_file.display(),
+                                    goal.goal_id
+                                ),
+                            });
+                        }
+                    }
                     goals.push(goal);
                 }
                 let events_file = goal_dir.join("events.jsonl");
                 if events_file.exists() {
                     repair_jsonl_tail(&events_file)?;
                     let goal_events: Vec<EventRecord> = read_jsonl_events(&events_file)?;
+                    for event in &goal_events {
+                        event.validate()?;
+                        if let Some(name) = dir_name {
+                            if event.goal_id != name {
+                                return Err(StoreError::SchemaViolation {
+                                    detail: format!(
+                                        "event goal_id mismatch in {}: expected {name:?}, found {:?}",
+                                        events_file.display(),
+                                        event.goal_id
+                                    ),
+                                });
+                            }
+                        }
+                    }
                     events.extend(goal_events);
                 }
             }
@@ -376,6 +409,19 @@ impl RoIndex {
 
             for behavior_file in behavior_files {
                 let behavior: BehaviorRecord = read_json(&behavior_file)?;
+                behavior.validate()?;
+                let stem = behavior_file.file_stem().and_then(|s| s.to_str());
+                if let Some(name) = stem {
+                    if behavior.behavior_id != name {
+                        return Err(StoreError::SchemaViolation {
+                            detail: format!(
+                                "behavior_id mismatch in {}: expected {name:?}, found {:?}",
+                                behavior_file.display(),
+                                behavior.behavior_id
+                            ),
+                        });
+                    }
+                }
                 behaviors.push(behavior);
             }
         }
