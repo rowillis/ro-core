@@ -2138,6 +2138,46 @@
       },
       "created_at": "2026-12-02T16:33:46.947Z",
       "updated_at": "2026-12-02T16:33:46.947Z"
+    },
+    {
+      "id": "EVD-0032",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+        "fingerprint": "sha256:6f83c368410b0d65efb739f3082ad42b1e19a2fa699250312c78f9327ef9f4dd",
+        "commit": "70c4b1aa00d9da4f67022a4b2e409f061a5036fd",
+        "dirty": false,
+        "tests": 2,
+        "passed": 2,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 156810,
+        "run_id": "RUN-20261202T163639Z-70c4b1aa",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 8,
+        "registry_digest": "8a12c022139bba7cce90f72af582da62e6b5f68a1c21f01c5910facc28d5c824",
+        "entries_pass": 2,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 2,
+        "summary": "Controller ran 2 selected registry entries and scored 2 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T163639Z-70c4b1aa.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "ef639ae59cdc85b420c6d3072db478e5a47ecbb192fe4d981b257ad00bad2b9f"
+      },
+      "created_at": "2026-12-02T16:36:39.238Z",
+      "updated_at": "2026-12-02T16:36:39.238Z"
     }
   ],
   "edges": [
@@ -2482,11 +2522,17 @@
       "target": "FIND-0013",
       "relation": "verifies",
       "created_at": "2026-12-02T16:33:46.947Z"
+    },
+    {
+      "source": "EVD-0032",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+      "relation": "verifies",
+      "created_at": "2026-12-02T16:36:39.238Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 32,
+    "EVD": 33,
     "FIND": 14,
     "DEC": 1,
     "RISK": 1,
