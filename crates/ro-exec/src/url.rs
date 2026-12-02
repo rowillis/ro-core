@@ -62,24 +62,55 @@ impl ValidatedHttpsUrl {
             )));
         }
 
-        // Validate host (strip optional :port, handle IPv6 literals `[::1]`)
-        let host = if authority.starts_with('[') {
+        // Validate host and optional :port strictly (rejecting malformed ports/trailing junk).
+        if authority.starts_with('[') {
             let Some(end_bracket) = authority.find(']') else {
                 return Err(ExecError::unsafe_url_scheme("unclosed IPv6 host literal"));
             };
-            &authority[1..end_bracket]
+            let ipv6 = &authority[1..end_bracket];
+            if ipv6.is_empty()
+                || !ipv6
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit() || b == b':' || b == b'.')
+            {
+                return Err(ExecError::unsafe_url_scheme(format!(
+                    "URL has invalid IPv6 host: {ipv6:?}"
+                )));
+            }
+            let remainder = &authority[end_bracket + 1..];
+            if !remainder.is_empty() {
+                let Some(port_str) = remainder.strip_prefix(':') else {
+                    return Err(ExecError::unsafe_url_scheme(format!(
+                        "URL authority has unexpected trailing characters: {remainder:?}"
+                    )));
+                };
+                validate_url_port(port_str)?;
+            }
         } else {
-            authority.split(':').next().unwrap_or("")
-        };
-
-        if host.is_empty()
-            || !host
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b':'))
-        {
-            return Err(ExecError::unsafe_url_scheme(format!(
-                "URL has invalid host: {host:?}"
-            )));
+            let mut parts = authority.split(':');
+            let host = parts.next().unwrap_or("");
+            let port_part = parts.next();
+            if parts.next().is_some() {
+                return Err(ExecError::unsafe_url_scheme(format!(
+                    "URL authority has unexpected extra colon: {authority:?}"
+                )));
+            }
+            if host.is_empty()
+                || host.starts_with('.')
+                || host.ends_with('.')
+                || host.starts_with('-')
+                || host.ends_with('-')
+                || !host
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+            {
+                return Err(ExecError::unsafe_url_scheme(format!(
+                    "URL has invalid host: {host:?}"
+                )));
+            }
+            if let Some(port_str) = port_part {
+                validate_url_port(port_str)?;
+            }
         }
 
         Ok(Self(format!("https://{rest}")))
@@ -88,6 +119,16 @@ impl ValidatedHttpsUrl {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+}
+
+fn validate_url_port(port_str: &str) -> Result<u16, ExecError> {
+    let port = port_str.parse::<u16>().map_err(|_| {
+        ExecError::unsafe_url_scheme(format!("URL has invalid port: {port_str:?}"))
+    })?;
+    if port == 0 {
+        return Err(ExecError::unsafe_url_scheme("URL port 0 is not allowed"));
+    }
+    Ok(port)
 }
 
 /// Builds an OS-native zero-shell `CommandSpec` for opening a validated `https://` URL.

@@ -145,6 +145,12 @@ pub fn validate_no_shell_wrapper(spec: &CommandSpec) -> Result<(), ExecError> {
         }
     }
 
+    if is_batch_script(&exe_str) {
+        return Err(ExecError::shell_forbidden(format!(
+            "direct batch/cmd script execution refused (resolve shims via resolve_windows_shim first): {exe_str}"
+        )));
+    }
+
     let base = normalized_exe_basename(&exe_str);
     if FORBIDDEN_SHELLS.contains(&base.as_str()) {
         return Err(ExecError::shell_forbidden(format!(
@@ -152,19 +158,17 @@ pub fn validate_no_shell_wrapper(spec: &CommandSpec) -> Result<(), ExecError> {
         )));
     }
 
-    // Also refuse `env <shell> ...` indirection.
+    // Also refuse `env` indirection (including `-S`, `-P`, nested `env`, and `.cmd`/`.bat`).
     if base == "env" {
-        if let Some(target) = first_env_target(&spec.args) {
-            let target_base = normalized_exe_basename(target);
-            if FORBIDDEN_SHELLS.contains(&target_base.as_str()) {
-                return Err(ExecError::shell_forbidden(format!(
-                    "shell wrapper invocation via env refused: {target}"
-                )));
-            }
-        }
+        validate_env_invocation(&spec.args)?;
     }
 
     Ok(())
+}
+
+fn is_batch_script(exe: &str) -> bool {
+    let lower = exe.to_ascii_lowercase();
+    lower.ends_with(".cmd") || lower.ends_with(".bat")
 }
 
 fn normalized_exe_basename(exe: &str) -> String {
@@ -181,26 +185,105 @@ fn normalized_exe_basename(exe: &str) -> String {
     file_part
 }
 
-fn first_env_target(args: &[String]) -> Option<&str> {
-    let mut skip_next = false;
-    for arg in args {
-        if skip_next {
-            skip_next = false;
+fn validate_env_invocation(mut args: &[String]) -> Result<(), ExecError> {
+    loop {
+        let mut idx = 0;
+        let mut target_idx: Option<usize> = None;
+
+        while idx < args.len() {
+            let arg = args[idx].as_str();
+            if arg == "--" {
+                if idx + 1 < args.len() {
+                    target_idx = Some(idx + 1);
+                }
+                break;
+            }
+            if arg == "-" {
+                idx += 1;
+                continue;
+            }
+            if arg.starts_with("--") {
+                if arg == "--split-string" || arg.starts_with("--split-string=") {
+                    return Err(ExecError::shell_forbidden(format!(
+                        "env split-string option refused: {arg}"
+                    )));
+                }
+                if matches!(arg, "--unset" | "--chdir" | "--argv0") {
+                    idx += 2;
+                    continue;
+                }
+                if matches!(arg, "--ignore-environment" | "--null" | "--debug")
+                    || arg.starts_with("--unset=")
+                    || arg.starts_with("--chdir=")
+                    || arg.starts_with("--argv0=")
+                    || arg.starts_with("--default-signal=")
+                    || arg.starts_with("--ignore-signal=")
+                    || arg.starts_with("--block-signal=")
+                {
+                    idx += 1;
+                    continue;
+                }
+                return Err(ExecError::shell_forbidden(format!(
+                    "unrecognized env option refused: {arg}"
+                )));
+            }
+            if let Some(flags) = arg.strip_prefix('-') {
+                if flags.contains('S') {
+                    return Err(ExecError::shell_forbidden(format!(
+                        "env -S split-string option refused: {arg}"
+                    )));
+                }
+                let mut takes_value = false;
+                for (pos, ch) in flags.chars().enumerate() {
+                    match ch {
+                        'i' | '0' | 'v' => {}
+                        'u' | 'C' | 'P' | 'a' => {
+                            // If this is the last char in the flag cluster, the value is the next argv.
+                            // Otherwise the remainder of this arg is the inline value (e.g. `-P/bin`).
+                            if pos + ch.len_utf8() == flags.len() {
+                                takes_value = true;
+                            }
+                            break;
+                        }
+                        _ => {
+                            return Err(ExecError::shell_forbidden(format!(
+                                "unrecognized env option refused: {arg}"
+                            )));
+                        }
+                    }
+                }
+                idx += if takes_value { 2 } else { 1 };
+                continue;
+            }
+            if arg.contains('=') && !arg.starts_with('=') {
+                idx += 1;
+                continue;
+            }
+            target_idx = Some(idx);
+            break;
+        }
+
+        let Some(t_idx) = target_idx else {
+            return Ok(());
+        };
+        let target = args[t_idx].as_str();
+        if is_batch_script(target) {
+            return Err(ExecError::shell_forbidden(format!(
+                "batch/cmd script invocation via env refused: {target}"
+            )));
+        }
+        let target_base = normalized_exe_basename(target);
+        if FORBIDDEN_SHELLS.contains(&target_base.as_str()) {
+            return Err(ExecError::shell_forbidden(format!(
+                "shell wrapper invocation via env refused: {target}"
+            )));
+        }
+        if target_base == "env" {
+            args = &args[t_idx + 1..];
             continue;
         }
-        if arg == "--" {
-            continue;
-        }
-        if arg == "-u" || arg == "--unset" || arg == "-C" || arg == "--chdir" {
-            skip_next = true;
-            continue;
-        }
-        if arg.starts_with('-') || arg.contains('=') {
-            continue;
-        }
-        return Some(arg.as_str());
+        return Ok(());
     }
-    None
 }
 
 /// Zero-shell subprocess runner enforcing `Command::new(exe).args(argv)` and `env_clear()`.

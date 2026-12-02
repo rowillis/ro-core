@@ -207,23 +207,15 @@ fn validate_readonly_argv(argv: &[String]) -> Result<(), ExecError> {
     }
 
     let exe = argv[0].as_str();
-    let base = exe
-        .rsplit(['/', '\\'])
-        .next()
-        .unwrap_or(exe)
-        .to_ascii_lowercase();
-    let base = base
-        .strip_suffix(".exe")
-        .unwrap_or(&base);
-
+    let canonical = validate_readonly_exe(exe)?;
     let args = &argv[1..];
 
-    match base {
+    match canonical {
         "ro" | "gdd" => validate_controller_readonly(args),
         "git" => validate_git_readonly(args),
         "ls" => validate_simple_readonly_tool("ls", args, &["-l", "-a", "-la", "-al", "-1", "-R", "-h"]),
         "cat" => validate_simple_readonly_tool("cat", args, &["-n", "-b"]),
-        "head" | "tail" => validate_head_tail_readonly(base, args),
+        "head" | "tail" => validate_head_tail_readonly(canonical, args),
         "wc" => validate_simple_readonly_tool("wc", args, &["-l", "-w", "-c", "-m"]),
         "pwd" => {
             if args.is_empty() {
@@ -232,9 +224,61 @@ fn validate_readonly_argv(argv: &[String]) -> Result<(), ExecError> {
                 Err(ExecError::readonly_violation("pwd takes no arguments in read-only rung"))
             }
         }
-        "stat" | "file" => validate_simple_readonly_tool(base, args, &["--"]),
-        // Closed set (Rule 17): bare `node`, `rg`, `python`, shells, writers, and any
-        // unrecognized binary are rejected with `readonly_harness_violation`.
+        "stat" | "file" => validate_simple_readonly_tool(canonical, args, &["--"]),
+        other => Err(ExecError::readonly_violation(format!(
+            "command {other:?} is not in the unified read-only rung allowlist"
+        ))),
+    }
+}
+
+/// Validates executable path against a closed set, rejecting untrusted path-prefixed binaries.
+fn validate_readonly_exe(exe: &str) -> Result<&'static str, ExecError> {
+    if exe.contains(['/', '\\']) {
+        if exe == "./gdd" || exe == r".\gdd" {
+            return Ok("gdd");
+        }
+        if let Some(rest) = exe
+            .strip_prefix("/bin/")
+            .or_else(|| exe.strip_prefix("/usr/bin/"))
+        {
+            if !rest.contains(['/', '\\']) {
+                return match rest {
+                    "git" => Ok("git"),
+                    "ls" => Ok("ls"),
+                    "cat" => Ok("cat"),
+                    "head" => Ok("head"),
+                    "tail" => Ok("tail"),
+                    "wc" => Ok("wc"),
+                    "pwd" => Ok("pwd"),
+                    "stat" => Ok("stat"),
+                    "file" => Ok("file"),
+                    _ => Err(ExecError::readonly_violation(format!(
+                        "command {exe:?} is not in the unified read-only rung allowlist"
+                    ))),
+                };
+            }
+        }
+        return Err(ExecError::readonly_violation(format!(
+            "path-prefixed executable {exe:?} is forbidden in read-only rungs"
+        )));
+    }
+
+    let lower = exe.to_ascii_lowercase();
+    let base = lower.strip_suffix(".exe").unwrap_or(&lower);
+    // Closed set (Rule 17): bare `node`, `rg`, `python`, shells, writers, and any
+    // unrecognized binary are rejected with `readonly_harness_violation`.
+    match base {
+        "ro" => Ok("ro"),
+        "gdd" => Ok("gdd"),
+        "git" => Ok("git"),
+        "ls" => Ok("ls"),
+        "cat" => Ok("cat"),
+        "head" => Ok("head"),
+        "tail" => Ok("tail"),
+        "wc" => Ok("wc"),
+        "pwd" => Ok("pwd"),
+        "stat" => Ok("stat"),
+        "file" => Ok("file"),
         other => Err(ExecError::readonly_violation(format!(
             "command {other:?} is not in the unified read-only rung allowlist"
         ))),
@@ -273,6 +317,11 @@ fn validate_git_readonly(args: &[String]) -> Result<(), ExecError> {
         if arg == "--no-pager" {
             idx += 1;
         } else if arg == "-C" {
+            if idx + 1 >= args.len() {
+                return Err(ExecError::readonly_violation(
+                    "git -C requires a directory argument",
+                ));
+            }
             idx += 2; // `-C <path>`
         } else if arg.starts_with('-') {
             return Err(ExecError::readonly_violation(format!(
@@ -356,12 +405,7 @@ fn validate_git_readonly(args: &[String]) -> Result<(), ExecError> {
             ],
             &[],
         ),
-        "branch" => validate_git_flags(
-            "git branch",
-            sub_args,
-            &["--list", "-a", "--all", "--show-current", "--contains"],
-            &[],
-        ),
+        "branch" => validate_git_branch_flags(sub_args),
         "ls-files" => validate_git_flags(
             "git ls-files",
             sub_args,
@@ -400,6 +444,63 @@ fn validate_git_flags(
             }
         }
     }
+    Ok(())
+}
+
+fn validate_git_branch_flags(args: &[String]) -> Result<(), ExecError> {
+    let mut idx = 0;
+    let mut saw_list = false;
+    let mut after_double_dash = false;
+
+    while idx < args.len() {
+        let arg = args[idx].as_str();
+        if after_double_dash {
+            if !saw_list {
+                return Err(ExecError::readonly_violation(format!(
+                    "git branch positional argument {arg:?} requires --list in read-only rungs"
+                )));
+            }
+            idx += 1;
+            continue;
+        }
+        if arg == "--" {
+            after_double_dash = true;
+            idx += 1;
+            continue;
+        }
+        if arg == "--list" {
+            saw_list = true;
+            idx += 1;
+            continue;
+        }
+        if arg == "--contains" {
+            idx += 1;
+            if let Some(next) = args.get(idx) {
+                if !next.starts_with('-') {
+                    idx += 1;
+                }
+            }
+            continue;
+        }
+        if arg.starts_with("--contains=")
+            || matches!(arg, "-a" | "--all" | "--show-current")
+        {
+            idx += 1;
+            continue;
+        }
+        if arg.starts_with('-') {
+            return Err(ExecError::readonly_violation(format!(
+                "git branch flag {arg:?} is forbidden in read-only rungs"
+            )));
+        }
+        if !saw_list {
+            return Err(ExecError::readonly_violation(format!(
+                "git branch positional argument {arg:?} is forbidden without --list in read-only rungs"
+            )));
+        }
+        idx += 1;
+    }
+
     Ok(())
 }
 

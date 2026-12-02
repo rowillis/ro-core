@@ -91,6 +91,17 @@ fn refuses_shell_wrapper_invocations_with_shell_invocation_forbidden() {
         ("pwsh.exe", vec!["-c", "ls"]),
         ("/usr/bin/env", vec!["sh", "-c", "echo hi"]),
         ("env", vec!["bash", "-c", "echo hi"]),
+        // env option/nesting bypasses (FIND-0003)
+        ("env", vec!["-S", "sh -c id"]),
+        ("env", vec!["--split-string=sh -c id"]),
+        ("env", vec!["-iS", "sh -c id"]),
+        ("env", vec!["-P", "/bin", "sh", "-c", "id"]),
+        ("env", vec!["env", "sh", "-c", "id"]),
+        ("/usr/bin/env", vec!["-i", "/usr/bin/env", "--", "bash", "-c", "id"]),
+        // Direct .cmd/.bat executables implicitly spawn cmd.exe /c on Windows (FIND-0003)
+        ("codex.cmd", vec!["--version"]),
+        (r"C:\Tools\wrapper.BAT", vec!["status"]),
+        ("env", vec!["codex.cmd", "--version"]),
     ];
 
     for (exe, args) in forbidden {
@@ -103,6 +114,13 @@ fn refuses_shell_wrapper_invocations_with_shell_invocation_forbidden() {
         assert_eq!(err.code(), ExecErrorCode::ShellInvocationForbidden);
         assert_eq!(err.code().as_str(), "shell_invocation_forbidden");
     }
+
+    // Safe non-shell target through `env -P` must remain allowed.
+    let ok_env = CommandSpec::new(
+        "env",
+        vec!["-P".to_string(), "/usr/bin".to_string(), "printf".to_string(), "hi".to_string()],
+    );
+    validate_no_shell_wrapper(&ok_env).expect("non-shell env -P target allowed");
 }
 
 #[test]
@@ -342,6 +360,12 @@ fn resolves_windows_cmd_and_bat_shims_without_shell() {
     assert!(resolved.prefix_args[0].ends_with("node_modules/codex/bin/codex.js")
         || resolved.prefix_args[0].ends_with(r"node_modules\codex\bin\codex.js"));
 
+    // Explicit `.cmd` name resolved via validated PATH must unwrap cleanly.
+    let resolved_explicit =
+        resolve_executable_in_windows_path("codex.cmd", std::slice::from_ref(&bin_dir))
+            .expect("resolve explicit codex.cmd shim from path");
+    assert_eq!(resolved_explicit.executable, PathBuf::from("node"));
+
     // 2. Direct .bat wrapper shim referencing %~dp0\tool.exe with static flag
     let bat_shim = bin_dir.join("mytool.bat");
     fs::write(&bat_shim, "@\"%~dp0\\tool.exe\" --mode=strict %*\r\n").expect("write bat shim");
@@ -370,6 +394,13 @@ fn resolves_windows_cmd_and_bat_shims_without_shell() {
     fs::write(&unknown_bat, "FOR /F %%i IN ('whoami') DO ECHO %%i\r\n").expect("write unknown");
     let err3 = resolve_windows_shim(&unknown_bat).expect_err("unrecognized shim must fail");
     assert_eq!(err3.code(), ExecErrorCode::ShimResolutionFailed);
+
+    // 5. Multi-byte UTF-8 straddling byte index 39 must fail closed without panicking (FIND-0004)
+    let utf8_bat = bin_dir.join("utf8_boundary.cmd");
+    let line_with_multibyte_at_39 = format!("{}ééé trailing\r\n", "a".repeat(38));
+    fs::write(&utf8_bat, &line_with_multibyte_at_39).expect("write utf8 shim");
+    let err4 = resolve_windows_shim(&utf8_bat).expect_err("utf8 shim must fail without panic");
+    assert_eq!(err4.code(), ExecErrorCode::ShimResolutionFailed);
 }
 
 #[test]
@@ -384,6 +415,13 @@ fn url_launcher_refuses_non_https_schemes_and_builds_shell_free_commands() {
         "https://",
         "https://example.com/a\nb",
         "https://example.com/a b",
+        // Malformed authority port/suffix (FIND-0004)
+        "https://example.com:notaport&evil",
+        "https://example.com:0/path",
+        "https://example.com:/path",
+        "https://example.com:443:8080/path",
+        "https://[::1]garbage/path",
+        "https://[::1]:notaport/path",
         "",
     ] {
         let err = ValidatedHttpsUrl::parse(bad)
@@ -395,6 +433,14 @@ fn url_launcher_refuses_non_https_schemes_and_builds_shell_free_commands() {
     let ok = ValidatedHttpsUrl::parse("https://example.com/docs?q=1&v=2")
         .expect("valid https url");
     assert_eq!(ok.as_str(), "https://example.com/docs?q=1&v=2");
+
+    let ok_port = ValidatedHttpsUrl::parse("https://example.com:8443/docs")
+        .expect("valid https url with port");
+    assert_eq!(ok_port.as_str(), "https://example.com:8443/docs");
+
+    let ok_ipv6 = ValidatedHttpsUrl::parse("https://[::1]:8443/docs")
+        .expect("valid https ipv6 url with port");
+    assert_eq!(ok_ipv6.as_str(), "https://[::1]:8443/docs");
 
     for os in [TargetOs::MacOs, TargetOs::Linux, TargetOs::Windows] {
         let cmd = build_url_launch_command(&ok, os).expect("build os url command");
@@ -446,6 +492,15 @@ fn unified_readonly_allowlist_rejects_escapes_identically_across_all_harnesses()
         "git log --textconv",
         "git -c core.pager=sh log -n 1",
         "git -c diff.external=sh diff",
+        // git branch write escapes (FIND-0002)
+        "git branch evil-branch",
+        "git branch -a evil-branch",
+        "git branch -D main",
+        // Path-prefixed binary spoofing (FIND-0002)
+        "./evil/git status",
+        "/tmp/pwn/cat Cargo.toml",
+        "./cat Cargo.toml",
+        "/usr/bin/../tmp/git status",
         // Unrecognized / non-allowlisted commands (Rule 17)
         "python3 -c 'print(1)'",
         "curl https://example.com",
@@ -457,6 +512,10 @@ fn unified_readonly_allowlist_rejects_escapes_identically_across_all_harnesses()
         "git status --short",
         "git diff --stat",
         "git log -n 5 --oneline",
+        "git branch",
+        "git branch --show-current",
+        "git branch --list",
+        "git branch --list 'feat/*'",
         "ro status --json",
         "./gdd status",
         "cat Cargo.toml",

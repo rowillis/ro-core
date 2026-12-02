@@ -213,14 +213,13 @@ fn parse_set_prog(line: &str) -> Option<String> {
 fn extract_npm_footer_invocation(line: &str) -> Option<&str> {
     const NPM_MARKER: &str = "title %COMSPEC% & ";
     let upper_prefix = "ENDLOCAL & GOTO #_UNDEFINED_# 2>NUL || ";
-    if line.len() > upper_prefix.len()
-        && line[..upper_prefix.len()].eq_ignore_ascii_case(upper_prefix)
-    {
-        if let Some(idx) = line.find(NPM_MARKER) {
-            return Some(line[idx + NPM_MARKER.len()..].trim());
-        }
+    let prefix = line.get(..upper_prefix.len())?;
+    if !prefix.eq_ignore_ascii_case(upper_prefix) {
+        return None;
     }
-    None
+    let after_prefix = &line[upper_prefix.len()..];
+    let idx = after_prefix.find(NPM_MARKER)?;
+    Some(after_prefix[idx + NPM_MARKER.len()..].trim())
 }
 
 fn contains_unquoted_batch_metachar(line: &str) -> bool {
@@ -326,14 +325,16 @@ pub fn resolve_executable_in_windows_path(
         return Err(ExecError::invalid_command("empty or NUL executable name"));
     }
 
-    let base_spec = CommandSpec::new(exe, vec![]);
-    validate_no_shell_wrapper(&base_spec)?;
-
     let lower = exe.to_ascii_lowercase();
+    let is_shim_ext = lower.ends_with(".cmd") || lower.ends_with(".bat");
+    if !is_shim_ext {
+        let base_spec = CommandSpec::new(exe, vec![]);
+        validate_no_shell_wrapper(&base_spec)?;
+    }
+
     let has_known_ext = lower.ends_with(".exe")
         || lower.ends_with(".com")
-        || lower.ends_with(".cmd")
-        || lower.ends_with(".bat");
+        || is_shim_ext;
 
     for dir in path_entries {
         if has_known_ext {

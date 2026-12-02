@@ -373,7 +373,7 @@
       "id": "FIND-0001",
       "type": "finding",
       "title": "test failure for WORK-0003",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "Advisor audit of crates/ro-exec at 6a9c7b23 (EVD-0004 exit-only pass on T-98331bde; surfaces check clean). SC-0002 & SC-0004 hold, but 3 blocking CON-03 defects fail verification: (1) ReadOnlyGate allows mutating 'git branch <name>' & path-prefixed binary spoofing (readonly.rs), (2) validate_no_shell_wrapper/ZeroShellRunner bypassed by env -S/-P/nested env & direct .cmd/.bat (runner.rs), (3) unchecked URL port/suffix (url.rs) & UTF-8 slice panic in shim parser (windows_path.rs).",
@@ -391,16 +391,17 @@
           "producer": null,
           "at": "2026-12-02T08:06:20.451Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Fixed all 3 CON-03 defects in crates/ro-exec: (1) readonly.rs rejects positional git branch without --list and untrusted path-prefixed binaries; (2) runner.rs rejects direct .cmd/.bat and env -S/-P/nested env bypasses; (3) url.rs validates authority port/suffix and windows_path.rs uses UTF-8-safe .get() slicing. cargo test --offline -p ro-exec: 16/16 pass (4 new regressions failed before fix)."
       },
       "created_at": "2026-12-02T08:06:20.451Z",
-      "updated_at": "2026-12-02T08:06:20.451Z"
+      "updated_at": "2026-12-02T08:13:52.989Z"
     },
     {
       "id": "FIND-0002",
       "type": "finding",
       "title": "ReadOnlyGate allows repository-mutating 'git branch <name>' write escape and arbitrary path-prefixed binary spoofing in crates/ro-exec/src/readonly.rs",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -426,16 +427,17 @@
           },
           "at": "2026-12-02T08:06:55.572Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Added validate_git_branch_flags (requiring --list for positional args) and validate_readonly_exe (rejecting untrusted path-prefixed binaries while allowing bare tools, ./gdd, and /bin|/usr/bin direct tools) in crates/ro-exec/src/readonly.rs. Verified by regression assertions in tests/con03_exec.rs (failed before fix, 16/16 pass after)."
       },
       "created_at": "2026-12-02T08:06:55.572Z",
-      "updated_at": "2026-12-02T08:06:55.572Z"
+      "updated_at": "2026-12-02T08:13:59.731Z"
     },
     {
       "id": "FIND-0003",
       "type": "finding",
       "title": "validate_no_shell_wrapper and ZeroShellRunner allow shell-wrapper bypasses via env options/nesting and direct .cmd/.bat execution in crates/ro-exec/src/runner.rs",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -461,16 +463,17 @@
           },
           "at": "2026-12-02T08:07:21.657Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Hardened validate_no_shell_wrapper in crates/ro-exec/src/runner.rs to refuse direct .cmd/.bat executables and replace first_env_target with iterative validate_env_invocation rejecting -S/--split-string, -P, unrecognized env flags, nested env shell wrappers, and env .cmd/.bat targets. Verified by regression assertions in tests/con03_exec.rs (failed before fix, 16/16 pass after)."
       },
       "created_at": "2026-12-02T08:07:21.657Z",
-      "updated_at": "2026-12-02T08:07:21.657Z"
+      "updated_at": "2026-12-02T08:14:05.365Z"
     },
     {
       "id": "FIND-0004",
       "type": "finding",
       "title": "ValidatedHttpsUrl::parse skips authority port/suffix validation in url.rs and resolve_windows_shim panics on UTF-8 slice boundaries in windows_path.rs",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -496,10 +499,28 @@
           },
           "at": "2026-12-02T08:07:46.419Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Added strict authority port and suffix validation in ValidatedHttpsUrl::parse (crates/ro-exec/src/url.rs) and replaced raw byte slicing with UTF-8-safe line.get(..upper_prefix.len()) in extract_npm_footer_invocation (crates/ro-exec/src/windows_path.rs). Verified by regression assertions in tests/con03_exec.rs (failed/panicked before fix, 16/16 pass after)."
       },
       "created_at": "2026-12-02T08:07:46.419Z",
-      "updated_at": "2026-12-02T08:07:46.419Z"
+      "updated_at": "2026-12-02T08:14:13.492Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test pass for FIND-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0001",
+        "fingerprint": "bc313da325573bf4fdd6cd6a938dc22696457f5923ee9a6e609d288fcd71c5cd",
+        "summary": "cargo test --offline -p ro-exec: observed 4/10 con03_exec tests failing on new regression assertions for FIND-0002/FIND-0003/FIND-0004 before fix, then 10 passed / 0 failed in tests/con03_exec.rs and 6 passed / 0 failed in tests/con04_pinning_and_endpoints.rs after fix; cargo clippy --offline -p ro-exec --all-targets -- -D warnings: 0 warnings; ./gdd surfaces check --json: drift [], orphans [], nested [].",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:13:30.208Z",
+      "updated_at": "2026-12-02T08:13:30.208Z"
     }
   ],
   "edges": [
@@ -630,69 +651,15 @@
       "created_at": "2026-12-02T08:06:20.451Z"
     },
     {
-      "source": "WORK-0003",
+      "source": "EVD-0006",
       "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T08:06:20.451Z"
-    },
-    {
-      "source": "WORK-0003",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T08:06:55.572Z"
-    },
-    {
-      "source": "SC-0005",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T08:06:55.572Z"
-    },
-    {
-      "source": "CON-0003",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T08:06:55.572Z"
-    },
-    {
-      "source": "WORK-0003",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T08:07:21.657Z"
-    },
-    {
-      "source": "SC-0001",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T08:07:21.657Z"
-    },
-    {
-      "source": "CON-0003",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T08:07:21.657Z"
-    },
-    {
-      "source": "WORK-0003",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T08:07:46.419Z"
-    },
-    {
-      "source": "SC-0003",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T08:07:46.419Z"
-    },
-    {
-      "source": "CON-0003",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T08:07:46.419Z"
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:13:30.208Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 6,
+    "EVD": 7,
     "FIND": 5,
     "DEC": 1,
     "RISK": 1,
