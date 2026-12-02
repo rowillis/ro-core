@@ -1338,7 +1338,7 @@
       "id": "FIND-0007",
       "type": "finding",
       "title": "ReadOnlyGate::tokenize_single_command in crates/ro-exec/src/readonly.rs:130-185 omits unquoted '\\' from rejected shell metacharacters and permits unquoted/double-quoted '$' parameter expansion, allowing (1) POSIX shell quote-desynchronization command chaining, redirection, piping, and subshell escapes ('git status \\'; touch /tmp/pwn # '', 'git status \\\"; touch /tmp/pwn # \"', 'git diff \\'> /tmp/pwn # '', 'git log -n 1 \\'| sh # '', 'git status \\'$(id) # '', 'cat Cargo.toml \\'> /tmp/pwn # ''), (2) backslash-escaped git write/exec flags bypassing starts_with('-') ('git diff \\--output=/tmp/pwn', 'git diff \\--ext-diff', 'git diff \\--textconv', 'git log \\--output=/tmp/pwn', 'git log \\--ext-diff', 'git show \\--output=/tmp/pwn', 'git cat-file \\--filters HEAD:Cargo.toml'), and (3) shell variable expansion ('git diff $RO_ARGS', 'cat \"$GEMINI_API_KEY\"', 'git diff \"${RO_ARGS}\"') across all four harnesses (Claude, Codex, Gemini, Grok).",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1383,10 +1383,20 @@
           "producer": null,
           "at": "2026-12-02T08:49:05.909Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Fixed ReadOnlyGate::tokenize_single_command in crates/ro-exec/src/readonly.rs to reject unquoted '\\' (preserving exact leading '.\\gdd'), unquoted '$', and double-quoted '\\'/'$'/'`', and added all 17 regression test assertions in crates/ro-exec/tests/con03_exec.rs; verified cleanly by EVD-0024 (RUN-20261202T084957Z-611997a2).",
+          "evidence": [
+            "EVD-0024"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T08:50:43.999Z"
+        },
+        "resolution": "Fixed ReadOnlyGate::tokenize_single_command in crates/ro-exec/src/readonly.rs to reject unquoted '\\' (preserving exact leading '.\\gdd'), unquoted '$', and double-quoted '\\'/'$'/'`', and added all 17 regression test assertions in crates/ro-exec/tests/con03_exec.rs; verified cleanly by EVD-0024 (RUN-20261202T084957Z-611997a2)."
       },
       "created_at": "2026-12-02T08:49:05.909Z",
-      "updated_at": "2026-12-02T08:49:05.909Z"
+      "updated_at": "2026-12-02T08:50:43.999Z"
     },
     {
       "id": "EVD-0024",
