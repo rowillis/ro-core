@@ -626,7 +626,7 @@
       "id": "FIND-0008",
       "type": "finding",
       "title": "test failure for WORK-0002",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "Advisor review at da9512b8 (gate EVD-0008, T-7d669ed9 exit-only pass at 8ee5ae3f): SC-0001/0002/0004 hold. SC-0003/CON-0003 fail: is_regulated_lock_active in verifier.rs does not track consumed transition nonces/receipt_ids or monotonic recorded_at across .ro/authority-history.jsonl, so replaying an earlier DowngradedToSolo or PolicyUpdated entry defeats the Regulated lock and key revocation.",
@@ -644,16 +644,17 @@
           "producer": null,
           "at": "2026-12-02T07:09:00.591Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Fixed underlying defect FIND-0009 in crates/ro-authority/src/verifier.rs by tracking consumed transition nonces, receipt_ids, and monotonic recorded_at (>=) in is_regulated_lock_active and verify_history_transition_proof; added regression test sc0003_replayed_downgrade_and_policy_rollback_cannot_clear_regulated_lock; all 11 ro-authority tests and clippy -D warnings pass."
       },
       "created_at": "2026-12-02T07:09:00.591Z",
-      "updated_at": "2026-12-02T07:09:00.591Z"
+      "updated_at": "2026-12-02T07:15:11.301Z"
     },
     {
       "id": "FIND-0009",
       "type": "finding",
       "title": "Replaying an earlier DowngradedToSolo or PolicyUpdated entry in .ro/authority-history.jsonl clears the Regulated lock or rolls back key revocation without a fresh CON-01 proof",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -679,10 +680,28 @@
           },
           "at": "2026-12-02T07:09:39.523Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Added HistoryReplayState in crates/ro-authority/src/verifier.rs to track consumed transition nonces, receipt_ids, and monotonic recorded_at (>=) across .ro/authority-history.jsonl in is_regulated_lock_active and verify_history_transition_proof; added regression test sc0003_replayed_downgrade_and_policy_rollback_cannot_clear_regulated_lock covering DowngradedToSolo replay (exact, reused proof with forged receipt, backdated recorded_at) and PolicyUpdated key-revocation rollback replay."
       },
       "created_at": "2026-12-02T07:09:39.523Z",
-      "updated_at": "2026-12-02T07:09:39.523Z"
+      "updated_at": "2026-12-02T07:15:01.776Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "test pass for FIND-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0008",
+        "fingerprint": "f0b6f324c45b8cacd2fd0a8c6f88ae5def4f27149488089227f7fcd573555e31",
+        "summary": "cargo test --offline -p ro-authority (11 passed, 0 failed in 0.97s) and cargo clippy --offline -p ro-authority --all-targets --no-deps -- -D warnings (0 warnings); new replay/rollback regression test sc0003_replayed_downgrade_and_policy_rollback_cannot_clear_regulated_lock failed before the verifier.rs fix and passes after.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:14:52.941Z",
+      "updated_at": "2026-12-02T07:14:52.941Z"
     }
   ],
   "edges": [
@@ -807,33 +826,15 @@
       "created_at": "2026-12-02T07:09:00.591Z"
     },
     {
-      "source": "WORK-0002",
+      "source": "EVD-0010",
       "target": "FIND-0008",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T07:09:00.591Z"
-    },
-    {
-      "source": "WORK-0002",
-      "target": "FIND-0009",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T07:09:39.523Z"
-    },
-    {
-      "source": "SC-0003",
-      "target": "FIND-0009",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T07:09:39.523Z"
-    },
-    {
-      "source": "CON-0003",
-      "target": "FIND-0009",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T07:09:39.523Z"
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:14:52.941Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 10,
+    "EVD": 11,
     "FIND": 10,
     "DEC": 1,
     "RISK": 1,

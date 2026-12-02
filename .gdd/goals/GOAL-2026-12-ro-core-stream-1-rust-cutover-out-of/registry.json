@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
-  "revision": 6,
-  "digest": "3cd7f91bd34de012724a23dae5bf4006021c4cfa542dac922841571698f4ec0b",
+  "revision": 7,
+  "digest": "58e44f1bafa4d7ff3d752846765f27d45b670bf012a622afb671ac0e9bcdd1f5",
   "created_at": "2026-12-02T06:32:23.332Z",
-  "updated_at": "2026-12-02T07:02:14.440Z",
+  "updated_at": "2026-12-02T07:16:14.262Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T06:32:23.332Z",
@@ -30,7 +30,7 @@
         ],
         "entry_pattern": "crates/ro-authority/**/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "ec3d1dba86af8eec8c9bdd9608f4c6a4a120fe5669edac7358138e223d81cd43",
@@ -138,6 +138,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T07:16:14.262Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-run ro-authority tests after FIND-0008/0009 fix at 34ca0e1",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]
