@@ -122,8 +122,60 @@ fn validate_entry_type(
     Ok(())
 }
 
-/// Scans the raw ZIP Central Directory to detect exact or case-folded duplicate entry names
-/// before `zip::ZipArchive` can collapse identical names in its internal lookup map.
+/// Tracks case-folded full paths, regular file paths, and ancestor directory prefixes
+/// to reject exact duplicates, case-folded collisions, and file-vs-directory prefix collisions.
+#[derive(Default)]
+struct PathCollisionTracker {
+    entries: BTreeMap<String, String>,
+    files: BTreeMap<String, String>,
+    ancestor_dirs: BTreeMap<String, String>,
+}
+
+impl PathCollisionTracker {
+    fn record(&mut self, normalized: &str, is_dir: bool) -> Result<(), StoreError> {
+        let folded = normalized.to_lowercase();
+        if let Some(existing) = self.entries.insert(folded.clone(), normalized.to_string()) {
+            return Err(StoreError::ArchiveCaseCollision {
+                entry: normalized.to_string(),
+                existing,
+            });
+        }
+
+        let segments: Vec<&str> = folded.split('/').collect();
+        let mut prefix = String::new();
+        for seg in &segments[..segments.len().saturating_sub(1)] {
+            if !prefix.is_empty() {
+                prefix.push('/');
+            }
+            prefix.push_str(seg);
+            if let Some(existing) = self.files.get(&prefix) {
+                return Err(StoreError::ArchiveCaseCollision {
+                    entry: normalized.to_string(),
+                    existing: existing.clone(),
+                });
+            }
+            self.ancestor_dirs
+                .entry(prefix.clone())
+                .or_insert_with(|| normalized.to_string());
+        }
+
+        if !is_dir {
+            if let Some(existing) = self.ancestor_dirs.get(&folded) {
+                return Err(StoreError::ArchiveCaseCollision {
+                    entry: normalized.to_string(),
+                    existing: existing.clone(),
+                });
+            }
+            self.files.insert(folded, normalized.to_string());
+        }
+
+        Ok(())
+    }
+}
+
+/// Scans the raw ZIP Central Directory to detect exact, case-folded, or file-vs-directory
+/// prefix collisions before `zip::ZipArchive` can collapse identical names in its internal
+/// lookup map.
 fn check_central_directory_duplicates(bytes: &[u8]) -> Result<(), StoreError> {
     const EOCD_SIG: [u8; 4] = [0x50, 0x4b, 0x05, 0x06];
     const CD_SIG: [u8; 4] = [0x50, 0x4b, 0x01, 0x02];
@@ -176,7 +228,7 @@ fn check_central_directory_duplicates(bytes: &[u8]) -> Result<(), StoreError> {
         });
     }
 
-    let mut seen: BTreeMap<String, String> = BTreeMap::new();
+    let mut tracker = PathCollisionTracker::default();
     let mut cursor = start;
     for _ in 0..total_entries {
         if cursor + 46 > end || bytes[cursor..cursor + 4] != CD_SIG {
@@ -199,14 +251,9 @@ fn check_central_directory_duplicates(bytes: &[u8]) -> Result<(), StoreError> {
                 detail: "non-UTF-8 archive entry name".to_string(),
             }
         })?;
+        let is_dir = raw_name.ends_with('/');
         let trimmed = raw_name.trim_end_matches('/');
-        let folded = trimmed.to_lowercase();
-        if let Some(existing) = seen.insert(folded, trimmed.to_string()) {
-            return Err(StoreError::ArchiveCaseCollision {
-                entry: trimmed.to_string(),
-                existing,
-            });
-        }
+        tracker.record(trimmed, is_dir)?;
         cursor = name_end + extra_len + comment_len;
     }
 
@@ -245,7 +292,7 @@ pub fn validate_zip_bytes(
         }
     })?;
 
-    let mut seen_case_folded: BTreeMap<String, String> = BTreeMap::new();
+    let mut tracker = PathCollisionTracker::default();
     let mut entries: BTreeMap<String, ValidatedArchiveEntry> = BTreeMap::new();
 
     for idx in 0..archive.len() {
@@ -258,13 +305,7 @@ pub fn validate_zip_bytes(
         validate_entry_type(&raw_name, entry.is_symlink(), entry.unix_mode())?;
         let normalized = validate_entry_path(&raw_name, is_dir)?;
 
-        let folded = normalized.to_lowercase();
-        if let Some(existing) = seen_case_folded.insert(folded, normalized.clone()) {
-            return Err(StoreError::ArchiveCaseCollision {
-                entry: normalized,
-                existing,
-            });
-        }
+        tracker.record(&normalized, is_dir)?;
 
         if !is_dir {
             let mut payload = Vec::new();

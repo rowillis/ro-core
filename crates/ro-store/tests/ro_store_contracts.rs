@@ -1169,6 +1169,91 @@ fn sc0004_zip_rejects_duplicate_and_case_folded_collisions_before_extraction() {
 }
 
 #[test]
+fn sc0004_zip_rejects_file_directory_prefix_collisions_before_extraction() {
+    let dir = TempDir::new().expect("tempdir");
+    let dest = dir.path().join("out");
+    fs::create_dir_all(&dest).expect("mkdir dest");
+
+    let collision_cases: &[(&str, &[(&str, &[u8], Option<u32>)])] = &[
+        (
+            "file_before_descendant",
+            &[("a", b"file", None), ("a/b", b"nested", None)],
+        ),
+        (
+            "descendant_before_file",
+            &[("a/b", b"nested", None), ("a", b"file", None)],
+        ),
+        (
+            "case_folded_file_before_descendant",
+            &[("A", b"file", None), ("a/b", b"nested", None)],
+        ),
+        (
+            "case_folded_descendant_before_file",
+            &[("a/b", b"nested", None), ("A", b"file", None)],
+        ),
+        (
+            "nested_case_folded_prefix",
+            &[("dir/A", b"file", None), ("DIR/a/b/c", b"nested", None)],
+        ),
+    ];
+
+    for (label, entries) in collision_cases {
+        let zip_bytes = build_zip_bytes(entries);
+        let archive_path = dir.path().join(format!("{label}.zip"));
+        fs::write(&archive_path, &zip_bytes).expect("write zip");
+
+        let err = extract_zip_verified(&archive_path, &dest, &ArchiveValidationOptions::default())
+            .unwrap_err();
+        assert_eq!(
+            err.code(),
+            StoreErrorCode::ArchiveCaseCollision,
+            "expected ArchiveCaseCollision for {label}, got {err:?}"
+        );
+        assert_dir_empty(&dest);
+    }
+
+    // Explicit directory entry under a regular file prefix must also be rejected.
+    let mut cursor = std::io::Cursor::new(Vec::new());
+    {
+        let mut writer = ZipWriter::new(&mut cursor);
+        let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        writer.start_file("a", opts).expect("start file");
+        writer.write_all(b"file").expect("write file");
+        writer.add_directory("a/b/", opts).expect("add directory");
+        writer.finish().expect("finish zip");
+    }
+    let dir_collision_path = dir.path().join("file_vs_explicit_subdir.zip");
+    fs::write(&dir_collision_path, cursor.into_inner()).expect("write zip");
+    let err = extract_zip_verified(&dir_collision_path, &dest, &ArchiveValidationOptions::default())
+        .unwrap_err();
+    assert_eq!(err.code(), StoreErrorCode::ArchiveCaseCollision);
+    assert_dir_empty(&dest);
+
+    // Valid archive with an explicit parent directory entry and child file must still succeed.
+    let mut valid_cursor = std::io::Cursor::new(Vec::new());
+    {
+        let mut writer = ZipWriter::new(&mut valid_cursor);
+        let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        writer.add_directory("nested/", opts).expect("add dir");
+        writer
+            .start_file("nested/ok.txt", opts)
+            .expect("start file");
+        writer.write_all(b"ok").expect("write file");
+        writer.finish().expect("finish zip");
+    }
+    let valid_path = dir.path().join("valid_explicit_dir.zip");
+    fs::write(&valid_path, valid_cursor.into_inner()).expect("write valid zip");
+    let manifest =
+        extract_zip_verified(&valid_path, &dest, &ArchiveValidationOptions::default())
+            .expect("valid explicit dir archive must extract");
+    assert_eq!(manifest.entries.len(), 1);
+    assert_eq!(
+        fs::read_to_string(dest.join("nested/ok.txt")).expect("read extracted"),
+        "ok"
+    );
+}
+
+#[test]
 fn sc0004_zip_rejects_digest_mismatch_and_accepts_valid_archive() {
     let dir = TempDir::new().expect("tempdir");
     let dest = dir.path().join("out");
