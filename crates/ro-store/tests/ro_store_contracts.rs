@@ -1087,6 +1087,34 @@ fn sc0004_zip_rejects_path_traversal_before_extraction() {
     }
 }
 
+fn patch_zip_entry_unix_mode(zip_bytes: &mut [u8], target_name: &str, unix_mode: u16) {
+    const CD_SIG: [u8; 4] = [0x50, 0x4b, 0x01, 0x02];
+    let mut patched = false;
+    let mut pos = 0;
+    while pos + 46 <= zip_bytes.len() {
+        if zip_bytes[pos..pos + 4] == CD_SIG {
+            let name_len = u16::from_le_bytes([zip_bytes[pos + 28], zip_bytes[pos + 29]]) as usize;
+            let extra_len = u16::from_le_bytes([zip_bytes[pos + 30], zip_bytes[pos + 31]]) as usize;
+            let comment_len =
+                u16::from_le_bytes([zip_bytes[pos + 32], zip_bytes[pos + 33]]) as usize;
+            let name_start = pos + 46;
+            let name_end = name_start + name_len;
+            if name_end <= zip_bytes.len() && &zip_bytes[name_start..name_end] == target_name.as_bytes() {
+                // Host OS = 3 (Unix) in version_made_by high byte; Unix mode in upper 16 bits of external_file_attributes.
+                zip_bytes[pos + 5] = 3;
+                let mode_le = unix_mode.to_le_bytes();
+                zip_bytes[pos + 40] = mode_le[0];
+                zip_bytes[pos + 41] = mode_le[1];
+                patched = true;
+            }
+            pos = name_end + extra_len + comment_len;
+        } else {
+            pos += 1;
+        }
+    }
+    assert!(patched, "failed to find central directory entry {target_name}");
+}
+
 #[test]
 fn sc0004_zip_rejects_symlinks_and_special_entries_before_extraction() {
     let dir = TempDir::new().expect("tempdir");
@@ -1111,6 +1139,48 @@ fn sc0004_zip_rejects_symlinks_and_special_entries_before_extraction() {
         .unwrap_err();
     assert_eq!(err.code(), StoreErrorCode::ArchiveSymlinkForbidden);
     assert_dir_empty(&dest);
+
+    for (label, entry_name, special_mode) in [
+        ("fifo", "pipe.fifo", 0o010644_u16),
+        ("char_device", "dev.chr", 0o020600_u16),
+        ("block_device", "dev.blk", 0o060600_u16),
+        ("socket", "ipc.sock", 0o140755_u16),
+    ] {
+        let mut zip_bytes = build_zip_bytes(&[
+            ("good.txt", b"ok", None),
+            (entry_name, b"", Some(0o644)),
+        ]);
+        patch_zip_entry_unix_mode(&mut zip_bytes, entry_name, special_mode);
+
+        // Confirm the fixture actually carries the non-symlink special mode bits.
+        {
+            let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&zip_bytes))
+                .expect("read special zip fixture");
+            let entry = archive.by_name(entry_name).expect("find special entry");
+            assert!(!entry.is_symlink(), "{label} fixture must not be a symlink");
+            assert_eq!(
+                entry.unix_mode(),
+                Some(u32::from(special_mode)),
+                "{label} fixture must carry unix_mode {special_mode:#o}"
+            );
+        }
+
+        let special_archive = dir.path().join(format!("{label}.zip"));
+        fs::write(&special_archive, &zip_bytes).expect("write special zip");
+
+        let err = extract_zip_verified(
+            &special_archive,
+            &dest,
+            &ArchiveValidationOptions::default(),
+        )
+        .unwrap_err();
+        assert_eq!(
+            err.code(),
+            StoreErrorCode::ArchiveSymlinkForbidden,
+            "expected archive_symlink_forbidden for {label} ({special_mode:#o})"
+        );
+        assert_dir_empty(&dest);
+    }
 }
 
 #[test]
