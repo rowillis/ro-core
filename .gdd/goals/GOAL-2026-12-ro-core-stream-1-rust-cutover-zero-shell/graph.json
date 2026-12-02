@@ -311,6 +311,46 @@
       },
       "created_at": "2026-12-02T07:58:09.188Z",
       "updated_at": "2026-12-02T07:58:09.188Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "fingerprint": "sha256:8e1101056d46e5c92b5b0acbf3dc6f2d85720202b6a9f295472ce477203c2e9f",
+        "commit": "ccb159f4fb6a3d2320996bb6fc5b052a728c6f0e",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 12247,
+        "run_id": "RUN-20261202T075832Z-ccb159f4",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 3,
+        "registry_digest": "ace7744ccdaa52e20523fadc2748a5531d6af5847dffa6bcb1b9dfd4e8a4f35d",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T075832Z-ccb159f4.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "d88ee3486986b6f02f2a7fa3d43a74d71c107cf36c1db15cecdf47725489ccd0"
+      },
+      "created_at": "2026-12-02T07:58:32.162Z",
+      "updated_at": "2026-12-02T07:58:32.162Z"
     }
   ],
   "edges": [
@@ -427,11 +467,17 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
       "relation": "verifies",
       "created_at": "2026-12-02T07:58:09.188Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:58:32.162Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 4,
+    "EVD": 5,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
