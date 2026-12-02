@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "kind": "plan",
+    "id": "2026-12-ro-core-stream-1-rust-cutover"
+  },
+  "node_id": null,
+  "round": null,
+  "role": "advisor",
+  "provider": "gemini",
+  "model": "gemini-4-neon-high",
+  "reasoning": null,
+  "source": "read",
+  "attribution": "given",
+  "backfilled": false,
+  "started_at": "2026-12-02T05:03:39.000Z",
+  "ended_at": "2026-12-02T05:04:27.000Z",
+  "tokens": {
+    "input": 96337,
+    "cache_read": 413523,
+    "output": 22911
+  },
+  "as_reported": {
+    "input_tokens": 96337,
+    "cache_read_tokens": 413523,
+    "output_tokens": 22911
+  },
+  "turns": 6,
+  "turn_lines": [
+    {
+      "n": 1,
+      "tokens": {
+        "input": 73321,
+        "cache_read": 0,
+        "output": 369
+      },
+      "started_at": "2026-12-02T05:03:39.000Z",
+      "ended_at": "2026-12-02T05:03:39.000Z",
+      "duration_ms": 0
+    },
+    {
+      "n": 2,
+      "tokens": {
+        "input": 3883,
+        "cache_read": 73322,
+        "output": 122
+      },
+      "started_at": "2026-12-02T05:03:39.000Z",
+      "ended_at": "2026-12-02T05:03:50.000Z",
+      "duration_ms": 11000
+    },
+    {
+      "n": 3,
+      "tokens": {
+        "input": 10194,
+        "cache_read": 77206,
+        "output": 362
+      },
+      "started_at": "2026-12-02T05:03:50.000Z",
+      "ended_at": "2026-12-02T05:03:52.000Z",
+      "duration_ms": 2000
+    },
+    {
+      "n": 4,
+      "tokens": {
+        "input": 2805,
+        "cache_read": 85351,
+        "output": 1528
+      },
+      "started_at": "2026-12-02T05:03:52.000Z",
+      "ended_at": "2026-12-02T05:04:04.000Z",
+      "duration_ms": 12000
+    },
+    {
+      "n": 5,
+      "tokens": {
+        "input": 3379,
+        "cache_read": 88157,
+        "output": 221
+      },
+      "started_at": "2026-12-02T05:04:04.000Z",
+      "ended_at": "2026-12-02T05:04:19.000Z",
+      "duration_ms": 15000
+    },
+    {
+      "n": 6,
+      "tokens": {
+        "input": 2755,
+        "cache_read": 89487,
+        "output": 20309
+      },
+      "started_at": "2026-12-02T05:04:19.000Z",
+      "ended_at": "2026-12-02T05:04:27.000Z",
+      "duration_ms": 8000
+    }
+  ],
+  "tool_uses": 5,
+  "time_ms": {
+    "model": 48000
+  },
+  "worker": {
+    "session_id": "26a6157c-24a7-421e-a741-16741172b870"
+  },
+  "transcript_sha256": "a3b5e654fc0856c1bf6a9b1d1b856f94fe2be4c68c1a5619c63339e0466251a3",
+  "recorded_by": "controller",
+  "recorded_at": "2026-12-02T05:03:37.945Z"
+}
