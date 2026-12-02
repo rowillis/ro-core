@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 ro-core.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 ro-authority.workspace = true
@@ -15,6 +16,5 @@ ro-store.workspace = true
 ro-surfaces.workspace = true
 ro-exec.workspace = true
 suite-contracts.workspace = true
-serde_json.workspace = true
 tempfile.workspace = true
 zip.workspace = true

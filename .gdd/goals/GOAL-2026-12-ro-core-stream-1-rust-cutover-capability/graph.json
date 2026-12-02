@@ -207,7 +207,7 @@
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify ro-mcp allowlist staged diff confirm flow and vendored gdd-v2 32.1.3 migration and parity suite",
-      "status": "ready",
+      "status": "failed",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -222,7 +222,7 @@
         "plan_row": 469
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:21:43.705Z"
     },
     {
       "id": "SRC-0001",
@@ -348,6 +348,137 @@
       },
       "created_at": "2026-12-02T17:15:35.033Z",
       "updated_at": "2026-12-02T17:15:35.033Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "Parity suite's ACP v1 stdio lifecycle and client-side session/request_permission plan/reject-all checks exercise test-local scaffolding, not shipped ro code",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "Parity suite's ACP v1 stdio lifecycle and client-side session/request_permission plan/reject-all checks exercise test-local scaffolding, not shipped ro code",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0004 requires the parity suite to verify carried 32.1.3 ACP security invariants. In crates/ro-integration-tests/tests/parity_32_1_3.rs the 'ACP v1 stdio lifecycle' step only builds initialize/session/new JSON literals and asserts the test's own values (init_frame protocolVersion == 1, session_new method == session/new); no ro process is driven over stdio. The session/request_permission plan/reject-all dispatcher (handle_acp_request_permission, ~line 1188) is defined inside the test file. No crate under crates/*/src handles request_permission, session/new, or ACP JSON-RPC framing; ro run (crates/ro-cli/src/acp.rs execute_acp_run) only spawns the pinned rung argv with RO_ACP_PROTOCOL=1 and captures stdout/stderr. These assertions would still pass if ro shipped no ACP client at all. Only the ReadOnlyGate tokenizer part of that step tests product code. Fix: ship an ACP v1 stdio client path in ro (initialize -> session/new -> session/prompt, answering session/request_permission with plan/reject-all through ReadOnlyGate) and drive it from the parity suite against a stub agent process, or amend SC-0004 to drop the ACP lifecycle/permission-client invariants.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000023",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T17:21:20.216Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T17:21:20.216Z",
+      "updated_at": "2026-12-02T17:21:20.216Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "Compiled ro CLI refuses --now with test_clock_unavailable_in_release_build, not the unrecognized-flag parse refusal SC-0003 names; FixedClock cfg(test) placement has no enforcing test",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Compiled ro CLI refuses --now with test_clock_unavailable_in_release_build, not the unrecognized-flag parse refusal SC-0003 names; FixedClock cfg(test) placement has no enforcing test",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Non-blocking: the intent (no synthetic clock in release ro) holds. crates/ro-cli/src/args.rs ParsedArgs::parse refuses --now/--now= before parsing with CliError::TestClockUnavailable, and ro_cli_e2e.rs plus parity_32_1_3.rs assert test_clock_unavailable_in_release_build. SC-0003 assigns that code to ro mcp and an unrecognized-flag refusal to ro. Either amend SC-0003's wording to match the shipped code, or change the CLI to the generic unrecognized-flag refusal. Separately, FixedClock is #[cfg(test)]-gated in ro-core/src/clock.rs and ro-authority/src/clock.rs and otherwise lives only in ro-integration-tests (checked by grep), but no test would fail if a non-test FixedClock were added to a production crate.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000023",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T17:21:28.690Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T17:21:28.690Z",
+      "updated_at": "2026-12-02T17:21:28.690Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "test fail for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0003",
+        "fingerprint": "f09de4f9707ef21f5112f1decb18759a4d334461f5a347fe2049844e29c5e6a8",
+        "summary": "Advisor review at 1be0b8c, no rerun (gates T-a464286a/T-1e9658ba pass). Pass: ro_mcp_con02.rs covers SC-0001 allowlist/config/jail refusals and SC-0002 staged envelope, self-approval refusal, CON-01 commit. Pass: parity migration round-trip, negatives, gate invariants. Fail: SC-0004 ACP stdio lifecycle and request_permission checks test only test-local code; ro has no ACP client (blocking finding). Advisory: SC-0003 --now refusal wording.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:21:43.705Z",
+      "updated_at": "2026-12-02T17:21:43.705Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "test failure for WORK-0003",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor review at 1be0b8c, no rerun (gates T-a464286a/T-1e9658ba pass). Pass: ro_mcp_con02.rs covers SC-0001 allowlist/config/jail refusals and SC-0002 staged envelope, self-approval refusal, CON-01 commit. Pass: parity migration round-trip, negatives, gate invariants. Fail: SC-0004 ACP stdio lifecycle and request_permission checks test only test-local code; ro has no ACP client (blocking finding). Advisory: SC-0003 --now refusal wording.",
+        "subject_id": "WORK-0003",
+        "evidence_id": "EVD-0004",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T17:21:43.705Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T17:21:43.705Z",
+      "updated_at": "2026-12-02T17:21:43.705Z"
+    },
+    {
+      "id": "DEC-0001",
+      "type": "decision",
+      "title": "Align SC-0003 exact CLI --now refusal error code wording with shipped test_clock_unavailable_in_release_build (FIND-0002)",
+      "status": "pending",
+      "attributes": {
+        "question": "Align SC-0003 exact CLI --now refusal error code wording with shipped test_clock_unavailable_in_release_build (FIND-0002)",
+        "trigger": "high_consequence_unresolved_ambiguity",
+        "options": [
+          "Amend SC-0003 to name test_clock_unavailable_in_release_build for both ro and ro mcp (with fixed_clock_strictly_gated_to_cfg_test_and_integration_tests)",
+          "Change shipped ro CLI Args::parse to return generic unrecognized-flag refusal instead of test_clock_unavailable_in_release_build"
+        ],
+        "routing": "assessment",
+        "recommendation": null,
+        "choice": null
+      },
+      "created_at": "2026-12-02T17:28:13.080Z",
+      "updated_at": "2026-12-02T17:28:13.080Z"
     }
   ],
   "edges": [
@@ -482,13 +613,37 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
       "relation": "verifies",
       "created_at": "2026-12-02T17:15:35.033Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T17:21:20.216Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T17:21:20.216Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:21:43.705Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T17:21:43.705Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 4,
-    "FIND": 1,
-    "DEC": 1,
+    "EVD": 5,
+    "FIND": 4,
+    "DEC": 2,
     "RISK": 1,
     "HYP": 1,
     "REQ": 1,

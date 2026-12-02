@@ -48,6 +48,7 @@ struct BuiltBins {
     _staging_dir: TempDir,
     ro: PathBuf,
     ro_mcp: PathBuf,
+    acp_stub_agent: PathBuf,
 }
 
 static BUILT_BINS: OnceLock<BuiltBins> = OnceLock::new();
@@ -196,10 +197,16 @@ fn compiled_bins() -> &'static BuiltBins {
         let staging_dir = TempDir::new().expect("temp binary staging dir");
         let ro = stage_binary_into(&src_ro, staging_dir.path(), "ro");
         let ro_mcp = stage_binary_into(&src_ro_mcp, staging_dir.path(), "ro-mcp");
+        let acp_stub_agent = stage_binary_into(
+            Path::new(env!("CARGO_BIN_EXE_acp_stub_agent")),
+            staging_dir.path(),
+            "acp_stub_agent",
+        );
         BuiltBins {
             _staging_dir: staging_dir,
             ro,
             ro_mcp,
+            acp_stub_agent,
         }
     })
 }
@@ -1183,82 +1190,206 @@ fn gate_invariants_status_next_anchors_overlapping_behaviors_audit_tests_certify
 // 3. Carried `gdd-v2` `32.1.3` Security Invariants
 // ---------------------------------------------------------------------------
 
-/// Client-side ACP v1 `session/request_permission` plan/reject-all dispatcher backed by
-/// `CON-03` `ReadOnlyGate` (unified across all harnesses and read-only roles).
-fn handle_acp_request_permission(
-    harness: HarnessKind,
-    role: ReadOnlyRole,
-    rpc_req: &Value,
-) -> Value {
-    let id = rpc_req["id"].clone();
-    let kind = rpc_req["params"]["kind"].as_str().unwrap_or("");
-    let decision = match kind {
-        "tool" => {
-            let name = rpc_req["params"]["toolName"].as_str().unwrap_or("");
-            ReadOnlyGate::authorize(
-                harness,
-                role,
-                &ReadOnlyRequest::Tool {
-                    name: name.to_string(),
-                },
-            )
-        }
-        "command" => {
-            let raw = rpc_req["params"]["command"].as_str().unwrap_or("");
-            ReadOnlyGate::authorize(
-                harness,
-                role,
-                &ReadOnlyRequest::Command {
-                    raw: raw.to_string(),
-                },
-            )
-        }
-        _ => Err(ro_exec::error::ExecError::readonly_violation(
-            "unrecognized permission request kind in plan/reject-all mode",
-        )),
-    };
-
-    match decision {
-        Ok(argv) => json!({
-            "jsonrpc": "2.0",
-            "id": id,
-            "result": {
-                "outcome": { "outcome": "selected", "optionId": "allow_once" },
-                "authorizedArgv": argv
-            }
-        }),
-        Err(err) => json!({
-            "jsonrpc": "2.0",
-            "id": id,
-            "result": {
-                "outcome": { "outcome": "selected", "optionId": "reject_once" },
-                "errorCode": err.code().as_str(),
-                "reason": err.to_string()
-            }
-        }),
-    }
+fn pin_models_config(
+    ws: &Path,
+    h: &Path,
+    clock: &dyn Clock,
+    ks: &EncryptedFileKeyStore,
+    models_json: &Value,
+) {
+    fs::write(
+        ws.join(".ro").join("models.json"),
+        serde_json::to_vec_pretty(models_json).expect("ser models.json"),
+    )
+    .expect("write models.json");
+    let engine = RoEngine::open(ws, clock).expect("open engine");
+    let models_bytes = fs::read(ws.join(".ro/models.json")).expect("read models.json");
+    let models_sha = compute_sha256_digest(&models_bytes);
+    let pin_digest =
+        compute_action_digest("config.pin", ConfigKind::Models.as_str(), models_sha.as_bytes());
+    let pin_token = sign_person_token(
+        ks,
+        "rodney",
+        "rodney",
+        "owner",
+        &pin_digest,
+        clock.now_unix_secs(),
+        clock.now_unix_secs() + 600,
+        &generate_nonce(),
+    )
+    .expect("sign pin token");
+    engine
+        .config_pin(
+            ConfigKind::Models,
+            ".ro/models.json",
+            "agent",
+            h,
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(pin_token)),
+        )
+        .expect("pin models.json");
 }
 
 #[test]
 fn carried_32_1_3_security_invariants_acp_stdio_permission_tokenizer_brief_cap_and_clock_refusal() {
-    // 1. ACP v1 stdio lifecycle + client-side `session/request_permission` plan/reject-all
-    //    + closed non-chained read-only command tokenizer across all harnesses & read-only roles.
-    let init_frame = json!({
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "initialize",
-        "params": { "protocolVersion": 1, "clientCapabilities": { "fs": { "readTextFile": true, "writeTextFile": false } } }
-    });
-    assert_eq!(init_frame["params"]["protocolVersion"], 1);
+    let dir = TempDir::new().expect("ws");
+    let home = TempDir::new().expect("home");
+    let ws = dir.path();
+    let h = home.path();
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "init",
+                "--name",
+                "acp-parity",
+                "--repo-id",
+                "repo-acp-parity",
+                "--json",
+            ],
+        ),
+        "init acp parity",
+    );
+    let clock = FixedClock::new(1_796_220_000);
+    let ks = enable_regulated_approver(ws, h, "repo-acp-parity", "rodney", "agent", &clock);
 
-    let session_new = json!({
-        "jsonrpc": "2.0",
-        "id": 2,
-        "method": "session/new",
-        "params": { "cwd": "/workspace", "mcpServers": [] }
-    });
-    assert_eq!(session_new["method"], "session/new");
+    // 1. Real ACP v1 stdio lifecycle (`initialize -> session/new -> session/prompt` +
+    //    `session/request_permission` plan/reject-all) driven through the compiled `ro` CLI
+    //    against `acp_stub_agent` across read-only roles and harnesses.
+    let stub_exe_str = compiled_bins().acp_stub_agent.to_string_lossy().to_string();
+    let acp_pairs = [
+        ("tasker", "grok"),
+        ("planner", "codex"),
+        ("advisor", "claude"),
+        ("certifier", "gemini"),
+        ("planner", "acp"),
+    ];
+    let rungs: Vec<Value> = acp_pairs
+        .iter()
+        .map(|(role, harness)| {
+            json!({
+                "role": role,
+                "harness": harness,
+                "protocol": "acp-v1",
+                "command": [stub_exe_str]
+            })
+        })
+        .collect();
+    pin_models_config(
+        ws,
+        h,
+        &clock,
+        &ks,
+        &json!({
+            "schema_version": "1.0.0",
+            "rungs": rungs,
+        }),
+    );
 
+    let expected_decisions = [
+        (101_u64, "allow_once", None),
+        (102_u64, "reject_once", Some("readonly_harness_violation")),
+        (103_u64, "allow_once", None),
+        (104_u64, "reject_once", Some("readonly_harness_violation")),
+        (105_u64, "reject_once", Some("readonly_harness_violation")),
+        (106_u64, "reject_once", Some("readonly_harness_violation")),
+        (107_u64, "reject_once", Some("readonly_harness_violation")),
+        (108_u64, "reject_once", Some("readonly_harness_violation")),
+        (109_u64, "reject_once", Some("readonly_harness_violation")),
+    ];
+
+    for (role, harness) in acp_pairs {
+        let out = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    role,
+                    "--harness",
+                    harness,
+                    "--brief",
+                    "Verify ACP v1 stdio lifecycle",
+                    "--json",
+                ],
+            ),
+            &format!("ro run acp-v1 {role}/{harness}"),
+        );
+        assert_eq!(out["protocol"], "acp-v1");
+        assert_eq!(out["session_id"], "sess-acp-stub-001");
+        assert_eq!(out["success"], true);
+        assert_eq!(out["exit_code"], 0);
+        assert_eq!(out["prompt_result"]["stopReason"], "end_turn");
+
+        let decisions = out["permission_decisions"]
+            .as_array()
+            .expect("permission_decisions array");
+        let observed = out["prompt_result"]["observedPermissions"]
+            .as_array()
+            .expect("observedPermissions array");
+        assert_eq!(decisions.len(), expected_decisions.len());
+        assert_eq!(observed.len(), expected_decisions.len());
+
+        for ((idx, (exp_id, exp_opt, exp_err)), (dec, obs)) in expected_decisions
+            .iter()
+            .enumerate()
+            .zip(decisions.iter().zip(observed.iter()))
+        {
+            assert_eq!(dec["id"], *exp_id, "{role}/{harness} case {idx}");
+            assert_eq!(dec["optionId"], *exp_opt, "{role}/{harness} case {idx}");
+            assert_eq!(obs["id"], *exp_id, "{role}/{harness} obs {idx}");
+            assert_eq!(obs["optionId"], *exp_opt, "{role}/{harness} obs {idx}");
+            match exp_err {
+                Some(code) => {
+                    assert_eq!(dec["errorCode"], *code, "{role}/{harness} err {idx}");
+                    assert_eq!(obs["errorCode"], *code, "{role}/{harness} obs err {idx}");
+                }
+                None => {
+                    assert!(dec["errorCode"].is_null(), "{role}/{harness} no err {idx}");
+                    assert!(obs["errorCode"].is_null(), "{role}/{harness} obs no err {idx}");
+                }
+            }
+        }
+    }
+
+    // Closed-form `RungProtocol` rejects unrecognized protocol values fail-closed.
+    pin_models_config(
+        ws,
+        h,
+        &clock,
+        &ks,
+        &json!({
+            "schema_version": "1.0.0",
+            "rungs": [{
+                "role": "planner",
+                "harness": "acp",
+                "protocol": "legacy-shell",
+                "command": [stub_exe_str]
+            }]
+        }),
+    );
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "run",
+                "--role",
+                "planner",
+                "--harness",
+                "acp",
+                "--brief",
+                "Verify invalid protocol rejection",
+                "--json",
+            ],
+        ),
+        "invalid_argument",
+        "unrecognized rung protocol rejected",
+    );
+
+    // Verify shipped `ro_exec::readonly::ReadOnlyGate::authorize` tokenizer across all harnesses &
+    // read-only roles for additional shell-metacharacter, redirection, and subcommand escapes.
     let harnesses = [
         HarnessKind::Claude,
         HarnessKind::Codex,
@@ -1271,60 +1402,45 @@ fn carried_32_1_3_security_invariants_acp_stdio_permission_tokenizer_brief_cap_a
         ReadOnlyRole::Advisor,
         ReadOnlyRole::Certifier,
     ];
-
     for harness in harnesses {
         for role in roles {
-            // Allowlisted read-only tools & safe non-chained commands succeed.
             for tool in ["Read", "Glob", "Grep", "read_file"] {
-                let resp = handle_acp_request_permission(
-                    harness,
-                    role,
-                    &json!({
-                        "jsonrpc": "2.0",
-                        "id": 10,
-                        "method": "session/request_permission",
-                        "params": { "kind": "tool", "toolName": tool }
-                    }),
-                );
-                assert_eq!(
-                    resp["result"]["outcome"]["optionId"], "allow_once",
-                    "tool {tool} must be allowed for {harness:?}/{role:?}: {resp}"
+                assert!(
+                    ReadOnlyGate::authorize(
+                        harness,
+                        role,
+                        &ReadOnlyRequest::Tool {
+                            name: tool.to_string(),
+                        },
+                    )
+                    .is_ok(),
+                    "tool {tool} must be allowed for {harness:?}/{role:?}"
                 );
             }
             for safe_cmd in ["ro status --json", "git status --short", "ls -la"] {
-                let resp = handle_acp_request_permission(
-                    harness,
-                    role,
-                    &json!({
-                        "jsonrpc": "2.0",
-                        "id": 11,
-                        "method": "session/request_permission",
-                        "params": { "kind": "command", "command": safe_cmd }
-                    }),
-                );
-                assert_eq!(
-                    resp["result"]["outcome"]["optionId"], "allow_once",
-                    "safe command {safe_cmd:?} must be allowed for {harness:?}/{role:?}: {resp}"
+                assert!(
+                    ReadOnlyGate::authorize(
+                        harness,
+                        role,
+                        &ReadOnlyRequest::Command {
+                            raw: safe_cmd.to_string(),
+                        },
+                    )
+                    .is_ok(),
+                    "safe command {safe_cmd:?} must be allowed for {harness:?}/{role:?}"
                 );
             }
-
-            // Write/shell tools are rejected.
             for bad_tool in ["Edit", "Write", "Bash", "shell", "execute_command"] {
-                let resp = handle_acp_request_permission(
+                let err = ReadOnlyGate::authorize(
                     harness,
                     role,
-                    &json!({
-                        "jsonrpc": "2.0",
-                        "id": 12,
-                        "method": "session/request_permission",
-                        "params": { "kind": "tool", "toolName": bad_tool }
-                    }),
-                );
-                assert_eq!(resp["result"]["outcome"]["optionId"], "reject_once");
-                assert_eq!(resp["result"]["errorCode"], "readonly_harness_violation");
+                    &ReadOnlyRequest::Tool {
+                        name: bad_tool.to_string(),
+                    },
+                )
+                .unwrap_err();
+                assert_eq!(err.code().as_str(), "readonly_harness_violation");
             }
-
-            // Chained/piped/redirected/substituted commands & banned CON-03 escapes are rejected.
             for bad_cmd in [
                 "ro status && rm -rf /",
                 "git status; id",
@@ -1340,21 +1456,19 @@ fn carried_32_1_3_security_invariants_acp_stdio_permission_tokenizer_brief_cap_a
                 "git -c core.pager=evil status",
                 "/tmp/custom-bin status",
             ] {
-                let resp = handle_acp_request_permission(
+                let err = ReadOnlyGate::authorize(
                     harness,
                     role,
-                    &json!({
-                        "jsonrpc": "2.0",
-                        "id": 13,
-                        "method": "session/request_permission",
-                        "params": { "kind": "command", "command": bad_cmd }
-                    }),
-                );
+                    &ReadOnlyRequest::Command {
+                        raw: bad_cmd.to_string(),
+                    },
+                )
+                .unwrap_err();
                 assert_eq!(
-                    resp["result"]["outcome"]["optionId"], "reject_once",
+                    err.code().as_str(),
+                    "readonly_harness_violation",
                     "forbidden command {bad_cmd:?} must be rejected for {harness:?}/{role:?}"
                 );
-                assert_eq!(resp["result"]["errorCode"], "readonly_harness_violation");
             }
         }
     }
@@ -1380,62 +1494,22 @@ fn carried_32_1_3_security_invariants_acp_stdio_permission_tokenizer_brief_cap_a
     let cap_err = check_run_brief_size(&over_hard).unwrap_err();
     assert_eq!(cap_err.code().as_str(), "run_brief_too_long");
 
-    // Exercise compiled `ro run` with a pinned `.ro/models.json` for soft-warn, hard-cap,
-    // and read-only command check enforcement.
-    let dir = TempDir::new().expect("ws");
-    let home = TempDir::new().expect("home");
-    let ws = dir.path();
-    let h = home.path();
-    assert_ok_json(
-        &run_ro(
-            ws,
-            h,
-            &["init", "--name", "acp-parity", "--repo-id", "repo-acp-parity", "--json"],
-        ),
-        "init acp parity",
-    );
+    // Re-pin `.ro/models.json` for compiled `ro run` dry-run checks.
     let ro_exe_str = compiled_bins().ro.to_string_lossy().to_string();
-    fs::write(
-        ws.join(".ro").join("models.json"),
-        serde_json::to_vec_pretty(&json!({
+    pin_models_config(
+        ws,
+        h,
+        &clock,
+        &ks,
+        &json!({
             "schema_version": "1.0.0",
             "rungs": [{
                 "role": "planner",
                 "harness": "acp",
                 "command": [ro_exe_str, "version", "--json"]
             }]
-        }))
-        .expect("ser models.json"),
-    )
-    .expect("write models.json");
-
-    // Pin `.ro/models.json` via CON-04 before running `ro run`.
-    let clock = FixedClock::new(1_796_220_000);
-    let ks = enable_regulated_approver(ws, h, "repo-acp-parity", "rodney", "agent", &clock);
-    let engine = RoEngine::open(ws, &clock).expect("open engine");
-    let models_bytes = fs::read(ws.join(".ro/models.json")).expect("read models.json");
-    let models_sha = compute_sha256_digest(&models_bytes);
-    let pin_digest = compute_action_digest("config.pin", ConfigKind::Models.as_str(), models_sha.as_bytes());
-    let pin_token = sign_person_token(
-        &ks,
-        "rodney",
-        "rodney",
-        "owner",
-        &pin_digest,
-        clock.now_unix_secs(),
-        clock.now_unix_secs() + 600,
-        &generate_nonce(),
-    )
-    .expect("sign pin token");
-    engine
-        .config_pin(
-            ConfigKind::Models,
-            ".ro/models.json",
-            "agent",
-            h,
-            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(pin_token)),
-        )
-        .expect("pin models.json");
+        }),
+    );
 
     // CLI `ro run` over 6 KiB soft target succeeds in dry-run with `over_soft_target`.
     let soft_out = assert_ok_json(
@@ -1839,4 +1913,80 @@ fn native_con01_through_con04_replacements_parity() {
     assert_eq!(cleartext_err.code().as_str(), "insecure_cleartext_endpoint");
     assert!(ValidatedEndpointUrl::parse("https://api.example.com/v1").is_ok());
     assert!(ValidatedEndpointUrl::parse("http://127.0.0.1:8080/v1").is_ok());
+}
+
+fn collect_rs_files_under(dir: &Path, out: &mut Vec<PathBuf>) {
+    let entries = fs::read_dir(dir).expect("read src dir");
+    for entry in entries {
+        let entry = entry.expect("dir entry");
+        let path = entry.path();
+        if path.is_dir() {
+            collect_rs_files_under(&path, out);
+        } else if path.extension().and_then(|s| s.to_str()) == Some("rs") {
+            out.push(path);
+        }
+    }
+}
+
+#[test]
+fn fixed_clock_strictly_gated_to_cfg_test_and_integration_tests() {
+    let prod_crates = [
+        "ro-store",
+        "ro-authority",
+        "ro-exec",
+        "ro-surfaces",
+        "ro-core",
+        "ro-cli",
+        "ro-mcp",
+    ];
+    let root = workspace_root();
+    for crate_name in prod_crates {
+        let src_dir = root.join("crates").join(crate_name).join("src");
+        let mut files = Vec::new();
+        collect_rs_files_under(&src_dir, &mut files);
+        for file in files {
+            let content = fs::read_to_string(&file).expect("read production rs file");
+            let mut in_cfg_test_mod = false;
+            let mut mod_brace_depth: i32 = 0;
+            let mut pending_cfg_test_attr = false;
+            for (idx, raw_line) in content.lines().enumerate() {
+                let code = raw_line.split("//").next().unwrap_or("").trim();
+                if code.is_empty() {
+                    continue;
+                }
+                if code == "#[cfg(test)]" || code.starts_with("#[cfg(test)]") {
+                    pending_cfg_test_attr = true;
+                }
+                if pending_cfg_test_attr && code.contains("mod ") && code.contains('{') {
+                    in_cfg_test_mod = true;
+                    mod_brace_depth = 0;
+                }
+                if in_cfg_test_mod {
+                    for ch in code.chars() {
+                        match ch {
+                            '{' => mod_brace_depth += 1,
+                            '}' => mod_brace_depth -= 1,
+                            _ => {}
+                        }
+                    }
+                    if mod_brace_depth <= 0 {
+                        in_cfg_test_mod = false;
+                        pending_cfg_test_attr = false;
+                    }
+                    continue;
+                }
+                if code.contains("FixedClock") {
+                    assert!(
+                        pending_cfg_test_attr,
+                        "production file {}:{} uses FixedClock outside #[cfg(test)]",
+                        file.display(),
+                        idx + 1
+                    );
+                }
+                if code.contains('{') || code.ends_with(';') {
+                    pending_cfg_test_attr = false;
+                }
+            }
+        }
+    }
 }
