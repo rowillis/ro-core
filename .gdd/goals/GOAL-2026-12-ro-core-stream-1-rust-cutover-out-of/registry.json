@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
-  "revision": 1,
-  "digest": "5abbc36090b2e6ed1b43c09b86cfdef6b51b305a7c1c97c38ec30a616f4fb1d1",
+  "revision": 2,
+  "digest": "f8499abf8d094451b7f88544a362a9bfdd28947a0fa47d4d547b67578d8d9a55",
   "created_at": "2026-12-02T06:32:23.332Z",
-  "updated_at": "2026-12-02T06:32:23.332Z",
+  "updated_at": "2026-12-02T06:32:24.085Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T06:32:23.332Z",
@@ -30,7 +30,7 @@
         ],
         "entry_pattern": "crates/ro-authority/**/*.rs"
       },
-      "status": "PENDING",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "906962f251201141f43fab6eae20b5716da4ceeb0e679f6b7d0b4d7ad8ed864e",
@@ -47,6 +47,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T06:32:24.085Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T063224Z-b271859e",
+            "evidence_id": "EVD-0002",
+            "invocation_id": "RUN-20261202T063224Z-b271859e:inv-9",
+            "commit": "b271859e72841d1e0045b58aefade3f8202eeb6b",
+            "dirty": false,
+            "inputs_digest": "9cf9e2cb606d47cee98750748079cab3407e8b1010637c379daac67cf1b37219"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
           }
         }
       ]
