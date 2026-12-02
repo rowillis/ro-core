@@ -452,7 +452,7 @@
       "id": "FIND-0001",
       "type": "finding",
       "title": "test failure for WORK-0003",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "Advisor review of 1a66f47 (code reading; probes not permitted). Gates T-82d6d2d9/T-1e9658ba pass. Fails: test/certify run accept unpinned argv after --, and certify record --verdict pass is unauthenticated, so close gates are met without pinned config or real certification; migrate-from-gdd coerces unknown statuses/missing outcome_id instead of migration_source_invalid; no test for invalid provenance refusal, .gdd/ unchanged, or migration determinism. See findings.",
@@ -470,16 +470,17 @@
           "producer": null,
           "at": "2026-12-02T14:45:51.682Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Fixed all three advisor review root causes (FIND-0002, FIND-0003, FIND-0004): pinned-only test/certify run and CON-01-verified certify record, fail-closed migrate-from-gdd statuses and behavior outcome links, deterministic migration timestamps, and TDD tests for provenance, .gdd/ byte preservation, and migration determinism."
       },
       "created_at": "2026-12-02T14:45:51.682Z",
-      "updated_at": "2026-12-02T14:45:51.682Z"
+      "updated_at": "2026-12-02T14:55:02.424Z"
     },
     {
       "id": "FIND-0002",
       "type": "finding",
       "title": "Close gates can be satisfied without a pinned config or real certification: ro test run and ro certify run execute unpinned argv given after -- (crates/ro-cli/src/commands.rs:1263-1264, 1340-1341) and record the result, and ro certify record --verdict pass records a certification pass with no proof; the e2e suite closes GOAL-1 this way (ro_cli_e2e.rs:928).",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -505,16 +506,17 @@
           },
           "at": "2026-12-02T14:45:55.564Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Refused unpinned -- passthrough argv with config_unapproved on ro test run and ro certify run (crates/ro-cli/src/commands.rs), required CON-01 proof on ro certify record via RoEngine::certify_record_verified (crates/ro-core/src/engine.rs), updated e2e GOAL-1 to pin and run .ro/certification.json, and added TDD refusal tests in crates/ro-cli/tests/ro_cli_e2e.rs."
       },
       "created_at": "2026-12-02T14:45:55.564Z",
-      "updated_at": "2026-12-02T14:45:55.564Z"
+      "updated_at": "2026-12-02T14:55:11.362Z"
     },
     {
       "id": "FIND-0003",
       "type": "finding",
       "title": "migrate-from-gdd turns malformed records into valid-looking state instead of refusing with migration_source_invalid: unknown area/outcome, behavior, goal and work status strings fall back to Proposed/Active/Ready, and a behavior with no outcome_id is imported with an empty outcome (crates/ro-core/src/migrate.rs:364-369, 429-435, 585-592, 630-634). No test feeds an unrecognized status or a missing outcome link.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -539,16 +541,17 @@
           },
           "at": "2026-12-02T14:45:59.577Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Updated crates/ro-core/src/migrate.rs to fail closed with migration_source_invalid on unrecognized area/outcome, behavior, idea, goal, and work_item statuses (including non-string values) and on behaviors missing outcome_id/supports links. Added TDD tests covering all six malformed cases in crates/ro-core/tests/ro_core_engine.rs."
       },
       "created_at": "2026-12-02T14:45:59.577Z",
-      "updated_at": "2026-12-02T14:45:59.577Z"
+      "updated_at": "2026-12-02T14:55:21.522Z"
     },
     {
       "id": "FIND-0004",
       "type": "finding",
       "title": "Criterion behaviors with no test that would fail if removed: (a) no test refuses an invalid SDEC-08 provenance (e.g. planned without a deliverable, or an unknown kind), and tracked-unplanned is never exercised; (b) no test asserts .gdd/ is byte-for-byte unchanged after migration (ro_core_engine.rs:548 says it does but never checks); (c) no test runs migration twice and compares the .ro/ output, and imports stamp missing timestamps with the current clock (migrate.rs:386 etc.).",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "blocking": true,
@@ -574,10 +577,28 @@
           },
           "at": "2026-12-02T14:46:07.031Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Updated crates/ro-core/src/migrate.rs to use deterministic epoch timestamps (MIGRATION_EPOCH_TS and DeterministicMigrationEpoch) for missing timestamps, repo.json, and solo authority baseline. Added TDD tests in ro_core_engine.rs and ro_cli_e2e.rs proving: (a) invalid SDEC-08 provenance refusals and tracked-unplanned acceptance, (b) byte-for-byte .gdd/ preservation after migration, and (c) byte-for-byte identical .ro/ output across two migrations at different clocks."
       },
       "created_at": "2026-12-02T14:46:07.031Z",
-      "updated_at": "2026-12-02T14:46:07.031Z"
+      "updated_at": "2026-12-02T14:55:31.208Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "test pass for FIND-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0001",
+        "fingerprint": "2578c494cb8a34d037f4a9de22c0435d21363cb43e299a58f2551a0d390bdff9",
+        "summary": "Observed new TDD tests fail before fix, then fixed FIND-0002/0003/0004 (pinned-only test/certify run, CON-01 proof on certify record, strict fail-closed migrate-from-gdd statuses & outcome links, deterministic epoch timestamps, provenance/preservation/determinism tests). cargo test --offline -p ro-core -p ro-cli passed (0 warnings; ro-core 8, ro-cli 4); ./gdd surfaces check --json clean.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T14:54:54.693Z",
+      "updated_at": "2026-12-02T14:54:54.693Z"
     }
   ],
   "edges": [
@@ -732,63 +753,15 @@
       "created_at": "2026-12-02T14:45:51.682Z"
     },
     {
-      "source": "WORK-0003",
+      "source": "EVD-0007",
       "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T14:45:51.682Z"
-    },
-    {
-      "source": "WORK-0003",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T14:45:55.564Z"
-    },
-    {
-      "source": "SC-0002",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T14:45:55.564Z"
-    },
-    {
-      "source": "SC-0003",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T14:45:55.564Z"
-    },
-    {
-      "source": "WORK-0003",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T14:45:59.577Z"
-    },
-    {
-      "source": "SC-0004",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T14:45:59.577Z"
-    },
-    {
-      "source": "WORK-0003",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T14:46:07.031Z"
-    },
-    {
-      "source": "SC-0002",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T14:46:07.031Z"
-    },
-    {
-      "source": "SC-0004",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T14:46:07.031Z"
+      "relation": "verifies",
+      "created_at": "2026-12-02T14:54:54.693Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 7,
+    "EVD": 8,
     "FIND": 5,
     "DEC": 1,
     "RISK": 1,

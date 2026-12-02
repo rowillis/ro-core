@@ -1257,15 +1257,16 @@ fn cmd_test(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             let dirty = args.has_flag("dirty");
             let commit_sha = args.opt("commit").map(str::to_string);
 
-            let (argv, api_key_env) = if let Some(cfg_path) = args.opt("config") {
-                let cfg = load_pinned_command_config(&engine, ConfigKind::Tests, cfg_path)?;
-                (cfg.command, cfg.api_key_env)
-            } else if !args.passthrough.is_empty() {
-                (args.passthrough.clone(), None)
-            } else {
-                let cfg = load_pinned_command_config(&engine, ConfigKind::Tests, ".ro/tests.json")?;
-                (cfg.command, cfg.api_key_env)
-            };
+            if !args.passthrough.is_empty() {
+                return Err(CliError::Core(ro_core::error::CoreError::Exec(
+                    ro_exec::error::ExecError::ConfigUnapproved {
+                        detail: "unpinned passthrough arguments after `--` are forbidden on `ro test run`; run from a digest-pinned tests config".to_string(),
+                    },
+                )));
+            }
+            let cfg_path = args.opt("config").unwrap_or(".ro/tests.json");
+            let cfg = load_pinned_command_config(&engine, ConfigKind::Tests, cfg_path)?;
+            let (argv, api_key_env) = (cfg.command, cfg.api_key_env);
 
             let out = run_zero_shell(
                 engine.workspace_root(),
@@ -1317,14 +1318,28 @@ fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             let dirty = args.has_flag("dirty");
             let commit_sha = args.opt("commit").map(str::to_string);
             let actor = args.opt("actor").unwrap_or("certifier");
-            let rec =
-                engine.certify_record(goal_id, verdict, dirty, commit_sha, summary, actor)?;
+            let home = args.resolve_home()?;
+            let approval = parse_approval_submission(args)?;
+            let (rec, receipt) = engine.certify_record_verified(
+                goal_id,
+                verdict,
+                dirty,
+                commit_sha,
+                summary,
+                actor,
+                &home,
+                approval,
+            )?;
             Ok(CommandOutput::new(
                 format!(
-                    "Certification {} for {} verdict={:?}",
-                    rec.cert_id, goal_id, rec.verdict
+                    "Certification {} for {} verdict={:?} receipt={}",
+                    rec.cert_id, goal_id, rec.verdict, receipt.receipt_id
                 ),
-                json!({ "command": "certify.record", "certification": rec }),
+                json!({
+                    "command": "certify.record",
+                    "certification": rec,
+                    "receipt": receipt,
+                }),
             ))
         }
         Some("run") | None => {
@@ -1333,20 +1348,16 @@ fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             let commit_sha = args.opt("commit").map(str::to_string);
             let actor = args.opt("actor").unwrap_or("certifier");
 
-            let (argv, api_key_env) = if let Some(cfg_path) = args.opt("config") {
-                let cfg =
-                    load_pinned_command_config(&engine, ConfigKind::Certification, cfg_path)?;
-                (cfg.command, cfg.api_key_env)
-            } else if !args.passthrough.is_empty() {
-                (args.passthrough.clone(), None)
-            } else {
-                let cfg = load_pinned_command_config(
-                    &engine,
-                    ConfigKind::Certification,
-                    ".ro/certification.json",
-                )?;
-                (cfg.command, cfg.api_key_env)
-            };
+            if !args.passthrough.is_empty() {
+                return Err(CliError::Core(ro_core::error::CoreError::Exec(
+                    ro_exec::error::ExecError::ConfigUnapproved {
+                        detail: "unpinned passthrough arguments after `--` are forbidden on `ro certify run`; run from a digest-pinned certification config".to_string(),
+                    },
+                )));
+            }
+            let cfg_path = args.opt("config").unwrap_or(".ro/certification.json");
+            let cfg = load_pinned_command_config(&engine, ConfigKind::Certification, cfg_path)?;
+            let (argv, api_key_env) = (cfg.command, cfg.api_key_env);
 
             let out = run_zero_shell(
                 engine.workspace_root(),

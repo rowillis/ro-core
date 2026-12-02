@@ -1136,6 +1136,36 @@ impl<'a> RoEngine<'a> {
         Ok(rec)
     }
 
+    /// Records a manual certification verdict with mandatory `CON-01` proof so an agent cannot
+    /// satisfy the certification close gate by unauthenticated self-assertion.
+    #[allow(clippy::too_many_arguments)]
+    pub fn certify_record_verified(
+        &self,
+        goal_id: &str,
+        verdict: EvidenceVerdict,
+        dirty: bool,
+        commit_sha: Option<String>,
+        summary: impl Into<String>,
+        actor: &str,
+        home_dir: &Path,
+        approval: ApprovalSubmission,
+    ) -> Result<(CertificationRecord, ApprovalReceipt), CoreError> {
+        let _goal = self.store.read_goal(goal_id)?;
+        let summary = summary.into();
+        let payload = format!("{verdict:?}:{summary}");
+        let action_digest = compute_action_digest("certify.record", goal_id, payload.as_bytes());
+        let req = ApprovalRequest {
+            actor: actor.to_string(),
+            actor_role: None,
+            required_approver_role: None,
+            action_digest,
+            summary: format!("Record certification {verdict:?} for goal {goal_id}"),
+        };
+        let receipt = self.verify_human_action(&req, home_dir, approval)?;
+        let rec = self.certify_record(goal_id, verdict, dirty, commit_sha, summary, actor)?;
+        Ok((rec, receipt))
+    }
+
     // -----------------------------------------------------------------------
     // Traceability Audit, Close Gates, CON-01 Acceptance
     // -----------------------------------------------------------------------

@@ -920,23 +920,92 @@ fn all_25_commands_offline_human_and_json_parity_without_node() {
         "test run",
     );
 
+    // Pin .ro/certification.json via CON-01 and run real pinned certification (FIND-0002)
+    let cert_cfg_path = ws.join(".ro/certification.json");
+    write_json(
+        &cert_cfg_path,
+        &json!({
+            "schema_version": "1.0",
+            "command": [echo_exe, "certified-ok"]
+        }),
+    );
+    let cert_digest = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "digest",
+                "--kind",
+                "certification",
+                "--path",
+                ".ro/certification.json",
+                "--json",
+            ],
+        ),
+        "config digest certification",
+    );
+    let cert_proof = assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "sign-action",
+                "--action",
+                "config.pin",
+                "--subject",
+                "certification",
+                "--payload",
+                cert_digest["sha256"].as_str().unwrap(),
+                "--key-id",
+                "rodney",
+                "--approver",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "sign config.pin certification",
+    );
+    let cert_proof_json = serde_json::to_string(&cert_proof["proof"]).unwrap();
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "pin",
+                "--kind",
+                "certification",
+                "--path",
+                ".ro/certification.json",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &cert_proof_json,
+                "--json",
+            ],
+        ),
+        "config pin certification",
+    );
     assert_ok_json(
         &run_ro(
             ws,
             h,
             &[
                 "certify",
-                "record",
+                "run",
                 "--goal",
                 "GOAL-1",
-                "--verdict",
-                "pass",
-                "--summary",
-                "Independent certification passed",
+                "--config",
+                ".ro/certification.json",
                 "--json",
             ],
         ),
-        "certify record",
+        "certify run pinned",
     );
 
     // 20. audit & 21. close & goal accept
@@ -1167,6 +1236,137 @@ fn execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no
         ),
         "config_unapproved",
         "unpinned tests.json refused",
+    );
+
+    // FIND-0002: unpinned argv after `--` on `ro test run` and `ro certify run` must be refused
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "test",
+                "run",
+                "--goal",
+                "GOAL-H",
+                "--json",
+                "--",
+                "/bin/echo",
+                "bypass",
+            ],
+        ),
+        "config_unapproved",
+        "unpinned passthrough argv on test run refused",
+    );
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "certify",
+                "run",
+                "--goal",
+                "GOAL-H",
+                "--json",
+                "--",
+                "/bin/echo",
+                "bypass",
+            ],
+        ),
+        "config_unapproved",
+        "unpinned passthrough argv on certify run refused",
+    );
+
+    // FIND-0002: unauthenticated `ro certify record --verdict pass` must be refused without CON-01 proof
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "certify",
+                "record",
+                "--goal",
+                "GOAL-H",
+                "--verdict",
+                "pass",
+                "--summary",
+                "Self-asserted pass",
+                "--json",
+            ],
+        ),
+        "approval_out_of_band_required",
+        "unauthenticated certify record refused",
+    );
+
+    // FIND-0004a: CLI SDEC-08 provenance validation (unknown kind & planned without deliverable refused, tracked-unplanned accepted)
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-BAD-PROV-KIND",
+                "--title",
+                "Bad kind",
+                "--outcome",
+                "O-1",
+                "--provenance",
+                "unknown-kind",
+                "--owner",
+                "rodney",
+                "--json",
+            ],
+        ),
+        "invalid_argument",
+        "unknown provenance kind refused",
+    );
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-BAD-PLANNED",
+                "--title",
+                "Planned without deliverable",
+                "--outcome",
+                "O-1",
+                "--provenance",
+                "planned",
+                "--owner",
+                "rodney",
+                "--json",
+            ],
+        ),
+        "invalid_provenance",
+        "planned without deliverable refused",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-TRACKED",
+                "--title",
+                "Tracked unplanned CLI goal",
+                "--outcome",
+                "O-1",
+                "--provenance",
+                "tracked-unplanned",
+                "--tracker",
+                "JIRA-900",
+                "--owner",
+                "rodney",
+                "--json",
+            ],
+        ),
+        "tracked-unplanned goal create",
     );
 
     // Pin tests.json via CON-01, then tamper with it -> config_digest_mismatch

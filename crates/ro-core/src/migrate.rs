@@ -26,7 +26,7 @@ use ro_store::store::{
 };
 use serde_json::Value;
 
-use crate::clock::{now_iso8601, Clock};
+use crate::clock::Clock;
 use crate::error::CoreError;
 use crate::types::{
     AreaRecord, CriterionRecord, GoalDetail, IdeaRecord, IdeaStatus, LifecycleStatus,
@@ -66,6 +66,19 @@ const DEFERRED_ENTRIES: &[&str] = &[
 
 const OS_METADATA_ENTRIES: &[&str] = &[".DS_Store", "Thumbs.db", "desktop.ini"];
 
+/// Deterministic epoch timestamp used when a legacy `.gdd/` record omits `created_at`/`updated_at`
+/// or for migration-synthesized metadata (`repo.json`, solo authority baseline) so repeated
+/// `ro migrate-from-gdd` runs produce byte-for-byte identical `.ro/` outputs regardless of wall clock.
+const MIGRATION_EPOCH_TS: &str = "1970-01-01T00:00:00Z";
+
+struct DeterministicMigrationEpoch;
+
+impl Clock for DeterministicMigrationEpoch {
+    fn now_unix_secs(&self) -> u64 {
+        0
+    }
+}
+
 fn is_os_metadata(name: &str) -> bool {
     OS_METADATA_ENTRIES.contains(&name)
 }
@@ -89,7 +102,7 @@ struct StagedMigration {
 pub fn migrate_from_gdd(
     workspace_root: &Path,
     source_gdd_dir: Option<&Path>,
-    clock: &dyn Clock,
+    _clock: &dyn Clock,
 ) -> Result<MigrationReport, CoreError> {
     let gdd_dir: PathBuf = match source_gdd_dir {
         Some(p) => p.to_path_buf(),
@@ -108,7 +121,7 @@ pub fn migrate_from_gdd(
         });
     }
 
-    let now = now_iso8601(clock);
+    let now = MIGRATION_EPOCH_TS.to_string();
     let mut staged = StagedMigration::default();
 
     // 1. Read and sort top-level entries deterministically.
@@ -223,7 +236,9 @@ pub fn migrate_from_gdd(
     };
     atomic_write_json(&ro_dir.join("repo.json"), &repo_cfg)?;
 
-    let verifier = AuthorityVerifier::new(&store, &repo_id, ro_dir.join(".solo-placeholder"), clock)?;
+    let epoch_clock = DeterministicMigrationEpoch;
+    let verifier =
+        AuthorityVerifier::new(&store, &repo_id, ro_dir.join(".solo-placeholder"), &epoch_clock)?;
     verifier.init_solo_baseline()?;
 
     for area in &staged.areas {
@@ -349,6 +364,20 @@ fn opt_str(obj: &serde_json::Map<String, Value>, key: &str) -> Option<String> {
     obj.get(key).and_then(Value::as_str).map(str::to_string)
 }
 
+fn opt_str_strict(
+    obj: &serde_json::Map<String, Value>,
+    key: &str,
+    path: &Path,
+) -> Result<Option<String>, CoreError> {
+    match obj.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.clone())),
+        Some(_) => Err(CoreError::MigrationSourceInvalid {
+            detail: format!("expected string for field {key:?} in {}", path.display()),
+        }),
+    }
+}
+
 fn str_vec(obj: &serde_json::Map<String, Value>, key: &str) -> Vec<String> {
     obj.get(key)
         .and_then(Value::as_array)
@@ -361,11 +390,20 @@ fn str_vec(obj: &serde_json::Map<String, Value>, key: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn parse_lifecycle_status(raw: Option<&str>) -> LifecycleStatus {
+fn parse_lifecycle_status(
+    raw: Option<&str>,
+    path: &Path,
+) -> Result<LifecycleStatus, CoreError> {
     match raw {
-        Some("confirmed") => LifecycleStatus::Confirmed,
-        Some("retired") => LifecycleStatus::Retired,
-        _ => LifecycleStatus::Proposed,
+        None | Some("proposed") => Ok(LifecycleStatus::Proposed),
+        Some("confirmed") => Ok(LifecycleStatus::Confirmed),
+        Some("retired") => Ok(LifecycleStatus::Retired),
+        Some(other) => Err(CoreError::MigrationSourceInvalid {
+            detail: format!(
+                "unrecognized lifecycle status {other:?} in {}; expected proposed, confirmed, or retired",
+                path.display()
+            ),
+        }),
     }
 }
 
@@ -377,12 +415,13 @@ fn stage_areas(dir: &Path, now: &str, out: &mut Vec<AreaRecord>) -> Result<(), C
         let obj = read_json_object(&path)?;
         let id = req_str(&obj, "id", &path)?;
         let area_name = req_str(&obj, "name", &path)?;
+        let status = parse_lifecycle_status(opt_str_strict(&obj, "status", &path)?.as_deref(), &path)?;
         let rec = AreaRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
             id,
             name: area_name,
             description: opt_str(&obj, "description").unwrap_or_default(),
-            status: parse_lifecycle_status(opt_str(&obj, "status").as_deref()),
+            status,
             created_at: opt_str(&obj, "created_at").unwrap_or_else(|| now.to_string()),
             updated_at: opt_str(&obj, "updated_at").unwrap_or_else(|| now.to_string()),
         };
@@ -400,12 +439,13 @@ fn stage_outcomes(dir: &Path, now: &str, out: &mut Vec<OutcomeRecord>) -> Result
         let obj = read_json_object(&path)?;
         let id = req_str(&obj, "id", &path)?;
         let statement = req_str(&obj, "statement", &path)?;
+        let status = parse_lifecycle_status(opt_str_strict(&obj, "status", &path)?.as_deref(), &path)?;
         let rec = OutcomeRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
             id,
             statement,
             area_id: opt_str(&obj, "area_id"),
-            status: parse_lifecycle_status(opt_str(&obj, "status").as_deref()),
+            status,
             version: obj.get("version").and_then(Value::as_u64).map(|v| v as u32),
             success_metrics: str_vec(&obj, "success_metrics"),
             created_at: opt_str(&obj, "created_at").unwrap_or_else(|| now.to_string()),
@@ -426,13 +466,27 @@ fn stage_behaviors(dir: &Path, now: &str, out: &mut Vec<BehaviorRecord>) -> Resu
         let id = req_str(&obj, "id", &path)?;
         let statement = req_str(&obj, "statement", &path)?;
         let supports = str_vec(&obj, "supports");
-        let outcome_id = opt_str(&obj, "outcome_id")
-            .or_else(|| supports.into_iter().next())
-            .unwrap_or_default();
-        let status = match opt_str(&obj, "status").as_deref() {
+        let outcome_id = opt_str_strict(&obj, "outcome_id", &path)?
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| supports.into_iter().find(|s| !s.trim().is_empty()))
+            .ok_or_else(|| CoreError::MigrationSourceInvalid {
+                detail: format!(
+                    "behavior {id:?} in {} is missing required outcome_id / supports link",
+                    path.display()
+                ),
+            })?;
+        let status = match opt_str_strict(&obj, "status", &path)?.as_deref() {
+            None | Some("active") => BehaviorStatus::Active,
             Some("retired") => BehaviorStatus::Retired,
             Some("defect") => BehaviorStatus::Defect,
-            _ => BehaviorStatus::Active,
+            Some(other) => {
+                return Err(CoreError::MigrationSourceInvalid {
+                    detail: format!(
+                        "unrecognized behavior status {other:?} in {}; expected active, retired, or defect",
+                        path.display()
+                    ),
+                });
+            }
         };
         let rec = BehaviorRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
@@ -462,11 +516,19 @@ fn stage_ideas(dir: &Path, now: &str, out: &mut Vec<IdeaRecord>) -> Result<(), C
         let title = opt_str(&obj, "title")
             .or_else(|| opt_str(&obj, "summary"))
             .unwrap_or_else(|| id.clone());
-        let status = match opt_str(&obj, "status").as_deref() {
+        let status = match opt_str_strict(&obj, "status", &path)?.as_deref() {
+            None | Some("active") | Some("open") | Some("captured") => IdeaStatus::Active,
             Some("parked") => IdeaStatus::Parked,
             Some("discarded") => IdeaStatus::Discarded,
             Some("promoted") => IdeaStatus::Promoted,
-            _ => IdeaStatus::Active,
+            Some(other) => {
+                return Err(CoreError::MigrationSourceInvalid {
+                    detail: format!(
+                        "unrecognized idea status {other:?} in {}; expected active, open, captured, parked, discarded, or promoted",
+                        path.display()
+                    ),
+                });
+            }
         };
         let rec = IdeaRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
@@ -582,14 +644,22 @@ fn stage_goals(
             match ntype.as_str() {
                 "goal" => {
                     title = opt_str(node, "title").unwrap_or_else(|| goal_id.clone());
-                    status = match opt_str(node, "status").as_deref() {
+                    status = match opt_str_strict(node, "status", &graph_path)?.as_deref() {
+                        None | Some("active") => GoalStatus::Active,
                         Some("paused") => GoalStatus::Paused,
                         Some("blocked") => GoalStatus::Blocked,
                         Some("awaiting_human") => GoalStatus::AwaitingHuman,
                         Some("satisfied") => GoalStatus::Satisfied,
                         Some("accepted") | Some("closed") => GoalStatus::Accepted,
                         Some("cancelled") => GoalStatus::Cancelled,
-                        _ => GoalStatus::Active,
+                        Some(other) => {
+                            return Err(CoreError::MigrationSourceInvalid {
+                                detail: format!(
+                                    "unrecognized goal status {other:?} in {}",
+                                    graph_path.display()
+                                ),
+                            });
+                        }
                     };
                     if let Some(attrs) = node.get("attributes").and_then(Value::as_object) {
                         if let Some(oid) = opt_str(attrs, "outcome_id") {
@@ -626,12 +696,20 @@ fn stage_goals(
                     let wid = opt_str(node, "id").unwrap_or_else(|| detail.next_id("WORK"));
                     let wtitle = opt_str(node, "title").unwrap_or_else(|| wid.clone());
                     let attrs = node.get("attributes").and_then(Value::as_object);
-                    let wstatus = match opt_str(node, "status").as_deref() {
-                        Some("active") => WorkItemStatus::Active,
-                        Some("done") => WorkItemStatus::Done,
+                    let wstatus = match opt_str_strict(node, "status", &graph_path)?.as_deref() {
+                        None | Some("ready") | Some("pending") => WorkItemStatus::Ready,
+                        Some("active") | Some("in_progress") => WorkItemStatus::Active,
+                        Some("done") | Some("verified") => WorkItemStatus::Done,
                         Some("waived") => WorkItemStatus::Waived,
-                        Some("blocked") => WorkItemStatus::Blocked,
-                        _ => WorkItemStatus::Ready,
+                        Some("blocked") | Some("failed") => WorkItemStatus::Blocked,
+                        Some(other) => {
+                            return Err(CoreError::MigrationSourceInvalid {
+                                detail: format!(
+                                    "unrecognized work_item status {other:?} in {}",
+                                    graph_path.display()
+                                ),
+                            });
+                        }
                     };
                     detail.work_items.push(WorkItemRecord {
                         id: wid,

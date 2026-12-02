@@ -395,6 +395,122 @@ fn sdec08_emergency_hotfix_records_break_glass_event_without_blocking() {
 }
 
 #[test]
+fn sdec08_provenance_exercises_tracked_unplanned_and_refuses_invalid_forms() {
+    let dir = TempDir::new().expect("tempdir");
+    let clock = TestClock(1_796_220_150);
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core",
+        Some("repo-prov".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+    engine
+        .outcome_add("O-PROV", "Provenance validation", None, vec![])
+        .expect("outcome_add");
+
+    // tracked-unplanned with tracker_ref succeeds and persists provenance
+    let tracked = engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-TRACKED-1".to_string(),
+            title: "Tracked unplanned work".to_string(),
+            outcome_id: "O-PROV".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::TrackedUnplanned,
+                deliverable_ref: None,
+                tracker_ref: Some("ISSUE-777".to_string()),
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["Tracked work recorded".to_string()],
+            constraints: vec![],
+            actor: "engineer".to_string(),
+        })
+        .expect("tracked-unplanned with tracker_ref must succeed");
+    assert_eq!(
+        tracked.goal.provenance.as_ref().map(|p| p.kind),
+        Some(GoalProvenanceKind::TrackedUnplanned)
+    );
+    assert_eq!(
+        tracked
+            .goal
+            .provenance
+            .as_ref()
+            .and_then(|p| p.tracker_ref.as_deref()),
+        Some("ISSUE-777")
+    );
+
+    // Negative 1: planned without deliverable_ref must fail with invalid_provenance
+    let err_planned = engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-BAD-PLANNED".to_string(),
+            title: "Missing deliverable".to_string(),
+            outcome_id: "O-PROV".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::Planned,
+                deliverable_ref: None,
+                tracker_ref: None,
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec![],
+            constraints: vec![],
+            actor: "planner".to_string(),
+        })
+        .unwrap_err();
+    assert_eq!(err_planned.code_str(), "invalid_provenance");
+
+    // Negative 2: tracked-unplanned without tracker_ref must fail with invalid_provenance
+    let err_tracked = engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-BAD-TRACKED".to_string(),
+            title: "Missing tracker".to_string(),
+            outcome_id: "O-PROV".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::TrackedUnplanned,
+                deliverable_ref: None,
+                tracker_ref: None,
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec![],
+            constraints: vec![],
+            actor: "planner".to_string(),
+        })
+        .unwrap_err();
+    assert_eq!(err_tracked.code_str(), "invalid_provenance");
+
+    // Negative 3: emergency-hotfix without break_glass_reason must fail with invalid_provenance
+    let err_hotfix = engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-BAD-HOTFIX".to_string(),
+            title: "Missing break-glass reason".to_string(),
+            outcome_id: "O-PROV".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::EmergencyHotfix,
+                deliverable_ref: None,
+                tracker_ref: Some("INC-1".to_string()),
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec![],
+            constraints: vec![],
+            actor: "oncall".to_string(),
+        })
+        .unwrap_err();
+    assert_eq!(err_hotfix.code_str(), "invalid_provenance");
+}
+
+#[test]
 fn handoff_capability_validation_refuses_mismatches() {
     let dir = TempDir::new().expect("tempdir");
     let clock = TestClock(1_796_220_200);
@@ -545,16 +661,24 @@ fn migrate_from_gdd_imports_vendored_snapshot_and_fails_closed_on_unknown_or_cor
         .join("../ro-integration-tests/fixtures/gdd-v2-167f238/.gdd");
     assert!(fixture_gdd.is_dir(), "vendored gdd-v2 fixture must exist");
 
-    // Copy fixture into TempDir so we can also assert .gdd/ is untouched
+    // Copy fixture into TempDir so we can assert .gdd/ is byte-for-byte untouched
     let dir = TempDir::new().expect("tempdir");
     let gdd_copy = dir.path().join(".gdd");
     copy_dir_recursive(&fixture_gdd, &gdd_copy);
     // Add OS metadata entry to confirm it is ignored cleanly
     fs::write(gdd_copy.join(".DS_Store"), b"mac-meta").expect("write .DS_Store");
+    let gdd_before = snapshot_dir_bytes(&gdd_copy, &[]);
 
     let clock = TestClock(1_796_220_400);
     let report = RoEngine::migrate_from_gdd(dir.path(), None, &clock)
         .expect("migrate_from_gdd should succeed on vendored snapshot");
+
+    // Assert .gdd/ is byte-for-byte unchanged after migration
+    let gdd_after = snapshot_dir_bytes(&gdd_copy, &[]);
+    assert_eq!(
+        gdd_before, gdd_after,
+        ".gdd/ must remain byte-for-byte unchanged after migrate_from_gdd"
+    );
 
     assert!(report.areas_imported > 0);
     assert!(report.outcomes_imported > 0);
@@ -619,6 +743,129 @@ fn migrate_from_gdd_imports_vendored_snapshot_and_fails_closed_on_unknown_or_cor
     let err2 = RoEngine::migrate_from_gdd(corrupt_dir.path(), None, &clock).unwrap_err();
     assert_eq!(err2.code_str(), "migration_source_invalid");
     assert!(!corrupt_dir.path().join(".ro").exists());
+
+    // Negative 3 (FIND-0003): unrecognized status strings and missing behavior outcome link
+    // must fail closed with migration_source_invalid (never coerced to Proposed/Active/Ready)
+    let bad_area_dir = TempDir::new().expect("bad_area");
+    copy_dir_recursive(&fixture_gdd, &bad_area_dir.path().join(".gdd"));
+    fs::write(
+        bad_area_dir.path().join(".gdd/areas/AREA-bad.json"),
+        r#"{"id":"AREA-bad","name":"Bad","status":"Confirmed"}"#,
+    )
+    .expect("write bad area");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_area_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+    assert!(!bad_area_dir.path().join(".ro").exists());
+
+    let bad_outcome_dir = TempDir::new().expect("bad_outcome");
+    copy_dir_recursive(&fixture_gdd, &bad_outcome_dir.path().join(".gdd"));
+    fs::write(
+        bad_outcome_dir.path().join(".gdd/outcomes/O-bad.json"),
+        r#"{"id":"O-bad","statement":"Bad","status":"bogus_status"}"#,
+    )
+    .expect("write bad outcome");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_outcome_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    let bad_beh_status_dir = TempDir::new().expect("bad_beh_status");
+    copy_dir_recursive(&fixture_gdd, &bad_beh_status_dir.path().join(".gdd"));
+    fs::write(
+        bad_beh_status_dir.path().join(".gdd/behaviors/B-badstat.json"),
+        r#"{"id":"B-badstat","statement":"Bad","outcome_id":"O-1","status":"Retired"}"#,
+    )
+    .expect("write bad behavior status");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_beh_status_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    let bad_beh_outcome_dir = TempDir::new().expect("bad_beh_outcome");
+    copy_dir_recursive(&fixture_gdd, &bad_beh_outcome_dir.path().join(".gdd"));
+    fs::write(
+        bad_beh_outcome_dir.path().join(".gdd/behaviors/B-noout.json"),
+        r#"{"id":"B-noout","statement":"Missing outcome link","status":"active"}"#,
+    )
+    .expect("write behavior without outcome_id");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_beh_outcome_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    let bad_goal_status_dir = TempDir::new().expect("bad_goal_status");
+    copy_dir_recursive(&fixture_gdd, &bad_goal_status_dir.path().join(".gdd"));
+    let bad_goal_dir = bad_goal_status_dir.path().join(".gdd/goals/GOAL-BAD");
+    fs::create_dir_all(&bad_goal_dir).expect("mkdir bad goal");
+    fs::write(
+        bad_goal_dir.join("graph.json"),
+        r#"{"goal_id":"GOAL-BAD","nodes":[{"id":"GOAL-BAD","type":"goal","title":"Bad","status":"Active"}]}"#,
+    )
+    .expect("write bad goal status");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_goal_status_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    let bad_work_status_dir = TempDir::new().expect("bad_work_status");
+    copy_dir_recursive(&fixture_gdd, &bad_work_status_dir.path().join(".gdd"));
+    let bad_work_dir = bad_work_status_dir.path().join(".gdd/goals/GOAL-BADWORK");
+    fs::create_dir_all(&bad_work_dir).expect("mkdir bad work goal");
+    fs::write(
+        bad_work_dir.join("graph.json"),
+        r#"{"goal_id":"GOAL-BADWORK","nodes":[{"id":"GOAL-BADWORK","type":"goal","title":"Ok","status":"active"},{"id":"WORK-1","type":"work_item","title":"Bad work","status":"typo_status"}]}"#,
+    )
+    .expect("write bad work status");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_work_status_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    // Determinism check (FIND-0004c): running migrate_from_gdd twice at different wall-clock times
+    // (including records with missing created_at/updated_at timestamps) must produce byte-for-byte
+    // identical canonical .ro/ outputs.
+    let det_parent_1 = TempDir::new().expect("det1");
+    let det_parent_2 = TempDir::new().expect("det2");
+    let ws1 = det_parent_1.path().join("same-repo");
+    let ws2 = det_parent_2.path().join("same-repo");
+    copy_dir_recursive(&fixture_gdd, &ws1.join(".gdd"));
+    copy_dir_recursive(&fixture_gdd, &ws2.join(".gdd"));
+    // Add a record with omitted created_at/updated_at to prove missing timestamps are deterministic
+    let no_ts_area = r#"{"id":"AREA-nots","name":"No Timestamp Area","status":"confirmed"}"#;
+    fs::write(ws1.join(".gdd/areas/AREA-nots.json"), no_ts_area).expect("write area 1");
+    fs::write(ws2.join(".gdd/areas/AREA-nots.json"), no_ts_area).expect("write area 2");
+
+    let clock_a = TestClock(1_796_220_400);
+    let clock_b = TestClock(1_796_299_999);
+    RoEngine::migrate_from_gdd(&ws1, None, &clock_a).expect("migrate run 1");
+    RoEngine::migrate_from_gdd(&ws2, None, &clock_b).expect("migrate run 2");
+
+    let ro_tree_1 = snapshot_dir_bytes(
+        &ws1.join(".ro"),
+        &["index.sqlite", "index.sqlite-wal", "index.sqlite-shm", ".lock"],
+    );
+    let ro_tree_2 = snapshot_dir_bytes(
+        &ws2.join(".ro"),
+        &["index.sqlite", "index.sqlite-wal", "index.sqlite-shm", ".lock"],
+    );
+    assert_eq!(
+        ro_tree_1, ro_tree_2,
+        "two migrate_from_gdd runs at different clocks must produce byte-for-byte identical canonical .ro/ files"
+    );
 }
 
 #[test]
@@ -675,4 +922,39 @@ fn copy_dir_recursive(src: &Path, dst: &Path) {
             fs::copy(entry.path(), dst_path).expect("copy file");
         }
     }
+}
+
+fn snapshot_dir_bytes(root: &Path, exclude_names: &[&str]) -> BTreeMap<String, Vec<u8>> {
+    fn walk(
+        base: &Path,
+        cur: &Path,
+        exclude_names: &[&str],
+        out: &mut BTreeMap<String, Vec<u8>>,
+    ) {
+        let mut entries: Vec<_> = fs::read_dir(cur)
+            .expect("read_dir")
+            .map(|e| e.expect("dir entry"))
+            .collect();
+        entries.sort_by_key(|e| e.file_name());
+        for entry in entries {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if exclude_names.contains(&name.as_str()) {
+                continue;
+            }
+            let path = entry.path();
+            if path.is_dir() {
+                walk(base, &path, exclude_names, out);
+            } else {
+                let rel = path
+                    .strip_prefix(base)
+                    .expect("strip_prefix")
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.insert(rel, fs::read(&path).expect("read file bytes"));
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(root, root, exclude_names, &mut out);
+    out
 }
