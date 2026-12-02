@@ -2178,6 +2178,29 @@
       },
       "created_at": "2026-12-02T16:36:39.238Z",
       "updated_at": "2026-12-02T16:36:39.238Z"
+    },
+    {
+      "id": "WORK-0004",
+      "type": "work_item",
+      "title": "Record plan behavior delta deviation for B-96fac8f1 safe_fs amendment",
+      "status": "done",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "engineering",
+        "priority": 50,
+        "capability": "document",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "criterion_claim": {
+          "criterion": "SC-0002",
+          "claim": "Recorded plan behavior-delta deviation for amending B-96fac8f1 in crates/ro-store/src/safe_fs.rs during FIND-0013 traceability hardening",
+          "scope": "in",
+          "at": "2026-12-02T16:40:29.547Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T16:40:22.517Z",
+      "updated_at": "2026-12-02T16:40:29.547Z"
     }
   ],
   "edges": [
@@ -2528,10 +2551,16 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
       "relation": "verifies",
       "created_at": "2026-12-02T16:36:39.238Z"
+    },
+    {
+      "source": "WORK-0004",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T16:40:22.517Z"
     }
   ],
   "next_sequences": {
-    "WORK": 4,
+    "WORK": 5,
     "EVD": 33,
     "FIND": 14,
     "DEC": 1,
