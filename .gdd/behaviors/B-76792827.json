@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "id": "B-76792827",
+  "statement": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
+  "status": "active",
+  "applies_to": ["crates/ro-store/src/atomic.rs","crates/ro-store/src/store.rs","crates/ro-store/src/index.rs"],
+  "creation": {
+    "at": "2026-12-02T05:42:35.096Z",
+    "head_commit": "cb58a5020362fbe03fc0d9b47b028fa39b41f744",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:e3b87f6ecb059c0ffdb9eb7e87825ae4ce8e2101b40e552504dbc12510599631",
+    "declarations": []
+  },
+  "supports": ["O-58b43fb9"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-store/src/atomic.rs",
+      "why": "Rust source file outside JS/TS anchor grammar; atomic writers and crash-safe JSONL append/recovery."
+    },
+    {
+      "path": "crates/ro-store/src/store.rs",
+      "why": "Rust source file outside JS/TS anchor grammar; canonical .ro/ repository store operations and locking."
+    },
+    {
+      "path": "crates/ro-store/src/index.rs",
+      "why": "Rust source file outside JS/TS anchor grammar; SQLite WAL ro-index schema, queries, and rebuild."
+    }
+  ],
+  "created_at": "2026-12-02T05:42:35.096Z",
+  "updated_at": "2026-12-02T05:42:35.096Z"
+}

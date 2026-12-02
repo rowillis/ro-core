@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "id": "B-d348840a",
+  "statement": "ro-store validates every zip archive entry before extracting payload bytes, rejecting path traversal, symlinks and special modes, .git/ paths, case-folded collisions, and digest mismatches.",
+  "status": "active",
+  "applies_to": ["crates/ro-store/src/archive.rs"],
+  "creation": {
+    "at": "2026-12-02T05:42:35.880Z",
+    "head_commit": "cb58a5020362fbe03fc0d9b47b028fa39b41f744",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:960ff3ad6c02fdcaa269ccc9dcf9a7c3359db4fb1a2ab457e921b439d4df2293",
+    "declarations": []
+  },
+  "supports": ["O-58b43fb9"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-store/src/archive.rs",
+      "why": "Rust source file outside JS/TS anchor grammar; pre-extraction zip archive security validation and unpacker."
+    }
+  ],
+  "created_at": "2026-12-02T05:42:35.880Z",
+  "updated_at": "2026-12-02T05:42:35.880Z"
+}

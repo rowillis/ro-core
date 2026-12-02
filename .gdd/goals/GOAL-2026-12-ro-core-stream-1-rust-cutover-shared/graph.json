@@ -17,111 +17,111 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "`Cargo.toml` wires `suite-contracts` to the pinned pre-Slice-1 `ro-suite` Git revision (`git = \"file:///Users/rodneywillis/development/ro-suite\", rev = \"<sha>\"` matching `docs/suite-contracts-pin.md`), Cargo cache resolves offline (`cargo test --offline -p ro-store`), and `ro-store` passes serialization round-trips and validation for `approval` (`CON-01` tokens, `SuiteSessionToken`, `ApprovalReceipt`, `SoDMode`, `AuthorityPolicy`), `mcp` (`CON-02` capability manifest, staged diff envelope), `handoff` (`DEL-*@vN`, pinned `OUT-*@vN`, `NfrToleranceBand`), and `provenance` (`planned | tracked-unplanned | emergency-hotfix | unlinked`).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`Cargo.toml` wires `suite-contracts` to the pinned pre-Slice-1 `ro-suite` Git revision (`git = \"file:///Users/rodneywillis/development/ro-suite\", rev = \"<sha>\"` matching `docs/suite-contracts-pin.md`), Cargo cache resolves offline (`cargo test --offline -p ro-store`), and `ro-store` passes serialization round-trips and validation for `approval` (`CON-01` tokens, `SuiteSessionToken`, `ApprovalReceipt`, `SoDMode`, `AuthorityPolicy`), `mcp` (`CON-02` capability manifest, staged diff envelope), `handoff` (`DEL-*@vN`, pinned `OUT-*@vN`, `NfrToleranceBand`), and `provenance` (`planned | tracked-unplanned | emergency-hotfix | unlinked`)."
       },
       "created_at": "2026-12-02T05:09:43.416Z",
-      "updated_at": "2026-12-02T05:09:43.416Z"
+      "updated_at": "2026-12-02T05:41:19.465Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "`cargo test --offline -p ro-store` passes in isolated `tempfile::TempDir` fixtures demonstrating POSIX `flock` mutual exclusion, `lock_contention_timeout` on contended handles, automatic lock release when a child lock-holder process exits abruptly, and zero `.pid` lockfiles created, behind a platform-agnostic lock-handle abstraction (with the `#[cfg(windows)]` `LockFileEx` backend compiled and verified live on `windows-latest` in Slice 4).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test --offline -p ro-store` passes in isolated `tempfile::TempDir` fixtures demonstrating POSIX `flock` mutual exclusion, `lock_contention_timeout` on contended handles, automatic lock release when a child lock-holder process exits abruptly, and zero `.pid` lockfiles created, behind a platform-agnostic lock-handle abstraction (with the `#[cfg(windows)]` `LockFileEx` backend compiled and verified live on `windows-latest` in Slice 4)."
       },
       "created_at": "2026-12-02T05:09:43.416Z",
-      "updated_at": "2026-12-02T05:09:43.416Z"
+      "updated_at": "2026-12-02T05:41:19.465Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "`cargo test -p ro-store` verifies `fsync`ed atomic state writes, crash-safe JSONL event appends, and SQLite WAL `ro-index` queries returning filtered goals, behaviors, and events without scanning raw event files linearly, plus clean index rebuild from canonical `.ro/` files.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-store` verifies `fsync`ed atomic state writes, crash-safe JSONL event appends, and SQLite WAL `ro-index` queries returning filtered goals, behaviors, and events without scanning raw event files linearly, plus clean index rebuild from canonical `.ro/` files."
       },
       "created_at": "2026-12-02T05:09:43.416Z",
-      "updated_at": "2026-12-02T05:09:43.416Z"
+      "updated_at": "2026-12-02T05:41:19.465Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "`cargo test -p ro-store` verifies strict `zip` validation rejecting path traversal (`archive_path_traversal`), symlinks/special entries (`archive_symlink_forbidden`), `.git/` paths (`archive_git_dir_forbidden`), duplicate or case-folded collisions (`archive_case_collision`), and digest mismatches (`archive_digest_mismatch`) before extracting any payload.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-store` verifies strict `zip` validation rejecting path traversal (`archive_path_traversal`), symlinks/special entries (`archive_symlink_forbidden`), `.git/` paths (`archive_git_dir_forbidden`), duplicate or case-folded collisions (`archive_case_collision`), and digest mismatches (`archive_digest_mismatch`) before extracting any payload."
       },
       "created_at": "2026-12-02T05:09:43.416Z",
-      "updated_at": "2026-12-02T05:09:43.416Z"
+      "updated_at": "2026-12-02T05:41:19.465Z"
     },
     {
       "id": "SC-0005",
       "type": "success_criterion",
       "title": "`./gdd surfaces check --json` at the repository root reports `\"drift\": []`, `\"orphans\": []`, and `\"nested\": []`.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`./gdd surfaces check --json` at the repository root reports `\"drift\": []`, `\"orphans\": []`, and `\"nested\": []`."
       },
       "created_at": "2026-12-02T05:09:43.416Z",
-      "updated_at": "2026-12-02T05:09:43.416Z"
+      "updated_at": "2026-12-02T05:41:19.465Z"
     },
     {
       "id": "CON-0001",
       "type": "constraint",
       "title": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0)."
       },
       "created_at": "2026-12-02T05:09:43.416Z",
-      "updated_at": "2026-12-02T05:09:43.416Z"
+      "updated_at": "2026-12-02T05:41:19.465Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0)."
       },
       "created_at": "2026-12-02T05:09:43.416Z",
-      "updated_at": "2026-12-02T05:09:43.416Z"
+      "updated_at": "2026-12-02T05:41:19.465Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "[CON-05] OS file locks, durable storage, and strict archive integrity (CMP-04, CON-05): kernel flock/LockFileEx FD locks (zero PID lockfiles), temp-file + fsync (file + parent dir) + atomic rename writers, atomic event appends, disposable SQLite WAL ro-index, and Rust zip crate validation rejecting path traversal, symlinks, .git/ paths, duplicate/case-folded collisions, and content_digest mismatches (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-05, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-05] OS file locks, durable storage, and strict archive integrity (CMP-04, CON-05): kernel flock/LockFileEx FD locks (zero PID lockfiles), temp-file + fsync (file + parent dir) + atomic rename writers, atomic event appends, disposable SQLite WAL ro-index, and Rust zip crate validation rejecting path traversal, symlinks, .git/ paths, duplicate/case-folded collisions, and content_digest mismatches (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-05, commit 5580228)."
       },
       "created_at": "2026-12-02T05:09:43.416Z",
-      "updated_at": "2026-12-02T05:09:43.416Z"
+      "updated_at": "2026-12-02T05:41:19.465Z"
     },
     {
       "id": "CON-0004",
       "type": "constraint",
       "title": "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0)."
       },
       "created_at": "2026-12-02T05:09:43.416Z",
-      "updated_at": "2026-12-02T05:09:43.416Z"
+      "updated_at": "2026-12-02T05:41:19.465Z"
     },
     {
       "id": "CON-0005",
       "type": "constraint",
       "title": "[CON-02] Capability-scoped MCP server and test-only clock injection (CMP-03, CON-02, SDEC-03): explicit static allowlist MCP tool registry with zero arbitrary shell execution and zero arbitrary --certification-config paths; canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks; mutating tools stage diff preview + CON-01 confirm token only; Clock trait with SystemClock in production and FixedClock strictly behind #[cfg(test)] or test-only integration crate, --now omitted from all compiled non-test ro binaries, and ro-mcp rejecting synthetic clock fields with test_clock_unavailable_in_release_build (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-02, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-02] Capability-scoped MCP server and test-only clock injection (CMP-03, CON-02, SDEC-03): explicit static allowlist MCP tool registry with zero arbitrary shell execution and zero arbitrary --certification-config paths; canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks; mutating tools stage diff preview + CON-01 confirm token only; Clock trait with SystemClock in production and FixedClock strictly behind #[cfg(test)] or test-only integration crate, --now omitted from all compiled non-test ro binaries, and ro-mcp rejecting synthetic clock fields with test_clock_unavailable_in_release_build (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-02, commit 5580228)."
       },
       "created_at": "2026-12-02T05:09:43.416Z",
-      "updated_at": "2026-12-02T05:09:43.416Z"
+      "updated_at": "2026-12-02T05:41:19.465Z"
     },
     {
       "id": "WORK-0001",
@@ -549,6 +549,276 @@
       },
       "created_at": "2026-12-02T05:37:05.787Z",
       "updated_at": "2026-12-02T05:37:05.787Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "58e16144b284c7f79e6e6bca1b2d173a7b59098fea6c49585982d1ce9b4a7bef",
+        "summary": "Independent review HEAD cb58a502 (gate T-2c0f7071 / RUN-20261202T053444Z-414eab06 at 414eab06, exit-only): SC-0001/CON-0002/0004/0005 pinned suite-contracts rev a4f0e0ba offline+round-trips, pure Rust, zero shell/--now/bypasses; SC-0002/CON-0003 flock/LockFileEx, timeout, SIGKILL release, no .pid; SC-0003 fsync atomic, torn-tail fix (FIND-0001), WAL+rebuild; SC-0004 5 zip rejections, dest empty (FIND-0002/0004/0005); SC-0005/CON-0001 surfaces check clean, TempDir tests.",
+        "references": [
+          "Cargo.toml",
+          "Cargo.lock",
+          "docs/suite-contracts-pin.md",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          ".gdd/test-runs/RUN-20261202T053444Z-414eab06.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:41:19.465Z",
+      "updated_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "7cca4a643cba9635d32d40b94e37ef91fee16ba7e88b22a36ca97a08d38a9dcb",
+        "summary": "Independent review HEAD cb58a502 (gate T-2c0f7071 / RUN-20261202T053444Z-414eab06 at 414eab06, exit-only): SC-0001/CON-0002/0004/0005 pinned suite-contracts rev a4f0e0ba offline+round-trips, pure Rust, zero shell/--now/bypasses; SC-0002/CON-0003 flock/LockFileEx, timeout, SIGKILL release, no .pid; SC-0003 fsync atomic, torn-tail fix (FIND-0001), WAL+rebuild; SC-0004 5 zip rejections, dest empty (FIND-0002/0004/0005); SC-0005/CON-0001 surfaces check clean, TempDir tests.",
+        "references": [
+          "Cargo.toml",
+          "Cargo.lock",
+          "docs/suite-contracts-pin.md",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          ".gdd/test-runs/RUN-20261202T053444Z-414eab06.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:41:19.465Z",
+      "updated_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "273b5f852422ef7e841a0e863e4e035b7b9a6ed6b33af1287cf2d25beae86a55",
+        "summary": "Independent review HEAD cb58a502 (gate T-2c0f7071 / RUN-20261202T053444Z-414eab06 at 414eab06, exit-only): SC-0001/CON-0002/0004/0005 pinned suite-contracts rev a4f0e0ba offline+round-trips, pure Rust, zero shell/--now/bypasses; SC-0002/CON-0003 flock/LockFileEx, timeout, SIGKILL release, no .pid; SC-0003 fsync atomic, torn-tail fix (FIND-0001), WAL+rebuild; SC-0004 5 zip rejections, dest empty (FIND-0002/0004/0005); SC-0005/CON-0001 surfaces check clean, TempDir tests.",
+        "references": [
+          "Cargo.toml",
+          "Cargo.lock",
+          "docs/suite-contracts-pin.md",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          ".gdd/test-runs/RUN-20261202T053444Z-414eab06.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:41:19.465Z",
+      "updated_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "a0fa11d5909f58c921e2714bf50959bb70a5f7a173fe8d913664a00136275f82",
+        "summary": "Independent review HEAD cb58a502 (gate T-2c0f7071 / RUN-20261202T053444Z-414eab06 at 414eab06, exit-only): SC-0001/CON-0002/0004/0005 pinned suite-contracts rev a4f0e0ba offline+round-trips, pure Rust, zero shell/--now/bypasses; SC-0002/CON-0003 flock/LockFileEx, timeout, SIGKILL release, no .pid; SC-0003 fsync atomic, torn-tail fix (FIND-0001), WAL+rebuild; SC-0004 5 zip rejections, dest empty (FIND-0002/0004/0005); SC-0005/CON-0001 surfaces check clean, TempDir tests.",
+        "references": [
+          "Cargo.toml",
+          "Cargo.lock",
+          "docs/suite-contracts-pin.md",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          ".gdd/test-runs/RUN-20261202T053444Z-414eab06.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:41:19.465Z",
+      "updated_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0005",
+        "fingerprint": "81525cf38e20a989a0ed5b35ea46eb0da0ea9db0d88d7b5460ca78a7b793b1d3",
+        "summary": "Independent review HEAD cb58a502 (gate T-2c0f7071 / RUN-20261202T053444Z-414eab06 at 414eab06, exit-only): SC-0001/CON-0002/0004/0005 pinned suite-contracts rev a4f0e0ba offline+round-trips, pure Rust, zero shell/--now/bypasses; SC-0002/CON-0003 flock/LockFileEx, timeout, SIGKILL release, no .pid; SC-0003 fsync atomic, torn-tail fix (FIND-0001), WAL+rebuild; SC-0004 5 zip rejections, dest empty (FIND-0002/0004/0005); SC-0005/CON-0001 surfaces check clean, TempDir tests.",
+        "references": [
+          "Cargo.toml",
+          "Cargo.lock",
+          "docs/suite-contracts-pin.md",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          ".gdd/test-runs/RUN-20261202T053444Z-414eab06.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:41:19.465Z",
+      "updated_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "1a59debd25a34d8d5178a272610678c08c070f7f0da1c573148e0cfb93b65619",
+        "summary": "Independent review HEAD cb58a502 (gate T-2c0f7071 / RUN-20261202T053444Z-414eab06 at 414eab06, exit-only): SC-0001/CON-0002/0004/0005 pinned suite-contracts rev a4f0e0ba offline+round-trips, pure Rust, zero shell/--now/bypasses; SC-0002/CON-0003 flock/LockFileEx, timeout, SIGKILL release, no .pid; SC-0003 fsync atomic, torn-tail fix (FIND-0001), WAL+rebuild; SC-0004 5 zip rejections, dest empty (FIND-0002/0004/0005); SC-0005/CON-0001 surfaces check clean, TempDir tests.",
+        "references": [
+          "Cargo.toml",
+          "Cargo.lock",
+          "docs/suite-contracts-pin.md",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          ".gdd/test-runs/RUN-20261202T053444Z-414eab06.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:41:19.465Z",
+      "updated_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "7f6083ee7d2b1606c7cf1ccc05758bd6ed0570db99bd029761b0bc495d6cd04b",
+        "summary": "Independent review HEAD cb58a502 (gate T-2c0f7071 / RUN-20261202T053444Z-414eab06 at 414eab06, exit-only): SC-0001/CON-0002/0004/0005 pinned suite-contracts rev a4f0e0ba offline+round-trips, pure Rust, zero shell/--now/bypasses; SC-0002/CON-0003 flock/LockFileEx, timeout, SIGKILL release, no .pid; SC-0003 fsync atomic, torn-tail fix (FIND-0001), WAL+rebuild; SC-0004 5 zip rejections, dest empty (FIND-0002/0004/0005); SC-0005/CON-0001 surfaces check clean, TempDir tests.",
+        "references": [
+          "Cargo.toml",
+          "Cargo.lock",
+          "docs/suite-contracts-pin.md",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          ".gdd/test-runs/RUN-20261202T053444Z-414eab06.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:41:19.465Z",
+      "updated_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "656c542d8e80f3f04d6970afc6bd549403a59ca85d72892e7dd51bfb4c928c3b",
+        "summary": "Independent review HEAD cb58a502 (gate T-2c0f7071 / RUN-20261202T053444Z-414eab06 at 414eab06, exit-only): SC-0001/CON-0002/0004/0005 pinned suite-contracts rev a4f0e0ba offline+round-trips, pure Rust, zero shell/--now/bypasses; SC-0002/CON-0003 flock/LockFileEx, timeout, SIGKILL release, no .pid; SC-0003 fsync atomic, torn-tail fix (FIND-0001), WAL+rebuild; SC-0004 5 zip rejections, dest empty (FIND-0002/0004/0005); SC-0005/CON-0001 surfaces check clean, TempDir tests.",
+        "references": [
+          "Cargo.toml",
+          "Cargo.lock",
+          "docs/suite-contracts-pin.md",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          ".gdd/test-runs/RUN-20261202T053444Z-414eab06.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:41:19.465Z",
+      "updated_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "1f6bde4c1ea06d8771f543117ffb4c66148267303464861fc4600e748fbd6907",
+        "summary": "Independent review HEAD cb58a502 (gate T-2c0f7071 / RUN-20261202T053444Z-414eab06 at 414eab06, exit-only): SC-0001/CON-0002/0004/0005 pinned suite-contracts rev a4f0e0ba offline+round-trips, pure Rust, zero shell/--now/bypasses; SC-0002/CON-0003 flock/LockFileEx, timeout, SIGKILL release, no .pid; SC-0003 fsync atomic, torn-tail fix (FIND-0001), WAL+rebuild; SC-0004 5 zip rejections, dest empty (FIND-0002/0004/0005); SC-0005/CON-0001 surfaces check clean, TempDir tests.",
+        "references": [
+          "Cargo.toml",
+          "Cargo.lock",
+          "docs/suite-contracts-pin.md",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          ".gdd/test-runs/RUN-20261202T053444Z-414eab06.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:41:19.465Z",
+      "updated_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "6b7aa2e7b54a2324fa5f1c0207753d0575791a3ff2766bfe9e93bdb9c60c5fd7",
+        "summary": "Independent review HEAD cb58a502 (gate T-2c0f7071 / RUN-20261202T053444Z-414eab06 at 414eab06, exit-only): SC-0001/CON-0002/0004/0005 pinned suite-contracts rev a4f0e0ba offline+round-trips, pure Rust, zero shell/--now/bypasses; SC-0002/CON-0003 flock/LockFileEx, timeout, SIGKILL release, no .pid; SC-0003 fsync atomic, torn-tail fix (FIND-0001), WAL+rebuild; SC-0004 5 zip rejections, dest empty (FIND-0002/0004/0005); SC-0005/CON-0001 surfaces check clean, TempDir tests.",
+        "references": [
+          "Cargo.toml",
+          "Cargo.lock",
+          "docs/suite-contracts-pin.md",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          ".gdd/test-runs/RUN-20261202T053444Z-414eab06.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:41:19.465Z",
+      "updated_at": "2026-12-02T05:41:19.465Z"
     }
   ],
   "edges": [
@@ -695,11 +965,71 @@
       "target": "WORK-0003",
       "relation": "verifies",
       "created_at": "2026-12-02T05:37:05.787Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "SC-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:41:19.465Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:41:19.465Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 7,
+    "EVD": 17,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,
