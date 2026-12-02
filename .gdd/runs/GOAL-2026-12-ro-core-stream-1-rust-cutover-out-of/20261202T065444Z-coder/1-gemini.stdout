@@ -1,0 +1,14 @@
+Fixed the root cause of test failure for WORK-0002 (`FIND-0006`) and forged unsigned `ApprovalReceipt` / `DowngradedToSolo` Regulated-lock bypass (`FIND-0007`) under **Ro-core-stream-1-rust-cutover: Out-of-Band Human Approval and Authority Verifier** (`GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of`), committed as `5e39f8d`.
+
+### What Changed
+- **[trust_root.rs](file:///Users/rodneywillis/development/ro-core-wt-s2/crates/ro-authority/src/trust_root.rs#L23-L39)**: Added optional `policy_snapshot` and `authorization_proof` fields to `AuthorityHistoryEntry` (backward-compatible via `#[serde(default, skip_serializing_if = "Option::is_none")]`).
+- **[verifier.rs](file:///Users/rodneywillis/development/ro-core-wt-s2/crates/ro-authority/src/verifier.rs#L690-L895)**:
+  - `enable_regulated` and `update_policy` now record `policy_snapshot` and the authorizing `ApprovalProof` on `AuthorityHistoryEntry`.
+  - `is_regulated_lock_active` now tracks the active `Regulated` policy from the first `RegulatedEnabled` entry (ignoring duplicate `RegulatedEnabled` entries while already locked) and requires `DowngradedToSolo` and `Regulated` `PolicyUpdated` transitions to pass `verify_history_transition_proof`: re-verifying the Ed25519 signature against the active `Regulated` policy's trusted keys, matching `policy_change_action_digest`, expiration, matching `ApprovalReceipt`, `approver_id != actor`, and Four-Eyes SoD.
+- **[con01_authority.rs](file:///Users/rodneywillis/development/ro-core-wt-s2/crates/ro-authority/tests/con01_authority.rs#L1649-L1859)**: Added `sc0003_forged_receipt_and_downgrade_cannot_clear_regulated_lock` (confirmed failing before the fix, passing after), covering forged unsigned receipts, duplicate `RegulatedEnabled` key-hijack attempts, TTY bypass rejection (`approval_trust_root_missing`), and legitimate key rotation followed by a validly signed downgrade.
+
+### Verification & GDD State
+- `cargo test --offline -p ro-authority`: 10 passed, 0 failed (`0.73s`).
+- `cargo clippy --offline -p ro-authority --all-targets --no-deps -- -D warnings`: 0 warnings.
+- `./gdd surfaces check`: `drift: []`, `orphans: []`, `nested: []`.
+- Recorded `EVD-0007` (`pass`) against `FIND-0006` and resolved both `FIND-0007` and `FIND-0006` via `./gdd`.

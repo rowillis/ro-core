@@ -1,0 +1,27 @@
+The verification of the authority work (WORK-0002) failed again. Fake records written into the repository's `.ro/` folder can turn off Regulated mode's fail-closed protection.
+
+**What breaks (criterion SC-0003):**
+- Once Regulated mode is on, deleting the host trust root should refuse approvals with `approval_trust_root_missing`.
+- But anyone who can write to `.ro/` can add two hand-written lines: a fake receipt and a fake "downgraded to Solo" history entry.
+- The check that clears the Regulated lock (`is_regulated_lock_active` in `verifier.rs`) only checks that the receipt has the right fields. The receipt has no signature, and the original proof is never checked again.
+- So with the host trust root gone, the system falls back to Solo mode and accepts terminal-only approval.
+
+The earlier fix for this (FIND-0002) is marked resolved, but it only closed part of the problem. Its regression test feeds in receipts that are empty, missing, from the wrong schema version or from the wrong repo. It never feeds in a well-formed fake.
+
+**What checked out:**
+- **SC-0001:** signed tokens are bound to the action, and forged, expired and reused tokens are refused.
+- **SC-0002:** Solo mode accepts confirmation on a real terminal (the test opens one with `posix_openpt`), uses the Windows `CONIN$` reader through a test stand-in, and refuses non-terminal input.
+- **SC-0004:** each approval records its used nonce and a receipt, and refused requests change nothing in `.ro/`.
+- The fixes for FIND-0003, FIND-0004 and FIND-0005 hold.
+
+The controller's test gate for this work is a pass that rests on exit code only. It ran at commit `e381220`; nothing in the crate changed between that commit and HEAD.
+
+**How this was found:** by reading the code, not by running it. I wrote a short test to demonstrate the bypass, but creating files in the worktree was blocked in this session, so it never ran. No files were left behind.
+
+**Recorded:**
+- **Failing evidence:** EVD-0006, with FIND-0006 created automatically for the failure.
+- **Blocking defect:** FIND-0007, against SC-0003 and CON-0003. A suggested fix: tie the downgrade record to a signed proof that can be checked again, or keep a marker outside the repository; then add a test with a well-formed fake receipt.
+
+The goal is now blocked on these findings.
+
+**Another way around the same check:** deleting the in-repo history file avoids the protection too, because SC-0003 only applies "once Regulated is recorded in `.ro/authority-history.jsonl`". Closing that gap needs a design decision, such as a Regulated marker kept outside the repository.

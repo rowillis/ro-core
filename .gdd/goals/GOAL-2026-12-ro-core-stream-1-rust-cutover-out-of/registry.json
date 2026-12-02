@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
-  "revision": 4,
-  "digest": "34e80e6ffc12f20e88baf8b957986cdb5044308111ca8be0d8aa8ac6d0072c02",
+  "revision": 5,
+  "digest": "31ed7ab365fc648c36471d04a103f0c064e61fc9c38295b1525269875f7fbaa9",
   "created_at": "2026-12-02T06:32:23.332Z",
-  "updated_at": "2026-12-02T06:51:10.073Z",
+  "updated_at": "2026-12-02T07:02:13.020Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T06:32:23.332Z",
@@ -30,7 +30,7 @@
         ],
         "entry_pattern": "crates/ro-authority/**/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "8addfd11935080385648e2b3018b0c848a18cb220afc98ccbb3e38965d350b07",
@@ -103,6 +103,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T07:02:13.020Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-run ro-authority tests after FIND-0006/0007 fix at 5e39f8d",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]

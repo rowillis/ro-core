@@ -1,0 +1,13 @@
+Fixed the root causes of `FIND-0001` and its sibling findings (`FIND-0002`, `FIND-0003`, `FIND-0004`, `FIND-0005`) in [verifier.rs](file:///Users/rodneywillis/development/ro-core-wt-s2/crates/ro-authority/src/verifier.rs) and added regression and failure-path tests in [con01_authority.rs](file:///Users/rodneywillis/development/ro-core-wt-s2/crates/ro-authority/tests/con01_authority.rs) (commit `5aa7386`).
+
+### What Changed
+- **Trust-root overwrite & downgrade lock (`FIND-0002`)**: `enable_regulated` now reads the host trust root and refuses overwriting an existing `Regulated` trust root without a `CON-01` proof; `is_regulated_lock_active` only clears the `Regulated` lock for a `DowngradedToSolo` entry whose `schema_version`, `repo_id`, and `sod_mode` match and whose non-empty `receipt_id` resolves to a validated `Regulated` cryptographic `ApprovalReceipt`.
+- **Atomic policy update ordering, key rotation, & mirror cleanup (`FIND-0003`)**: `update_policy` now verifies the `CON-01` proof and validates `new_policy`'s self-signature strictly against `new_policy` before any write, writes the host trust root before mutating `.ro/` nonces/receipts/history, and deletes any stale `.ro/authority-policy.json` mirror when `write_in_repo_mirror` is `false`.
+- **Trimmed actor & bound Four-Eyes roles (`FIND-0004`)**: `verify_submission_against_policy` trims `actor`/`approver_id` for `approval_self_forbidden` and `four_eyes_roles` checks, rejects untrimmed `actor` or `action_digest` with `ApprovalTokenInvalid`, and `enforce_four_eyes_sod` rejects any approver absent from a non-empty `policy.four_eyes_roles` map with `SodFourEyesViolation`.
+- **Failure-path test coverage (`FIND-0005`)**: Added 5 tests covering mismatched `action_digest` on `PersonSignedToken` and `SuiteSessionToken`, forged/unknown-issuer/expired `SuiteSessionToken`, unreadable host trust roots (`approval_trust_root_missing`), invalid `update_policy` proofs (forged, TTY, self-approved, wrong-digest, non-enrolled key, same-role SoD), and regression tests for `FIND-0002`–`FIND-0004`.
+
+### Verification & Controller Records
+- Observed the 3 new defect-reproduction tests fail before patching `verifier.rs`.
+- `cargo test -p ro-authority`: 9 passed, 0 failed.
+- `cargo clippy -p ro-authority --all-targets --no-deps -- -D warnings`: passed with 0 warnings.
+- Recorded passing test evidence (`EVD-0004`) for `FIND-0001` and resolved `FIND-0001`, `FIND-0002`, `FIND-0003`, `FIND-0004`, and `FIND-0005` via `./gdd` (goal returned to `active`).
