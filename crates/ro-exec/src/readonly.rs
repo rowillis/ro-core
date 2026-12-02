@@ -99,7 +99,7 @@ impl ReadOnlyGate {
 }
 
 /// Closed non-chained command tokenizer rejecting shell chains, pipes, redirections,
-/// command substitutions, and newlines.
+/// command/parameter substitutions, and backslash escapes (`\` / `"` / `$`).
 fn tokenize_single_command(raw: &str) -> Result<Vec<String>, ExecError> {
     if raw.trim().is_empty() {
         return Err(ExecError::readonly_violation("empty read-only command"));
@@ -112,12 +112,32 @@ fn tokenize_single_command(raw: &str) -> Result<Vec<String>, ExecError> {
 
     let mut tokens = Vec::new();
     let mut current = String::new();
-    let mut chars = raw.chars().peekable();
+    let mut rest = raw;
     let mut in_single = false;
     let mut in_double = false;
     let mut saw_token = false;
 
-    while let Some(ch) = chars.next() {
+    while !rest.is_empty() {
+        if !in_single
+            && !in_double
+            && !saw_token
+            && tokens.is_empty()
+            && rest.starts_with(r".\gdd")
+            && rest[r".\gdd".len()..]
+                .chars()
+                .next()
+                .is_none_or(|next_ch| next_ch.is_ascii_whitespace())
+        {
+            tokens.push(r".\gdd".to_string());
+            rest = &rest[r".\gdd".len()..];
+            continue;
+        }
+
+        let ch = rest.chars().next().ok_or_else(|| {
+            ExecError::readonly_violation("unexpected end of read-only command")
+        })?;
+        rest = &rest[ch.len_utf8()..];
+
         if in_single {
             if ch == '\'' {
                 in_single = false;
@@ -135,17 +155,15 @@ fn tokenize_single_command(raw: &str) -> Result<Vec<String>, ExecError> {
                         "backtick command substitution forbidden in read-only rung",
                     ));
                 }
-                '$' if chars.peek() == Some(&'(') => {
+                '$' => {
                     return Err(ExecError::readonly_violation(
-                        "$() command substitution forbidden in read-only rung",
+                        "parameter/command expansion forbidden inside double quotes in read-only rung",
                     ));
                 }
                 '\\' => {
-                    if let Some(escaped) = chars.next() {
-                        current.push(escaped);
-                    } else {
-                        return Err(ExecError::readonly_violation("trailing escape in double quotes"));
-                    }
+                    return Err(ExecError::readonly_violation(
+                        "backslash escape forbidden inside double quotes in read-only rung",
+                    ));
                 }
                 c => current.push(c),
             }
@@ -161,15 +179,10 @@ fn tokenize_single_command(raw: &str) -> Result<Vec<String>, ExecError> {
                 in_double = true;
                 saw_token = true;
             }
-            ';' | '&' | '|' | '>' | '<' | '`' | '(' | ')' | '{' | '}' => {
+            ';' | '&' | '|' | '>' | '<' | '`' | '$' | '(' | ')' | '{' | '}' | '\\' => {
                 return Err(ExecError::readonly_violation(format!(
-                    "shell control operator {ch:?} forbidden in read-only rung"
+                    "shell metacharacter {ch:?} forbidden in read-only rung"
                 )));
-            }
-            '$' if chars.peek() == Some(&'(') => {
-                return Err(ExecError::readonly_violation(
-                    "$() command substitution forbidden in read-only rung",
-                ));
             }
             c if c.is_ascii_whitespace() => {
                 if saw_token {
