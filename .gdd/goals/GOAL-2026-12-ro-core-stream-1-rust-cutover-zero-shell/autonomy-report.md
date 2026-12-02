@@ -3,7 +3,7 @@ Autonomy report: Ro-core-stream-1-rust-cutover: Zero-Shell Subprocess Runner, Co
 
 > Grant: Description unavailable (AUT-0001) in Ro-core-stream-1-rust-cutover: Zero-Shell Subprocess Runner, Config Pinning, and Read-Only Rungs (GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell) — goal.json authority: no usable description recorded, started 2026-12-02T05:09:45.236Z by Rodney Willis
 > Plan: Ro-core-stream-1-rust-cutover (.gdd/plans/2026-12-ro-core-stream-1-rust-cutover.md), approved by Rodney Willis
-> Generated from the goal's events and graph at 2026-12-02T08:57:07.550Z. Never edited; regenerated at close and at acceptance.
+> Generated from the goal's events and graph at 2026-12-02T12:08:31.504Z. Never edited; regenerated at close and at acceptance.
 
 ## Decisions the agent made (0)
 

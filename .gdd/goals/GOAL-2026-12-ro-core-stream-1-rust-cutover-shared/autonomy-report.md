@@ -3,7 +3,7 @@ Autonomy report: Ro-core-stream-1-rust-cutover: Shared Suite Contracts and Durab
 
 > Grant: Description unavailable (AUT-0001) in Ro-core-stream-1-rust-cutover: Shared Suite Contracts and Durable OS-Locked Store (GOAL-2026-12-ro-core-stream-1-rust-cutover-shared) — goal.json authority: no usable description recorded, started 2026-12-02T05:09:43.416Z by Rodney Willis
 > Plan: Ro-core-stream-1-rust-cutover (.gdd/plans/2026-12-ro-core-stream-1-rust-cutover.md), approved by Rodney Willis
-> Generated from the goal's events and graph at 2026-12-02T06:19:50.207Z. Never edited; regenerated at close and at acceptance.
+> Generated from the goal's events and graph at 2026-12-02T12:08:30.376Z. Never edited; regenerated at close and at acceptance.
 
 ## Decisions the agent made (0)
 
