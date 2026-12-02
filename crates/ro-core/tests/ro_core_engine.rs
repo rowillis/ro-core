@@ -136,13 +136,38 @@ fn full_offline_delivery_lifecycle_traceability_and_close_gates() {
     )
     .expect("init engine");
 
+    let approver_ks = setup_regulated_approver(&engine, home.path(), "rodney", "owner");
+    let sign_proof = |action: &str, subject: &str, nonce: &str| {
+        let digest = compute_action_digest(action, subject, subject.as_bytes());
+        let token = sign_person_token(
+            &approver_ks,
+            "rodney",
+            "rodney",
+            "owner",
+            digest,
+            clock.0,
+            clock.0 + 300,
+            nonce,
+        )
+        .expect("sign proof");
+        ApprovalSubmission::Proof(ApprovalProof::PersonSigned(token))
+    };
+
     // Area, outcome, idea, plan
     let area = engine
         .area_add("AREA-engine", "Delivery Engine", "Core engine")
         .expect("area_add");
     assert_eq!(area.status, LifecycleStatus::Proposed);
-    let area = engine.area_confirm("AREA-engine").expect("area_confirm");
+    let (area, area_rcpt) = engine
+        .area_confirm(
+            "AREA-engine",
+            "agent",
+            home.path(),
+            sign_proof("area.confirm", "AREA-engine", "a1b2c3d4e5f60718293a4b5c6d7e8f01"),
+        )
+        .expect("area_confirm");
     assert_eq!(area.status, LifecycleStatus::Confirmed);
+    assert_eq!(area_rcpt.approver_id, "rodney");
 
     let outcome = engine
         .outcome_add(
@@ -153,8 +178,16 @@ fn full_offline_delivery_lifecycle_traceability_and_close_gates() {
         )
         .expect("outcome_add");
     assert_eq!(outcome.status, LifecycleStatus::Proposed);
-    let outcome = engine.outcome_confirm("O-0001").expect("outcome_confirm");
+    let (outcome, outcome_rcpt) = engine
+        .outcome_confirm(
+            "O-0001",
+            "agent",
+            home.path(),
+            sign_proof("outcome.confirm", "O-0001", "a1b2c3d4e5f60718293a4b5c6d7e8f02"),
+        )
+        .expect("outcome_confirm");
     assert_eq!(outcome.status, LifecycleStatus::Confirmed);
+    assert_eq!(outcome_rcpt.approver_id, "rodney");
 
     let idea = engine
         .idea_capture("IDEA-1", "Offline engine", "Build offline engine", vec!["rust".to_string()])
@@ -165,7 +198,16 @@ fn full_offline_delivery_lifecycle_traceability_and_close_gates() {
         .plan_create("PLAN-1", "Engine Plan", Some("IDEA-1".to_string()), "Core plan")
         .expect("plan_create");
     assert_eq!(plan.id, "PLAN-1");
-    engine.plan_approve("PLAN-1").expect("plan_approve");
+    let (plan, plan_rcpt) = engine
+        .plan_approve(
+            "PLAN-1",
+            "agent",
+            home.path(),
+            sign_proof("plan.approve", "PLAN-1", "a1b2c3d4e5f60718293a4b5c6d7e8f03"),
+        )
+        .expect("plan_approve");
+    assert_eq!(plan.status, ro_core::types::PlanStatus::Approved);
+    assert_eq!(plan_rcpt.approver_id, "rodney");
 
     // Create a planned goal with DEL-02@v1 handoff intake
     let handoff = sample_handoff("ro-core");
@@ -301,7 +343,6 @@ fn full_offline_delivery_lifecycle_traceability_and_close_gates() {
     assert_eq!(closed.goal.status, GoalStatus::Satisfied);
 
     // Accept goal with CON-01 Regulated Ed25519 proof
-    let approver_ks = setup_regulated_approver(&engine, home.path(), "rodney", "owner");
     let action_digest = compute_action_digest("goal.accept", "GOAL-1", b"GOAL-1");
     let token = sign_person_token(
         &approver_ks,
@@ -1170,6 +1211,142 @@ fn traceability_anchor_scanner_and_closed_enum_parsers_handle_unrecognized_forms
     let err_json = EvidenceKind::parse("bogus").unwrap_err().to_json_error();
     assert_eq!(err_json["ok"], json!(false));
     assert_eq!(err_json["error"]["code"], json!("invalid_argument"));
+}
+
+// verifies: B-21f4df25
+#[test]
+fn find0009_engine_solo_tty_reader_and_regulated_area_outcome_plan_gates() {
+    use ro_authority::error::AuthorityError;
+    use ro_authority::tty::{ConinConfirmationReader, ConinConsoleBackend};
+    use suite_contracts::approval::ApprovalProofKind;
+
+    struct MockConsole {
+        interactive: bool,
+        reply: String,
+    }
+    impl ConinConsoleBackend for MockConsole {
+        fn is_interactive_console(&self) -> bool {
+            self.interactive
+        }
+        fn prompt_and_read_line(&self, _prompt: &str) -> Result<String, AuthorityError> {
+            Ok(self.reply.clone())
+        }
+    }
+
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let clock = TestClock(1_796_225_000);
+
+    let solo_reader = ConinConfirmationReader::new(MockConsole {
+        interactive: true,
+        reply: "yes\n".to_string(),
+    });
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core-find0009",
+        Some("repo-find0009".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init")
+    .with_tty_reader(&solo_reader);
+
+    engine
+        .area_add("AREA-1", "Area 1", "desc")
+        .expect("area_add");
+    engine
+        .outcome_add("O-1", "Outcome 1", Some("AREA-1".to_string()), vec![])
+        .expect("outcome_add");
+    engine
+        .plan_create("PLAN-1", "Plan 1", None, "summary")
+        .expect("plan_create");
+
+    // Solo mode with interactive TTY reader confirms and records ApprovalReceipt
+    let (area, rcpt) = engine
+        .area_confirm(
+            "AREA-1",
+            "agent",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect("solo tty area_confirm");
+    assert_eq!(area.status, LifecycleStatus::Confirmed);
+    assert_eq!(rcpt.proof_kind, ApprovalProofKind::TtyInteractiveAck);
+
+    // Enable Regulated mode: InteractiveTty must now be refused for outcome_confirm and plan_approve
+    let ks = setup_regulated_approver(&engine, home.path(), "rodney", "lead");
+    let outcome_err = engine
+        .outcome_confirm(
+            "O-1",
+            "agent",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .unwrap_err();
+    assert_eq!(outcome_err.code_str(), "approval_out_of_band_required");
+
+    let plan_err = engine
+        .plan_approve(
+            "PLAN-1",
+            "agent",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .unwrap_err();
+    assert_eq!(plan_err.code_str(), "approval_out_of_band_required");
+
+    // Valid Ed25519 tokens succeed in Regulated mode
+    let out_digest = compute_action_digest("outcome.confirm", "O-1", b"O-1");
+    let out_tok = sign_person_token(
+        &ks,
+        "rodney",
+        "rodney",
+        "lead",
+        out_digest,
+        clock.0,
+        clock.0 + 300,
+        "b1b2c3d4e5f60718293a4b5c6d7e8f01",
+    )
+    .expect("sign outcome");
+    let (out_rec, out_rcpt) = engine
+        .outcome_confirm(
+            "O-1",
+            "agent",
+            home.path(),
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(out_tok)),
+        )
+        .expect("regulated outcome_confirm");
+    assert_eq!(out_rec.status, LifecycleStatus::Confirmed);
+    assert_eq!(out_rcpt.proof_kind, ApprovalProofKind::PersonSignedToken);
+
+    let plan_digest = compute_action_digest("plan.approve", "PLAN-1", b"PLAN-1");
+    let plan_tok = sign_person_token(
+        &ks,
+        "rodney",
+        "rodney",
+        "lead",
+        plan_digest,
+        clock.0,
+        clock.0 + 300,
+        "b1b2c3d4e5f60718293a4b5c6d7e8f02",
+    )
+    .expect("sign plan");
+    let (plan_rec, plan_rcpt) = engine
+        .plan_approve(
+            "PLAN-1",
+            "agent",
+            home.path(),
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(plan_tok)),
+        )
+        .expect("regulated plan_approve");
+    assert_eq!(plan_rec.status, ro_core::types::PlanStatus::Approved);
+    assert_eq!(plan_rcpt.proof_kind, ApprovalProofKind::PersonSignedToken);
 }
 
 fn copy_dir_recursive(src: &Path, dst: &Path) {

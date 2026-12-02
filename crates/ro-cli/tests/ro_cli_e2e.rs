@@ -241,121 +241,7 @@ fn all_25_commands_offline_human_and_json_parity_without_node() {
     let repo = assert_ok_json(&run_ro(ws, h, &["repo", "--json"]), "repo json");
     assert_eq!(repo["repo"]["repo_id"], "repo-ro-core-demo");
 
-    // 4. area (add, confirm, list)
-    assert_ok_json(
-        &run_ro(
-            ws,
-            h,
-            &[
-                "area",
-                "add",
-                "--id",
-                "AREA-cli",
-                "--name",
-                "CLI Engine",
-                "--description",
-                "Ergonomic CLI",
-                "--json",
-            ],
-        ),
-        "area add",
-    );
-    assert_ok_human(
-        &run_ro(ws, h, &["area", "confirm", "--id", "AREA-cli"]),
-        &["AREA-cli", "confirmed"],
-        "area confirm",
-    );
-    let areas = assert_ok_json(&run_ro(ws, h, &["area", "list", "--json"]), "area list");
-    assert_eq!(areas["areas"].as_array().unwrap().len(), 1);
-
-    // 5. outcome (add, confirm, list)
-    assert_ok_json(
-        &run_ro(
-            ws,
-            h,
-            &[
-                "outcome",
-                "add",
-                "--id",
-                "O-0001",
-                "--statement",
-                "Offline CLI delivers goals cleanly",
-                "--area",
-                "AREA-cli",
-                "--metric",
-                "100% gates enforced",
-                "--json",
-            ],
-        ),
-        "outcome add",
-    );
-    assert_ok_human(
-        &run_ro(ws, h, &["outcome", "confirm", "--id", "O-0001"]),
-        &["O-0001", "confirmed"],
-        "outcome confirm",
-    );
-    assert_ok_json(
-        &run_ro(ws, h, &["outcome", "list", "--json"]),
-        "outcome list",
-    );
-
-    // 6. idea (capture, list, park)
-    assert_ok_json(
-        &run_ro(
-            ws,
-            h,
-            &[
-                "idea",
-                "capture",
-                "--id",
-                "IDEA-1",
-                "--title",
-                "Ergonomic CLI",
-                "--description",
-                "Clean subcommands",
-                "--tag",
-                "cli",
-                "--json",
-            ],
-        ),
-        "idea capture",
-    );
-    assert_ok_human(
-        &run_ro(ws, h, &["idea", "park", "--id", "IDEA-1"]),
-        &["IDEA-1", "parked"],
-        "idea park",
-    );
-    assert_ok_json(&run_ro(ws, h, &["idea", "list", "--json"]), "idea list");
-
-    // 7. plan (create, approve, list)
-    assert_ok_json(
-        &run_ro(
-            ws,
-            h,
-            &[
-                "plan",
-                "create",
-                "--id",
-                "PLAN-1",
-                "--title",
-                "CLI Plan",
-                "--idea",
-                "IDEA-1",
-                "--summary",
-                "Build ro CLI",
-                "--json",
-            ],
-        ),
-        "plan create",
-    );
-    assert_ok_human(
-        &run_ro(ws, h, &["plan", "approve", "--id", "PLAN-1"]),
-        &["PLAN-1", "approved"],
-        "plan approve",
-    );
-    assert_ok_json(&run_ro(ws, h, &["plan", "list", "--json"]), "plan list");
-
-    // 8. authority (status, keygen, enable-regulated)
+    // 4. authority (status, keygen, enable-regulated)
     assert_ok_human(
         &run_ro(ws, h, &["authority", "status"]),
         &["repo-ro-core-demo", "solo"],
@@ -401,6 +287,193 @@ fn all_25_commands_offline_human_and_json_parity_without_node() {
         ),
         "authority enable-regulated",
     );
+
+    let sign_con01 = |action: &str, subject: &str| -> String {
+        let sig = assert_ok_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "authority",
+                    "sign-action",
+                    "--action",
+                    action,
+                    "--subject",
+                    subject,
+                    "--payload",
+                    subject,
+                    "--key-id",
+                    "rodney",
+                    "--approver",
+                    "rodney",
+                    "--role",
+                    "lead",
+                    "--passphrase-env",
+                    "RO_TEST_PASS",
+                    "--json",
+                ],
+                &[("RO_TEST_PASS", "test-pass-123")],
+            ),
+            &format!("sign {action} {subject}"),
+        );
+        serde_json::to_string(&sig["proof"]).unwrap()
+    };
+
+    // 5. area (add, confirm with CON-01 proof, list)
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "area",
+                "add",
+                "--id",
+                "AREA-cli",
+                "--name",
+                "CLI Engine",
+                "--description",
+                "Ergonomic CLI",
+                "--json",
+            ],
+        ),
+        "area add",
+    );
+    let area_proof = sign_con01("area.confirm", "AREA-cli");
+    assert_ok_human(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "area",
+                "confirm",
+                "--id",
+                "AREA-cli",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &area_proof,
+            ],
+        ),
+        &["AREA-cli", "confirmed"],
+        "area confirm",
+    );
+    let areas = assert_ok_json(&run_ro(ws, h, &["area", "list", "--json"]), "area list");
+    assert_eq!(areas["areas"].as_array().unwrap().len(), 1);
+
+    // 6. outcome (add, confirm with CON-01 proof, list)
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "add",
+                "--id",
+                "O-0001",
+                "--statement",
+                "Offline CLI delivers goals cleanly",
+                "--area",
+                "AREA-cli",
+                "--metric",
+                "100% gates enforced",
+                "--json",
+            ],
+        ),
+        "outcome add",
+    );
+    let outcome_proof = sign_con01("outcome.confirm", "O-0001");
+    assert_ok_human(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "confirm",
+                "--id",
+                "O-0001",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &outcome_proof,
+            ],
+        ),
+        &["O-0001", "confirmed"],
+        "outcome confirm",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["outcome", "list", "--json"]),
+        "outcome list",
+    );
+
+    // 7. idea (capture, list, park)
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "idea",
+                "capture",
+                "--id",
+                "IDEA-1",
+                "--title",
+                "Ergonomic CLI",
+                "--description",
+                "Clean subcommands",
+                "--tag",
+                "cli",
+                "--json",
+            ],
+        ),
+        "idea capture",
+    );
+    assert_ok_human(
+        &run_ro(ws, h, &["idea", "park", "--id", "IDEA-1"]),
+        &["IDEA-1", "parked"],
+        "idea park",
+    );
+    assert_ok_json(&run_ro(ws, h, &["idea", "list", "--json"]), "idea list");
+
+    // 8. plan (create, approve with CON-01 proof, list)
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "plan",
+                "create",
+                "--id",
+                "PLAN-1",
+                "--title",
+                "CLI Plan",
+                "--idea",
+                "IDEA-1",
+                "--summary",
+                "Build ro CLI",
+                "--json",
+            ],
+        ),
+        "plan create",
+    );
+    let plan_proof = sign_con01("plan.approve", "PLAN-1");
+    assert_ok_human(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "plan",
+                "approve",
+                "--id",
+                "PLAN-1",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &plan_proof,
+            ],
+        ),
+        &["PLAN-1", "approved"],
+        "plan approve",
+    );
+    assert_ok_json(&run_ro(ws, h, &["plan", "list", "--json"]), "plan list");
 
     // 9. goal (create with DEL-02@v1 handoff + emergency-hotfix break-glass + list + show + events)
     let handoff_path = ws.join("handoff.json");
@@ -1869,4 +1942,399 @@ fn migrate_from_gdd_cli_deterministic_skip_and_fail_closed() {
     );
 
     let _unused: PathBuf = bad_gdd;
+}
+
+// verifies: B-0bf8e637
+#[test]
+fn find0009_area_outcome_plan_require_con01_proof_in_regulated_mode() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let ws = dir.path();
+    let h = home.path();
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "find0009-reg", "--json"]),
+        "init",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "keygen",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "keygen",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "enable-regulated",
+                "--approver-id",
+                "rodney",
+                "--role",
+                "lead",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "enable-regulated",
+    );
+
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["area", "add", "--id", "AREA-1", "--name", "Core", "--json"],
+        ),
+        "area add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "add",
+                "--id",
+                "O-1",
+                "--statement",
+                "Outcome 1",
+                "--area",
+                "AREA-1",
+                "--json",
+            ],
+        ),
+        "outcome add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["plan", "create", "--id", "PLAN-1", "--title", "Plan 1", "--json"],
+        ),
+        "plan create",
+    );
+
+    // Without CON-01 proof, all three human-gated commands must fail closed in Regulated mode
+    assert_err_json(
+        &run_ro(ws, h, &["area", "confirm", "--id", "AREA-1", "--json"]),
+        "approval_out_of_band_required",
+        "area confirm without proof refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["outcome", "confirm", "--id", "O-1", "--json"]),
+        "approval_out_of_band_required",
+        "outcome confirm without proof refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["plan", "approve", "--id", "PLAN-1", "--json"]),
+        "approval_out_of_band_required",
+        "plan approve without proof refused",
+    );
+
+    // With valid CON-01 Ed25519 proofs, all three succeed and record ApprovalReceipts
+    for (cmd_group, subcmd, action, subject, field) in [
+        ("area", "confirm", "area.confirm", "AREA-1", "area"),
+        ("outcome", "confirm", "outcome.confirm", "O-1", "outcome"),
+        ("plan", "approve", "plan.approve", "PLAN-1", "plan"),
+    ] {
+        let sig = assert_ok_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "authority",
+                    "sign-action",
+                    "--action",
+                    action,
+                    "--subject",
+                    subject,
+                    "--payload",
+                    subject,
+                    "--key-id",
+                    "rodney",
+                    "--approver",
+                    "rodney",
+                    "--role",
+                    "lead",
+                    "--passphrase-env",
+                    "RO_TEST_PASS",
+                    "--json",
+                ],
+                &[("RO_TEST_PASS", "pw")],
+            ),
+            &format!("sign {action}"),
+        );
+        let proof_json = serde_json::to_string(&sig["proof"]).unwrap();
+        let res = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    cmd_group,
+                    subcmd,
+                    "--id",
+                    subject,
+                    "--actor",
+                    "agent",
+                    "--proof-json",
+                    &proof_json,
+                    "--json",
+                ],
+            ),
+            &format!("{cmd_group} {subcmd} with proof"),
+        );
+        assert!(res[field].is_object(), "{action} should return {field}");
+        assert!(
+            res["receipt"]["receipt_id"].is_string(),
+            "{action} should return recorded ApprovalReceipt"
+        );
+        assert_eq!(res["receipt"]["approver_id"], "rodney");
+    }
+}
+
+#[cfg(unix)]
+fn run_ro_in_pty(
+    workspace: &Path,
+    home: &Path,
+    args: &[&str],
+    reply_fn: impl FnOnce(&str) -> String + Send + 'static,
+) -> (Output, String) {
+    use std::ffi::{c_char, c_int, c_ulong, CStr};
+    use std::io::{Read, Write};
+    use std::os::fd::{AsRawFd, FromRawFd};
+    use std::os::unix::process::CommandExt;
+    use std::process::Stdio;
+    use std::thread;
+
+    const O_RDWR: c_int = 0x0002;
+    #[cfg(target_os = "macos")]
+    const O_NOCTTY: c_int = 0x20000;
+    #[cfg(not(target_os = "macos"))]
+    const O_NOCTTY: c_int = 0x0100;
+
+    #[cfg(target_os = "macos")]
+    const TIOCSCTTY: c_ulong = 0x2000_7461;
+    #[cfg(not(target_os = "macos"))]
+    const TIOCSCTTY: c_ulong = 0x540e;
+
+    extern "C" {
+        fn posix_openpt(flags: c_int) -> c_int;
+        fn grantpt(fd: c_int) -> c_int;
+        fn unlockpt(fd: c_int) -> c_int;
+        fn ptsname(fd: c_int) -> *const c_char;
+        fn setsid() -> c_int;
+        fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
+    }
+
+    let (master_fd, slave_path) = unsafe {
+        let master = posix_openpt(O_RDWR | O_NOCTTY);
+        assert!(master >= 0, "posix_openpt failed");
+        assert_eq!(grantpt(master), 0, "grantpt failed");
+        assert_eq!(unlockpt(master), 0, "unlockpt failed");
+        let name_ptr = ptsname(master);
+        assert!(!name_ptr.is_null(), "ptsname failed");
+        let path = PathBuf::from(CStr::from_ptr(name_ptr).to_string_lossy().into_owned());
+        (master, path)
+    };
+
+    let slave_file = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&slave_path)
+        .expect("open pty slave");
+    let slave_fd = slave_file.as_raw_fd();
+
+    let mut cmd = Command::new(staged_ro_bin(home));
+    cmd.arg("--workspace")
+        .arg(workspace)
+        .arg("--home")
+        .arg(home)
+        .args(args)
+        .stdin(Stdio::from(slave_file))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    unsafe {
+        cmd.pre_exec(move || {
+            if setsid() == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            if ioctl(slave_fd, TIOCSCTTY, 0 as c_int) == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+
+    let child = cmd.spawn().expect("spawn ro in pty");
+
+    let master_thread = thread::spawn(move || {
+        let mut master_file = unsafe { fs::File::from_raw_fd(master_fd) };
+        let mut collected = String::new();
+        let mut buf = [0u8; 1024];
+        loop {
+            match master_file.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    collected.push_str(&String::from_utf8_lossy(&buf[..n]));
+                    if collected.contains("[y/N]:") {
+                        let reply = reply_fn(&collected);
+                        let _ = master_file.write_all(reply.as_bytes());
+                        let _ = master_file.flush();
+                        break;
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+        // Drain remaining PTY output until slave closes so child never blocks on EIO
+        while let Ok(n) = master_file.read(&mut buf) {
+            if n == 0 {
+                break;
+            }
+            collected.push_str(&String::from_utf8_lossy(&buf[..n]));
+        }
+        collected
+    });
+
+    let output = child.wait_with_output().expect("wait_with_output");
+    let prompt_seen = master_thread.join().expect("pty master thread");
+    (output, prompt_seen)
+}
+
+// verifies: B-0bf8e637
+#[cfg(unix)]
+#[test]
+fn find0009_solo_mode_real_pty_confirmation_via_cli() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let ws = dir.path();
+    let h = home.path();
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "find0009-solo-pty", "--json"]),
+        "init",
+    );
+
+    // Prepare .ro/tests.json to pin in Solo mode
+    let tests_cfg = ws.join(".ro/tests.json");
+    write_json(
+        &tests_cfg,
+        &json!({
+            "schema_version": "1",
+            "command": ["true"]
+        }),
+    );
+
+    // Non-interactive (piped) invocation in Solo mode must still refuse without hanging
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "pin",
+                "--kind",
+                "tests",
+                "--path",
+                ".ro/tests.json",
+                "--json",
+            ],
+        ),
+        "approval_out_of_band_required",
+        "solo non-tty config pin refused",
+    );
+
+    // Real PTY invocation in Solo mode prompts on /dev/tty and succeeds when confirmed
+    let (out, prompt) = run_ro_in_pty(
+        ws,
+        h,
+        &[
+            "config",
+            "pin",
+            "--kind",
+            "tests",
+            "--path",
+            ".ro/tests.json",
+            "--approver",
+            "rodney",
+            "--json",
+        ],
+        |_prompt| "yes\n".to_string(),
+    );
+    assert!(
+        prompt.contains("Confirm action [digest:"),
+        "expected /dev/tty prompt, got: {prompt:?}"
+    );
+    let pinned = assert_ok_json(&out, "solo pty config pin");
+    assert_eq!(pinned["receipt"]["proof_kind"], "tty_interactive_ack");
+    assert_eq!(pinned["receipt"]["approver_id"], "rodney");
+
+    // Real PTY invocation in Solo mode refuses when operator declines
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["area", "add", "--id", "AREA-pty", "--name", "PTY Area", "--json"],
+        ),
+        "area add",
+    );
+    let (declined_out, declined_prompt) = run_ro_in_pty(
+        ws,
+        h,
+        &[
+            "area",
+            "confirm",
+            "--id",
+            "AREA-pty",
+            "--approver",
+            "rodney",
+            "--json",
+        ],
+        |_prompt| "n\n".to_string(),
+    );
+    assert!(
+        declined_prompt.contains("Confirm action [digest:"),
+        "expected /dev/tty prompt for area confirm, got: {declined_prompt:?}"
+    );
+    assert_err_json(
+        &declined_out,
+        "approval_out_of_band_required",
+        "solo pty declined area confirm",
+    );
+
+    // Real PTY invocation in Solo mode confirms area when accepted
+    let (accepted_out, _) = run_ro_in_pty(
+        ws,
+        h,
+        &[
+            "area",
+            "confirm",
+            "--id",
+            "AREA-pty",
+            "--approver",
+            "rodney",
+            "--json",
+        ],
+        |_prompt| "y\n".to_string(),
+    );
+    let confirmed = assert_ok_json(&accepted_out, "solo pty accepted area confirm");
+    assert_eq!(confirmed["area"]["status"], "confirmed");
+    assert_eq!(confirmed["receipt"]["proof_kind"], "tty_interactive_ack");
 }

@@ -5,7 +5,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ro_authority::digest::compute_action_digest;
-use ro_authority::tty::NonInteractiveReader;
+use ro_authority::error::AuthorityError;
+use ro_authority::tty::{InteractiveConfirmationReader, NonInteractiveReader, TtyPromptRequest};
 use ro_authority::verifier::{ApprovalRequest, ApprovalSubmission, AuthorityVerifier};
 use ro_exec::config_pin::{
     compute_sha256_digest, load_pinned_config, ConfigKind, ConfigPinRecord, ConfigPinStore,
@@ -18,7 +19,7 @@ use ro_store::store::{
 };
 use ro_surfaces::{CheckReport, SurfaceManager, SyncReport};
 use serde_json::json;
-use suite_contracts::approval::ApprovalReceipt;
+use suite_contracts::approval::{ApprovalProof, ApprovalReceipt};
 use suite_contracts::handoff::DeliverableHandoff;
 use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
 
@@ -54,6 +55,7 @@ pub struct RoEngine<'a> {
     workspace_root: PathBuf,
     store: RoStore,
     clock: &'a dyn Clock,
+    tty_reader: Option<&'a dyn InteractiveConfirmationReader>,
 }
 
 impl<'a> RoEngine<'a> {
@@ -109,6 +111,7 @@ impl<'a> RoEngine<'a> {
             workspace_root,
             store,
             clock,
+            tty_reader: None,
         })
     }
 
@@ -131,7 +134,14 @@ impl<'a> RoEngine<'a> {
             workspace_root,
             store,
             clock,
+            tty_reader: None,
         })
+    }
+
+    /// Injects a custom interactive TTY confirmation reader (primarily for testing or custom frontends).
+    pub fn with_tty_reader(mut self, reader: &'a dyn InteractiveConfirmationReader) -> Self {
+        self.tty_reader = Some(reader);
+        self
     }
 
     pub fn workspace_root(&self) -> &Path {
@@ -347,7 +357,13 @@ impl<'a> RoEngine<'a> {
         read_json_dir(&self.store.ro_dir().join("areas"))
     }
 
-    pub fn area_confirm(&self, id: &str) -> Result<AreaRecord, CoreError> {
+    pub fn area_confirm(
+        &self,
+        id: &str,
+        actor: &str,
+        home_dir: &Path,
+        approval: ApprovalSubmission,
+    ) -> Result<(AreaRecord, ApprovalReceipt), CoreError> {
         validate_safe_id("area_id", id)?;
         let path = self.store.ro_dir().join("areas").join(format!("{id}.json"));
         if !path.is_file() {
@@ -356,10 +372,19 @@ impl<'a> RoEngine<'a> {
             });
         }
         let mut rec: AreaRecord = read_json(&path)?;
+        let action_digest = compute_action_digest("area.confirm", id, id.as_bytes());
+        let req = ApprovalRequest {
+            actor: actor.to_string(),
+            actor_role: None,
+            required_approver_role: None,
+            action_digest,
+            summary: format!("Confirm area {id}"),
+        };
+        let receipt = self.verify_human_action(&req, home_dir, approval)?;
         rec.status = LifecycleStatus::Confirmed;
         rec.updated_at = now_iso8601(self.clock);
         atomic_write_json(&path, &rec)?;
-        Ok(rec)
+        Ok((rec, receipt))
     }
 
     pub fn outcome_add(
@@ -397,7 +422,13 @@ impl<'a> RoEngine<'a> {
         read_json_dir(&self.store.ro_dir().join("outcomes"))
     }
 
-    pub fn outcome_confirm(&self, id: &str) -> Result<OutcomeRecord, CoreError> {
+    pub fn outcome_confirm(
+        &self,
+        id: &str,
+        actor: &str,
+        home_dir: &Path,
+        approval: ApprovalSubmission,
+    ) -> Result<(OutcomeRecord, ApprovalReceipt), CoreError> {
         validate_safe_id("outcome_id", id)?;
         let path = self.store.ro_dir().join("outcomes").join(format!("{id}.json"));
         if !path.is_file() {
@@ -406,10 +437,19 @@ impl<'a> RoEngine<'a> {
             });
         }
         let mut rec: OutcomeRecord = read_json(&path)?;
+        let action_digest = compute_action_digest("outcome.confirm", id, id.as_bytes());
+        let req = ApprovalRequest {
+            actor: actor.to_string(),
+            actor_role: None,
+            required_approver_role: None,
+            action_digest,
+            summary: format!("Confirm outcome {id}"),
+        };
+        let receipt = self.verify_human_action(&req, home_dir, approval)?;
         rec.status = LifecycleStatus::Confirmed;
         rec.updated_at = now_iso8601(self.clock);
         atomic_write_json(&path, &rec)?;
-        Ok(rec)
+        Ok((rec, receipt))
     }
 
     pub fn idea_capture(
@@ -488,8 +528,34 @@ impl<'a> RoEngine<'a> {
         read_json_dir(&self.store.ro_dir().join("plans"))
     }
 
-    pub fn plan_approve(&self, id: &str) -> Result<PlanRecord, CoreError> {
-        self.plan_set_status(id, PlanStatus::Approved)
+    pub fn plan_approve(
+        &self,
+        id: &str,
+        actor: &str,
+        home_dir: &Path,
+        approval: ApprovalSubmission,
+    ) -> Result<(PlanRecord, ApprovalReceipt), CoreError> {
+        validate_safe_id("plan_id", id)?;
+        let path = self.store.ro_dir().join("plans").join(format!("{id}.json"));
+        if !path.is_file() {
+            return Err(CoreError::NotFound {
+                detail: format!("plan {id:?} not found"),
+            });
+        }
+        let mut rec: PlanRecord = read_json(&path)?;
+        let action_digest = compute_action_digest("plan.approve", id, id.as_bytes());
+        let req = ApprovalRequest {
+            actor: actor.to_string(),
+            actor_role: None,
+            required_approver_role: None,
+            action_digest,
+            summary: format!("Approve plan {id}"),
+        };
+        let receipt = self.verify_human_action(&req, home_dir, approval)?;
+        rec.status = PlanStatus::Approved;
+        rec.updated_at = now_iso8601(self.clock);
+        atomic_write_json(&path, &rec)?;
+        Ok((rec, receipt))
     }
 
     pub fn plan_close(&self, id: &str) -> Result<PlanRecord, CoreError> {
@@ -1476,7 +1542,10 @@ impl<'a> RoEngine<'a> {
             home_dir,
             self.clock,
         )?;
-        let reader = NonInteractiveReader;
+        if let Some(reader) = self.tty_reader {
+            return Ok(verifier.verify_and_record(request, approval, reader)?);
+        }
+        let reader = PlatformTtyReader;
         Ok(verifier.verify_and_record(request, approval, &reader)?)
     }
 
@@ -1560,4 +1629,40 @@ fn read_json_dir<T: serde::de::DeserializeOwned>(dir: &Path) -> Result<Vec<T>, C
         items.push(read_json(&path)?);
     }
     Ok(items)
+}
+
+/// Platform-native interactive TTY confirmation reader used by `RoEngine` when no
+/// custom `InteractiveConfirmationReader` is injected.
+///
+/// Fails closed with `approval_out_of_band_required` when stdin is not attached to
+/// an interactive terminal (piped/non-interactive/agent shells) so non-interactive
+/// callers never hang on an inherited controlling TTY. On an interactive terminal,
+/// delegates to `PosixTtyReader::dev_tty()` (`/dev/tty`) on Unix and
+/// `ConinConfirmationReader::new(Win32ConinBackend)` (`CONIN$`/`CONOUT$`) on Windows.
+struct PlatformTtyReader;
+
+impl InteractiveConfirmationReader for PlatformTtyReader {
+    fn confirm(
+        &self,
+        req: &TtyPromptRequest<'_>,
+        now_unix_secs: u64,
+    ) -> Result<ApprovalProof, AuthorityError> {
+        use std::io::IsTerminal;
+        if !std::io::stdin().is_terminal() {
+            return NonInteractiveReader.confirm(req, now_unix_secs);
+        }
+        #[cfg(unix)]
+        {
+            ro_authority::tty::PosixTtyReader::dev_tty().confirm(req, now_unix_secs)
+        }
+        #[cfg(windows)]
+        {
+            ro_authority::tty::ConinConfirmationReader::new(ro_authority::tty::Win32ConinBackend)
+                .confirm(req, now_unix_secs)
+        }
+        #[cfg(not(any(unix, windows)))]
+        {
+            NonInteractiveReader.confirm(req, now_unix_secs)
+        }
+    }
 }

@@ -1704,7 +1704,7 @@
       "id": "FIND-0009",
       "type": "finding",
       "title": "Human-gated commands `ro area confirm`, `ro outcome confirm`, and `ro plan approve` bypass `CON-01` proof and `ApprovalReceipt` recording completely (even in `Regulated` mode), and `RoEngine::verify_human_action` hardcodes `NonInteractiveReader` with no interactive TTY submission path in `ro-cli`, making `Solo`-mode `/dev/tty` / `CONIN$` confirmation impossible via the CLI (`crates/ro-core/src/engine.rs:350-363, 400-413, 491-512, 1466-1481`; `crates/ro-cli/src/commands.rs:254-261, 299-306, 433-440, 1646-1674`). Repro: after `ro authority enable-regulated`, `ro area confirm --id AREA-1 --json` succeeds with exit 0 and no proof; in a fresh `Solo` repo on a real TTY, `ro config pin --kind tests --path .ro/tests.json --json` always refuses with `approval_out_of_band_required` without prompting.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1756,10 +1756,20 @@
           "producer": null,
           "at": "2026-12-02T15:40:52.736Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Enforced CON-01 proof and ApprovalReceipt recording on area_confirm, outcome_confirm, and plan_approve in ro-core/ro-cli; replaced hardcoded NonInteractiveReader in RoEngine::verify_human_action with PlatformTtyReader (/dev/tty on Unix, CONIN$ on Windows when interactive; fail-closed on non-TTY) plus with_tty_reader; updated ro-cli parse_approval_submission and decide resolve to submit InteractiveTty when no --proof is passed. Verified by ro_core_engine (9 pass) and ro_cli_e2e (5 pass).",
+          "evidence": [
+            "EVD-0027"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T15:59:37.607Z"
+        },
+        "resolution": "Enforced CON-01 proof and ApprovalReceipt recording on area_confirm, outcome_confirm, and plan_approve in ro-core/ro-cli; replaced hardcoded NonInteractiveReader in RoEngine::verify_human_action with PlatformTtyReader (/dev/tty on Unix, CONIN$ on Windows when interactive; fail-closed on non-TTY) plus with_tty_reader; updated ro-cli parse_approval_submission and decide resolve to submit InteractiveTty when no --proof is passed. Verified by ro_core_engine (9 pass) and ro_cli_e2e (5 pass)."
       },
       "created_at": "2026-12-02T15:40:52.736Z",
-      "updated_at": "2026-12-02T15:40:52.736Z"
+      "updated_at": "2026-12-02T15:59:37.607Z"
     },
     {
       "id": "FIND-0010",
@@ -2003,6 +2013,23 @@
       },
       "created_at": "2026-12-02T15:46:22.198Z",
       "updated_at": "2026-12-02T15:46:22.198Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "test pass for FIND-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0009",
+        "fingerprint": "f44b253858aeeae54d915e07050b3cc54e5c80236c4082ddb19104796a29f40c",
+        "summary": "Observed failing FIND-0009 regression tests first, then ran cargo test --offline -p ro-core --test ro_core_engine (9 passed), cargo test --offline -p ro-cli --test ro_cli_e2e (5 passed, including real POSIX PTY Solo confirmation and Regulated CON-01 proof enforcement for area confirm, outcome confirm, plan approve, and config pin), and cargo check --offline --workspace --tests (0 errors).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T15:58:45.284Z",
+      "updated_at": "2026-12-02T15:58:45.284Z"
     }
   ],
   "edges": [
@@ -2317,11 +2344,17 @@
       "target": "FIND-0008",
       "relation": "verifies",
       "created_at": "2026-12-02T15:46:22.198Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "FIND-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-02T15:58:45.284Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 27,
+    "EVD": 28,
     "FIND": 14,
     "DEC": 1,
     "RISK": 1,

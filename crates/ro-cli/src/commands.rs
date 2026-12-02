@@ -253,10 +253,16 @@ fn cmd_area(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         }
         Some("confirm") => {
             let id = args.req_opt("id")?;
-            let rec = engine.area_confirm(id)?;
+            let actor = args.opt("actor").unwrap_or("agent");
+            let home = args.resolve_home()?;
+            let submission = parse_approval_submission(args)?;
+            let (rec, receipt) = engine.area_confirm(id, actor, &home, submission)?;
             Ok(CommandOutput::new(
-                format!("Area {} ({}) confirmed", rec.id, rec.name),
-                json!({ "command": "area.confirm", "area": rec }),
+                format!(
+                    "Area {} ({}) confirmed by {} (receipt={})",
+                    rec.id, rec.name, receipt.approver_id, receipt.receipt_id
+                ),
+                json!({ "command": "area.confirm", "area": rec, "receipt": receipt }),
             ))
         }
         Some("list") | None => {
@@ -298,10 +304,16 @@ fn cmd_outcome(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         }
         Some("confirm") => {
             let id = args.req_opt("id")?;
-            let rec = engine.outcome_confirm(id)?;
+            let actor = args.opt("actor").unwrap_or("agent");
+            let home = args.resolve_home()?;
+            let submission = parse_approval_submission(args)?;
+            let (rec, receipt) = engine.outcome_confirm(id, actor, &home, submission)?;
             Ok(CommandOutput::new(
-                format!("Outcome {} confirmed: {}", rec.id, rec.statement),
-                json!({ "command": "outcome.confirm", "outcome": rec }),
+                format!(
+                    "Outcome {} confirmed by {} (receipt={}): {}",
+                    rec.id, receipt.approver_id, receipt.receipt_id, rec.statement
+                ),
+                json!({ "command": "outcome.confirm", "outcome": rec, "receipt": receipt }),
             ))
         }
         Some("list") | None => {
@@ -432,10 +444,16 @@ fn cmd_plan(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         }
         Some("approve") => {
             let id = args.req_opt("id")?;
-            let rec = engine.plan_approve(id)?;
+            let actor = args.opt("actor").unwrap_or("agent");
+            let home = args.resolve_home()?;
+            let submission = parse_approval_submission(args)?;
+            let (rec, receipt) = engine.plan_approve(id, actor, &home, submission)?;
             Ok(CommandOutput::new(
-                format!("Plan {} approved: {}", rec.id, rec.title),
-                json!({ "command": "plan.approve", "plan": rec }),
+                format!(
+                    "Plan {} approved by {} (receipt={}): {}",
+                    rec.id, receipt.approver_id, receipt.receipt_id, rec.title
+                ),
+                json!({ "command": "plan.approve", "plan": rec, "receipt": receipt }),
             ))
         }
         Some("close") => {
@@ -807,7 +825,7 @@ fn cmd_decide(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             let rationale = args.opt("rationale").unwrap_or("");
             let actor = args.opt("actor").unwrap_or("agent");
             let home = args.resolve_home().ok();
-            let approval = parse_optional_approval_submission(args)?;
+            let approval = Some(parse_approval_submission(args)?);
             let rec = engine.decide_resolve(
                 goal_id,
                 dec_id,
@@ -1663,13 +1681,30 @@ fn parse_optional_approval_submission(
     Ok(None)
 }
 
+fn resolve_interactive_approver_id(args: &ParsedArgs) -> String {
+    if let Some(approver) = args.opt("approver").filter(|s| !s.trim().is_empty()) {
+        return approver.trim().to_string();
+    }
+    if let Some(actor) = args.opt("actor").filter(|s| !s.trim().is_empty()) {
+        return actor.trim().to_string();
+    }
+    for env_key in ["USER", "USERNAME", "LOGNAME"] {
+        if let Ok(val) = std::env::var(env_key) {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                return trimmed.to_string();
+            }
+        }
+    }
+    "solo-operator".to_string()
+}
+
 fn parse_approval_submission(args: &ParsedArgs) -> Result<ApprovalSubmission, CliError> {
-    parse_optional_approval_submission(args)?.ok_or_else(|| {
-        CliError::Core(ro_core::error::CoreError::Authority(
-            ro_authority::error::AuthorityError::out_of_band_required(
-                "CON-01 out-of-band proof required (pass --proof <file> or --proof-json <json>)",
-            ),
-        ))
+    if let Some(proof) = parse_optional_approval_submission(args)? {
+        return Ok(proof);
+    }
+    Ok(ApprovalSubmission::InteractiveTty {
+        approver_id: resolve_interactive_approver_id(args),
     })
 }
 
