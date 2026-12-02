@@ -899,6 +899,47 @@
       },
       "created_at": "2026-12-02T07:23:18.743Z",
       "updated_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+        "fingerprint": "dd28be40e65e99b0cb9a758c2d5ce54e1bb36144bbe143ad1f0eed2fd10282bf",
+        "summary": "Slice 2 ro-authority certified PASS round 1 at HEAD 35d806861ddfb40d243116ecc7c43c4b2364df94 verifying SC-0001..SC-0004, CON-0001..CON-0003, O-44c2d0e7, and CON-01 behaviors B-25f0e11d/B-50a547a2/B-557b9ed2/B-acf1cf27 with T-7d669ed9 (11 integration tests) passing.",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini-4-neon-medium / claude-opus-5-5",
+        "certifier": "gemini/gemini-4-neon-high",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:61cc1a427b0190b80061669d15ad094e2dc57ca465fa4e6fecb57e24e698ee8d",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:61cc1a427b0190b80061669d15ad094e2dc57ca465fa4e6fecb57e24e698ee8d",
+          "brief_fingerprint": "sha256:576e7d3aaacca23c341d6283170889400d15f3259e84e9b1cf2ca9338f8c4563",
+          "assessment_fingerprint": "54fb305ccda956aed83627ce15cc839041728e1397469d79beb8b87d50768d76",
+          "result": "certified",
+          "code_fingerprint": "028f5fd8d559272f54798dbb81723d5540529b5ca2ca54f233bfb648b4a4d9ca",
+          "contract_fingerprint": "d2dc465e10b16939ea9a688e3c5a48375124cd5ca4f5e5dc4fbf584a080cbe45",
+          "receipt_event_id": "EVT-000087",
+          "receipt_fingerprint": "42a34c17dc4622ffe4df2ac9541b72be4a97ee4ba7660f8832f79fc4e8ea0b92"
+        },
+        "notes": [
+          "[keystore.rs](file:///Users/rodneywillis/development/ro-core-wt-s2/crates/ro-authority/src/keystore.rs#L371-L387): `is_valid_nonce` documents \"UUID v4 string\" while accepting any canonical `8-4-4-4-12` hex UUID string without checking the version (`4`) or variant (`8`/`9`/`a`/`b`) nibbles; `generate_nonce()` produces 128-bit random lowercase hex and replay uniqueness is unaffected.",
+          "[verifier.rs](file:///Users/rodneywillis/development/ro-core-wt-s2/crates/ro-authority/src/verifier.rs#L478-L506): `verify_submission_against_policy` trims `approver_id` and `role` for Regulated self-approval and Four-Eyes checks and rejects untrimmed `request.actor` / `request.action_digest`, but does not reject leading/trailing whitespace on `verified.approver_id` or `verified.role` (e.g., from `InteractiveTty` or a padded `SuiteSessionToken`), so padded values would be stored verbatim in receipts/nonces without bypassing SoD.",
+          "[verifier.rs](file:///Users/rodneywillis/development/ro-core-wt-s2/crates/ro-authority/src/verifier.rs#L767-L794): As previously noted in `EVD-0012`, offline history replay validates `entry.recorded_at <= token.expires_at` against the entry timestamp rather than current wall-clock time (necessary for legitimate past downgrades to remain valid), leaving the inherent residual that an unused expired downgrade token signed by an active Regulated approver after `RegulatedEnabled` could clear the in-repo lock if `.ro/` is writable and the host trust root is deleted.",
+          "[digest.rs](file:///Users/rodneywillis/development/ro-core-wt-s2/crates/ro-authority/src/digest.rs#L34-L52) and [keystore.rs](file:///Users/rodneywillis/development/ro-core-wt-s2/crates/ro-authority/src/keystore.rs#L43-L61): `validate_repo_id` and `validate_key_id` duplicate the same ASCII identifier character check (mapping to different `AuthorityError` variants)."
+        ]
+      },
+      "created_at": "2026-12-02T07:36:16.172Z",
+      "updated_at": "2026-12-02T07:36:16.172Z"
     }
   ],
   "edges": [
@@ -1087,11 +1128,17 @@
       "target": "CON-0003",
       "relation": "verifies",
       "created_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:36:16.172Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 20,
+    "EVD": 21,
     "FIND": 10,
     "DEC": 1,
     "RISK": 1,
