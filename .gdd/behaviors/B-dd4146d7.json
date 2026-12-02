@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0",
+  "id": "B-dd4146d7",
+  "statement": "ro-core consumes pinned suite-contracts schemas offline from the committed ro-suite Git revision and validates CON-01, CON-02, and SDEC-08 contract payloads.",
+  "status": "active",
+  "applies_to": ["Cargo.toml","Cargo.lock","crates/ro-store/Cargo.toml","crates/ro-store/src/contracts.rs","crates/ro-store/src/lib.rs"],
+  "creation": {
+    "at": "2026-12-02T05:42:33.514Z",
+    "head_commit": "cb58a5020362fbe03fc0d9b47b028fa39b41f744",
+    "dirty": false,
+    "declarations_digest": "sha256+lf:7dd643176c5e881374474a521f68d058781facbb2a453847da29152df36b2ba9",
+    "declarations": []
+  },
+  "supports": ["O-58b43fb9"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared"
+  },
+  "file_grain": [
+    {
+      "path": "Cargo.lock",
+      "why": "Cargo lockfile resolves offline workspace dependency graph; no single code declaration owns it."
+    },
+    {
+      "path": "crates/ro-store/src/contracts.rs",
+      "why": "Rust source file outside JS/TS anchor grammar; module-wide suite-contracts validation wrappers."
+    },
+    {
+      "path": "crates/ro-store/src/lib.rs",
+      "why": "Rust source file outside JS/TS anchor grammar; crate root exports and schema pin constant."
+    },
+    {
+      "path": "Cargo.toml",
+      "why": "Cargo workspace manifest binds all workspace crates and pinned git deps; no single test file verifies it."
+    },
+    {
+      "path": "crates/ro-store/Cargo.toml",
+      "why": "Crate manifest declares offline pre-warmed dependencies for ro-store; no single test file verifies it."
+    }
+  ],
+  "created_at": "2026-12-02T05:42:33.514Z",
+  "updated_at": "2026-12-02T05:43:16.337Z",
+  "amended_by": [
+    "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared"
+  ],
+  "last_amended": {
+    "at": "2026-12-02T05:43:16.337Z",
+    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared"
+  }
+}

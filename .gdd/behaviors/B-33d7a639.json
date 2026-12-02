@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "id": "B-33d7a639",
+  "statement": "ro-store enforces mutual exclusion via OS kernel file-descriptor locks behind OsLockHandle, returns lock_contention_timeout on contended handles, releases locks on abrupt child exit, and creates zero PID lockfiles.",
+  "status": "active",
+  "applies_to": ["crates/ro-store/src/lock.rs","crates/ro-store/src/error.rs"],
+  "creation": {
+    "at": "2026-12-02T05:42:34.314Z",
+    "head_commit": "cb58a5020362fbe03fc0d9b47b028fa39b41f744",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:0fcd01542579163636378a1c531b559ec4d69829d9da12705e7d90e4152de427",
+    "declarations": []
+  },
+  "supports": ["O-58b43fb9"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-store/src/lock.rs",
+      "why": "Rust source file outside JS/TS anchor grammar; whole lock handle module implements OS FD locking."
+    },
+    {
+      "path": "crates/ro-store/src/error.rs",
+      "why": "Rust source file outside JS/TS anchor grammar; defines closed StoreError refusal codes for ro-store."
+    }
+  ],
+  "created_at": "2026-12-02T05:42:34.314Z",
+  "updated_at": "2026-12-02T05:42:34.314Z"
+}
