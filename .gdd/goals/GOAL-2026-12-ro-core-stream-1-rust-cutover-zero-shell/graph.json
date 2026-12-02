@@ -172,7 +172,7 @@
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify ro-exec zero-shell isolation config pinning endpoint trust and read-only allowlist",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -183,10 +183,17 @@
         "paths": [
           "crates/ro-exec/**"
         ],
-        "plan_row": 457
+        "plan_row": 457,
+        "criterion_claim": {
+          "criterion": "SC-0005",
+          "claim": "Verified at HEAD 0f950b1 against gate EVD-0013: the unified read-only allowlist rejects controller evidence writes and the other listed escapes on all four harnesses, and SC-0001 to SC-0004 still hold; this verification changed no code.",
+          "scope": "in",
+          "at": "2026-12-02T08:31:18.457Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T08:28:56.116Z"
+      "updated_at": "2026-12-02T08:31:19.762Z"
     },
     {
       "id": "SRC-0001",
@@ -796,6 +803,23 @@
       },
       "created_at": "2026-12-02T08:29:26.123Z",
       "updated_at": "2026-12-02T08:29:26.123Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "test pass for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0003",
+        "fingerprint": "1fb739f10fac748605ee9fec4519594afca96bd2d395d71e5e75cc8b456ae087",
+        "summary": "Advisor re-audit at HEAD 0f950b1: gate EVD-0013 (T-98331bde exit-only pass at e2011680, dirty:false) includes FIND-0005/0006 fix 718df46; no crates/ change since. readonly.rs drops 'evidence'; con03_exec.rs rejects gdd/ro evidence writes on all 4 harnesses. Other allowlisted controller subcommands checked as read views. SC-0001..0004 unchanged since EVD-0009; SC-0005 holds. No new defects.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:31:19.762Z",
+      "updated_at": "2026-12-02T08:31:19.762Z"
     }
   ],
   "edges": [
@@ -972,11 +996,23 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
       "relation": "verifies",
       "created_at": "2026-12-02T08:29:26.123Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0005",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T08:31:18.457Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:31:19.762Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 14,
+    "EVD": 15,
     "FIND": 7,
     "DEC": 1,
     "RISK": 1,
