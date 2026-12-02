@@ -167,7 +167,7 @@
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify manifest surface drift protection and Windows/POSIX filesystem safety",
-      "status": "ready",
+      "status": "failed",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -182,7 +182,7 @@
         "plan_row": 461
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T12:49:43.185Z"
     },
     {
       "id": "SRC-0001",
@@ -334,6 +334,177 @@
       },
       "created_at": "2026-12-02T12:41:21.455Z",
       "updated_at": "2026-12-02T12:41:21.455Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "test fail for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0003",
+        "fingerprint": "037fbc1f29710c6476ccf96c1ea0a6640f274182dd3e208ec23b88348a0cc42c",
+        "summary": "POSIX probes pass at d03c45c4 (ro-surfaces 9/9, windows_fs 5/5, gdd surfaces check rendered=71 drift=[]). Verification fails: (1) ro-surfaces uses FileType::is_symlink() which misses Windows NTFS junctions and breaks windows_fs on windows-latest; (2) collision/test gaps in safe_fs/ro-surfaces/windows_fs; (3) no GitHub Actions ubuntu/macos/windows-latest CI run URL + src-sha recorded for SC-0003/SC-0004 (EVD-0004 is POSIX exit-only).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T12:49:43.185Z",
+      "updated_at": "2026-12-02T12:49:43.185Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "test failure for WORK-0003",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "POSIX probes pass at d03c45c4 (ro-surfaces 9/9, windows_fs 5/5, gdd surfaces check rendered=71 drift=[]). Verification fails: (1) ro-surfaces uses FileType::is_symlink() which misses Windows NTFS junctions and breaks windows_fs on windows-latest; (2) collision/test gaps in safe_fs/ro-surfaces/windows_fs; (3) no GitHub Actions ubuntu/macos/windows-latest CI run URL + src-sha recorded for SC-0003/SC-0004 (EVD-0004 is POSIX exit-only).",
+        "subject_id": "WORK-0003",
+        "evidence_id": "EVD-0005",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T12:49:43.185Z",
+          "by": "controller"
+        },
+        "resolution": "Fixed code and test defects from FIND-0002 (ro-surfaces NTFS junction/reparse-point and nofollow reads) and FIND-0003 (directory-casing collisions, ro-surfaces collision/duplicate checks, CI symlink assertion). Verified with cargo test --offline --locked -p ro-store -p ro-surfaces -p ro-integration-tests (18/18, 10/10, 5/5) and ./gdd surfaces check --json (drift=[]). Live GitHub Actions CI matrix + person-attested URL/<src-sha> remain tracked by FIND-0004."
+      },
+      "created_at": "2026-12-02T12:49:43.185Z",
+      "updated_at": "2026-12-02T12:58:21.421Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "ro-surfaces uses FileType::is_symlink() instead of ro_store::safe_fs::is_symlink_or_reparse_point, allowing Windows NTFS directory junctions to bypass traversal checks and fail windows_fs CI",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "ro-surfaces uses FileType::is_symlink() instead of ro_store::safe_fs::is_symlink_or_reparse_point, allowing Windows NTFS directory junctions to bypass traversal checks and fail windows_fs CI",
+        "subject_id": "WORK-0001",
+        "affected_node_ids": [
+          "SC-0001",
+          "SC-0004",
+          "CON-0004"
+        ],
+        "blocking_claim": {
+          "reason": "On Rust 1.75+ (workspace rustc 1.100.0; CI stable), FileType::is_symlink() returns false for Windows NTFS directory junctions (IO_REPARSE_TAG_MOUNT_POINT from mklink /J). crates/ro-surfaces/src/manifest.rs:115,197 and manager.rs:145,264,298 check meta.file_type().is_symlink() and use fs::read/read_json instead of reusing ro_store::safe_fs::is_symlink_or_reparse_point and open_file_nofollow/open_workspace_file_nofollow. On windows-latest, SurfaceManager::sync_all() traverses the .agents NTFS junction in crates/ro-integration-tests/tests/windows_fs.rs:193-211, writes outside the workspace, and fails the test.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000023",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T12:50:11.135Z",
+          "by": "controller"
+        },
+        "resolution": "Replaced FileType::is_symlink() and fs::read/read_json in crates/ro-surfaces/src/manifest.rs and manager.rs with ro_store::safe_fs::is_symlink_or_reparse_point, metadata_is_symlink_or_reparse_point, and open_workspace_file_nofollow, and mapped StoreError::SymlinkOrReparsePointForbidden to SurfaceError::SurfaceSymlinkForbidden so Windows NTFS directory junctions and reparse points are refused."
+      },
+      "created_at": "2026-12-02T12:50:11.135Z",
+      "updated_at": "2026-12-02T12:57:39.447Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "Case-insensitive collision and Windows symlink test gaps in ro-store safe_fs, ro-surfaces, and ro-integration-tests windows_fs",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "Case-insensitive collision and Windows symlink test gaps in ro-store safe_fs, ro-surfaces, and ro-integration-tests windows_fs",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0004",
+          "CON-0004"
+        ],
+        "blocking_claim": {
+          "reason": "(1) crates/ro-store/src/safe_fs.rs:211-254 (check_case_insensitive_collisions) and archive.rs:137-175 miss directory-casing collisions across distinct filenames (e.g. Dir/a.txt vs dir/b.txt returns Ok(()) even though Dir/ and dir/ collide on Windows NTFS and macOS APFS). (2) crates/ro-surfaces/src/manifest.rs:160 and manager.rs:120-136 use to_ascii_lowercase() instead of ro_store::safe_fs::fold_path_for_collision (missing Unicode NFC/NFD collisions) and sync_selected ignores duplicate identical rel_path templates. (3) crates/ro-integration-tests/tests/windows_fs.rs:215,233 wraps symlink_file/symlink_dir in if .is_ok(), silently skipping NTFS symlink checks if symlink creation fails on windows-latest CI instead of failing when CI is set.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000023",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T12:50:32.763Z",
+          "by": "controller"
+        },
+        "resolution": "Fixed directory-casing and Unicode NFC/NFD directory collisions across distinct filenames in ro-store safe_fs.rs and archive.rs; switched ro-surfaces manifest.rs and manager.rs to reuse check_case_insensitive_collisions and reject duplicate rel_path templates; made windows_fs.rs fail when CI is set if NTFS symlink creation fails. Verified red->green with cargo test --offline --locked -p ro-store -p ro-surfaces -p ro-integration-tests."
+      },
+      "created_at": "2026-12-02T12:50:32.763Z",
+      "updated_at": "2026-12-02T12:57:59.218Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "Live GitHub Actions CI matrix (ubuntu-latest, macos-latest, windows-latest) has not been executed or recorded at <src-sha> for SC-0003 and SC-0004",
+      "status": "pending",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "Live GitHub Actions CI matrix (ubuntu-latest, macos-latest, windows-latest) has not been executed or recorded at <src-sha> for SC-0003 and SC-0004",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003",
+          "SC-0004",
+          "CON-0004"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0003 and SC-0004 require .github/workflows/ci.yml to pass cargo test --workspace (including ro-store LockFileEx, ro-authority CONIN$, ro-exec Windows .cmd/PATH tests) and ro-integration-tests --test windows_fs on ubuntu-latest, macos-latest, and windows-latest at the last source commit <src-sha>, with person-attested CI run URL + <src-sha> recorded and git diff <src-sha>..HEAD -- . ':!.gdd' empty. WORK-0002 claimed SC-0003 with local POSIX evidence only (EVD-0003), and controller gate EVD-0004 (T-82d64a57) is POSIX exit-only; no #[cfg(windows)] code has compiled or passed on windows-latest and no CI run URL + <src-sha> is recorded in graph.json or events.jsonl.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000023",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T12:51:36.006Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T12:51:36.006Z",
+      "updated_at": "2026-12-02T12:51:36.006Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test pass for FIND-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0001",
+        "fingerprint": "22ec3f8b7e82c55f47e4dd6ae82cc4dda7d213430b9bc944bb67a33125af2c7b",
+        "summary": "TDD red->green: observed new collision/duplicate tests fail before fix (ro-surfaces 2 failed, windows_fs 1 failed); after fixing FIND-0002 and FIND-0003, cargo test --offline --locked -p ro-store -p ro-surfaces -p ro-integration-tests passed (ro-store 18/18, ro-surfaces 10/10, ro-integration-tests windows_fs 5/5, 0 warnings) and ./gdd surfaces check --json returned ok=true, rendered=71, drift=[], orphans=[], nested=[]. Live GitHub Actions CI matrix remains tracked by FIND-0004.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T12:57:30.157Z",
+      "updated_at": "2026-12-02T12:57:30.157Z"
     }
   ],
   "edges": [
@@ -450,12 +621,48 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
       "relation": "verifies",
       "created_at": "2026-12-02T12:41:21.455Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T12:49:43.185Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T12:51:36.006Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T12:51:36.006Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T12:51:36.006Z"
+    },
+    {
+      "source": "CON-0004",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T12:51:36.006Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "FIND-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T12:57:30.157Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 5,
-    "FIND": 1,
+    "EVD": 7,
+    "FIND": 5,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
