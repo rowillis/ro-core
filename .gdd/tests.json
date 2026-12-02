@@ -4,7 +4,7 @@
     {
       "pattern": "crates/ro-store/**/*.rs",
       "results": "exit",
-      "command": "set -- {files}; cargo test --offline -p ro-store"
+      "command": "set -- {files}; cargo test --offline -p ro-store && SURF=$(./gdd surfaces check --json) && printf \"%s\\n\" \"$SURF\" && printf \"%s\" \"$SURF\" | tr -d \" \\n\" | grep -q \"\\\"drift\\\":\\[\\],\\\"orphans\\\":\\[\\],\\\"nested\\\":\\[\\]\""
     },
     {
       "pattern": "**/*.rs",

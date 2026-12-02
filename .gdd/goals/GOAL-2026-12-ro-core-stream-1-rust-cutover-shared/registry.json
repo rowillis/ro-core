@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
-  "revision": 2,
-  "digest": "bcbaae786d78855593ecfc6ec0b737ec81e9fbf8e7d401d26324596f6234c62d",
+  "revision": 4,
+  "digest": "b9193c0eb501d57d31d85391f63ac9164bade95c4366dad56124ea9795223ae5",
   "created_at": "2026-12-02T05:34:44.091Z",
-  "updated_at": "2026-12-02T05:34:44.740Z",
+  "updated_at": "2026-12-02T06:12:38.167Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T05:34:44.091Z",
@@ -13,6 +13,47 @@
     "kind": "agent"
   },
   "entries": [
+    {
+      "entry_id": "T-7f9e7107",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/src/contracts.rs",
+          "crates/ro-store/src/error.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/lib.rs",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/store.rs",
+          "crates/ro-store/src/unicode_nfd.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs"
+        ],
+        "entry_pattern": "crates/ro-store/**/*.rs"
+      },
+      "status": "PENDING",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "db1cb5b6e16ac85d529a61e2470b0d639498779f7c3a15475005bdd2cc70a86c",
+      "history": [
+        {
+          "at": "2026-12-02T06:12:38.167Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "agent_added",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
+    }
+  ],
+  "removed": [
     {
       "entry_id": "T-2c0f7071",
       "identity": {
@@ -30,7 +71,7 @@
         ],
         "entry_pattern": "crates/ro-store/**/*.rs"
       },
-      "status": "PASS",
+      "status": "REMOVED",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "d0a4b4e937aad44526fb32f15334b403aa83024cdf6b088afb8f938c6b8cbe6a",
@@ -69,9 +110,22 @@
             "paths": [],
             "attribution": "group_exit"
           }
+        },
+        {
+          "at": "2026-12-02T06:12:37.674Z",
+          "from": "PASS",
+          "to": "REMOVED",
+          "cause": "removed",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Refresh ro-store group to include unicode_nfd.rs and SC-0005 surfaces check",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
         }
       ]
     }
-  ],
-  "removed": []
+  ]
 }
