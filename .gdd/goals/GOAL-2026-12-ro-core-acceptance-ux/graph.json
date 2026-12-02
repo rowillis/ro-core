@@ -139,7 +139,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Add FindingRecord consequence field and Markdown BeforeYouAcceptReport with uncovered code and unlinked behavior checks in ro-core, ro-cli, and ro-mcp",
-      "status": "active",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -158,16 +158,23 @@
           "crates/ro-mcp/src/staging.rs",
           "crates/ro-mcp/src/server.rs"
         ],
-        "plan_row": 208
+        "plan_row": 208,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Added optional FindingRecord.consequence, BeforeYouAcceptReport Markdown builder with uncovered/unlinked checks, ro goal acceptance-report with confined --output, ro finding add --consequence, ro status before_you_accept embedding, and MCP ro_finding_add optional consequence.",
+          "scope": "in",
+          "at": "2026-12-02T22:28:26.201Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T20:35:18.443Z",
-      "updated_at": "2026-12-02T22:02:20.774Z"
+      "updated_at": "2026-12-02T22:28:26.201Z"
     },
     {
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Update managed ro-surfaces agent templates with narrow outcome, short behavior, consequence, and acceptance-report guidance",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -179,16 +186,23 @@
           "crates/ro-surfaces/templates/**",
           "crates/ro-surfaces/tests/surface_manager.rs"
         ],
-        "plan_row": 209
+        "plan_row": 209,
+        "criterion_claim": {
+          "criterion": "SC-0004",
+          "claim": "Updated all 6 managed ro-surfaces templates with narrow present-tense outcome authoring, short single-guarantee behaviors with thorough code coverage, --consequence on non-blocking findings, and ro goal acceptance-report review guidance.",
+          "scope": "in",
+          "at": "2026-12-02T22:28:27.960Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T20:35:18.443Z",
-      "updated_at": "2026-12-02T20:35:18.443Z"
+      "updated_at": "2026-12-02T22:28:27.960Z"
     },
     {
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify Markdown acceptance reports, finding consequences, uncovered code and unlinked behavior detection, and surface guidance",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -203,10 +217,117 @@
           "crates/ro-surfaces/tests/surface_manager.rs",
           "crates/ro-integration-tests/tests/parity_32_1_3.rs"
         ],
-        "plan_row": 210
+        "plan_row": 210,
+        "criterion_claim": {
+          "criterion": "SC-0002",
+          "claim": "Verified Slice 2 across all 5 test suites cleanly on clean commit c5b3336 (RUN-20261202T221846Z-c5b3336d pass).",
+          "scope": "in",
+          "at": "2026-12-02T22:28:29.698Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T20:35:18.443Z",
-      "updated_at": "2026-12-02T20:35:18.443Z"
+      "updated_at": "2026-12-02T22:28:29.698Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-acceptance-ux",
+        "fingerprint": "sha256:84206521131eca4af4e8e3d9a822824522f7357048129f3eb61b27d66eed06e7",
+        "commit": "c5b3336da581ff1480f6252627c06eb9c521668c",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 497822,
+        "run_id": "RUN-20261202T221846Z-c5b3336d",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "8fa19a2deae07892c276d15e3a9b1c6efeb079c431a22e6857f9eb84dbd59c3b",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T221846Z-c5b3336d.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "9d678c31fd2a108906f05f0c59a1728074b08eda613976d76a0cb4ab0bbdd1c6"
+      },
+      "created_at": "2026-12-02T22:18:46.296Z",
+      "updated_at": "2026-12-02T22:18:46.296Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "9 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/lib.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-mcp/src/registry.rs",
+          "crates/ro-mcp/src/server.rs",
+          "crates/ro-mcp/src/staging.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-02T22:28:26.201Z",
+      "updated_at": "2026-12-02T22:28:26.201Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "7 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-surfaces/templates/commands/ro.md",
+          "crates/ro-surfaces/templates/github/copilot-instructions.md",
+          "crates/ro-surfaces/templates/skills/ro-goal/SKILL.md",
+          "crates/ro-surfaces/templates/skills/ro-plan/SKILL.md",
+          "crates/ro-surfaces/templates/skills/ro-run/SKILL.md",
+          "crates/ro-surfaces/templates/skills/ro/SKILL.md",
+          "crates/ro-surfaces/tests/surface_manager.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-02T22:28:27.960Z",
+      "updated_at": "2026-12-02T22:28:27.960Z"
+    },
+    {
+      "id": "SRC-0003",
+      "type": "source_change",
+      "title": "5 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-surfaces/tests/surface_manager.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-02T22:28:29.698Z",
+      "updated_at": "2026-12-02T22:28:29.698Z"
     }
   ],
   "edges": [
@@ -293,11 +414,53 @@
       "target": "GOAL-2026-12-ro-core-acceptance-ux",
       "relation": "derived_from",
       "created_at": "2026-12-02T20:35:18.443Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "GOAL-2026-12-ro-core-acceptance-ux",
+      "relation": "verifies",
+      "created_at": "2026-12-02T22:18:46.296Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T22:28:26.201Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-02T22:28:26.201Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T22:28:27.960Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-02T22:28:27.960Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T22:28:29.698Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SRC-0003",
+      "relation": "implements",
+      "created_at": "2026-12-02T22:28:29.698Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 1,
+    "EVD": 2,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
@@ -305,7 +468,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 4,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,
