@@ -167,7 +167,7 @@
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify manifest surface drift protection and Windows/POSIX filesystem safety",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -179,10 +179,17 @@
           "crates/ro-surfaces/**",
           "crates/ro-integration-tests/**"
         ],
-        "plan_row": 461
+        "plan_row": 461,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Verified at HEAD 4de3139 (no source diff vs src-sha 2ddd8ad): ro-surfaces TempDir tests cover template packaging, .ro/surfaces-manifest.json SHA-256 entries, surface_hash_drift and surface_unowned_conflict, passing in gate EVD-0007 and CI run 46886648709; windows_fs junction/collision coverage and a clean gdd surfaces check also confirmed.",
+          "scope": "in",
+          "at": "2026-12-02T13:02:34.266Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T13:01:06.046Z"
+      "updated_at": "2026-12-02T13:02:38.575Z"
     },
     {
       "id": "SRC-0001",
@@ -622,6 +629,23 @@
       },
       "created_at": "2026-12-02T13:00:58.422Z",
       "updated_at": "2026-12-02T13:00:58.422Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "test pass for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0003",
+        "fingerprint": "4c0a1b9e6b097381d4ea55662d1cb6a846d185af61f9a6938581cbb089a3ce32",
+        "summary": "HEAD 4de3139: no source diff vs src-sha 2ddd8ad, so gate EVD-0007 (T-82d64a57, rev 3, pass at 8e61801) and CI run 46886648709 (3-OS, on origin) cover it; gdd surfaces check: drift/orphans/nested empty. Review: ro-surfaces uses reparse-point checks per path component + nofollow reads + preflight; collision checks; TempDir drift/unowned/symlink tests; cfg(windows) mklink /J junction test. Local cargo and gh re-run not permitted here.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:02:38.575Z",
+      "updated_at": "2026-12-02T13:02:38.575Z"
     }
   ],
   "edges": [
@@ -780,11 +804,23 @@
       "target": "WORK-0002",
       "relation": "verifies",
       "created_at": "2026-12-02T13:00:58.422Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T13:02:34.266Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:02:38.575Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 12,
+    "EVD": 13,
     "FIND": 5,
     "DEC": 1,
     "RISK": 1,
