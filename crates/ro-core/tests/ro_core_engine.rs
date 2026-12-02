@@ -958,6 +958,179 @@ fn migrate_from_gdd_imports_vendored_snapshot_and_fails_closed_on_unknown_or_cor
 }
 
 #[test]
+fn migrate_from_gdd_imports_idea_directories_maps_validate_errors_and_checks_plan_status() {
+    let fixture_gdd = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../ro-integration-tests/fixtures/gdd-v2-167f238/.gdd");
+    let clock = TestClock(1_796_220_400);
+
+    // 1. Real GDD 32.1.3 `.gdd/ideas/<IDEA-ID>/idea.json` directory is imported (not silently dropped)
+    //    and JSON plan `status` ("draft") is preserved.
+    let ok_dir = TempDir::new().expect("ok_dir");
+    copy_dir_recursive(&fixture_gdd, &ok_dir.path().join(".gdd"));
+    let idea_dir = ok_dir.path().join(".gdd/ideas/IDEA-2026-12-sample");
+    fs::create_dir_all(&idea_dir).expect("mkdir idea dir");
+    fs::write(
+        idea_dir.join("idea.json"),
+        r#"{
+            "schema_version": "1.0",
+            "id": "IDEA-2026-12-sample",
+            "title": "Sample 32.1.3 Idea",
+            "status": "open",
+            "need": "Preserve directory-layout ideas during migration",
+            "tags": ["migration", "gdd-32"]
+        }"#,
+    )
+    .expect("write idea.json");
+    fs::write(
+        ok_dir.path().join(".gdd/plans/PLAN-draft.json"),
+        r#"{"id":"PLAN-draft","title":"Draft Plan","status":"draft","summary":"In progress"}"#,
+    )
+    .expect("write draft plan");
+
+    let report = RoEngine::migrate_from_gdd(ok_dir.path(), None, &clock)
+        .expect("migrate_from_gdd should import directory-layout idea and draft JSON plan");
+    assert_eq!(
+        report.ideas_imported, 1,
+        "directory-layout .gdd/ideas/<ID>/idea.json must be imported"
+    );
+    let imported_idea_raw = fs::read_to_string(
+        ok_dir.path().join(".ro/ideas/IDEA-2026-12-sample.json"),
+    )
+    .expect("read imported idea");
+    let imported_idea: serde_json::Value =
+        serde_json::from_str(&imported_idea_raw).expect("parse imported idea");
+    assert_eq!(imported_idea["id"], "IDEA-2026-12-sample");
+    assert_eq!(imported_idea["title"], "Sample 32.1.3 Idea");
+    assert_eq!(imported_idea["status"], "active");
+    assert_eq!(
+        imported_idea["description"],
+        "Preserve directory-layout ideas during migration"
+    );
+    let imported_plan_raw = fs::read_to_string(ok_dir.path().join(".ro/plans/PLAN-draft.json"))
+        .expect("read imported draft plan");
+    let imported_plan: serde_json::Value =
+        serde_json::from_str(&imported_plan_raw).expect("parse imported draft plan");
+    assert_eq!(imported_plan["status"], "draft");
+
+    // 2. Malformed `.gdd/ideas/<ID>/idea.json` must fail closed with migration_source_invalid
+    let bad_idea_json = TempDir::new().expect("bad_idea_json");
+    copy_dir_recursive(&fixture_gdd, &bad_idea_json.path().join(".gdd"));
+    let bad_idea_dir = bad_idea_json.path().join(".gdd/ideas/IDEA-corrupt");
+    fs::create_dir_all(&bad_idea_dir).expect("mkdir bad idea dir");
+    fs::write(bad_idea_dir.join("idea.json"), b"{not valid json").expect("write corrupt idea");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_idea_json.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+    assert!(!bad_idea_json.path().join(".ro").exists());
+
+    // 3. Idea directory missing `idea.json` must fail closed with migration_source_invalid
+    let missing_idea_json = TempDir::new().expect("missing_idea_json");
+    copy_dir_recursive(&fixture_gdd, &missing_idea_json.path().join(".gdd"));
+    fs::create_dir_all(missing_idea_json.path().join(".gdd/ideas/IDEA-empty"))
+        .expect("mkdir empty idea dir");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(missing_idea_json.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+    assert!(!missing_idea_json.path().join(".ro").exists());
+
+    // 4. `validate()` failures in area, outcome, idea, and plan must map to migration_source_invalid
+    let bad_area_id = TempDir::new().expect("bad_area_id");
+    copy_dir_recursive(&fixture_gdd, &bad_area_id.path().join(".gdd"));
+    fs::write(
+        bad_area_id.path().join(".gdd/areas/AREA-bad.json"),
+        r#"{"id":"../bad","name":"Bad","status":"confirmed"}"#,
+    )
+    .expect("write bad area id");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_area_id.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+    assert!(!bad_area_id.path().join(".ro").exists());
+
+    let bad_outcome_id = TempDir::new().expect("bad_outcome_id");
+    copy_dir_recursive(&fixture_gdd, &bad_outcome_id.path().join(".gdd"));
+    fs::write(
+        bad_outcome_id.path().join(".gdd/outcomes/O-bad.json"),
+        r#"{"id":"../bad","statement":"Bad","status":"confirmed"}"#,
+    )
+    .expect("write bad outcome id");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_outcome_id.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    let bad_idea_id = TempDir::new().expect("bad_idea_id");
+    copy_dir_recursive(&fixture_gdd, &bad_idea_id.path().join(".gdd"));
+    let bad_idea_id_dir = bad_idea_id.path().join(".gdd/ideas/IDEA-badid");
+    fs::create_dir_all(&bad_idea_id_dir).expect("mkdir bad idea id dir");
+    fs::write(
+        bad_idea_id_dir.join("idea.json"),
+        r#"{"id":"../bad","title":"Bad","status":"open"}"#,
+    )
+    .expect("write bad idea id");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_idea_id.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    let bad_plan_id = TempDir::new().expect("bad_plan_id");
+    copy_dir_recursive(&fixture_gdd, &bad_plan_id.path().join(".gdd"));
+    fs::write(
+        bad_plan_id.path().join(".gdd/plans/PLAN-bad.json"),
+        r#"{"id":"../bad","title":"Bad","status":"approved"}"#,
+    )
+    .expect("write bad plan id");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_plan_id.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    let bad_plan_title = TempDir::new().expect("bad_plan_title");
+    copy_dir_recursive(&fixture_gdd, &bad_plan_title.path().join(".gdd"));
+    fs::write(
+        bad_plan_title.path().join(".gdd/plans/PLAN-empty-title.json"),
+        r#"{"id":"PLAN-empty-title","title":"   ","status":"approved"}"#,
+    )
+    .expect("write empty plan title");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_plan_title.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    // 5. Invalid `status` in JSON plan must fail closed with migration_source_invalid
+    let bad_plan_status = TempDir::new().expect("bad_plan_status");
+    copy_dir_recursive(&fixture_gdd, &bad_plan_status.path().join(".gdd"));
+    fs::write(
+        bad_plan_status.path().join(".gdd/plans/PLAN-badstat.json"),
+        r#"{"id":"PLAN-badstat","title":"Bad Status Plan","status":"bogus_status"}"#,
+    )
+    .expect("write bad plan status");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_plan_status.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+    assert!(!bad_plan_status.path().join(".ro").exists());
+}
+
+#[test]
 fn traceability_anchor_scanner_and_closed_enum_parsers_handle_unrecognized_forms() {
     let anchors = scan_anchors_in_text(
         "// governs: B-0001, B-0002\n/* verifies: B-0003 */\n<!-- governs: B-0004 -->\n",

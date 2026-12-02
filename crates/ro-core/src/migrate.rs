@@ -425,7 +425,9 @@ fn stage_areas(dir: &Path, now: &str, out: &mut Vec<AreaRecord>) -> Result<(), C
             created_at: opt_str(&obj, "created_at").unwrap_or_else(|| now.to_string()),
             updated_at: opt_str(&obj, "updated_at").unwrap_or_else(|| now.to_string()),
         };
-        rec.validate()?;
+        rec.validate().map_err(|err| CoreError::MigrationSourceInvalid {
+            detail: format!("invalid area in {}: {err}", path.display()),
+        })?;
         out.push(rec);
     }
     Ok(())
@@ -451,7 +453,9 @@ fn stage_outcomes(dir: &Path, now: &str, out: &mut Vec<OutcomeRecord>) -> Result
             created_at: opt_str(&obj, "created_at").unwrap_or_else(|| now.to_string()),
             updated_at: opt_str(&obj, "updated_at").unwrap_or_else(|| now.to_string()),
         };
-        rec.validate()?;
+        rec.validate().map_err(|err| CoreError::MigrationSourceInvalid {
+            detail: format!("invalid outcome in {}: {err}", path.display()),
+        })?;
         out.push(rec);
     }
     Ok(())
@@ -508,15 +512,25 @@ fn stage_behaviors(dir: &Path, now: &str, out: &mut Vec<BehaviorRecord>) -> Resu
 
 fn stage_ideas(dir: &Path, now: &str, out: &mut Vec<IdeaRecord>) -> Result<(), CoreError> {
     for (name, path) in sorted_dir_entries(dir)? {
-        if !name.ends_with(".json") {
+        let idea_path = if path.is_dir() {
+            let candidate = path.join("idea.json");
+            if !candidate.is_file() {
+                return Err(CoreError::MigrationSourceInvalid {
+                    detail: format!("missing idea.json in legacy idea directory {name:?}"),
+                });
+            }
+            candidate
+        } else if name.ends_with(".json") {
+            path
+        } else {
             continue;
-        }
-        let obj = read_json_object(&path)?;
-        let id = req_str(&obj, "id", &path)?;
+        };
+        let obj = read_json_object(&idea_path)?;
+        let id = req_str(&obj, "id", &idea_path)?;
         let title = opt_str(&obj, "title")
             .or_else(|| opt_str(&obj, "summary"))
             .unwrap_or_else(|| id.clone());
-        let status = match opt_str_strict(&obj, "status", &path)?.as_deref() {
+        let status = match opt_str_strict(&obj, "status", &idea_path)?.as_deref() {
             None | Some("active") | Some("open") | Some("captured") => IdeaStatus::Active,
             Some("parked") => IdeaStatus::Parked,
             Some("discarded") => IdeaStatus::Discarded,
@@ -525,7 +539,7 @@ fn stage_ideas(dir: &Path, now: &str, out: &mut Vec<IdeaRecord>) -> Result<(), C
                 return Err(CoreError::MigrationSourceInvalid {
                     detail: format!(
                         "unrecognized idea status {other:?} in {}; expected active, open, captured, parked, discarded, or promoted",
-                        path.display()
+                        idea_path.display()
                     ),
                 });
             }
@@ -534,13 +548,17 @@ fn stage_ideas(dir: &Path, now: &str, out: &mut Vec<IdeaRecord>) -> Result<(), C
             schema_version: STORE_SCHEMA_VERSION.to_string(),
             id,
             title,
-            description: opt_str(&obj, "description").unwrap_or_default(),
+            description: opt_str(&obj, "description")
+                .or_else(|| opt_str(&obj, "need"))
+                .unwrap_or_default(),
             status,
             tags: str_vec(&obj, "tags"),
             created_at: opt_str(&obj, "created_at").unwrap_or_else(|| now.to_string()),
             updated_at: opt_str(&obj, "updated_at").unwrap_or_else(|| now.to_string()),
         };
-        rec.validate()?;
+        rec.validate().map_err(|err| CoreError::MigrationSourceInvalid {
+            detail: format!("invalid idea in {}: {err}", idea_path.display()),
+        })?;
         out.push(rec);
     }
     Ok(())
@@ -579,24 +597,41 @@ fn stage_plans(
                 created_at: now.to_string(),
                 updated_at: now.to_string(),
             };
-            rec.validate()?;
+            rec.validate().map_err(|err| CoreError::MigrationSourceInvalid {
+                detail: format!("invalid plan in {}: {err}", path.display()),
+            })?;
             out.push((rec, Some((name, bytes))));
         } else if name.ends_with(".json") {
             let obj = read_json_object(&path)?;
             let id = opt_str(&obj, "id").unwrap_or_else(|| name.trim_end_matches(".json").to_string());
             let title = opt_str(&obj, "title").unwrap_or_else(|| id.clone());
+            let status = match opt_str_strict(&obj, "status", &path)?.as_deref() {
+                None | Some("approved") => PlanStatus::Approved,
+                Some("draft") => PlanStatus::Draft,
+                Some("closed") => PlanStatus::Closed,
+                Some(other) => {
+                    return Err(CoreError::MigrationSourceInvalid {
+                        detail: format!(
+                            "unrecognized plan status {other:?} in {}; expected draft, approved, or closed",
+                            path.display()
+                        ),
+                    });
+                }
+            };
             let rec = PlanRecord {
                 schema_version: STORE_SCHEMA_VERSION.to_string(),
                 id,
                 title,
                 idea_id: opt_str(&obj, "idea_id"),
-                status: PlanStatus::Approved,
+                status,
                 summary: opt_str(&obj, "summary").unwrap_or_default(),
                 markdown_path: None,
                 created_at: opt_str(&obj, "created_at").unwrap_or_else(|| now.to_string()),
                 updated_at: opt_str(&obj, "updated_at").unwrap_or_else(|| now.to_string()),
             };
-            rec.validate()?;
+            rec.validate().map_err(|err| CoreError::MigrationSourceInvalid {
+                detail: format!("invalid plan in {}: {err}", path.display()),
+            })?;
             out.push((rec, None));
         }
     }
