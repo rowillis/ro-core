@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
-  "revision": 3,
-  "digest": "d582bcc7be5f7c0fcb50c29fc95880b1dfec69da83f3975fdb7bc1c3a613ab32",
+  "revision": 4,
+  "digest": "24762523e660c01510d556a0fa36c5080e895c327e7937df6e665a063276530a",
   "created_at": "2026-12-02T14:36:09.926Z",
-  "updated_at": "2026-12-02T14:39:03.171Z",
+  "updated_at": "2026-12-02T14:42:22.441Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T14:36:09.926Z",
@@ -56,10 +56,10 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "FAIL",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
-      "test_digest": "c09d8e94927685d1b6723f460388af4a5820e572ae323ca8144afd16624fb1e7",
+      "test_digest": "217421b30bd14ebdf136d98211dea48bd78f1cd856881f9f19504c3c41a8badb",
       "history": [
         {
           "at": "2026-12-02T14:36:09.926Z",
@@ -109,6 +109,27 @@
             "commit": "6907096957ff0f596d271121215d497aa6bc2409",
             "dirty": false,
             "inputs_digest": "230a8b2fa56165b9393cbfd1a4de5679d81c063d604b8ed3a0273a618ffac014"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T14:42:22.441Z",
+          "from": "FAIL",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T144222Z-68ada45d",
+            "evidence_id": "EVD-0005",
+            "invocation_id": "RUN-20261202T144222Z-68ada45d:inv-35",
+            "commit": "68ada45d3dab139c1e04ba2af011adfab4244576",
+            "dirty": false,
+            "inputs_digest": "93bec71efb949d784ce8bfa84ded4c099dd7a0134dd2a73f951673361ad4a94c"
           },
           "detail": {
             "reason": null,
