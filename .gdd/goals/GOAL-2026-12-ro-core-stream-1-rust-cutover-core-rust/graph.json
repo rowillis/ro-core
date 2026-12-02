@@ -639,6 +639,120 @@
       },
       "created_at": "2026-12-02T14:56:40.100Z",
       "updated_at": "2026-12-02T14:56:40.100Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "test fail for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0003",
+        "fingerprint": "ea56cf748e39921718fed5c89b212d6dad55f383bee9e9b920582525699536ff",
+        "summary": "Advisor re-review of 93153b3 (code reading; probes refused). Gates pass. FIND-0002/0003/0004 repairs hold. New fails: ro run still runs unpinned argv after -- and lets it override a pinned rung command while inheriting the rung api_key_env; migrate-from-gdd drops each goal's outcome link (reads graph attributes.outcome_id, 32.1.3 keeps it in goal.json outcomes) and imports goals with an empty outcome without refusing. See findings.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T15:00:31.873Z",
+      "updated_at": "2026-12-02T15:00:31.873Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "test failure for WORK-0003",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor re-review of 93153b3 (code reading; probes refused). Gates pass. FIND-0002/0003/0004 repairs hold. New fails: ro run still runs unpinned argv after -- and lets it override a pinned rung command while inheriting the rung api_key_env; migrate-from-gdd drops each goal's outcome link (reads graph attributes.outcome_id, 32.1.3 keeps it in goal.json outcomes) and imports goals with an empty outcome without refusing. See findings.",
+        "subject_id": "WORK-0003",
+        "evidence_id": "EVD-0009",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T15:00:31.873Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T15:00:31.873Z",
+      "updated_at": "2026-12-02T15:00:31.873Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "ro run executes unpinned argv given after -- (crates/ro-cli/src/acp.rs:305-342). With --config, that argv replaces the pinned rung command (acp.rs:319) yet keeps the rung api_key_env and endpoint_approved=true, so the pinned secret goes to an arbitrary command; with --api-key-env and no --endpoint no check runs at all. The e2e env-scrub test relies on ro run -- /usr/bin/env succeeding (ro_cli_e2e.rs:1576-1586).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "ro run executes unpinned argv given after -- (crates/ro-cli/src/acp.rs:305-342). With --config, that argv replaces the pinned rung command (acp.rs:319) yet keeps the rung api_key_env and endpoint_approved=true, so the pinned secret goes to an arbitrary command; with --api-key-env and no --endpoint no check runs at all. The e2e env-scrub test relies on ro run -- /usr/bin/env succeeding (ro_cli_e2e.rs:1576-1586).",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0003",
+          "CON-0006"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0003 requires ro run to refuse unpinned execution configs and CON-0006 forbids sending api_key_env secrets to unapproved targets; this is the same unpinned-argv bypass fixed on ro test run and ro certify run under FIND-0002, left open on ro run.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000044",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T15:00:36.881Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T15:00:36.881Z",
+      "updated_at": "2026-12-02T15:00:36.881Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "migrate-from-gdd reads a goal's outcome only from the graph goal node attributes.outcome_id (crates/ro-core/src/migrate.rs:632,664-668) and never reads goal.json, where GDD 32.1.3 stores the link (outcomes: [O-...], e.g. this repo's goal.json). Every real goal imports with an empty outcome_id and no migration_source_invalid. The vendored fixture goals carry no outcome link either, so no test catches it.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "migrate-from-gdd reads a goal's outcome only from the graph goal node attributes.outcome_id (crates/ro-core/src/migrate.rs:632,664-668) and never reads goal.json, where GDD 32.1.3 stores the link (outcomes: [O-...], e.g. this repo's goal.json). Every real goal imports with an empty outcome_id and no migration_source_invalid. The vendored fixture goals carry no outcome link either, so no test catches it.",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0004",
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0004 requires importing goals/ and failing closed on malformed records; dropping the link loses data, and engine.rs:1186 then fails every migrated goal's code -> behavior -> outcome audit, so a migrated repo cannot close any imported goal.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000044",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T15:00:40.374Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T15:00:40.374Z",
+      "updated_at": "2026-12-02T15:00:40.374Z"
     }
   ],
   "edges": [
@@ -803,12 +917,60 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
       "relation": "verifies",
       "created_at": "2026-12-02T14:56:40.100Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T15:00:31.873Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0005",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T15:00:31.873Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0006",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T15:00:36.881Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0006",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T15:00:36.881Z"
+    },
+    {
+      "source": "CON-0006",
+      "target": "FIND-0006",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T15:00:36.881Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0007",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T15:00:40.374Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "FIND-0007",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T15:00:40.374Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "FIND-0007",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T15:00:40.374Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 9,
-    "FIND": 5,
+    "EVD": 10,
+    "FIND": 8,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
