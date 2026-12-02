@@ -13,6 +13,9 @@ pub enum StoreErrorCode {
     ArchiveCaseCollision,
     ArchiveDigestMismatch,
     ArchiveInvalid,
+    SymlinkOrReparsePointForbidden,
+    PathCaseCollision,
+    PathTraversal,
     SchemaViolation,
     CorruptEventLog,
     IndexError,
@@ -29,6 +32,9 @@ impl StoreErrorCode {
             Self::ArchiveCaseCollision => "archive_case_collision",
             Self::ArchiveDigestMismatch => "archive_digest_mismatch",
             Self::ArchiveInvalid => "archive_invalid",
+            Self::SymlinkOrReparsePointForbidden => "symlink_or_reparse_point_forbidden",
+            Self::PathCaseCollision => "path_case_collision",
+            Self::PathTraversal => "path_traversal",
             Self::SchemaViolation => "schema_violation",
             Self::CorruptEventLog => "corrupt_event_log",
             Self::IndexError => "index_error",
@@ -71,6 +77,15 @@ pub enum StoreError {
     #[error("invalid archive: {detail}")]
     ArchiveInvalid { detail: String },
 
+    #[error("symlink or reparse point forbidden: {path}")]
+    SymlinkOrReparsePointForbidden { path: String },
+
+    #[error("case-insensitive path collision: {path} collides with {existing}")]
+    PathCaseCollision { path: String, existing: String },
+
+    #[error("path traversal rejected: {path}")]
+    PathTraversal { path: String },
+
     #[error("schema violation: {detail}")]
     SchemaViolation { detail: String },
 
@@ -98,6 +113,11 @@ impl StoreError {
             Self::ArchiveCaseCollision { .. } => StoreErrorCode::ArchiveCaseCollision,
             Self::ArchiveDigestMismatch { .. } => StoreErrorCode::ArchiveDigestMismatch,
             Self::ArchiveInvalid { .. } => StoreErrorCode::ArchiveInvalid,
+            Self::SymlinkOrReparsePointForbidden { .. } => {
+                StoreErrorCode::SymlinkOrReparsePointForbidden
+            }
+            Self::PathCaseCollision { .. } => StoreErrorCode::PathCaseCollision,
+            Self::PathTraversal { .. } => StoreErrorCode::PathTraversal,
             Self::SchemaViolation { .. } => StoreErrorCode::SchemaViolation,
             Self::CorruptEventLog { .. } => StoreErrorCode::CorruptEventLog,
             Self::IndexError { .. } => StoreErrorCode::IndexError,

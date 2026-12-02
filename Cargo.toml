@@ -8,7 +8,7 @@ edition = "2021"
 license = "MIT"
 
 [workspace.dependencies]
-suite-contracts = { git = "file:///Users/rodneywillis/development/ro-suite", rev = "a4f0e0bab022f91f2a87603a899e007f0371e0de" }
+suite-contracts = { git = "https://github.com/rowillis/ro-suite.git", rev = "a4f0e0bab022f91f2a87603a899e007f0371e0de" }
 ro-store = { path = "crates/ro-store" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

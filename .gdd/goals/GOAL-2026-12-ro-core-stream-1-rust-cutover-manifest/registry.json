@@ -1,0 +1,205 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+  "revision": 5,
+  "digest": "2ae36bb52a63bfb1426524e0240c367b41415f3ce0107a9434caae7065f222ad",
+  "created_at": "2026-12-02T12:41:20.694Z",
+  "updated_at": "2026-12-02T13:21:54.523Z",
+  "initial_selection": {
+    "by": "agent",
+    "at": "2026-12-02T12:41:20.694Z",
+    "reason": null,
+    "imported_run_id": null,
+    "kind": "agent"
+  },
+  "entries": [
+    {
+      "entry_id": "T-82d64a57",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-exec/src/config_pin.rs",
+          "crates/ro-exec/src/endpoint.rs",
+          "crates/ro-exec/src/env.rs",
+          "crates/ro-exec/src/error.rs",
+          "crates/ro-exec/src/lib.rs",
+          "crates/ro-exec/src/readonly.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-exec/src/scratch.rs",
+          "crates/ro-exec/src/url.rs",
+          "crates/ro-exec/src/windows_path.rs",
+          "crates/ro-exec/tests/con03_exec.rs",
+          "crates/ro-exec/tests/con04_pinning_and_endpoints.rs",
+          "crates/ro-integration-tests/src/lib.rs",
+          "crates/ro-integration-tests/tests/windows_fs.rs",
+          "crates/ro-surfaces/src/error.rs",
+          "crates/ro-surfaces/src/lib.rs",
+          "crates/ro-surfaces/src/manager.rs",
+          "crates/ro-surfaces/src/manifest.rs",
+          "crates/ro-surfaces/src/templates.rs",
+          "crates/ro-surfaces/tests/surface_manager.rs"
+        ],
+        "entry_pattern": "**/*.rs"
+      },
+      "status": "PASS",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "cb28b1f13ca3b53dfa20e95020b0ff307114bf54556537681bfe333151914efb",
+      "history": [
+        {
+          "at": "2026-12-02T12:41:20.694Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T12:41:21.455Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T124121Z-c87fe115",
+            "evidence_id": "EVD-0004",
+            "invocation_id": "RUN-20261202T124121Z-c87fe115:inv-20",
+            "commit": "c87fe11546502aa4425c43aa89f281b6b695ded0",
+            "dirty": false,
+            "inputs_digest": "d8c923131b114d0584fa021dff5257802ad3fec394d7762dc6677698673b4e46"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T12:59:17.129Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "test_changed",
+          "by": "controller",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [
+              "crates/ro-exec/src/config_pin.rs",
+              "crates/ro-exec/src/endpoint.rs",
+              "crates/ro-exec/src/env.rs",
+              "crates/ro-exec/src/error.rs",
+              "crates/ro-exec/src/lib.rs",
+              "crates/ro-exec/src/readonly.rs",
+              "crates/ro-exec/src/runner.rs",
+              "crates/ro-exec/src/scratch.rs",
+              "crates/ro-exec/src/url.rs",
+              "crates/ro-exec/src/windows_path.rs",
+              "crates/ro-exec/tests/con03_exec.rs",
+              "crates/ro-exec/tests/con04_pinning_and_endpoints.rs",
+              "crates/ro-integration-tests/src/lib.rs",
+              "crates/ro-integration-tests/tests/windows_fs.rs",
+              "crates/ro-surfaces/src/error.rs",
+              "crates/ro-surfaces/src/lib.rs",
+              "crates/ro-surfaces/src/manager.rs",
+              "crates/ro-surfaces/src/manifest.rs",
+              "crates/ro-surfaces/src/templates.rs",
+              "crates/ro-surfaces/tests/surface_manager.rs"
+            ],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T12:59:17.129Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T125917Z-8e618015",
+            "evidence_id": "EVD-0007",
+            "invocation_id": "RUN-20261202T125917Z-8e618015:inv-20",
+            "commit": "8e61801509218af9f4682547a0f1f8658decec90",
+            "dirty": false,
+            "inputs_digest": "180d207bebed2c36fc56fab47a0b40eaf94f9702a2bcb783e5c4c814a1c31b37"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-1e9658ba",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/src/contracts.rs",
+          "crates/ro-store/src/error.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/lib.rs",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/safe_fs.rs",
+          "crates/ro-store/src/store.rs",
+          "crates/ro-store/src/unicode_nfd.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs"
+        ],
+        "entry_pattern": "crates/ro-store/**/*.rs"
+      },
+      "status": "PASS",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "57779959c5633570a1e2909308905bab3ac7c7a5880b5085092f955957085caf",
+      "history": [
+        {
+          "at": "2026-12-02T13:21:46.754Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "agent_added",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T13:21:54.523Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T132154Z-b1094eb8",
+            "evidence_id": "EVD-0018",
+            "invocation_id": "RUN-20261202T132154Z-b1094eb8:inv-11",
+            "commit": "b1094eb84691d9919a4024e60a39a9e3dec011db",
+            "dirty": false,
+            "inputs_digest": "3c92580d9e6cafa0df7a7d19bae5d9ab08504f2de7ef4eaff642e8e0ca0d58da"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        }
+      ]
+    }
+  ],
+  "removed": []
+}

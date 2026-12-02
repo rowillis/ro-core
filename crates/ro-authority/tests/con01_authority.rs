@@ -576,6 +576,30 @@ fn sc0002_solo_mode_live_posix_pty_conin_reader_and_non_tty_refusal() {
         assert_eq!(pty_receipt.action_digest, action_digest);
         assert_eq!(pty_receipt.approver_id, "Rodney Willis");
     }
+
+    // 5. Live Windows Win32ConinBackend fails closed when no interactive console is attached
+    #[cfg(windows)]
+    {
+        use ro_authority::tty::Win32ConinBackend;
+
+        let win_backend = Win32ConinBackend;
+        if !win_backend.is_interactive_console() {
+            let win_reader = ConinConfirmationReader::new(win_backend);
+            let win_err = verifier
+                .verify_and_record(
+                    &req,
+                    ApprovalSubmission::InteractiveTty {
+                        approver_id: "Rodney Willis".to_string(),
+                    },
+                    &win_reader,
+                )
+                .unwrap_err();
+            assert_eq!(
+                win_err.code(),
+                Some(ApprovalErrorCode::ApprovalOutOfBandRequired)
+            );
+        }
+    }
 }
 
 #[test]

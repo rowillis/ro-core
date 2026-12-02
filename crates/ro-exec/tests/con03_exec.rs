@@ -604,3 +604,83 @@ fn unified_readonly_allowlist_rejects_escapes_identically_across_all_harnesses()
         }
     }
 }
+
+#[test]
+fn resolves_windows_shims_inside_paths_with_spaces_hash_and_percent() {
+    let scratch = ScratchDir::new("ro-exec-special-").expect("scratch dir");
+    let special_bin = scratch
+        .path()
+        .join("repo with spaces #1 %100%")
+        .join("bin");
+    fs::create_dir_all(&special_bin).expect("create special bin dir");
+
+    let shim = special_bin.join("tool.cmd");
+    fs::write(&shim, "@\"%~dp0\\worker.exe\" --flag=ok %*\r\n").expect("write shim");
+
+    let resolved = resolve_executable_in_windows_path("tool", std::slice::from_ref(&special_bin))
+        .expect("shim inside path containing spaces, #, and % must resolve");
+    assert!(
+        resolved.executable.to_string_lossy().contains("repo with spaces #1 %100%"),
+        "resolved path must preserve special directory characters: {:?}",
+        resolved.executable
+    );
+    assert!(resolved.executable.ends_with("worker.exe"));
+    assert_eq!(resolved.prefix_args, vec!["--flag=ok".to_string()]);
+
+    // Unrecognized %VAR% inside the shim token itself must still be rejected.
+    let bad_var_shim = special_bin.join("badvar.cmd");
+    fs::write(&bad_var_shim, "@\"%UNTRUSTED_VAR%\\worker.exe\" %*\r\n").expect("write badvar");
+    let err = resolve_windows_shim(&bad_var_shim)
+        .expect_err("unrecognized %UNTRUSTED_VAR% must still be refused");
+    assert_eq!(err.code(), ExecErrorCode::ShimResolutionFailed);
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_live_cmd_shim_and_relative_path_rejection() {
+    let scratch = ScratchDir::new("ro-exec-win-live-").expect("scratch dir");
+    let isolated_home = scratch.create_subdir("home").expect("isolated home");
+    let bin_dir = scratch
+        .path()
+        .join("bin with spaces #1 %100%");
+    fs::create_dir_all(&bin_dir).expect("create special bin dir");
+
+    // 1. Live ZeroShellRunner refuses relative `.` in Windows PATH before spawn.
+    let system_root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
+    let system32 = PathBuf::from(&system_root).join("System32");
+    let hostname_exe = system32.join("hostname.exe");
+    assert!(
+        hostname_exe.is_file(),
+        "expected Windows hostname.exe at {}",
+        hostname_exe.display()
+    );
+
+    let bad_env = EnvAllowlist::new(&isolated_home)
+        .with_path(format!("{};.", system32.display()));
+    let spec = CommandSpec::new(&hostname_exe, vec![]);
+    let err = ZeroShellRunner::run(&spec, &bad_env)
+        .expect_err("relative `.` in Windows PATH must fail closed");
+    assert_eq!(err.code(), ExecErrorCode::RelativePathEntryRejected);
+
+    // 2. Resolve a .cmd shim pointing to hostname.exe without invoking cmd.exe,
+    //    and execute the resolved executable with env_clear() + valid absolute Windows PATH.
+    let shim_path = bin_dir.join("host_shim.cmd");
+    fs::write(
+        &shim_path,
+        format!("@\"{}\" %*\r\n", hostname_exe.display()),
+    )
+    .expect("write live .cmd shim");
+
+    let resolved = resolve_executable_in_windows_path("host_shim", std::slice::from_ref(&bin_dir))
+        .expect("resolve live .cmd shim from validated PATH");
+    assert_eq!(resolved.executable, hostname_exe);
+
+    let good_env = EnvAllowlist::new(&isolated_home)
+        .with_path(system32.display().to_string())
+        .with_ro_var("RO_WIN_TEST", "1");
+    let live_spec = CommandSpec::new(resolved.executable, resolved.prefix_args);
+    let output = ZeroShellRunner::run(&live_spec, &good_env)
+        .expect("resolved Windows shim executable runs without cmd.exe");
+    assert!(output.success, "hostname.exe failed: {}", output.stderr);
+    assert!(!output.stdout.trim().is_empty());
+}
