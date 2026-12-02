@@ -6,6 +6,11 @@ Plan: Ro-core-stream-1-rust-cutover
 > Created: 2026-12-02
 > Approved-by: Rodney Willis
 > Approved: 2026-12-02T05:07:04.279Z v1 sha256:5153e1dcc3a63694e71d188f48ae4ef745ccec6325a8b0be714f5c99186f3dce
+> Goals: GOAL-2026-12-ro-core-stream-1-rust-cutover-shared, GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of, GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell
+> Goal: GOAL-2026-12-ro-core-stream-1-rust-cutover-shared, GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of, GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell
+> Slice 1: emitted GOAL-2026-12-ro-core-stream-1-rust-cutover-shared
+> Slice 2: emitted GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of
+> Slice 3: emitted GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell
 
 ## Concept
 
@@ -443,14 +448,14 @@ Constraint: [SDEC-08-SCOPE]
 
 ### Work
 
-- **Scaffold Cargo workspace manifest (members = ["crates/*"]) and wire pinned suite-contracts Git dependency** — implement — `Cargo.toml, Cargo.lock` — slice 1
-- **Implement OS FD locks fsync atomic writers SQLite WAL index suite-contracts validation and strict zip validator in ro-store** — implement — `Cargo.toml, Cargo.lock, crates/ro-store/**` — slice 1
-- **Verify ro-store lock contention WAL indexing suite-contracts round-trips and zip rejection in TempDir** — verify — `crates/ro-store/**` — slice 1
-- **Implement CON-01 Ed25519 KeyStore SuiteSessionToken host trust root nonce replay guard Solo TTY and Regulated SoD verifier in ro-authority** — implement — `Cargo.toml, Cargo.lock, crates/ro-authority/**` — slice 2
-- **Verify ro-authority out-of-band proofs trust-root fail-closed nonce replay and ApprovalReceipt persistence** — verify — `crates/ro-authority/**` — slice 2
-- **Implement zero-shell argv runner env_clear allowlist Windows PATH shim resolution and read-only rung gate in ro-exec** — implement — `Cargo.toml, Cargo.lock, crates/ro-exec/**` — slice 3
-- **Implement SHA-256 config pinning and HTTPS/loopback endpoint probe guard in ro-exec** — implement — `crates/ro-exec/**` — slice 3
-- **Verify ro-exec zero-shell isolation config pinning endpoint trust and read-only allowlist** — verify — `crates/ro-exec/**` — slice 3
+- **Scaffold Cargo workspace manifest (members = ["crates/*"]) and wire pinned suite-contracts Git dependency** — implement — `Cargo.toml, Cargo.lock` — GOAL-2026-12-ro-core-stream-1-rust-cutover-shared/WORK-0001
+- **Implement OS FD locks fsync atomic writers SQLite WAL index suite-contracts validation and strict zip validator in ro-store** — implement — `Cargo.toml, Cargo.lock, crates/ro-store/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-shared/WORK-0002
+- **Verify ro-store lock contention WAL indexing suite-contracts round-trips and zip rejection in TempDir** — verify — `crates/ro-store/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-shared/WORK-0003
+- **Implement CON-01 Ed25519 KeyStore SuiteSessionToken host trust root nonce replay guard Solo TTY and Regulated SoD verifier in ro-authority** — implement — `Cargo.toml, Cargo.lock, crates/ro-authority/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of/WORK-0001
+- **Verify ro-authority out-of-band proofs trust-root fail-closed nonce replay and ApprovalReceipt persistence** — verify — `crates/ro-authority/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of/WORK-0002
+- **Implement zero-shell argv runner env_clear allowlist Windows PATH shim resolution and read-only rung gate in ro-exec** — implement — `Cargo.toml, Cargo.lock, crates/ro-exec/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell/WORK-0001
+- **Implement SHA-256 config pinning and HTTPS/loopback endpoint probe guard in ro-exec** — implement — `crates/ro-exec/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell/WORK-0002
+- **Verify ro-exec zero-shell isolation config pinning endpoint trust and read-only allowlist** — verify — `crates/ro-exec/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell/WORK-0003
 - **Implement SHA-256 manifest-owned surface manager and crate-local templates in ro-surfaces** — implement — `Cargo.toml, Cargo.lock, crates/ro-surfaces/**` — slice 4
 - **Update suite-contracts to GitHub URL, add cross-platform CI matrix, create ro-integration-tests windows_fs suite, and remediate any Windows-exposed Batch 1 issues** — implement — `Cargo.toml, Cargo.lock, .github/workflows/ci.yml, crates/ro-integration-tests/**, crates/ro-store/**, crates/ro-authority/**, crates/ro-exec/**` — slice 4
 - **Verify manifest surface drift protection and Windows/POSIX filesystem safety** — verify — `crates/ro-surfaces/**, crates/ro-integration-tests/**` — slice 4

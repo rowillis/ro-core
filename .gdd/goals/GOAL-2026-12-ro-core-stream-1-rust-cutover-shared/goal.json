@@ -1,0 +1,190 @@
+{
+  "schema_version": "1.0",
+  "id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
+  "title": "Ro-core-stream-1-rust-cutover: Shared Suite Contracts and Durable OS-Locked Store",
+  "outcome": "`ro-core` consumes pinned `suite-contracts` (`CON-01`, `CON-02`, `SDEC-08`) schemas from the pre-Slice-1 committed `ro-suite` revision offline, and `ro-store` delivers OS FD locks, `fsync`ed atomic persistence, SQLite WAL indexing, and hardened `zip` validation in `TempDir` with zero repo-root drift.",
+  "success": [
+    {
+      "id": "SC-0001",
+      "statement": "`Cargo.toml` wires `suite-contracts` to the pinned pre-Slice-1 `ro-suite` Git revision (`git = \"file:///Users/rodneywillis/development/ro-suite\", rev = \"<sha>\"` matching `docs/suite-contracts-pin.md`), Cargo cache resolves offline (`cargo test --offline -p ro-store`), and `ro-store` passes serialization round-trips and validation for `approval` (`CON-01` tokens, `SuiteSessionToken`, `ApprovalReceipt`, `SoDMode`, `AuthorityPolicy`), `mcp` (`CON-02` capability manifest, staged diff envelope), `handoff` (`DEL-*@vN`, pinned `OUT-*@vN`, `NfrToleranceBand`), and `provenance` (`planned | tracked-unplanned | emergency-hotfix | unlinked`)."
+    },
+    {
+      "id": "SC-0002",
+      "statement": "`cargo test --offline -p ro-store` passes in isolated `tempfile::TempDir` fixtures demonstrating POSIX `flock` mutual exclusion, `lock_contention_timeout` on contended handles, automatic lock release when a child lock-holder process exits abruptly, and zero `.pid` lockfiles created, behind a platform-agnostic lock-handle abstraction (with the `#[cfg(windows)]` `LockFileEx` backend compiled and verified live on `windows-latest` in Slice 4)."
+    },
+    {
+      "id": "SC-0003",
+      "statement": "`cargo test -p ro-store` verifies `fsync`ed atomic state writes, crash-safe JSONL event appends, and SQLite WAL `ro-index` queries returning filtered goals, behaviors, and events without scanning raw event files linearly, plus clean index rebuild from canonical `.ro/` files."
+    },
+    {
+      "id": "SC-0004",
+      "statement": "`cargo test -p ro-store` verifies strict `zip` validation rejecting path traversal (`archive_path_traversal`), symlinks/special entries (`archive_symlink_forbidden`), `.git/` paths (`archive_git_dir_forbidden`), duplicate or case-folded collisions (`archive_case_collision`), and digest mismatches (`archive_digest_mismatch`) before extracting any payload."
+    },
+    {
+      "id": "SC-0005",
+      "statement": "`./gdd surfaces check --json` at the repository root reports `\"drift\": []`, `\"orphans\": []`, and `\"nested\": []`."
+    }
+  ],
+  "constraints": [
+    {
+      "statement": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0).",
+      "id": "CON-0001"
+    },
+    {
+      "statement": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0).",
+      "id": "CON-0002"
+    },
+    {
+      "statement": "[CON-05] OS file locks, durable storage, and strict archive integrity (CMP-04, CON-05): kernel flock/LockFileEx FD locks (zero PID lockfiles), temp-file + fsync (file + parent dir) + atomic rename writers, atomic event appends, disposable SQLite WAL ro-index, and Rust zip crate validation rejecting path traversal, symlinks, .git/ paths, duplicate/case-folded collisions, and content_digest mismatches (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-05, commit 5580228).",
+      "id": "CON-0003"
+    },
+    {
+      "statement": "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0).",
+      "id": "CON-0004"
+    },
+    {
+      "statement": "[CON-02] Capability-scoped MCP server and test-only clock injection (CMP-03, CON-02, SDEC-03): explicit static allowlist MCP tool registry with zero arbitrary shell execution and zero arbitrary --certification-config paths; canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks; mutating tools stage diff preview + CON-01 confirm token only; Clock trait with SystemClock in production and FixedClock strictly behind #[cfg(test)] or test-only integration crate, --now omitted from all compiled non-test ro binaries, and ro-mcp rejecting synthetic clock fields with test_clock_unavailable_in_release_build (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-02, commit 5580228).",
+      "id": "CON-0005"
+    }
+  ],
+  "scope": {
+    "in": [],
+    "out": []
+  },
+  "risk": {
+    "level": "lightweight",
+    "triggers": [
+      "authority_expansion_or_external_commitment"
+    ]
+  },
+  "authority": {
+    "autonomous_repairs": true,
+    "scope_change": "human",
+    "preauthorized_actions": [],
+    "autonomous": {
+      "id": "AUT-0001",
+      "granted_by": "Rodney Willis",
+      "repository_grant": null,
+      "plan": ".gdd/plans/2026-12-ro-core-stream-1-rust-cutover.md",
+      "plan_approved_by": "Rodney Willis",
+      "plan_digest": "sha256:5153e1dcc3a63694e71d188f48ae4ef745ccec6325a8b0be714f5c99186f3dce",
+      "covers": [
+        "behavior amend",
+        "behavior remove",
+        "behavior report-defect",
+        "behavior capture --defect",
+        "work add --kind defect",
+        "finding waive",
+        "goal amend (criteria, constraints, promises)"
+      ],
+      "at": "2026-12-02T05:09:43.416Z"
+    }
+  },
+  "base_commit": "faad0b8dc05df14055292fcfa178af219f23b6e1",
+  "priority": {
+    "band": "next",
+    "rank": 2,
+    "source": "read-time-default"
+  },
+  "status": "active",
+  "branch": "goal/goal-2026-12-ro-core-stream-1-rust-cutover-shared",
+  "integration_branch": "release/rel-2026-12-ro-core-stream-1-batch-1-slices-1-3",
+  "created_at": "2026-12-02T05:09:43.416Z",
+  "updated_at": "2026-12-02T05:09:43.416Z",
+  "origin": {
+    "idea_id": "IDEA-2026-12-del-02-ro-core-rust-cutover",
+    "plan": ".gdd/plans/2026-12-ro-core-stream-1-rust-cutover.md",
+    "plan_digest": "sha256:5153e1dcc3a63694e71d188f48ae4ef745ccec6325a8b0be714f5c99186f3dce"
+  },
+  "certification_required": true,
+  "test_registry_required": true,
+  "input_forms": [
+    {
+      "input": "CLI flags and subcommand arguments",
+      "usage": "parsed by `ro` (`ro-cli`)",
+      "accepts": "documented subcommands, typed flags, repository-relative paths without traversal, and canonical IDs (`IDEA-*`, `GOAL-*`, `WORK-*`, `O-*`, `B-*`, `FIND-*`, `EVD-*`, `DEL-*`), with `--now` omitted from all compiled non-test binaries (`Clock`/`SystemClock` in production, `FixedClock` strictly in `#[cfg(test)]` and `ro-integration-tests`)",
+      "because": "closed command dispatch prevents flag/shell injection and blocks synthetic clocks in compiled binaries",
+      "otherwise": "structured CLI parse refusal"
+    },
+    {
+      "input": "Deliverable Handoff Package (`DEL-*@vN`) and `.ro/` JSON/JSONL files",
+      "usage": "parsed by `ro-core` and `ro-store`",
+      "accepts": "UTF-8 JSON matching `suite-contracts` / `.ro/` schema versions with explicit enum variants and valid `SDEC-08` provenance (`planned | tracked-unplanned | emergency-hotfix | unlinked`)",
+      "because": "untrusted or hand-edited repository files must fail closed before mutating canonical state",
+      "otherwise": "deterministic `schema_violation`, `invalid_handoff`, or `handoff_capability_mismatch` refusal"
+    },
+    {
+      "input": "Human approval proofs, `PersonSignedToken`, `SuiteSessionToken`, and authority policy",
+      "usage": "verified by `ro-authority` (`CON-01`)",
+      "accepts": "non-expired single-use `nonce` Ed25519 `PersonSignedToken` or Ed25519 `SuiteSessionToken` verified against out-of-repo host trust-root public keys (`$HOME/.config/ro/authority/<repo-id>.json`, `<repo-id>` derived from git root commit SHA or explicit `--repo-id`), or interactive `/dev/tty` / `CONIN$` ack in `Solo` mode only when `.ro/authority-history.jsonl` has no active `Regulated` lock",
+      "because": "agents must not forge `--approved-by` strings, replay tokens, delete the host trust root to force `Solo` fallback, or tamper with in-repo policy",
+      "otherwise": "`approval_self_forbidden`, `approval_token_invalid`, `approval_token_expired`, `approval_token_replayed`, `approval_trust_root_missing`, `approval_out_of_band_required`, or `sod_four_eyes_violation`"
+    },
+    {
+      "input": "Execution configuration files (`tests`, `models`, `certification`)",
+      "usage": "loaded by `ro-exec` (`CON-04`)",
+      "accepts": "JSON configs whose SHA-256 matches an approved pinned digest record (`ro config pin` + `CON-01`)",
+      "because": "unapproved repo/branch edits must not inject commands or redirect credentials",
+      "otherwise": "`config_unapproved` or `config_digest_mismatch`"
+    },
+    {
+      "input": "Model/provider endpoint URLs and probe responses",
+      "usage": "probed by `ro-exec` (`CON-04`)",
+      "accepts": "`https://` URLs (or `http://` strictly on `127.0.0.1`, `[::1]`, or `localhost`), bounded by 10s timeout and 1 MiB max body",
+      "because": "cleartext endpoints or unbounded bodies risk credential exfiltration or memory exhaustion",
+      "otherwise": "`insecure_cleartext_endpoint` or `endpoint_probe_size_exceeded`"
+    },
+    {
+      "input": "Browser / external URL launch targets",
+      "usage": "opened by `ro-exec` (`CON-03`)",
+      "accepts": "parsed `https://` URLs passed to OS-native launcher argv without shell quoting",
+      "because": "`cmd /c start` and arbitrary schemes (`file://`, `javascript:`) allow command/protocol injection",
+      "otherwise": "`unsafe_url_scheme`"
+    },
+    {
+      "input": "Child process command specs and `PATH` environment",
+      "usage": "executed by `ro-exec` (`CON-03`)",
+      "accepts": "discrete executable + `argv` vector with per-argument placeholder binding and non-relative `PATH` entries (rejecting `.` on Windows)",
+      "because": "shell interpolation and relative `PATH` hijacking enable arbitrary execution",
+      "otherwise": "`shell_invocation_forbidden` or `relative_path_entry_rejected`"
+    },
+    {
+      "input": "Read-only rung command/tool requests",
+      "usage": "mediated by `ro-exec` ACP/harness bridge (`CON-03`)",
+      "accepts": "single non-chained commands matching the closed read-only/controller allowlist (excluding bare `node`, `rg`, `git diff`/`git log` write flags, chains, pipes, and redirections)",
+      "because": "write escapes across harnesses bypass read-only certification/review guarantees",
+      "otherwise": "`readonly_harness_violation`"
+    },
+    {
+      "input": "Zip archives for bundle import/export",
+      "usage": "unpacked by `ro-store` (`CON-05`)",
+      "accepts": "`.zip` streams with relative forward-slash paths, regular files only, zero `.git/` components, zero duplicate or case-folded collisions, and matching `content_digest`",
+      "because": "zip-slip, symlinks, `.git/` overwrites, and NTFS collisions compromise repo integrity",
+      "otherwise": "`archive_path_traversal`, `archive_symlink_forbidden`, `archive_git_dir_forbidden`, `archive_case_collision`, or `archive_digest_mismatch`"
+    },
+    {
+      "input": "MCP tool call requests, path arguments, and parameters",
+      "usage": "handled by `ro-mcp` (`CON-02`)",
+      "accepts": "statically allowlisted tool names, schema-valid parameters without synthetic `now`/clock fields in non-test binaries, and canonicalized paths resolving strictly inside the repository workspace root (never external `--certification-config`)",
+      "because": "unlisted tools, path traversal, out-of-workspace symlinks, or synthetic clocks break confinement",
+      "otherwise": "`tool_not_allowlisted`, `path_outside_workspace`, `unpinned_config_path_forbidden`, or `test_clock_unavailable_in_release_build`"
+    },
+    {
+      "input": "Managed surface files and `.ro/surfaces-manifest.json`",
+      "usage": "checked/synced by `ro-surfaces` (`CON-06`)",
+      "accepts": "manifest entries with valid SHA-256 digests and relative paths inside managed surface roots",
+      "because": "unowned user files must never be silently clobbered",
+      "otherwise": "`surface_hash_drift` or `surface_unowned_conflict`"
+    },
+    {
+      "input": "Legacy `.gdd/` directory records",
+      "usage": "read by `ro migrate-from-gdd`",
+      "accepts": "closed top-level entries partitioned into imported (`areas/`, `behaviors/`, `goals/`, `ideas/`, `outcomes/`, `plans/`, `models.json`, `tests.json`, `envelope.json`, `envelope.events.jsonl`, `test-inputs.json`, `test-inputs.events.jsonl`, `certification.json`, `autonomy.json`), skipped-deferred (`releases/`, `usage/`, `prices.json`, `sessions/`, `test-runs/`, `runs/`, `reviews/`, `close-attempts/`, `context.json`, `storage.json`, `.certify-last.json`, `.certify-receipts.json`, `session-todo.md`, `.sessions.lock`), and ignored OS metadata (`.DS_Store`, `Thumbs.db`, `desktop.ini`)",
+      "because": "unrecognized top-level entries or corrupt imported records must fail closed atomically while deferred/OS entries in real `32.1.3` repos must not block migration",
+      "otherwise": "`migration_source_invalid` aborting before `.ro/` commit"
+    }
+  ],
+  "outcomes": [
+    "O-58b43fb9"
+  ]
+}
