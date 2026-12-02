@@ -6,11 +6,14 @@ Plan: Ro-core-stream-1-rust-cutover
 > Created: 2026-12-02
 > Approved-by: Rodney Willis
 > Approved: 2026-12-02T05:07:04.279Z v1 sha256:5153e1dcc3a63694e71d188f48ae4ef745ccec6325a8b0be714f5c99186f3dce
-> Goals: GOAL-2026-12-ro-core-stream-1-rust-cutover-shared, GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of, GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell
-> Goal: GOAL-2026-12-ro-core-stream-1-rust-cutover-shared, GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of, GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell
+> Goals: GOAL-2026-12-ro-core-stream-1-rust-cutover-shared, GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of, GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell, GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest, GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust, GOAL-2026-12-ro-core-stream-1-rust-cutover-capability
+> Goal: GOAL-2026-12-ro-core-stream-1-rust-cutover-shared, GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of, GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell, GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest, GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust, GOAL-2026-12-ro-core-stream-1-rust-cutover-capability
 > Slice 1: emitted GOAL-2026-12-ro-core-stream-1-rust-cutover-shared
 > Slice 2: emitted GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of
 > Slice 3: emitted GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell
+> Slice 4: emitted GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest
+> Slice 5: emitted GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust
+> Slice 6: emitted GOAL-2026-12-ro-core-stream-1-rust-cutover-capability
 
 ## Concept
 
@@ -456,15 +459,15 @@ Constraint: [SDEC-08-SCOPE]
 - **Implement zero-shell argv runner env_clear allowlist Windows PATH shim resolution and read-only rung gate in ro-exec** — implement — `Cargo.toml, Cargo.lock, crates/ro-exec/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell/WORK-0001
 - **Implement SHA-256 config pinning and HTTPS/loopback endpoint probe guard in ro-exec** — implement — `crates/ro-exec/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell/WORK-0002
 - **Verify ro-exec zero-shell isolation config pinning endpoint trust and read-only allowlist** — verify — `crates/ro-exec/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell/WORK-0003
-- **Implement SHA-256 manifest-owned surface manager and crate-local templates in ro-surfaces** — implement — `Cargo.toml, Cargo.lock, crates/ro-surfaces/**` — slice 4
-- **Update suite-contracts to GitHub URL, add cross-platform CI matrix, create ro-integration-tests windows_fs suite, and remediate any Windows-exposed Batch 1 issues** — implement — `Cargo.toml, Cargo.lock, .github/workflows/ci.yml, crates/ro-integration-tests/**, crates/ro-store/**, crates/ro-authority/**, crates/ro-exec/**` — slice 4
-- **Verify manifest surface drift protection and Windows/POSIX filesystem safety** — verify — `crates/ro-surfaces/**, crates/ro-integration-tests/**` — slice 4
-- **Implement core .ro/ domain engine Clock trait SDEC-08 provenance Handoff intake traceability and migrate-from-gdd in ro-core** — implement — `Cargo.toml, Cargo.lock, crates/ro-core/**` — slice 5
-- **Implement clean ergonomic ro CLI JSON parity config pin area/decide commands and ACP runners in ro-cli** — implement — `Cargo.toml, Cargo.lock, crates/ro-cli/**` — slice 5
-- **Verify offline ro CLI lifecycle provenance traceability and migrate-from-gdd in TempDir** — verify — `crates/ro-core/**, crates/ro-cli/**` — slice 5
-- **Implement capability-scoped workspace-jailed MCP server in ro-mcp** — implement — `Cargo.toml, Cargo.lock, crates/ro-mcp/**` — slice 6
-- **Implement gdd-v2 32.1.3 migration round-trip, gate-invariant, and security parity integration tests in ro-integration-tests** — implement — `Cargo.toml, Cargo.lock, crates/ro-integration-tests/**` — slice 6
-- **Verify ro-mcp allowlist staged diff confirm flow and vendored gdd-v2 32.1.3 migration and parity suite** — verify — `crates/ro-mcp/**, crates/ro-integration-tests/**` — slice 6
+- **Implement SHA-256 manifest-owned surface manager and crate-local templates in ro-surfaces** — implement — `Cargo.toml, Cargo.lock, crates/ro-surfaces/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/WORK-0001
+- **Update suite-contracts to GitHub URL, add cross-platform CI matrix, create ro-integration-tests windows_fs suite, and remediate any Windows-exposed Batch 1 issues** — implement — `Cargo.toml, Cargo.lock, .github/workflows/ci.yml, crates/ro-integration-tests/**, crates/ro-store/**, crates/ro-authority/**, crates/ro-exec/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/WORK-0002
+- **Verify manifest surface drift protection and Windows/POSIX filesystem safety** — verify — `crates/ro-surfaces/**, crates/ro-integration-tests/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/WORK-0003
+- **Implement core .ro/ domain engine Clock trait SDEC-08 provenance Handoff intake traceability and migrate-from-gdd in ro-core** — implement — `Cargo.toml, Cargo.lock, crates/ro-core/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust/WORK-0001
+- **Implement clean ergonomic ro CLI JSON parity config pin area/decide commands and ACP runners in ro-cli** — implement — `Cargo.toml, Cargo.lock, crates/ro-cli/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust/WORK-0002
+- **Verify offline ro CLI lifecycle provenance traceability and migrate-from-gdd in TempDir** — verify — `crates/ro-core/**, crates/ro-cli/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust/WORK-0003
+- **Implement capability-scoped workspace-jailed MCP server in ro-mcp** — implement — `Cargo.toml, Cargo.lock, crates/ro-mcp/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-capability/WORK-0001
+- **Implement gdd-v2 32.1.3 migration round-trip, gate-invariant, and security parity integration tests in ro-integration-tests** — implement — `Cargo.toml, Cargo.lock, crates/ro-integration-tests/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-capability/WORK-0002
+- **Verify ro-mcp allowlist staged diff confirm flow and vendored gdd-v2 32.1.3 migration and parity suite** — verify — `crates/ro-mcp/**, crates/ro-integration-tests/**` — GOAL-2026-12-ro-core-stream-1-rust-cutover-capability/WORK-0003
 
 ### Outcome delta
 

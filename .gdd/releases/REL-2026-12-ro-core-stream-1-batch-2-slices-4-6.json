@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "id": "REL-2026-12-ro-core-stream-1-batch-2-slices-4-6",
+  "branch": "release/rel-2026-12-ro-core-stream-1-batch-2-slices-4-6",
+  "name": "Ro-core Stream 1 Batch 2 (Slices 4-6)",
+  "kind": "batch",
+  "goal_ids": [
+    "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+    "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+    "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability"
+  ],
+  "status": "planned",
+  "created_at": "2026-12-02T12:11:20.682Z",
+  "deployed_at": null,
+  "order": [
+    {
+      "goal": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+      "after": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+      "recorded_by": "controller",
+      "recorded_at": "2026-12-02T12:11:34.820Z"
+    },
+    {
+      "goal": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+      "after": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "recorded_by": "controller",
+      "recorded_at": "2026-12-02T12:11:34.651Z"
+    }
+  ]
+}

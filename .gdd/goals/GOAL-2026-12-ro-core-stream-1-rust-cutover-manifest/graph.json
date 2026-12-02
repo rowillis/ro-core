@@ -1,0 +1,259 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+  "nodes": [
+    {
+      "id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "type": "goal",
+      "title": "Ro-core-stream-1-rust-cutover: Manifest-Owned Surface Manager and Cross-Platform Windows/POSIX CI",
+      "status": "active",
+      "attributes": {
+        "outcome": "`ro-surfaces` manages skill/command templates via SHA-256 manifests tested in `TempDir`, `Cargo.toml` switches to the GitHub `suite-contracts` URL after Checkpoint 2 push, and real GitHub Actions CI passes on Linux, macOS, and `windows-latest` including Batch 1 Windows seams and NTFS edge cases."
+      },
+      "created_at": "2026-12-02T12:11:04.970Z",
+      "updated_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "`cargo test -p ro-surfaces` verifies surface templates remain packaged inside `crates/ro-surfaces/templates/`, generates managed agent surfaces into `tempfile::TempDir` with `.ro/surfaces-manifest.json` SHA-256 entries, detects local drift (`surface_hash_drift`), and refuses to overwrite unowned pre-existing files (`surface_unowned_conflict`).",
+      "status": "pending",
+      "attributes": {
+        "statement": "`cargo test -p ro-surfaces` verifies surface templates remain packaged inside `crates/ro-surfaces/templates/`, generates managed agent surfaces into `tempfile::TempDir` with `.ro/surfaces-manifest.json` SHA-256 entries, detects local drift (`surface_hash_drift`), and refuses to overwrite unowned pre-existing files (`surface_unowned_conflict`)."
+      },
+      "created_at": "2026-12-02T12:11:04.970Z",
+      "updated_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "id": "SC-0002",
+      "type": "success_criterion",
+      "title": "`./gdd surfaces check --json` at the repository root remains clean (`\"drift\": []`, `\"orphans\": []`, `\"nested\": []`) after `crates/ro-surfaces`, `Cargo.toml`, and `.github/workflows/ci.yml` land, confirming zero overwrite of root `.agents/`, `.claude/`, `.codex/`, `.pi/`, `.grok/`, `.github/prompts/`, `.github/agents/`, `.github/copilot-instructions.md`, or `.github/workflows/gdd.yml`.",
+      "status": "pending",
+      "attributes": {
+        "statement": "`./gdd surfaces check --json` at the repository root remains clean (`\"drift\": []`, `\"orphans\": []`, `\"nested\": []`) after `crates/ro-surfaces`, `Cargo.toml`, and `.github/workflows/ci.yml` land, confirming zero overwrite of root `.agents/`, `.claude/`, `.codex/`, `.pi/`, `.grok/`, `.github/prompts/`, `.github/agents/`, `.github/copilot-instructions.md`, or `.github/workflows/gdd.yml`."
+      },
+      "created_at": "2026-12-02T12:11:04.970Z",
+      "updated_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "id": "SC-0003",
+      "type": "success_criterion",
+      "title": "After Rodney Willis pushes both repos and the coordinator pre-warms Cargo's GitHub Git cache at Checkpoint 2, Slice 4 updates `Cargo.toml` and `Cargo.lock` to `https://github.com/rowillis/ro-suite.git` (`rev = \"<sha>\"`) offline; `.github/workflows/ci.yml` passes `cargo test --workspace` (including `ro-store` `LockFileEx`, `ro-authority` `CONIN$`, and `ro-exec` Windows `.cmd`/`PATH` tests) on `ubuntu-latest`, `macos-latest`, and `windows-latest` at the last source commit `<src-sha>`, with person-attested CI run URL + `<src-sha>` recorded and `git diff <src-sha>..HEAD -- . ':!.gdd'` empty at close.",
+      "status": "pending",
+      "attributes": {
+        "statement": "After Rodney Willis pushes both repos and the coordinator pre-warms Cargo's GitHub Git cache at Checkpoint 2, Slice 4 updates `Cargo.toml` and `Cargo.lock` to `https://github.com/rowillis/ro-suite.git` (`rev = \"<sha>\"`) offline; `.github/workflows/ci.yml` passes `cargo test --workspace` (including `ro-store` `LockFileEx`, `ro-authority` `CONIN$`, and `ro-exec` Windows `.cmd`/`PATH` tests) on `ubuntu-latest`, `macos-latest`, and `windows-latest` at the last source commit `<src-sha>`, with person-attested CI run URL + `<src-sha>` recorded and `git diff <src-sha>..HEAD -- . ':!.gdd'` empty at close."
+      },
+      "created_at": "2026-12-02T12:11:04.970Z",
+      "updated_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "id": "SC-0004",
+      "type": "success_criterion",
+      "title": "`cargo test -p ro-integration-tests --test windows_fs` passes locally on POSIX and on `windows-latest` in GitHub Actions CI at `<src-sha>`, covering NTFS directory junctions and symlinks/reparse points (`O_NOFOLLOW`-equivalent safe open), repository paths containing spaces, `#`, and `%`, and case-insensitive collision and skip rules.",
+      "status": "pending",
+      "attributes": {
+        "statement": "`cargo test -p ro-integration-tests --test windows_fs` passes locally on POSIX and on `windows-latest` in GitHub Actions CI at `<src-sha>`, covering NTFS directory junctions and symlinks/reparse points (`O_NOFOLLOW`-equivalent safe open), repository paths containing spaces, `#`, and `%`, and case-insensitive collision and skip rules."
+      },
+      "created_at": "2026-12-02T12:11:04.970Z",
+      "updated_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0).",
+      "status": "pending",
+      "attributes": {
+        "statement": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0)."
+      },
+      "created_at": "2026-12-02T12:11:04.970Z",
+      "updated_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "id": "CON-0002",
+      "type": "constraint",
+      "title": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0).",
+      "status": "pending",
+      "attributes": {
+        "statement": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0)."
+      },
+      "created_at": "2026-12-02T12:11:04.970Z",
+      "updated_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "id": "CON-0003",
+      "type": "constraint",
+      "title": "[CON-03] Zero-shell subprocess execution, child env allowlist, safe temp dirs, and uniform read-only rungs (CMP-01, CON-03): Command::new(exe).args(argv) with structured per-arg placeholder binding (zero /bin/sh -c, cmd /c, shell: true, or string interpolation), env_clear() child env allowlist, Windows relative-PATH rejection and shell-free .cmd/.bat resolution, https://-only OS-native URL launcher, tempfile 0700/0600 temp dirs, and uniform read-only rung allowlist banning bare node, rg, git diff, and git log write escapes (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-03, commit 5580228).",
+      "status": "pending",
+      "attributes": {
+        "statement": "[CON-03] Zero-shell subprocess execution, child env allowlist, safe temp dirs, and uniform read-only rungs (CMP-01, CON-03): Command::new(exe).args(argv) with structured per-arg placeholder binding (zero /bin/sh -c, cmd /c, shell: true, or string interpolation), env_clear() child env allowlist, Windows relative-PATH rejection and shell-free .cmd/.bat resolution, https://-only OS-native URL launcher, tempfile 0700/0600 temp dirs, and uniform read-only rung allowlist banning bare node, rg, git diff, and git log write escapes (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-03, commit 5580228)."
+      },
+      "created_at": "2026-12-02T12:11:04.970Z",
+      "updated_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "id": "CON-0004",
+      "type": "constraint",
+      "title": "[CON-06] Manifest-owned surfaces and real Windows CI coverage (CMP-05, CMP-06, CON-06): SHA-256 manifest ownership tracking (never brittle comment-header matching) refusing silent overwrite of customized/unowned files; cross-platform CI matrix (ubuntu-latest, macos-latest, windows-latest) with ro-integration-tests windows_fs covering NTFS symlinks/junctions, O_NOFOLLOW/reparse-point safety, paths with spaces/#/% and case-insensitive collision/skip rules (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-06, commit 5580228).",
+      "status": "pending",
+      "attributes": {
+        "statement": "[CON-06] Manifest-owned surfaces and real Windows CI coverage (CMP-05, CMP-06, CON-06): SHA-256 manifest ownership tracking (never brittle comment-header matching) refusing silent overwrite of customized/unowned files; cross-platform CI matrix (ubuntu-latest, macos-latest, windows-latest) with ro-integration-tests windows_fs covering NTFS symlinks/junctions, O_NOFOLLOW/reparse-point safety, paths with spaces/#/% and case-insensitive collision/skip rules (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-06, commit 5580228)."
+      },
+      "created_at": "2026-12-02T12:11:04.970Z",
+      "updated_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "id": "WORK-0001",
+      "type": "work_item",
+      "title": "Implement SHA-256 manifest-owned surface manager and crate-local templates in ro-surfaces",
+      "status": "ready",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "Cargo.toml",
+          "Cargo.lock",
+          "crates/ro-surfaces/**"
+        ],
+        "plan_row": 459
+      },
+      "created_at": "2026-12-02T12:11:04.970Z",
+      "updated_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "id": "WORK-0002",
+      "type": "work_item",
+      "title": "Update suite-contracts to GitHub URL, add cross-platform CI matrix, create ro-integration-tests windows_fs suite, and remediate any Windows-exposed Batch 1 issues",
+      "status": "ready",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "Cargo.toml",
+          "Cargo.lock",
+          ".github/workflows/ci.yml",
+          "crates/ro-integration-tests/**",
+          "crates/ro-store/**",
+          "crates/ro-authority/**",
+          "crates/ro-exec/**"
+        ],
+        "plan_row": 460
+      },
+      "created_at": "2026-12-02T12:11:04.970Z",
+      "updated_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "id": "WORK-0003",
+      "type": "work_item",
+      "title": "Verify manifest surface drift protection and Windows/POSIX filesystem safety",
+      "status": "ready",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "verify",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "crates/ro-surfaces/**",
+          "crates/ro-integration-tests/**"
+        ],
+        "plan_row": 461
+      },
+      "created_at": "2026-12-02T12:11:04.970Z",
+      "updated_at": "2026-12-02T12:11:04.970Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "source": "CON-0004",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T12:11:04.970Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 4,
+    "EVD": 1,
+    "FIND": 1,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 1,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 5,
+    "CON": 5
+  }
+}
