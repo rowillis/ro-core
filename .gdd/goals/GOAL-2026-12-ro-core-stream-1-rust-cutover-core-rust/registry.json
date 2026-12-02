@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
-  "revision": 6,
-  "digest": "d452ce144a06d1e46a88966f5d25ebf55fe1a1e70533c7241f21bb61a541163c",
+  "revision": 7,
+  "digest": "d5ca1af80c072fa73bd3ddda4f2a61c8393baa3d31334d286c9dde419f924e5d",
   "created_at": "2026-12-02T14:36:09.926Z",
-  "updated_at": "2026-12-02T15:10:59.409Z",
+  "updated_at": "2026-12-02T16:36:23.629Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T14:36:09.926Z",
@@ -56,7 +56,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "cc5023aca92c11ba4eb3988dfdf52c86c2457ecdabe878982d0747e3d2e95115",
@@ -279,6 +279,20 @@
             "paths": [],
             "attribution": "group_exit"
           }
+        },
+        {
+          "at": "2026-12-02T16:36:23.629Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify after FIND-0008..0013 source edits across ro-core, ro-cli, and ro-store",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
         }
       ]
     },
@@ -301,7 +315,7 @@
         ],
         "entry_pattern": "crates/ro-store/**/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "57779959c5633570a1e2909308905bab3ac7c7a5880b5085092f955957085caf",
@@ -339,6 +353,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T16:36:23.629Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify after FIND-0008..0013 source edits across ro-core, ro-cli, and ro-store",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]

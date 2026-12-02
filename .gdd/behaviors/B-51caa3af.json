@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "id": "B-51caa3af",
-  "statement": "migrate_from_gdd deterministically imports GDD 32.1.3 .gdd/ snapshots into .ro/ using fixed epoch fallback timestamps without altering .gdd/, skips deferred 32.1.3 entries and OS metadata cleanly, validates area/outcome/behavior/idea/goal/work statuses and goal.json outcomes links and behavior outcome links before writing .ro/, fails closed with migration_source_invalid on unrecognized or corrupt entries, and rebuilds SQLite WAL ro-index.",
+  "statement": "migrate_from_gdd deterministically imports GDD 32.1.3 .gdd/ snapshots (including nested .gdd/ideas/<ID>/idea.json and goal.json outcomes/status/origin) into .ro/ using fixed epoch fallback timestamps without altering .gdd/, skips deferred 32.1.3 entries and OS metadata cleanly, validates IDs, statuses, goal.json outcomes links, and behavior outcome links before writing .ro/, fails closed with migration_source_invalid on unrecognized or corrupt entries, and rebuilds SQLite WAL ro-index.",
   "status": "active",
   "applies_to": ["crates/ro-core/src/migrate.rs"],
   "creation": {
@@ -23,5 +23,12 @@
     }
   ],
   "created_at": "2026-12-02T15:29:30.149Z",
-  "updated_at": "2026-12-02T15:29:30.149Z"
+  "updated_at": "2026-12-02T16:36:24.803Z",
+  "amended_by": [
+    "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust"
+  ],
+  "last_amended": {
+    "at": "2026-12-02T16:36:24.803Z",
+    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust"
+  }
 }
