@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "id": "B-0bf8e637",
-  "statement": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 25 Stream 1 commands with human and --json parity, refuses --now/--now=... with test_clock_unavailable_in_release_build, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, and executes ACP rungs and test runners via ZeroShellRunner with isolated ScratchDir HOME and scrubbed child environments.",
+  "statement": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve) with human and --json parity, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, and executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME.",
   "status": "active",
   "applies_to": ["Cargo.toml","Cargo.lock","crates/ro-cli/Cargo.toml","crates/ro-cli/src/main.rs","crates/ro-cli/src/lib.rs","crates/ro-cli/src/args.rs","crates/ro-cli/src/commands.rs","crates/ro-cli/src/acp.rs"],
   "creation": {
@@ -26,41 +26,42 @@
       "why": "Locked workspace dependencies for ro-core and ro-cli"
     },
     {
-      "path": "crates/ro-cli/Cargo.toml",
-      "why": "Manifest and bin target declaration for ro CLI"
-    },
-    {
       "path": "crates/ro-cli/src/main.rs",
       "why": "Thin binary entrypoint formatting stdout/stderr and exit codes"
     },
     {
-      "path": "crates/ro-cli/src/lib.rs",
-      "why": "CliError mapping, JSON error formatting, and run_cli dispatcher"
+      "path": "crates/ro-cli/tests/ro_cli_e2e.rs",
+      "why": "End-to-end TempDir binary tests with staged binary isolation, zero Node dependency, and refusal probes"
+    },
+    {
+      "path": "crates/ro-cli/Cargo.toml",
+      "why": "Manifest adding ro-mcp dependency and bin target declaration for ro CLI"
     },
     {
       "path": "crates/ro-cli/src/args.rs",
-      "why": "Zero-dependency CLI parser rejecting --now with test_clock_unavailable_in_release_build"
+      "why": "Zero-dependency CLI parser rejecting --now with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden"
     },
     {
       "path": "crates/ro-cli/src/commands.rs",
-      "why": "All 25 Stream 1 CLI commands with --json parity, CON-01 proof checks, and pinned run/certify gates"
+      "why": "All 26 Stream 1 CLI commands including ro mcp manifest|serve with --json parity, CON-01 proof checks, and pinned run/certify gates"
+    },
+    {
+      "path": "crates/ro-cli/src/lib.rs",
+      "why": "CliError mapping including McpError forwarding, JSON error formatting, and run_cli dispatcher"
     },
     {
       "path": "crates/ro-cli/src/acp.rs",
-      "why": "Zero-shell pinned ACP runner, models config validator, secret-scrubbing env allowlist, and brief caps"
-    },
-    {
-      "path": "crates/ro-cli/tests/ro_cli_e2e.rs",
-      "why": "End-to-end TempDir binary tests with staged binary isolation, zero Node dependency, and refusal probes"
+      "why": "Closed RungProtocol (exec|acp-v1), ACP v1 stdio client (initialize/session/new/session/prompt/session/request_permission), ZeroShellRunner/env_clear, and brief caps"
     }
   ],
   "created_at": "2026-12-02T15:29:30.983Z",
-  "updated_at": "2026-12-02T16:36:25.280Z",
+  "updated_at": "2026-12-02T17:49:30.256Z",
   "amended_by": [
-    "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust"
+    "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
+    "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability"
   ],
   "last_amended": {
-    "at": "2026-12-02T16:36:25.280Z",
-    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust"
+    "at": "2026-12-02T17:49:30.256Z",
+    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability"
   }
 }

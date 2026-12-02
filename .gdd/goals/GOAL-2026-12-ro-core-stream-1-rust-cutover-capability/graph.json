@@ -1124,6 +1124,29 @@
       },
       "created_at": "2026-12-02T17:48:14.805Z",
       "updated_at": "2026-12-02T17:48:14.805Z"
+    },
+    {
+      "id": "WORK-0004",
+      "type": "work_item",
+      "title": "Document Slice 6 CLI behavior amendment deviation for B-0bf8e637",
+      "status": "done",
+      "attributes": {
+        "kind": "documentation",
+        "provenance": "engineering",
+        "priority": 50,
+        "capability": "document",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Recorded B-0bf8e637 behavior amendment covering ro mcp wiring, --certification-config refusal, and ACP v1 stdio client for Slice 6 CLI parity",
+          "scope": "in",
+          "at": "2026-12-02T17:51:18.524Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T17:50:51.784Z",
+      "updated_at": "2026-12-02T17:51:18.524Z"
     }
   ],
   "edges": [
@@ -1360,10 +1383,22 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
       "relation": "verifies",
       "created_at": "2026-12-02T17:48:14.805Z"
+    },
+    {
+      "source": "WORK-0004",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T17:50:51.784Z"
+    },
+    {
+      "source": "WORK-0004",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T17:50:51.784Z"
     }
   ],
   "next_sequences": {
-    "WORK": 4,
+    "WORK": 5,
     "EVD": 21,
     "FIND": 4,
     "DEC": 2,
