@@ -1,3 +1,4 @@
+use std::fs;
 use std::io::{Cursor, Read, Write};
 use std::net::TcpListener;
 use std::thread;
@@ -328,4 +329,65 @@ fn loopback_http_probe_succeeds_within_cap_and_refuses_oversized_response() {
     let err = probe_loopback_http(&url2, &small_cap).expect_err("oversized probe must fail");
     assert_eq!(err.code(), ExecErrorCode::EndpointProbeSizeExceeded);
     server2.join().unwrap();
+}
+
+#[test]
+fn config_pin_save_is_atomic_and_slow_drip_loopback_enforces_wall_clock_deadline() {
+    // 1. FIND-0014: ConfigPinStore::save_to_file atomically writes and leaves zero temp files.
+    let dir = TempDir::new().expect("tempdir");
+    let pin_path = dir.path().join(".ro/config-pins.json");
+    let mut store = ConfigPinStore::new();
+    let sample_bytes = br#"{"schema_version":"1.0","entries":[]}"#;
+    store
+        .insert(ConfigPinRecord {
+            kind: ConfigKind::Tests,
+            path: ".ro/tests.json".to_string(),
+            sha256: compute_sha256_digest(sample_bytes),
+            approval_receipt_id: "APPR-1".to_string(),
+            approved_by: "rodney".to_string(),
+            pinned_at: "2026-12-02T00:00:00Z".to_string(),
+        })
+        .expect("insert pin");
+    store.save_to_file(&pin_path).expect("atomic save_to_file");
+    let reloaded = ConfigPinStore::load_from_file(&pin_path).expect("reload saved pins");
+    assert_eq!(reloaded.pins.len(), 1);
+    let ro_entries: Vec<String> = fs::read_dir(dir.path().join(".ro"))
+        .expect("read .ro")
+        .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(ro_entries, vec!["config-pins.json".to_string()]);
+
+    // 2. FIND-0009: slow-drip loopback server trickling bytes below per-read timeout still fails
+    // within total wall-clock budget.
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind slow-drip loopback");
+    let addr = listener.local_addr().expect("local addr");
+    let server = thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let mut req_buf = [0u8; 1024];
+            let _ = stream.read(&mut req_buf);
+            for _ in 0..10 {
+                if stream.write_all(b"H").is_err() {
+                    break;
+                }
+                let _ = stream.flush();
+                thread::sleep(Duration::from_millis(120));
+            }
+        }
+    });
+
+    let url = ValidatedEndpointUrl::parse(&format!("http://127.0.0.1:{}/slow", addr.port()))
+        .expect("parse slow loopback");
+    let started = std::time::Instant::now();
+    let cfg = ProbeConfig {
+        timeout: Duration::from_millis(350),
+        max_response_bytes: 1024,
+    };
+    let err = probe_loopback_http(&url, &cfg).expect_err("slow-drip probe must time out");
+    let elapsed = started.elapsed();
+    assert_eq!(err.code(), ExecErrorCode::EndpointProbeFailed);
+    assert!(
+        elapsed < Duration::from_millis(1100),
+        "slow-drip probe exceeded total wall-clock budget: elapsed={elapsed:?}"
+    );
+    let _ = server.join();
 }

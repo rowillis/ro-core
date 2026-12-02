@@ -13,11 +13,13 @@ use serde_json::{json, Value};
 
 use crate::args::ParsedArgs;
 
-/// Successful command output pairing a human-readable summary with a JSON payload.
+/// Command output pairing a human-readable summary with a JSON payload and CLI exit status.
 #[derive(Debug, Clone)]
 pub struct CommandOutput {
     pub human: String,
     pub json: Value,
+    pub process_exit_code: i32,
+    pub silent: bool,
 }
 
 impl CommandOutput {
@@ -27,7 +29,31 @@ impl CommandOutput {
         } else {
             json = json!({ "ok": true, "data": json });
         }
-        Self { human, json }
+        Self {
+            human,
+            json,
+            process_exit_code: 0,
+            silent: false,
+        }
+    }
+
+    pub fn with_failure(human: String, mut json: Value, process_exit_code: i32) -> Self {
+        if let Some(obj) = json.as_object_mut() {
+            obj.insert("ok".to_string(), json!(false));
+        } else {
+            json = json!({ "ok": false, "data": json });
+        }
+        Self {
+            human,
+            json,
+            process_exit_code,
+            silent: false,
+        }
+    }
+
+    pub fn silent(mut self) -> Self {
+        self.silent = true;
+        self
     }
 }
 
@@ -134,13 +160,15 @@ pub fn run_cli(args: &[String]) -> CliOutcome {
 
     match commands::dispatch(&parsed) {
         Ok(out) => {
-            let stdout = if parsed.json {
+            let stdout = if out.silent {
+                String::new()
+            } else if parsed.json {
                 serde_json::to_string_pretty(&out.json).unwrap_or_else(|_| out.json.to_string())
             } else {
                 out.human
             };
             CliOutcome {
-                exit_code: 0,
+                exit_code: out.process_exit_code,
                 stdout,
                 stderr: String::new(),
             }

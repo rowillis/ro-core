@@ -138,10 +138,20 @@ impl SurfaceManager {
             .map(|m| m.entries.into_iter().map(|e| (e.path.clone(), e)).collect())
             .unwrap_or_default();
 
-        // Preflight pass: validate every target path, case/Unicode/directory collisions,
-        // symlink/reparse-point safety, ownership, and drift BEFORE writing any files or
-        // touching .ro/surfaces-manifest.json.
+        // Preflight pass: validate generator metadata, every target path, case/Unicode/directory
+        // collisions, symlink/reparse-point safety, ownership, and drift BEFORE writing any files
+        // or touching .ro/surfaces-manifest.json.
+        if self.generator_version.trim().is_empty() {
+            return Err(SurfaceError::SurfaceManifestInvalid {
+                detail: "generator_version must not be empty".to_string(),
+            });
+        }
         for tpl in selected {
+            if tpl.id.trim().is_empty() {
+                return Err(SurfaceError::SurfaceManifestInvalid {
+                    detail: format!("template id for '{}' must not be empty", tpl.rel_path),
+                });
+            }
             validate_managed_path(&tpl.rel_path)?;
         }
 

@@ -505,3 +505,25 @@ fn case_insensitive_skip_rules_apply_uniformly_across_posix_and_windows() {
         vec!["docs/Spec.md".to_string(), "src/main.rs".to_string()]
     );
 }
+
+#[test]
+fn shared_os_locks_allow_concurrent_readers_and_exclude_writers() {
+    let dir = TempDir::new().expect("tempdir");
+    let lock_path = dir.path().join(".ro/.shared-crossplat.lock");
+
+    let s1 = OsLockHandle::acquire_shared(&lock_path, Duration::from_millis(250))
+        .expect("shared lock 1");
+    let s2 = OsLockHandle::acquire_shared(&lock_path, Duration::from_millis(250))
+        .expect("shared lock 2 concurrently held");
+
+    let err = OsLockHandle::acquire_exclusive(&lock_path, Duration::from_millis(80))
+        .expect_err("exclusive lock must be refused while shared readers hold lock");
+    assert_eq!(err.code(), StoreErrorCode::LockContentionTimeout);
+
+    drop(s1);
+    drop(s2);
+
+    let ex = OsLockHandle::acquire_exclusive(&lock_path, Duration::from_millis(250))
+        .expect("exclusive lock succeeds after shared guards drop");
+    drop(ex);
+}

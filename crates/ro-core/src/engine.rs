@@ -13,6 +13,7 @@ use ro_exec::config_pin::{
     VerifiedConfig,
 };
 use ro_store::atomic::{atomic_write_json, read_json};
+use ro_store::lock::{LockGuard, OsLockHandle, DEFAULT_LOCK_TIMEOUT};
 use ro_store::store::{
     BehaviorFilter, BehaviorRecord, BehaviorStatus, EventRecord, GoalFilter, GoalRecord,
     GoalStatus, RoStore, STORE_SCHEMA_VERSION,
@@ -598,8 +599,7 @@ impl<'a> RoEngine<'a> {
         let repo = self.repo_config()?;
         let now = now_iso8601(self.clock);
 
-        // If a DEL-*@vN Handoff package is supplied, validate against repo capabilities
-        // and record every pinned OUT-*@vN locally in .ro/outcomes/.
+        // Validate Handoff capability upfront before acquiring locks or mutating state.
         if let Some(handoff) = &input.handoff {
             validate_handoff_against_repo(handoff, &repo, &self.workspace_root)?;
             if let Some(del_ref) = &input.provenance.deliverable_ref {
@@ -612,6 +612,33 @@ impl<'a> RoEngine<'a> {
                     });
                 }
             }
+        }
+
+        let _create_lock = OsLockHandle::acquire_exclusive(
+            self.store.ro_dir().join(".goals-create.lock"),
+            DEFAULT_LOCK_TIMEOUT,
+        )?;
+        let goal_path = self.goal_json_path(&input.goal_id);
+        let detail_path = self.goal_detail_path(&input.goal_id);
+        if goal_path.exists() || detail_path.exists() {
+            return Err(CoreError::GoalAlreadyExists {
+                detail: format!("goal {:?} already exists in .ro/goals/", input.goal_id),
+            });
+        }
+
+        let goal_dir = self.store.ro_dir().join("goals").join(&input.goal_id);
+        fs::create_dir_all(&goal_dir)?;
+        let _goal_lock =
+            OsLockHandle::acquire_exclusive(self.goal_lock_path(&input.goal_id), DEFAULT_LOCK_TIMEOUT)?;
+
+        // Re-check under both locks before writing any goal or pinned outcome files.
+        if goal_path.exists() || detail_path.exists() {
+            return Err(CoreError::GoalAlreadyExists {
+                detail: format!("goal {:?} already exists in .ro/goals/", input.goal_id),
+            });
+        }
+
+        if let Some(handoff) = &input.handoff {
             for pinned in &handoff.pinned_outcomes {
                 let outcome_path = self
                     .store
@@ -717,6 +744,7 @@ impl<'a> RoEngine<'a> {
         paths: Vec<String>,
         actor: &str,
     ) -> Result<WorkItemRecord, CoreError> {
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let _goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
         let now = now_iso8601(self.clock);
@@ -745,6 +773,7 @@ impl<'a> RoEngine<'a> {
         work_id: &str,
         actor: &str,
     ) -> Result<WorkItemRecord, CoreError> {
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let _goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
         let now = now_iso8601(self.clock);
@@ -779,6 +808,7 @@ impl<'a> RoEngine<'a> {
         for rel in &changed_paths {
             ensure_rel_path_within_workspace(&self.workspace_root, rel)?;
         }
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let _goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
         let now = now_iso8601(self.clock);
@@ -871,6 +901,7 @@ impl<'a> RoEngine<'a> {
         requires_human: bool,
         actor: &str,
     ) -> Result<DecisionRecord, CoreError> {
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let _goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
         let now = now_iso8601(self.clock);
@@ -911,18 +942,26 @@ impl<'a> RoEngine<'a> {
         approval: Option<ApprovalSubmission>,
     ) -> Result<DecisionRecord, CoreError> {
         let _goal = self.store.read_goal(goal_id)?;
-        let mut detail = self.read_goal_detail(goal_id)?;
+        let pre_detail = self.read_goal_detail(goal_id)?;
         let selected_option = selected_option.into();
         let rationale = rationale.into();
 
-        let requires_human = detail
+        let pre_dec = pre_detail
             .decisions
             .iter()
             .find(|d| d.id == decision_id)
             .ok_or_else(|| CoreError::NotFound {
                 detail: format!("decision {decision_id:?} not found in goal {goal_id:?}"),
-            })?
-            .requires_human;
+            })?;
+        if pre_dec.status != DecisionStatus::Pending {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "decision {decision_id:?} in goal {goal_id:?} is already {:?}",
+                    pre_dec.status
+                ),
+            });
+        }
+        let requires_human = pre_dec.requires_human;
 
         let mut receipt_opt = None;
         if requires_human {
@@ -947,6 +986,35 @@ impl<'a> RoEngine<'a> {
                 summary: format!("Resolve decision {decision_id} -> {selected_option}"),
             };
             receipt_opt = Some(self.verify_human_action(&req, home, sub)?);
+        }
+
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let _goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let current_status = detail
+            .decisions
+            .iter()
+            .find(|d| d.id == decision_id)
+            .map(|d| d.status)
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("decision {decision_id:?} not found in goal {goal_id:?}"),
+            })?;
+        if current_status != DecisionStatus::Pending {
+            let reason = format!(
+                "decision {decision_id:?} in goal {goal_id:?} is no longer pending (current: {:?})",
+                current_status
+            );
+            if let Some(rcpt) = &receipt_opt {
+                self.record_stale_state_refusal(
+                    &mut detail,
+                    "decide.resolve",
+                    decision_id,
+                    &rcpt.receipt_id,
+                    &reason,
+                    actor,
+                )?;
+            }
+            return Err(CoreError::InvalidStateTransition { detail: reason });
         }
 
         let now = now_iso8601(self.clock);
@@ -990,6 +1058,7 @@ impl<'a> RoEngine<'a> {
         commit_sha: Option<String>,
         dirty: bool,
     ) -> Result<EvidenceRecord, CoreError> {
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let _goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
         let id = detail.next_id("EVD");
@@ -1029,6 +1098,7 @@ impl<'a> RoEngine<'a> {
                 detail: "finding --why must not be empty".to_string(),
             });
         }
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let _goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
         let now = now_iso8601(self.clock);
@@ -1083,6 +1153,7 @@ impl<'a> RoEngine<'a> {
         note: String,
         actor: &str,
     ) -> Result<FindingRecord, CoreError> {
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let _goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
         let now = now_iso8601(self.clock);
@@ -1124,6 +1195,7 @@ impl<'a> RoEngine<'a> {
                 detail: "test registry command argv must not be empty".to_string(),
             });
         }
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let _goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
         let id = detail.next_id("TEST");
@@ -1153,6 +1225,7 @@ impl<'a> RoEngine<'a> {
         summary: impl Into<String>,
         actor: &str,
     ) -> Result<TestRunRecord, CoreError> {
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let _goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
         let run_id = detail.next_id("RUN");
@@ -1176,6 +1249,19 @@ impl<'a> RoEngine<'a> {
     }
 
     pub fn certify_record(
+        &self,
+        goal_id: &str,
+        verdict: EvidenceVerdict,
+        dirty: bool,
+        commit_sha: Option<String>,
+        summary: impl Into<String>,
+        actor: &str,
+    ) -> Result<CertificationRecord, CoreError> {
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        self.certify_record_unlocked(goal_id, verdict, dirty, commit_sha, summary, actor)
+    }
+
+    fn certify_record_unlocked(
         &self,
         goal_id: &str,
         verdict: EvidenceVerdict,
@@ -1221,7 +1307,15 @@ impl<'a> RoEngine<'a> {
         home_dir: &Path,
         approval: ApprovalSubmission,
     ) -> Result<(CertificationRecord, ApprovalReceipt), CoreError> {
-        let _goal = self.store.read_goal(goal_id)?;
+        let pre_goal = self.store.read_goal(goal_id)?;
+        if matches!(pre_goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "goal {goal_id} cannot record certification in status {:?}",
+                    pre_goal.status
+                ),
+            });
+        }
         let summary = summary.into();
         let payload = format!("{verdict:?}:{summary}");
         let action_digest = compute_action_digest("certify.record", goal_id, payload.as_bytes());
@@ -1233,7 +1327,26 @@ impl<'a> RoEngine<'a> {
             summary: format!("Record certification {verdict:?} for goal {goal_id}"),
         };
         let receipt = self.verify_human_action(&req, home_dir, approval)?;
-        let rec = self.certify_record(goal_id, verdict, dirty, commit_sha, summary, actor)?;
+
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            let mut detail = self.read_goal_detail(goal_id)?;
+            let reason = format!(
+                "goal {goal_id} transitioned to {:?} before certification could commit",
+                goal.status
+            );
+            self.record_stale_state_refusal(
+                &mut detail,
+                "certify.record",
+                goal_id,
+                &receipt.receipt_id,
+                &reason,
+                actor,
+            )?;
+            return Err(CoreError::InvalidStateTransition { detail: reason });
+        }
+        let rec = self.certify_record_unlocked(goal_id, verdict, dirty, commit_sha, summary, actor)?;
         Ok((rec, receipt))
     }
 
@@ -1356,6 +1469,7 @@ impl<'a> RoEngine<'a> {
     /// Closes a goal (`Active -> Satisfied`) after enforcing traceability, source anchors,
     /// clean targeted test run, and clean non-stale certification gates.
     pub fn goal_close(&self, goal_id: &str, actor: &str) -> Result<GoalView, CoreError> {
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let mut goal = self.store.read_goal(goal_id)?;
         if goal.status != GoalStatus::Active {
             return Err(CoreError::InvalidStateTransition {
@@ -1402,12 +1516,12 @@ impl<'a> RoEngine<'a> {
         home_dir: &Path,
         approval: ApprovalSubmission,
     ) -> Result<(GoalView, ApprovalReceipt), CoreError> {
-        let mut goal = self.store.read_goal(goal_id)?;
-        if goal.status != GoalStatus::Satisfied {
+        let pre_goal = self.store.read_goal(goal_id)?;
+        if pre_goal.status != GoalStatus::Satisfied {
             return Err(CoreError::InvalidStateTransition {
                 detail: format!(
                     "goal {goal_id} must be satisfied before acceptance (current: {:?})",
-                    goal.status
+                    pre_goal.status
                 ),
             });
         }
@@ -1422,7 +1536,25 @@ impl<'a> RoEngine<'a> {
         };
         let receipt = self.verify_human_action(&req, home_dir, approval)?;
 
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let mut goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
+        if goal.status != GoalStatus::Satisfied {
+            let reason = format!(
+                "goal {goal_id} is no longer satisfied before acceptance commit (current: {:?})",
+                goal.status
+            );
+            self.record_stale_state_refusal(
+                &mut detail,
+                "goal.accept",
+                goal_id,
+                &receipt.receipt_id,
+                &reason,
+                actor,
+            )?;
+            return Err(CoreError::InvalidStateTransition { detail: reason });
+        }
+
         let now = now_iso8601(self.clock);
         goal.status = GoalStatus::Accepted;
         goal.updated_at = now.clone();
@@ -1543,12 +1675,65 @@ impl<'a> RoEngine<'a> {
     // Internal helpers
     // -----------------------------------------------------------------------
 
+    fn goal_json_path(&self, goal_id: &str) -> PathBuf {
+        self.store
+            .ro_dir()
+            .join("goals")
+            .join(goal_id)
+            .join("goal.json")
+    }
+
     fn goal_detail_path(&self, goal_id: &str) -> PathBuf {
         self.store
             .ro_dir()
             .join("goals")
             .join(goal_id)
             .join("detail.json")
+    }
+
+    fn goal_lock_path(&self, goal_id: &str) -> PathBuf {
+        self.store
+            .ro_dir()
+            .join("goals")
+            .join(goal_id)
+            .join(".goal.lock")
+    }
+
+    fn acquire_goal_lock_existing(&self, goal_id: &str) -> Result<LockGuard, CoreError> {
+        validate_safe_id("goal_id", goal_id)?;
+        if !self.goal_json_path(goal_id).exists() {
+            return Err(CoreError::NotFound {
+                detail: format!("goal {goal_id:?} not found"),
+            });
+        }
+        Ok(OsLockHandle::acquire_exclusive(
+            self.goal_lock_path(goal_id),
+            DEFAULT_LOCK_TIMEOUT,
+        )?)
+    }
+
+    fn record_stale_state_refusal(
+        &self,
+        detail: &mut GoalDetail,
+        action: &str,
+        target_id: &str,
+        receipt_id: &str,
+        reason: &str,
+        actor: &str,
+    ) -> Result<(), CoreError> {
+        self.emit_event(
+            detail,
+            "human_action.stale_state_refused",
+            actor,
+            json!({
+                "action": action,
+                "target_id": target_id,
+                "approval_receipt_id": receipt_id,
+                "reason": reason,
+            }),
+        )?;
+        self.write_goal_detail(detail)?;
+        Ok(())
     }
 
     fn read_goal_detail(&self, goal_id: &str) -> Result<GoalDetail, CoreError> {

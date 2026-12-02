@@ -275,6 +275,6 @@ impl RoStore {
 
     pub fn rebuild_index(&self) -> Result<RebuildStats, StoreError> {
         let _guard = self.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
-        self.index.rebuild_from_canonical(&self.ro_dir)
+        self.index.rebuild_from_canonical_unlocked(&self.ro_dir)
     }
 }

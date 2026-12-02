@@ -334,9 +334,69 @@ impl<'a> AuthorityVerifier<'a> {
         submission: ApprovalSubmission,
         tty_reader: &dyn InteractiveConfirmationReader,
     ) -> Result<ApprovalReceipt, AuthorityError> {
+        if request.actor.trim().is_empty() || request.action_digest.trim().is_empty() {
+            return Err(AuthorityError::token_invalid(
+                "approval request actor and action_digest must be non-empty",
+            ));
+        }
+        // Perform blocking TTY confirmation outside `.store.lock` so slow or concurrent terminal
+        // prompts do not starve unrelated `.ro/` mutations, then reload policy under the lock.
+        let tty_ack = match submission {
+            ApprovalSubmission::InteractiveTty { approver_id } => {
+                let initial_policy = {
+                    let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+                    self.load_effective_policy_locked()?
+                };
+                if initial_policy.sod_mode == SoDMode::Regulated {
+                    return Err(AuthorityError::out_of_band_required(
+                        "Regulated mode strictly rejects TTY-only confirmations; provide a PersonSignedToken or SuiteSessionToken",
+                    ));
+                }
+                if approver_id.trim().is_empty() {
+                    return Err(AuthorityError::token_invalid(
+                        "interactive approver_id must be non-empty",
+                    ));
+                }
+                let tty_req = TtyPromptRequest {
+                    approver_id: &approver_id,
+                    action_digest: &request.action_digest,
+                    summary: &request.summary,
+                };
+                let ack = tty_reader.confirm(&tty_req, self.clock.now_unix_secs())?;
+                Some(ack)
+            }
+            other => {
+                let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+                let policy = self.load_effective_policy_locked()?;
+                let verified =
+                    self.verify_submission_against_policy(&policy, request, other, tty_reader)?;
+                return self.persist_verified_approval(&policy, request, verified);
+            }
+        };
+
         let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         let policy = self.load_effective_policy_locked()?;
-        let verified = self.verify_submission_against_policy(&policy, request, submission, tty_reader)?;
+        if policy.sod_mode == SoDMode::Regulated {
+            return Err(AuthorityError::out_of_band_required(
+                "Regulated mode strictly rejects TTY-only confirmations; provide a PersonSignedToken or SuiteSessionToken",
+            ));
+        }
+        validate_approval_request_trim(request)?;
+        let verified = match tty_ack {
+            Some(ApprovalProof::TtyInteractiveAck { approver_id, ack_at }) => VerifiedApproval {
+                approver_id,
+                role: "solo_operator".to_string(),
+                proof_kind: ApprovalProofKind::TtyInteractiveAck,
+                issued_at: ack_at,
+                expires_at: ack_at,
+                nonce: generate_nonce(),
+            },
+            _ => {
+                return Err(AuthorityError::out_of_band_required(
+                    "interactive confirmation reader returned non-TTY proof",
+                ));
+            }
+        };
         self.persist_verified_approval(&policy, request, verified)
     }
 
@@ -685,6 +745,20 @@ impl<'a> AuthorityVerifier<'a> {
         append_jsonl_event(&approval_receipts_path(self.store.ro_dir()), &receipt)?;
         Ok(receipt)
     }
+}
+
+fn validate_approval_request_trim(request: &ApprovalRequest) -> Result<(), AuthorityError> {
+    if request.actor != request.actor.trim() {
+        return Err(AuthorityError::token_invalid(
+            "approval request actor must not contain leading or trailing whitespace",
+        ));
+    }
+    if request.action_digest != request.action_digest.trim() {
+        return Err(AuthorityError::token_invalid(
+            "approval request action_digest must not contain leading or trailing whitespace",
+        ));
+    }
+    Ok(())
 }
 
 fn validated_regulated_snapshot<'a>(

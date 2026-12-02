@@ -2012,3 +2012,568 @@ fn snapshot_dir_bytes(root: &Path, exclude_names: &[&str]) -> BTreeMap<String, V
     walk(root, root, exclude_names, &mut out);
     out
 }
+
+#[test]
+fn concurrent_work_add_mutations_serialize_without_lost_updates() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let clock = TestClock(1_733_000_000);
+
+    let init_engine = RoEngine::init(
+        dir.path(),
+        "concurrent-repo",
+        None,
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+    init_engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-CONC".to_string(),
+            title: "Concurrent test".to_string(),
+            outcome_id: "O-0c7b6d6f".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::Unlinked,
+                deliverable_ref: None,
+                tracker_ref: None,
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: Some("concurrent test".to_string()),
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["SC1".to_string()],
+            constraints: vec![],
+            actor: "tester".to_string(),
+        })
+        .expect("create goal");
+
+    let ws_path = dir.path().to_path_buf();
+    let _home_path = home.path().to_path_buf();
+    let worker_count = 6usize;
+    let items_per_worker = 4usize;
+
+    let handles: Vec<_> = (0..worker_count)
+        .map(|worker_idx| {
+            let ws = ws_path.clone();
+            std::thread::spawn(move || {
+                let c = TestClock(1_733_000_100 + worker_idx as u64);
+                let eng = RoEngine::open(&ws, &c).expect("open concurrent engine");
+                for item_idx in 0..items_per_worker {
+                    eng.work_add(
+                        "GOAL-CONC",
+                        format!("W-{worker_idx}-{item_idx}"),
+                        "engineering",
+                        "implement",
+                        vec![],
+                        &format!("worker-{worker_idx}"),
+                    )
+                    .expect("concurrent work_add");
+                }
+            })
+        })
+        .collect();
+
+    for h in handles {
+        h.join().expect("join worker");
+    }
+
+    let final_view = init_engine.goal_get("GOAL-CONC").expect("get goal");
+    assert_eq!(
+        final_view.detail.work_items.len(),
+        worker_count * items_per_worker,
+        "every concurrent work_add must be preserved without lost updates"
+    );
+    let titles: std::collections::BTreeSet<String> = final_view
+        .detail
+        .work_items
+        .iter()
+        .map(|w| w.title.clone())
+        .collect();
+    assert_eq!(titles.len(), worker_count * items_per_worker);
+}
+
+#[test]
+fn concurrent_goal_accept_stale_race_preserves_receipt_and_records_refusal_event() {
+    use ro_authority::tty::{InteractiveConfirmationReader, TtyPromptRequest};
+
+    struct InstantTtyReader;
+    impl InteractiveConfirmationReader for InstantTtyReader {
+        fn confirm(
+            &self,
+            req: &TtyPromptRequest<'_>,
+            now_unix_secs: u64,
+        ) -> Result<ApprovalProof, ro_authority::error::AuthorityError> {
+            Ok(ApprovalProof::TtyInteractiveAck {
+                approver_id: req.approver_id.to_string(),
+                ack_at: now_unix_secs,
+            })
+        }
+    }
+
+    struct RacingTtyReader {
+        ws: std::path::PathBuf,
+        home: std::path::PathBuf,
+        clock_secs: u64,
+    }
+    impl InteractiveConfirmationReader for RacingTtyReader {
+        fn confirm(
+            &self,
+            req: &TtyPromptRequest<'_>,
+            now_unix_secs: u64,
+        ) -> Result<ApprovalProof, ro_authority::error::AuthorityError> {
+            let c2 = TestClock(self.clock_secs + 1);
+            let instant = InstantTtyReader;
+            let eng2 = RoEngine::open(&self.ws, &c2)
+                .expect("open racing eng2")
+                .with_tty_reader(&instant);
+            let (accepted, _) = eng2
+                .goal_accept(
+                    "GOAL-RACE",
+                    "agent-b",
+                    &self.home,
+                    ApprovalSubmission::InteractiveTty {
+                        approver_id: "rodney".to_string(),
+                    },
+                )
+                .expect("competing accept succeeds before eng1 locks");
+            assert_eq!(accepted.goal.status, GoalStatus::Accepted);
+            Ok(ApprovalProof::TtyInteractiveAck {
+                approver_id: req.approver_id.to_string(),
+                ack_at: now_unix_secs,
+            })
+        }
+    }
+
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let clock = TestClock(1_733_000_000);
+    let instant = InstantTtyReader;
+    let engine = RoEngine::init(
+        dir.path(),
+        "race-repo",
+        None,
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init solo")
+    .with_tty_reader(&instant);
+
+    engine
+        .area_add("AREA-RACE", "Race Area", "race area")
+        .expect("area add");
+    engine
+        .area_confirm(
+            "AREA-RACE",
+            "agent",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect("area confirm");
+    engine
+        .outcome_add(
+            "O-RACE",
+            "Race outcome.",
+            Some("AREA-RACE".to_string()),
+            vec!["1 race test".to_string()],
+        )
+        .expect("outcome add");
+    engine
+        .outcome_confirm(
+            "O-RACE",
+            "agent",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect("outcome confirm");
+    engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-RACE".to_string(),
+            title: "Race test".to_string(),
+            outcome_id: "O-RACE".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::Unlinked,
+                deliverable_ref: None,
+                tracker_ref: None,
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: Some("race test".to_string()),
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["SC1".to_string()],
+            constraints: vec![],
+            actor: "agent".to_string(),
+        })
+        .expect("goal create");
+    engine
+        .behavior_add(
+            "B-RACE",
+            "O-RACE",
+            "Race guard works",
+            vec!["src/race.rs".to_string()],
+        )
+        .expect("behavior add");
+    let race_work = engine
+        .work_add(
+            "GOAL-RACE",
+            "Race guard",
+            "engineering",
+            "implement",
+            vec!["src/race.rs".to_string()],
+            "agent",
+        )
+        .expect("work add");
+    engine
+        .work_start("GOAL-RACE", &race_work.id, "agent")
+        .expect("work start");
+    fs::create_dir_all(dir.path().join("src")).expect("mkdir src");
+    fs::write(
+        dir.path().join("src/race.rs"),
+        "// governs: B-RACE\n// verifies: B-RACE\npub fn r() {}\n",
+    )
+    .expect("write anchored src");
+    engine
+        .work_done(
+            "GOAL-RACE",
+            &race_work.id,
+            vec!["src/race.rs".to_string()],
+            "done",
+            "agent",
+        )
+        .expect("work done");
+    engine
+        .evidence_record(
+            "GOAL-RACE",
+            &race_work.id,
+            EvidenceKind::Test,
+            EvidenceVerdict::Pass,
+            "ok",
+            "agent",
+            Some("abc123".to_string()),
+            false,
+        )
+        .expect("evidence record");
+    engine
+        .test_record_run("GOAL-RACE", true, false, Some("abc123".to_string()), "ok", "agent")
+        .expect("test run");
+    engine
+        .certify_record(
+            "GOAL-RACE",
+            EvidenceVerdict::Pass,
+            false,
+            Some("abc123".to_string()),
+            "ok",
+            "certifier",
+        )
+        .expect("certify");
+    engine.goal_close("GOAL-RACE", "agent").expect("goal close");
+
+    let racer = RacingTtyReader {
+        ws: dir.path().to_path_buf(),
+        home: home.path().to_path_buf(),
+        clock_secs: 1_733_000_010,
+    };
+    let eng1 = RoEngine::open(dir.path(), &clock)
+        .expect("open racing eng1")
+        .with_tty_reader(&racer);
+    let err = eng1
+        .goal_accept(
+            "GOAL-RACE",
+            "agent-a",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect_err("stale post-verification accept must fail closed");
+    assert_eq!(err.code_str(), "invalid_state_transition");
+
+    // Immutable receipts must still retain eng1's receipt and goal events must log stale refusal.
+    let receipts_raw = fs::read_to_string(dir.path().join(".ro/approval-receipts.jsonl"))
+        .expect("read receipts");
+    let receipt_count = receipts_raw.lines().filter(|l| !l.trim().is_empty()).count();
+    assert!(receipt_count >= 4, "expected preserved approval receipts, found {receipt_count}");
+
+    let events = engine.goal_events("GOAL-RACE").expect("read goal events");
+    let stale_ev = events
+        .iter()
+        .find(|e| e.event_type == "human_action.stale_state_refused")
+        .expect("expected human_action.stale_state_refused event");
+    assert_eq!(stale_ev.payload["action"], "goal.accept");
+    assert_eq!(stale_ev.payload["target_id"], "GOAL-RACE");
+    assert!(stale_ev.payload["approval_receipt_id"].as_str().is_some());
+    assert_eq!(engine.goal_get("GOAL-RACE").unwrap().goal.status, GoalStatus::Accepted);
+}
+
+#[test]
+fn duplicate_goal_create_refuses_without_modifying_existing_state() {
+    let dir = TempDir::new().expect("tempdir");
+    let clock = TestClock(1_733_000_000);
+    let engine = RoEngine::init(
+        dir.path(),
+        "dup-goal-repo",
+        None,
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+
+    engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-DUP".to_string(),
+            title: "First goal".to_string(),
+            outcome_id: "O-1".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::Unlinked,
+                deliverable_ref: None,
+                tracker_ref: None,
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: Some("dup test".to_string()),
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["First criterion".to_string()],
+            constraints: vec![],
+            actor: "agent".to_string(),
+        })
+        .expect("create first goal");
+    engine
+        .work_add("GOAL-DUP", "Work 1", "engineering", "implement", vec![], "agent")
+        .expect("work add");
+
+    let err = engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-DUP".to_string(),
+            title: "Overwrite attempt".to_string(),
+            outcome_id: "O-2".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::Unlinked,
+                deliverable_ref: None,
+                tracker_ref: None,
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: Some("dup test 2".to_string()),
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["Wiped criterion".to_string()],
+            constraints: vec![],
+            actor: "agent".to_string(),
+        })
+        .expect_err("duplicate goal_create must fail closed");
+    assert_eq!(err.code_str(), "goal_already_exists");
+
+    let view = engine.goal_get("GOAL-DUP").expect("get original goal");
+    assert_eq!(view.goal.title, "First goal");
+    assert_eq!(view.detail.work_items.len(), 1);
+    assert_eq!(view.detail.work_items[0].title, "Work 1");
+}
+
+#[test]
+fn migrate_from_gdd_preserves_verified_criteria_and_canonical_goal_status_without_goal_node() {
+    let dir = TempDir::new().expect("tempdir");
+    let gdd = dir.path().join(".gdd");
+    fs::create_dir_all(gdd.join("goals/GOAL-MIG")).expect("mkdir goal");
+    fs::create_dir_all(gdd.join("outcomes")).expect("mkdir outcomes");
+
+    fs::write(
+        gdd.join("outcomes/O-MIG.json"),
+        serde_json::to_vec_pretty(&json!({
+            "schema_version": "1.0",
+            "id": "O-MIG",
+            "statement": "Migration preserves verified criteria.",
+            "status": "confirmed"
+        }))
+        .unwrap(),
+    )
+    .expect("write outcome");
+
+    fs::write(
+        gdd.join("goals/GOAL-MIG/goal.json"),
+        serde_json::to_vec_pretty(&json!({
+            "schema_version": "1.0",
+            "id": "GOAL-MIG",
+            "status": "satisfied",
+            "outcomes": ["O-MIG"]
+        }))
+        .unwrap(),
+    )
+    .expect("write goal.json");
+
+    // Deliberately omit a `"goal"` node in graph.json and use `"verified"` criterion status.
+    fs::write(
+        gdd.join("goals/GOAL-MIG/graph.json"),
+        serde_json::to_vec_pretty(&json!({
+            "nodes": [
+                {
+                    "id": "SC-0001",
+                    "type": "success_criterion",
+                    "title": "Criterion 1",
+                    "status": "verified",
+                    "attributes": { "statement": "Verified criterion stays satisfied" }
+                },
+                {
+                    "id": "SC-0002",
+                    "type": "success_criterion",
+                    "title": "Criterion 2",
+                    "status": "pending",
+                    "attributes": { "statement": "Pending criterion stays false" }
+                }
+            ]
+        }))
+        .unwrap(),
+    )
+    .expect("write graph.json");
+
+    let clock = TestClock(1_733_000_000);
+    let report = RoEngine::migrate_from_gdd(dir.path(), None, &clock).expect("migrate");
+    assert_eq!(report.goals_imported, 1);
+
+    let eng = RoEngine::open(dir.path(), &clock).expect("open migrated repo");
+    let view = eng.goal_get("GOAL-MIG").expect("get GOAL-MIG");
+    assert_eq!(
+        view.goal.status,
+        GoalStatus::Satisfied,
+        "goal.json status must apply even when graph.json has no goal node"
+    );
+    let sc1 = view.detail.criteria.iter().find(|c| c.id == "SC-0001").unwrap();
+    let sc2 = view.detail.criteria.iter().find(|c| c.id == "SC-0002").unwrap();
+    assert!(sc1.satisfied, "32.1.3+ 'verified' criterion must import as satisfied: true");
+    assert!(!sc2.satisfied);
+}
+
+#[test]
+fn recursive_glob_patterns_match_across_path_matches_behavior_list_and_audit() {
+    assert!(path_matches_pattern("src/lib.rs", "**/*.rs"));
+    assert!(path_matches_pattern("crates/ro-core/src/engine.rs", "**/*.rs"));
+    assert!(path_matches_pattern("lib.rs", "**/*.rs"));
+    assert!(path_matches_pattern("crates/ro-core/src/engine.rs", "crates/**/*.rs"));
+    assert!(!path_matches_pattern("crates/ro-core/Cargo.toml", "crates/**/*.rs"));
+    assert!(!path_matches_pattern("src/lib.rs", "../**/*.rs"));
+
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let clock = TestClock(1_733_000_000);
+    let eng = RoEngine::init(
+        dir.path(),
+        "glob-repo",
+        None,
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+    let ks = setup_regulated_approver(&eng, home.path(), "rodney", "lead");
+    let repo = eng.repo_config().unwrap();
+
+    eng.area_add("AREA-GLOB", "Glob Area", "desc").unwrap();
+    let area_tok = sign_person_token(
+        &ks,
+        "rodney",
+        "rodney",
+        "lead",
+        compute_action_digest("area.confirm", "AREA-GLOB", b"AREA-GLOB"),
+        1_733_000_000,
+        1_733_000_300,
+        "b1b2c3d4e5f60718293a4b5c6d7e8f01",
+    )
+    .unwrap();
+    eng.area_confirm(
+        "AREA-GLOB",
+        "agent",
+        home.path(),
+        ApprovalSubmission::Proof(ApprovalProof::PersonSigned(area_tok)),
+    )
+    .unwrap();
+    eng.outcome_add(
+        "O-GLOB",
+        "Recursive globs match.",
+        Some("AREA-GLOB".to_string()),
+        vec!["1 glob match".to_string()],
+    )
+    .unwrap();
+    let out_tok = sign_person_token(
+        &ks,
+        "rodney",
+        "rodney",
+        "lead",
+        compute_action_digest("outcome.confirm", "O-GLOB", b"O-GLOB"),
+        1_733_000_000,
+        1_733_000_300,
+        "b1b2c3d4e5f60718293a4b5c6d7e8f02",
+    )
+    .unwrap();
+    eng.outcome_confirm(
+        "O-GLOB",
+        "agent",
+        home.path(),
+        ApprovalSubmission::Proof(ApprovalProof::PersonSigned(out_tok)),
+    )
+    .unwrap();
+
+    let _ = repo;
+    eng.behavior_add(
+        "B-GLOB",
+        "O-GLOB",
+        "All Rust sources match **/*.rs",
+        vec!["**/*.rs".to_string()],
+    )
+    .unwrap();
+
+    let listed = eng
+        .behavior_list(Some("src/nested/mod.rs"), None, None)
+        .expect("behavior list applies_to **/*.rs");
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].behavior_id, "B-GLOB");
+
+    fs::create_dir_all(dir.path().join("src/nested")).unwrap();
+    fs::write(
+        dir.path().join("src/nested/mod.rs"),
+        "// governs: B-GLOB\n// verifies: B-GLOB\npub fn x() {}\n",
+    )
+    .unwrap();
+
+    eng.goal_create(CreateGoalInput {
+        goal_id: "GOAL-GLOB".to_string(),
+        title: "Glob goal".to_string(),
+        outcome_id: "O-GLOB".to_string(),
+        provenance: GoalProvenance {
+            kind: GoalProvenanceKind::Unlinked,
+            deliverable_ref: None,
+            tracker_ref: None,
+            accountable_owner: "rodney".to_string(),
+            break_glass_reason: Some("glob test".to_string()),
+            reconciliation_ref: None,
+        },
+        handoff: None,
+        criteria: vec!["SC1".to_string()],
+        constraints: vec![],
+        actor: "agent".to_string(),
+    })
+    .unwrap();
+    let w = eng
+        .work_add(
+            "GOAL-GLOB",
+            "Touch nested rs",
+            "engineering",
+            "implement",
+            vec!["src/nested/mod.rs".to_string()],
+            "agent",
+        )
+        .unwrap();
+    eng.work_start("GOAL-GLOB", &w.id, "agent").unwrap();
+    eng.work_done(
+        "GOAL-GLOB",
+        &w.id,
+        vec!["src/nested/mod.rs".to_string()],
+        "done",
+        "agent",
+    )
+    .unwrap();
+
+    let audit = eng.audit("GOAL-GLOB").expect("audit glob");
+    assert!(audit.ok, "audit issues: {:?}", audit.issues);
+    assert_eq!(audit.governed_behaviors, vec!["B-GLOB".to_string()]);
+    assert_eq!(audit.verified_behaviors, vec!["B-GLOB".to_string()]);
+}

@@ -15,6 +15,7 @@ use ro_store::atomic::{
 };
 use ro_store::contracts::{parse_and_validate_contract, round_trip_contract};
 use ro_store::error::StoreErrorCode;
+use ro_store::index::RoIndex;
 use ro_store::lock::{LockMode, LockOptions, OsLockHandle};
 use ro_store::store::{
     BehaviorFilter, BehaviorRecord, BehaviorStatus, EventFilter, EventRecord, GoalFilter,
@@ -1467,4 +1468,70 @@ fn sc0004_zip_rejects_digest_mismatch_and_accepts_valid_archive() {
         fs::read_to_string(dest.join("nested/data.txt")).expect("read extracted"),
         "hello world"
     );
+}
+
+#[test]
+fn os_lock_handles_duration_max_shared_concurrency_and_locked_index_rebuild() {
+    let dir = TempDir::new().expect("tempdir");
+
+    // 1. FIND-0011: Duration::MAX must not overflow/panic Instant::now() + timeout.
+    let max_lock = dir.path().join(".max.lock");
+    let guard_max = OsLockHandle::acquire(&max_lock, LockOptions::exclusive(Duration::MAX))
+        .expect("acquire Duration::MAX lock without panic");
+    drop(guard_max);
+
+    // 2. FIND-0012: Shared locks permit concurrent shared readers and exclude exclusive writers.
+    let shared_lock = dir.path().join(".shared.lock");
+    let s1 = OsLockHandle::acquire_shared(&shared_lock, Duration::from_millis(200))
+        .expect("first shared lock");
+    let s2 = OsLockHandle::acquire_shared(&shared_lock, Duration::from_millis(200))
+        .expect("second concurrent shared lock");
+    let ex_err = OsLockHandle::acquire_exclusive(&shared_lock, Duration::from_millis(80))
+        .expect_err("exclusive lock must time out while shared locks held");
+    assert_eq!(ex_err.code(), StoreErrorCode::LockContentionTimeout);
+    drop(s1);
+    drop(s2);
+    let ex_ok = OsLockHandle::acquire_exclusive(&shared_lock, Duration::from_millis(200))
+        .expect("exclusive lock succeeds once shared guards drop");
+    drop(ex_ok);
+
+    // 3. FIND-0013: Direct RoIndex::rebuild_from_canonical acquires .store.lock and fails with
+    // LockContentionTimeout if another holder keeps .store.lock held? Notice DEFAULT_LOCK_TIMEOUT
+    // is 5s, so verify via held guard dropped after 100ms in a helper thread that direct rebuild
+    // waits for .store.lock and then completes cleanly (no truncation race).
+    let store = RoStore::open(dir.path()).expect("open RoStore");
+    store
+        .write_goal(&GoalRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            goal_id: "GOAL-LOCKED".to_string(),
+            title: "Locked rebuild".to_string(),
+            status: GoalStatus::Active,
+            outcome_id: "O-1".to_string(),
+            provenance: None,
+            created_at: "2026-12-02T00:00:00Z".to_string(),
+            updated_at: "2026-12-02T00:00:00Z".to_string(),
+        })
+        .expect("write goal");
+
+    let held_guard = store.lock_exclusive(Duration::from_secs(1)).expect("hold .store.lock");
+    let ro_dir = store.ro_dir().to_path_buf();
+    let db_path = ro_dir.join("ro-index.sqlite");
+    let (tx, rx) = std::sync::mpsc::channel();
+    let t = std::thread::spawn(move || {
+        let idx = RoIndex::open(&db_path).expect("open index");
+        let started = std::time::Instant::now();
+        let stats = idx
+            .rebuild_from_canonical(&ro_dir)
+            .expect("rebuild after .store.lock released");
+        tx.send((started.elapsed(), stats)).expect("send result");
+    });
+    std::thread::sleep(Duration::from_millis(120));
+    drop(held_guard);
+    let (waited, stats) = rx.recv().expect("recv rebuild stats");
+    t.join().unwrap();
+    assert!(
+        waited >= Duration::from_millis(80),
+        "expected rebuild_from_canonical to block on .store.lock, waited {waited:?}"
+    );
+    assert_eq!(stats.goals, 1);
 }

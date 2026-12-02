@@ -484,3 +484,33 @@ fn sync_targets_subsets_and_reports_missing_managed_file_on_check() {
     assert!(!after_delete.ok);
     assert_eq!(after_delete.missing, vec![deleted.clone()]);
 }
+
+#[test]
+fn preflight_rejects_empty_generator_version_or_template_id_without_writing_files() {
+    // Empty generator_version must refuse before writing any files.
+    let tmp = TempDir::new().expect("create tempdir");
+    let bad_gen = SurfaceManager::with_templates(tmp.path(), "   ", templates::builtin_templates());
+    let err = bad_gen
+        .sync_all()
+        .expect_err("empty generator_version must fail preflight");
+    assert_eq!(err.code(), SurfaceErrorCode::SurfaceManifestInvalid);
+    assert!(
+        !tmp.path().join(".agents/skills/ro/SKILL.md").exists(),
+        "no template file may be written when generator_version is empty"
+    );
+    assert!(!tmp.path().join(".ro/surfaces-manifest.json").exists());
+
+    // Empty tpl.id must also refuse before writing any earlier valid template files.
+    let mut mixed = templates::builtin_templates();
+    assert!(mixed.len() >= 2);
+    mixed[1].id = "  ".to_string();
+    let bad_id = SurfaceManager::with_templates(tmp.path(), "0.1.0", mixed);
+    let err2 = bad_id
+        .sync_all()
+        .expect_err("empty template id must fail preflight");
+    assert_eq!(err2.code(), SurfaceErrorCode::SurfaceManifestInvalid);
+    assert!(
+        !tmp.path().join(".agents/skills/ro/SKILL.md").exists(),
+        "no earlier template file may be written when any tpl.id is empty"
+    );
+}

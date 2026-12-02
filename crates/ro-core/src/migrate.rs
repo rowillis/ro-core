@@ -749,9 +749,6 @@ fn stage_goals(
                         None => GoalStatus::Active,
                         Some(raw) => parse_legacy_goal_status(&raw, &graph_path)?,
                     };
-                    if let Some(canonical_status) = goal_json_status {
-                        status = canonical_status;
-                    }
                     if outcome_id.is_empty() {
                         if let Some(attrs) = node.get("attributes").and_then(Value::as_object) {
                             if let Some(oid) = opt_str(attrs, "outcome_id") {
@@ -772,7 +769,7 @@ fn stage_goals(
                         .unwrap_or_default();
                     let satisfied = matches!(
                         opt_str(node, "status").as_deref(),
-                        Some("satisfied" | "done" | "passed")
+                        Some("satisfied" | "done" | "passed" | "verified")
                     );
                     detail.criteria.push(CriterionRecord {
                         id: cid,
@@ -825,6 +822,10 @@ fn stage_goals(
                 }
                 _ => {}
             }
+        }
+
+        if let Some(canonical_status) = goal_json_status {
+            status = canonical_status;
         }
 
         if let Some(seqs) = graph.get("next_sequences").and_then(Value::as_object) {
