@@ -27,21 +27,33 @@ pub fn scan_anchors_in_text(text: &str) -> FileAnchors {
 fn extract_anchor_ids(line: &str, marker: &str, dest: &mut BTreeSet<String>) {
     let mut rest = line;
     while let Some(idx) = rest.find(marker) {
+        let preceded_by_ident = rest[..idx]
+            .chars()
+            .next_back()
+            .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
         let after = &rest[idx + marker.len()..];
-        for raw_token in after.split(|c: char| {
-            c.is_whitespace() || matches!(c, ',' | ';' | ')' | ']' | '}' | '"' | '\'' | '`')
-        }) {
-            let trimmed = raw_token
-                .trim_end_matches("-->")
-                .trim_end_matches("*/")
-                .trim_start_matches('(')
-                .trim_start_matches('[');
+        if preceded_by_ident {
+            rest = after;
+            continue;
+        }
+
+        let boundary = ["governs:", "verifies:", "-->", "*/", ";"]
+            .iter()
+            .filter_map(|stop| after.find(stop))
+            .min()
+            .unwrap_or(after.len());
+        let segment = &after[..boundary];
+
+        for raw_token in segment.split(|c: char| c.is_whitespace() || c == ',') {
+            let trimmed = raw_token.trim_matches(|c: char| {
+                matches!(c, '(' | ')' | '[' | ']' | '{' | '}' | '"' | '\'' | '`')
+            });
             if trimmed.is_empty() {
                 continue;
             }
             if is_behavior_id_token(trimmed) {
                 dest.insert(trimmed.to_string());
-            } else if trimmed == "-->" || trimmed == "*/" {
+            } else {
                 break;
             }
         }
@@ -60,11 +72,15 @@ fn is_behavior_id_token(token: &str) -> bool {
 }
 
 /// Reads a workspace-confined file and scans it for `governs:` and `verifies:` anchors.
+/// Non-UTF-8 (binary) files yield empty anchors rather than failing audit.
 pub fn scan_anchors_in_file(workspace_root: &Path, rel_path: &str) -> Result<FileAnchors, CoreError> {
     ensure_rel_path_within_workspace(workspace_root, rel_path)?;
     let full_path = workspace_root.join(rel_path);
-    let text = fs::read_to_string(&full_path)?;
-    Ok(scan_anchors_in_text(&text))
+    let bytes = fs::read(&full_path)?;
+    match std::str::from_utf8(&bytes) {
+        Ok(text) => Ok(scan_anchors_in_text(text)),
+        Err(_) => Ok(FileAnchors::default()),
+    }
 }
 
 /// Verifies that `rel_path` is a clean relative path that does not escape `workspace_root`

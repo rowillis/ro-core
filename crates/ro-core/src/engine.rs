@@ -1280,43 +1280,46 @@ impl<'a> RoEngine<'a> {
         // 5. code -> behavior -> outcome & source anchor checks
         let active_behaviors = self.behavior_list(None, None, Some(BehaviorStatus::Active))?;
         let mut checked_paths = BTreeSet::new();
+        for w in &detail.work_items {
+            for rel_path in &w.changed_paths {
+                checked_paths.insert(rel_path.clone());
+            }
+        }
+
         let mut all_governs = BTreeSet::new();
         let mut all_verifies = BTreeSet::new();
         let mut governed_behaviors_required = BTreeSet::new();
 
-        for w in &detail.work_items {
-            for rel_path in &w.changed_paths {
-                checked_paths.insert(rel_path.clone());
-                let matching: Vec<&BehaviorRecord> = active_behaviors
-                    .iter()
-                    .filter(|b| b.applies_to.iter().any(|p| path_matches_pattern(rel_path, p)))
-                    .collect();
+        for rel_path in &checked_paths {
+            ensure_rel_path_within_workspace(&self.workspace_root, rel_path)?;
+            let full_path = self.workspace_root.join(rel_path);
+            let anchors = if full_path.is_file() {
+                scan_anchors_in_file(&self.workspace_root, rel_path)?
+            } else {
+                Default::default()
+            };
+            all_governs.extend(anchors.governs.iter().cloned());
+            all_verifies.extend(anchors.verifies.iter().cloned());
 
-                if !matching.is_empty() {
-                    let full_path = self.workspace_root.join(rel_path);
-                    let anchors = if full_path.is_file() {
-                        scan_anchors_in_file(&self.workspace_root, rel_path)?
-                    } else {
-                        Default::default()
-                    };
-                    all_governs.extend(anchors.governs.iter().cloned());
-                    all_verifies.extend(anchors.verifies.iter().cloned());
+            let matching: Vec<&BehaviorRecord> = active_behaviors
+                .iter()
+                .filter(|b| b.applies_to.iter().any(|p| path_matches_pattern(rel_path, p)))
+                .collect();
 
-                    for b in matching {
-                        governed_behaviors_required.insert(b.behavior_id.clone());
-                        if b.outcome_id.trim().is_empty() || !outcomes.contains_key(&b.outcome_id) {
-                            issues.push(format!(
-                                "behavior {} lacks valid outcome link (outcome_id={:?})",
-                                b.behavior_id, b.outcome_id
-                            ));
-                        }
-                        if !anchors.governs.contains(&b.behavior_id) {
-                            issues.push(format!(
-                                "changed file {rel_path} is missing `governs: {}` source anchor",
-                                b.behavior_id
-                            ));
-                        }
-                    }
+            for b in matching {
+                if governed_behaviors_required.insert(b.behavior_id.clone())
+                    && (b.outcome_id.trim().is_empty() || !outcomes.contains_key(&b.outcome_id))
+                {
+                    issues.push(format!(
+                        "behavior {} lacks valid outcome link (outcome_id={:?})",
+                        b.behavior_id, b.outcome_id
+                    ));
+                }
+                if !anchors.governs.contains(&b.behavior_id) {
+                    issues.push(format!(
+                        "changed file {rel_path} is missing `governs: {}` source anchor",
+                        b.behavior_id
+                    ));
                 }
             }
         }

@@ -1349,6 +1349,192 @@ fn find0009_engine_solo_tty_reader_and_regulated_area_outcome_plan_gates() {
     assert_eq!(plan_rcpt.proof_kind, ApprovalProofKind::PersonSignedToken);
 }
 
+// verifies: B-21f4df25
+#[test]
+fn find0010_audit_scans_verifies_anchors_in_separate_test_files() {
+    let dir = TempDir::new().expect("tempdir");
+    let clock = TestClock(1_796_226_000);
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core-find0010",
+        Some("repo-find0010".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+
+    engine
+        .area_add("AREA-1", "Area 1", "desc")
+        .expect("area_add");
+    engine
+        .outcome_add("O-1", "Outcome 1", Some("AREA-1".to_string()), vec![])
+        .expect("outcome_add");
+    engine
+        .behavior_add(
+            "B-1",
+            "O-1",
+            "Separate test file verifies behavior",
+            vec!["src/lib.rs".to_string()],
+        )
+        .expect("behavior_add");
+
+    engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-1".to_string(),
+            title: "Goal 1".to_string(),
+            outcome_id: "O-1".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::TrackedUnplanned,
+                deliverable_ref: None,
+                tracker_ref: Some("TRACK-10".to_string()),
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["Separate test file verifies B-1".to_string()],
+            constraints: vec![],
+            actor: "planner".to_string(),
+        })
+        .expect("goal_create");
+
+    let work = engine
+        .work_add(
+            "GOAL-1",
+            "Implement and test B-1",
+            "engineering",
+            "implement",
+            vec!["src/lib.rs".to_string(), "tests/lib_test.rs".to_string()],
+            "planner",
+        )
+        .expect("work_add");
+    engine
+        .work_start("GOAL-1", &work.id, "coder")
+        .expect("work_start");
+
+    fs::create_dir_all(dir.path().join("src")).expect("mkdir src");
+    fs::create_dir_all(dir.path().join("tests")).expect("mkdir tests");
+    fs::create_dir_all(dir.path().join("assets")).expect("mkdir assets");
+    fs::write(
+        dir.path().join("src/lib.rs"),
+        "// governs: B-1\npub fn lib_fn() -> u32 { 1 }\n",
+    )
+    .expect("write src/lib.rs");
+    fs::write(
+        dir.path().join("tests/lib_test.rs"),
+        "// verifies: B-1\n#[test] fn it_works() {}\n",
+    )
+    .expect("write tests/lib_test.rs");
+    fs::write(
+        dir.path().join("assets/blob.bin"),
+        [0xff_u8, 0xfe, 0x00, 0x80],
+    )
+    .expect("write binary asset");
+
+    engine
+        .work_done(
+            "GOAL-1",
+            &work.id,
+            vec![
+                "src/lib.rs".to_string(),
+                "tests/lib_test.rs".to_string(),
+                "assets/blob.bin".to_string(),
+            ],
+            "implemented and tested B-1",
+            "coder",
+        )
+        .expect("work_done");
+
+    let audit = engine.audit("GOAL-1").expect("audit");
+    assert!(
+        audit.ok,
+        "audit must pass when verifies: B-1 is in separate test file; issues: {:?}",
+        audit.issues
+    );
+    assert_eq!(audit.governed_behaviors, vec!["B-1".to_string()]);
+    assert_eq!(audit.verified_behaviors, vec!["B-1".to_string()]);
+    assert!(audit.checked_paths.contains(&"src/lib.rs".to_string()));
+    assert!(audit.checked_paths.contains(&"tests/lib_test.rs".to_string()));
+
+    // Removing the verifies anchor from tests/lib_test.rs must cause audit to fail again.
+    fs::write(
+        dir.path().join("tests/lib_test.rs"),
+        "#[test] fn it_works() {}\n",
+    )
+    .expect("overwrite tests/lib_test.rs");
+    let audit_missing = engine.audit("GOAL-1").expect("audit_missing");
+    assert!(!audit_missing.ok);
+    assert!(audit_missing
+        .issues
+        .iter()
+        .any(|i| i.contains("missing a `verifies: B-1`")));
+}
+
+// verifies: B-21f4df25
+#[test]
+fn find0010_extract_anchor_ids_does_not_bleed_across_markers_or_comments() {
+    let same_line = scan_anchors_in_text("// governs: B-1 verifies: B-2\n");
+    assert_eq!(
+        same_line.governs.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-1".to_string()]
+    );
+    assert_eq!(
+        same_line.verifies.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-2".to_string()]
+    );
+
+    let reversed = scan_anchors_in_text("// verifies: B-2 governs: B-1\n");
+    assert_eq!(
+        reversed.governs.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-1".to_string()]
+    );
+    assert_eq!(
+        reversed.verifies.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-2".to_string()]
+    );
+
+    let semicolon_multi = scan_anchors_in_text("// governs: B-1, B-2; verifies: B-3, B-4\n");
+    assert_eq!(
+        semicolon_multi.governs.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-1".to_string(), "B-2".to_string()]
+    );
+    assert_eq!(
+        semicolon_multi.verifies.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-3".to_string(), "B-4".to_string()]
+    );
+
+    let tight_block_comment = scan_anchors_in_text("/* governs: B-1*/ /* verifies: B-2 */\n");
+    assert_eq!(
+        tight_block_comment.governs.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-1".to_string()]
+    );
+    assert_eq!(
+        tight_block_comment.verifies.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-2".to_string()]
+    );
+
+    let tight_html_comment = scan_anchors_in_text("<!-- governs: B-1--> <!-- verifies: B-2 -->\n");
+    assert_eq!(
+        tight_html_comment.governs.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-1".to_string()]
+    );
+    assert_eq!(
+        tight_html_comment.verifies.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-2".to_string()]
+    );
+
+    let prose_after = scan_anchors_in_text("// governs: B-1 (see also B-999)\n");
+    assert_eq!(
+        prose_after.governs.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-1".to_string()]
+    );
+    assert!(prose_after.verifies.is_empty());
+
+    let prefixed_word = scan_anchors_in_text("// custom_governs: B-999\n");
+    assert!(prefixed_word.governs.is_empty());
+    assert!(prefixed_word.verifies.is_empty());
+}
+
 fn copy_dir_recursive(src: &Path, dst: &Path) {
     fs::create_dir_all(dst).expect("create dst dir");
     for entry in fs::read_dir(src).expect("read src dir") {

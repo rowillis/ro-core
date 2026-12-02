@@ -1775,7 +1775,7 @@
       "id": "FIND-0010",
       "type": "finding",
       "title": "`RoEngine::audit` only scans `changed_paths` for `verifies:` anchors when the file matches an active behavior's `applies_to` list, so `verifies: B-*` anchors in separate test files (e.g. `tests/*.rs`) are never scanned and cause `ro audit` and `ro goal close` to fail falsely; additionally, `extract_anchor_ids` bleeds IDs across `governs:` and `verifies:` on the same line (`crates/ro-core/src/engine.rs:1221-1270`; `crates/ro-core/src/traceability.rs:27-50`). Repro: bind `B-1` to `--applies-to src/lib.rs`, put `// governs: B-1` in `src/lib.rs` and `// verifies: B-1` in `tests/lib_test.rs`, complete work with `--changed src/lib.rs --changed tests/lib_test.rs`, and run `ro audit --goal GOAL-1 --json`.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1825,10 +1825,20 @@
           "producer": null,
           "at": "2026-12-02T15:40:52.736Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "RoEngine::audit now scans all deduplicated changed_paths for governs:/verifies: anchors (skipping non-UTF-8 files cleanly in scan_anchors_in_file), and extract_anchor_ids stops at word/marker/comment/semicolon/non-ID boundaries so IDs never bleed across governs: and verifies: on the same line. Verified by two new regression tests in crates/ro-core/tests/ro_core_engine.rs (11 passed, 0 failed).",
+          "evidence": [
+            "EVD-0028"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T16:04:34.521Z"
+        },
+        "resolution": "RoEngine::audit now scans all deduplicated changed_paths for governs:/verifies: anchors (skipping non-UTF-8 files cleanly in scan_anchors_in_file), and extract_anchor_ids stops at word/marker/comment/semicolon/non-ID boundaries so IDs never bleed across governs: and verifies: on the same line. Verified by two new regression tests in crates/ro-core/tests/ro_core_engine.rs (11 passed, 0 failed)."
       },
       "created_at": "2026-12-02T15:40:52.736Z",
-      "updated_at": "2026-12-02T15:40:52.736Z"
+      "updated_at": "2026-12-02T16:04:34.521Z"
     },
     {
       "id": "FIND-0011",
@@ -2030,6 +2040,23 @@
       },
       "created_at": "2026-12-02T15:58:45.284Z",
       "updated_at": "2026-12-02T15:58:45.284Z"
+    },
+    {
+      "id": "EVD-0028",
+      "type": "evidence",
+      "title": "test pass for FIND-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0010",
+        "fingerprint": "dfc2d5f4e98a486bea4dde255ddfefb3fca0f302f2ec81a2ac0d370ae3bd62ad",
+        "summary": "Observed both new regression tests (find0010_audit_scans_verifies_anchors_in_separate_test_files and find0010_extract_anchor_ids_does_not_bleed_across_markers_or_comments) fail before the fix, then ran CARGO_TARGET_DIR=/tmp/ro-core-target cargo test -p ro-core --test ro_core_engine after the fix: 11 passed, 0 failed.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T16:04:00.316Z",
+      "updated_at": "2026-12-02T16:04:00.316Z"
     }
   ],
   "edges": [
@@ -2350,11 +2377,17 @@
       "target": "FIND-0009",
       "relation": "verifies",
       "created_at": "2026-12-02T15:58:45.284Z"
+    },
+    {
+      "source": "EVD-0028",
+      "target": "FIND-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-02T16:04:00.316Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 28,
+    "EVD": 29,
     "FIND": 14,
     "DEC": 1,
     "RISK": 1,
