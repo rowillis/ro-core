@@ -1,0 +1,187 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+  "nodes": [
+    {
+      "id": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "type": "goal",
+      "title": "Surface Ignored Blocking Findings in Before You Accept Reports",
+      "status": "active",
+      "attributes": {
+        "outcome": "Every Before you accept report explicitly surfaces ignored blocking findings with their ignore rationale and unresolved consequences so a person never accepts a goal with hidden ignored blockers."
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with each finding's ignore rationale (resolution) and consequence/consequence_missing flag, without including resolved blocking findings or mixing them into non_blocking_findings.",
+      "status": "pending",
+      "attributes": {
+        "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with each finding's ignore rationale (resolution) and consequence/consequence_missing flag, without including resolved blocking findings or mixing them into non_blocking_findings."
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "id": "SC-0002",
+      "type": "success_criterion",
+      "title": "The rendered Before you accept Markdown includes an Ignored Blocking Findings count in the Summary table and a dedicated Ignored Blocking Findings table after Non-Blocking Findings & Unresolved Consequences showing ID, Title, Why, Ignore Rationale, and Consequence if Left Unresolved (**MISSING CONSEQUENCE** when absent), with deterministic LF SHA-256 digest.",
+      "status": "pending",
+      "attributes": {
+        "statement": "The rendered Before you accept Markdown includes an Ignored Blocking Findings count in the Summary table and a dedicated Ignored Blocking Findings table after Non-Blocking Findings & Unresolved Consequences showing ID, Title, Why, Ignore Rationale, and Consequence if Left Unresolved (**MISSING CONSEQUENCE** when absent), with deterministic LF SHA-256 digest."
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "id": "SC-0003",
+      "type": "success_criterion",
+      "title": "Unit and CLI E2E tests verify ignored blocking findings (with and without consequence) appear in both JSON and Markdown output across ro goal acceptance-report and ro status --goal --json, while resolved blocking findings do not.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Unit and CLI E2E tests verify ignored blocking findings (with and without consequence) appear in both JSON and Markdown output across ro goal acceptance-report and ro status --goal --json, while resolved blocking findings do not."
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "Bootstrap isolation: never overwrite repo-root GDD 32.1.3 surfaces or .gdd-controller/; keep all ro tests inside tempfile::TempDir.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Bootstrap isolation: never overwrite repo-root GDD 32.1.3 surfaces or .gdd-controller/; keep all ro tests inside tempfile::TempDir."
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "id": "CON-0002",
+      "type": "constraint",
+      "title": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
+      "status": "pending",
+      "attributes": {
+        "statement": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
+        "behavior_id": "B-e329adf1"
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "id": "CON-0003",
+      "type": "constraint",
+      "title": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
+      "status": "pending",
+      "attributes": {
+        "statement": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
+        "behavior_id": "B-1c3cce70"
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "id": "CON-0004",
+      "type": "constraint",
+      "title": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
+      "status": "pending",
+      "attributes": {
+        "statement": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
+        "behavior_id": "B-821ddea9"
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "id": "WORK-0001",
+      "type": "work_item",
+      "title": "Add ignored_blocking_findings to BeforeYouAcceptReport and regression tests",
+      "status": "active",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "engineering",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "scope": "in",
+          "provisional": "true",
+          "at": "2026-12-02T23:49:42.764Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T23:49:42.764Z",
+      "updated_at": "2026-12-02T23:49:43.105Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "source": "CON-0004",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T23:49:42.764Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 2,
+    "EVD": 1,
+    "FIND": 1,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 1,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 4,
+    "CON": 5
+  }
+}

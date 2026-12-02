@@ -1,0 +1,139 @@
+{
+  "schema_version": "1.0",
+  "id": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+  "title": "Surface Ignored Blocking Findings in Before You Accept Reports",
+  "outcome": "Every Before you accept report explicitly surfaces ignored blocking findings with their ignore rationale and unresolved consequences so a person never accepts a goal with hidden ignored blockers.",
+  "success": [
+    {
+      "id": "SC-0001",
+      "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with each finding's ignore rationale (resolution) and consequence/consequence_missing flag, without including resolved blocking findings or mixing them into non_blocking_findings."
+    },
+    {
+      "id": "SC-0002",
+      "statement": "The rendered Before you accept Markdown includes an Ignored Blocking Findings count in the Summary table and a dedicated Ignored Blocking Findings table after Non-Blocking Findings & Unresolved Consequences showing ID, Title, Why, Ignore Rationale, and Consequence if Left Unresolved (**MISSING CONSEQUENCE** when absent), with deterministic LF SHA-256 digest."
+    },
+    {
+      "id": "SC-0003",
+      "statement": "Unit and CLI E2E tests verify ignored blocking findings (with and without consequence) appear in both JSON and Markdown output across ro goal acceptance-report and ro status --goal --json, while resolved blocking findings do not."
+    }
+  ],
+  "constraints": [
+    {
+      "statement": "Bootstrap isolation: never overwrite repo-root GDD 32.1.3 surfaces or .gdd-controller/; keep all ro tests inside tempfile::TempDir.",
+      "id": "CON-0001"
+    },
+    {
+      "statement": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
+      "behavior_id": "B-e329adf1",
+      "id": "CON-0002"
+    },
+    {
+      "statement": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
+      "behavior_id": "B-1c3cce70",
+      "id": "CON-0003"
+    },
+    {
+      "statement": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
+      "behavior_id": "B-821ddea9",
+      "id": "CON-0004"
+    }
+  ],
+  "scope": {
+    "in": [],
+    "out": []
+  },
+  "risk": {
+    "level": "lightweight",
+    "triggers": []
+  },
+  "authority": {
+    "autonomous_repairs": true,
+    "scope_change": "human",
+    "preauthorized_actions": []
+  },
+  "base_commit": "18dd7166697fb1d4f8e9bc31034ea09e735593a6",
+  "priority": {
+    "band": "next",
+    "rank": 2,
+    "source": "read-time-default"
+  },
+  "status": "active",
+  "branch": "goal/goal-2026-12-surface-ignored-blocking-findings-in",
+  "integration_branch": "main",
+  "created_at": "2026-12-02T23:49:31.464Z",
+  "updated_at": "2026-12-02T23:49:43.105Z",
+  "origin": {
+    "plan": ".gdd/plans/2026-12-ro-core-hardening-and-acceptance-ux.md",
+    "plan_digest": "sha256:74ca218d1b927bd322215ecdaa57d289e42078682f0216a81119933faaf0a661"
+  },
+  "certification_required": true,
+  "test_registry_required": true,
+  "input_forms": [
+    {
+      "input": "Existing goal identifier on `ro goal create --id`",
+      "usage": "caller-supplied string",
+      "accepts": "canonical goal ID not already present in `.ro/goals/`",
+      "because": "silently overwriting an existing goal destroys active work items and counters",
+      "otherwise": "`goal_already_exists`"
+    },
+    {
+      "input": "GDD `32.1.3`+ migration snapshot",
+      "usage": "`.gdd/` directory read by `migrate_from_gdd`",
+      "accepts": "valid JSON/JSONL goal and `graph.json` records including `\"verified\"` criterion status and canonical `goal.json` status with or without a `\"goal\"` node",
+      "because": "already-verified criteria and goal states must survive cutover intact",
+      "otherwise": "`migration_source_invalid`"
+    },
+    {
+      "input": "Behavior `applies_to` glob pattern",
+      "usage": "string pattern matched by `path_matches_pattern`",
+      "accepts": "forward-slash normalized paths, exact paths, `dir/`, `dir/**`, `*.ext`, and recursive `**/*.ext` / `prefix/**/*.ext` globs without `..` traversal",
+      "because": "recursive behavior globs must enforce traceability consistently across nested crates",
+      "otherwise": "`false` (no match) or `path_outside_workspace` for unsafe paths"
+    },
+    {
+      "input": "`--harness` on `ro run`",
+      "usage": "optional CLI flag paired with `--role`",
+      "accepts": "omitted (selects first rung for `--role` in pinned `.ro/models.json`) or closed `AgentHarness` variant explicitly configured for `(role, harness)`",
+      "because": "silent fallback when explicit `--harness` is wrong dispatches an unintended model/provider",
+      "otherwise": "`invalid_argument`"
+    },
+    {
+      "input": "`api_key_env` in `EnvAllowlist`",
+      "usage": "pinned config field in `.ro/models.json` or library call",
+      "accepts": "non-empty env var name excluding reserved `HOME`, `PATH`, `USERPROFILE`, `PATHEXT` (case-insensitive)",
+      "because": "forwarding host `HOME`/`PATH` breaks child environment isolation",
+      "otherwise": "`env_var_not_allowlisted`"
+    },
+    {
+      "input": "`generator_version` and template `id` in `SurfaceManager::with_templates`",
+      "usage": "library inputs",
+      "accepts": "non-empty trimmed strings",
+      "because": "invalid metadata must reject before writing any surface file to disk",
+      "otherwise": "`surface_manifest_invalid`"
+    },
+    {
+      "input": "`--json` on `ro mcp serve`",
+      "usage": "CLI boolean flag",
+      "accepts": "suppressed for trailing CLI summary output while MCP JSON-RPC frames stream on stdout",
+      "because": "trailing non-JSON-RPC JSON corrupts stdio MCP transport",
+      "otherwise": "invalid CLI flags fail with `invalid_argument`"
+    },
+    {
+      "input": "`--consequence` on `ro finding add` and `consequence` on `ro_finding_add`",
+      "usage": "optional UTF-8 string (valid on both `advisory` and `blocking` findings)",
+      "accepts": "non-empty trimmed UTF-8 text free of ASCII control characters (`< 0x20` or `0x7f`), or omitted/`None` (which triggers `consequence_missing: true` in `BeforeYouAcceptReport`)",
+      "because": "human approvers need safe, scannable consequences in Markdown tables",
+      "otherwise": "`invalid_argument` on CLI or `invalid_params` on MCP"
+    },
+    {
+      "input": "`--output` path on `ro goal acceptance-report`",
+      "usage": "optional filesystem path",
+      "accepts": "non-empty workspace-confined file path outside `.ro/` and `.gdd/` metadata prefixes and not an existing directory (resolved safely without symlink escapes, overwriting target file if present)",
+      "because": "report export must never corrupt `.ro/`/`.gdd/` state or write outside the repository workspace",
+      "otherwise": "`path_outside_workspace` or `invalid_argument`"
+    }
+  ],
+  "outcomes": [
+    "O-9efc0e5c"
+  ]
+}
