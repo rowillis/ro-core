@@ -207,7 +207,7 @@
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify offline ro CLI lifecycle provenance traceability and migrate-from-gdd in TempDir",
-      "status": "ready",
+      "status": "failed",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -222,7 +222,7 @@
         "plan_row": 465
       },
       "created_at": "2026-12-02T12:11:05.883Z",
-      "updated_at": "2026-12-02T12:11:05.883Z"
+      "updated_at": "2026-12-02T14:45:51.682Z"
     },
     {
       "id": "SRC-0001",
@@ -430,6 +430,154 @@
       },
       "created_at": "2026-12-02T14:42:22.441Z",
       "updated_at": "2026-12-02T14:42:22.441Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test fail for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0003",
+        "fingerprint": "ea56cf748e39921718fed5c89b212d6dad55f383bee9e9b920582525699536ff",
+        "summary": "Advisor review of 1a66f47 (code reading; probes not permitted). Gates T-82d6d2d9/T-1e9658ba pass. Fails: test/certify run accept unpinned argv after --, and certify record --verdict pass is unauthenticated, so close gates are met without pinned config or real certification; migrate-from-gdd coerces unknown statuses/missing outcome_id instead of migration_source_invalid; no test for invalid provenance refusal, .gdd/ unchanged, or migration determinism. See findings.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T14:45:51.682Z",
+      "updated_at": "2026-12-02T14:45:51.682Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "test failure for WORK-0003",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor review of 1a66f47 (code reading; probes not permitted). Gates T-82d6d2d9/T-1e9658ba pass. Fails: test/certify run accept unpinned argv after --, and certify record --verdict pass is unauthenticated, so close gates are met without pinned config or real certification; migrate-from-gdd coerces unknown statuses/missing outcome_id instead of migration_source_invalid; no test for invalid provenance refusal, .gdd/ unchanged, or migration determinism. See findings.",
+        "subject_id": "WORK-0003",
+        "evidence_id": "EVD-0006",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T14:45:51.682Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T14:45:51.682Z",
+      "updated_at": "2026-12-02T14:45:51.682Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "Close gates can be satisfied without a pinned config or real certification: ro test run and ro certify run execute unpinned argv given after -- (crates/ro-cli/src/commands.rs:1263-1264, 1340-1341) and record the result, and ro certify record --verdict pass records a certification pass with no proof; the e2e suite closes GOAL-1 this way (ro_cli_e2e.rs:928).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "Close gates can be satisfied without a pinned config or real certification: ro test run and ro certify run execute unpinned argv given after -- (crates/ro-cli/src/commands.rs:1263-1264, 1340-1341) and record the result, and ro certify record --verdict pass records a certification pass with no proof; the e2e suite closes GOAL-1 this way (ro_cli_e2e.rs:928).",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0002",
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0003 requires refusing unpinned execution configs and SC-0002 requires targeted-test and certification close gates; an agent can satisfy both by self-assertion, so the gates do not hold.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000025",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T14:45:55.564Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T14:45:55.564Z",
+      "updated_at": "2026-12-02T14:45:55.564Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "migrate-from-gdd turns malformed records into valid-looking state instead of refusing with migration_source_invalid: unknown area/outcome, behavior, goal and work status strings fall back to Proposed/Active/Ready, and a behavior with no outcome_id is imported with an empty outcome (crates/ro-core/src/migrate.rs:364-369, 429-435, 585-592, 630-634). No test feeds an unrecognized status or a missing outcome link.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "migrate-from-gdd turns malformed records into valid-looking state instead of refusing with migration_source_invalid: unknown area/outcome, behavior, goal and work status strings fall back to Proposed/Active/Ready, and a behavior with no outcome_id is imported with an empty outcome (crates/ro-core/src/migrate.rs:364-369, 429-435, 585-592, 630-634). No test feeds an unrecognized status or a missing outcome link.",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0004 requires failing closed on any malformed imported record, and the code-quality rule forbids inferring meaning from unrecognized input; a typo such as status Retired silently becomes an active, binding behavior and breaks code -> behavior -> outcome traceability.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000025",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T14:45:59.577Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T14:45:59.577Z",
+      "updated_at": "2026-12-02T14:45:59.577Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "Criterion behaviors with no test that would fail if removed: (a) no test refuses an invalid SDEC-08 provenance (e.g. planned without a deliverable, or an unknown kind), and tracked-unplanned is never exercised; (b) no test asserts .gdd/ is byte-for-byte unchanged after migration (ro_core_engine.rs:548 says it does but never checks); (c) no test runs migration twice and compares the .ro/ output, and imports stamp missing timestamps with the current clock (migrate.rs:386 etc.).",
+      "status": "pending",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "Criterion behaviors with no test that would fail if removed: (a) no test refuses an invalid SDEC-08 provenance (e.g. planned without a deliverable, or an unknown kind), and tracked-unplanned is never exercised; (b) no test asserts .gdd/ is byte-for-byte unchanged after migration (ro_core_engine.rs:548 says it does but never checks); (c) no test runs migration twice and compares the .ro/ output, and imports stamp missing timestamps with the current clock (migrate.rs:386 etc.).",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0002",
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "Each item is named in SC-0002 or SC-0004; without a test that fails when the behavior is removed, the criterion has no admissible evidence and a regression would go unnoticed.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000025",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T14:46:07.031Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T14:46:07.031Z",
+      "updated_at": "2026-12-02T14:46:07.031Z"
     }
   ],
   "edges": [
@@ -576,12 +724,72 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
       "relation": "verifies",
       "created_at": "2026-12-02T14:42:22.441Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T14:45:51.682Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T14:45:51.682Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T14:45:55.564Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T14:45:55.564Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T14:45:55.564Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T14:45:59.577Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T14:45:59.577Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T14:46:07.031Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T14:46:07.031Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T14:46:07.031Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 6,
-    "FIND": 1,
+    "EVD": 7,
+    "FIND": 5,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
