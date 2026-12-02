@@ -9,6 +9,7 @@ pub mod error;
 pub mod index;
 pub mod lock;
 pub mod store;
+mod unicode_nfd;
 
 #[cfg(test)]
 mod tests {

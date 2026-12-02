@@ -122,8 +122,21 @@ fn validate_entry_type(
     Ok(())
 }
 
-/// Tracks case-folded full paths, regular file paths, and ancestor directory prefixes
-/// to reject exact duplicates, case-folded collisions, and file-vs-directory prefix collisions.
+/// Folds an archive entry path for cross-platform filesystem collision detection:
+/// Unicode canonical decomposition (NFD) + case folding + NFD, so NFC/NFD variants
+/// (e.g. macOS APFS) and case-only variants map to the same collision key.
+fn fold_path_for_collision(path: &str) -> String {
+    if path.is_ascii() {
+        return path.to_ascii_lowercase();
+    }
+    let decomposed = crate::unicode_nfd::to_nfd(path);
+    let lowered = decomposed.to_lowercase();
+    crate::unicode_nfd::to_nfd(&lowered)
+}
+
+/// Tracks Unicode-normalized case-folded full paths, regular file paths, and ancestor
+/// directory prefixes to reject exact duplicates, case-folded collisions, Unicode
+/// normalization collisions (NFC/NFD), and file-vs-directory prefix collisions.
 #[derive(Default)]
 struct PathCollisionTracker {
     entries: BTreeMap<String, String>,
@@ -133,7 +146,7 @@ struct PathCollisionTracker {
 
 impl PathCollisionTracker {
     fn record(&mut self, normalized: &str, is_dir: bool) -> Result<(), StoreError> {
-        let folded = normalized.to_lowercase();
+        let folded = fold_path_for_collision(normalized);
         if let Some(existing) = self.entries.insert(folded.clone(), normalized.to_string()) {
             return Err(StoreError::ArchiveCaseCollision {
                 entry: normalized.to_string(),

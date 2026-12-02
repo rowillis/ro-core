@@ -1239,6 +1239,91 @@ fn sc0004_zip_rejects_duplicate_and_case_folded_collisions_before_extraction() {
 }
 
 #[test]
+fn sc0004_zip_rejects_unicode_normalization_collisions_before_extraction() {
+    let dir = TempDir::new().expect("tempdir");
+    let dest = dir.path().join("out");
+    fs::create_dir_all(&dest).expect("mkdir dest");
+
+    let cases: &[(&str, &[(&str, &[u8], Option<u32>)])] = &[
+        // Exact FIND-0009 reproducer: NFC vs NFD "café.txt"
+        (
+            "nfc_vs_nfd_latin",
+            &[
+                ("caf\u{00e9}.txt", b"nfc", None),
+                ("cafe\u{0301}.txt", b"nfd", None),
+            ],
+        ),
+        // Combined case folding + NFC vs NFD
+        (
+            "case_and_nfc_vs_nfd",
+            &[
+                ("CAF\u{00c9}.txt", b"upper_nfc", None),
+                ("cafe\u{0301}.txt", b"lower_nfd", None),
+            ],
+        ),
+        // Combining marks in different non-canonical order (ccc 230 vs ccc 220)
+        (
+            "combining_mark_order",
+            &[
+                ("e\u{0301}\u{0323}.txt", b"order1", None),
+                ("e\u{0323}\u{0301}.txt", b"order2", None),
+            ],
+        ),
+        // Hangul precomposed syllable vs decomposed Jamo
+        (
+            "hangul_nfc_vs_nfd",
+            &[
+                ("\u{ac00}.txt", b"hangul_nfc", None),
+                ("\u{1100}\u{1161}.txt", b"hangul_nfd", None),
+            ],
+        ),
+        // Singleton canonical decomposition (Angstrom Sign U+212B vs A-ring U+00C5 / NFD)
+        (
+            "singleton_angstrom",
+            &[
+                ("\u{212b}.txt", b"angstrom", None),
+                ("a\u{030a}.txt", b"a_ring_nfd", None),
+            ],
+        ),
+        // File vs directory prefix collision across NFC/NFD boundary
+        (
+            "nfc_file_vs_nfd_dir_prefix",
+            &[
+                ("caf\u{00e9}", b"file", None),
+                ("cafe\u{0301}/nested.txt", b"nested", None),
+            ],
+        ),
+    ];
+
+    for (label, entries) in cases {
+        let zip_bytes = build_zip_bytes(entries);
+        let archive_path = dir.path().join(format!("{label}.zip"));
+        fs::write(&archive_path, &zip_bytes).expect("write unicode collision zip");
+
+        let err = extract_zip_verified(&archive_path, &dest, &ArchiveValidationOptions::default())
+            .unwrap_err();
+        assert_eq!(
+            err.code(),
+            StoreErrorCode::ArchiveCaseCollision,
+            "expected archive_case_collision for {label}, got {err:?}"
+        );
+        assert_dir_empty(&dest);
+    }
+
+    // Distinct Unicode names that are NOT canonically equivalent must still extract cleanly.
+    let distinct_zip = build_zip_bytes(&[
+        ("caf\u{00e9}.txt", b"accented", None),
+        ("cafe.txt", b"plain", None),
+    ]);
+    let distinct_path = dir.path().join("distinct_unicode.zip");
+    fs::write(&distinct_path, &distinct_zip).expect("write distinct zip");
+    let manifest =
+        extract_zip_verified(&distinct_path, &dest, &ArchiveValidationOptions::default())
+            .expect("distinct unicode names must extract");
+    assert_eq!(manifest.entries.len(), 2);
+}
+
+#[test]
 fn sc0004_zip_rejects_file_directory_prefix_collisions_before_extraction() {
     let dir = TempDir::new().expect("tempdir");
     let dest = dir.path().join("out");
