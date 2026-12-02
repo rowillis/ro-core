@@ -242,7 +242,7 @@
       "id": "FIND-0001",
       "type": "finding",
       "title": "test failure for WORK-0002",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "Advisor verification at commit aa24a9fd5a257252f2c0c8a2f3e0a8e0ec140de9 (gate EVD-0002 exit-only T-7d669ed9 at b271859e) failed: enable_regulated overwrites existing Regulated host trust roots; update_policy mutates .ro/ before trust-root write and allows key-rotation lockout; Regulated SoD/self-approval has whitespace and unbound-role gaps; con01_authority.rs lacks required SC-0001 and SC-0003 refusal tests.",
@@ -260,16 +260,17 @@
           "producer": null,
           "at": "2026-12-02T06:39:22.262Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Fixed all underlying advisor verification defects (FIND-0002, FIND-0003, FIND-0004, FIND-0005) in crates/ro-authority/src/verifier.rs and added 5 regression and failure-path tests in crates/ro-authority/tests/con01_authority.rs; all 9 tests and clippy -D warnings pass."
       },
       "created_at": "2026-12-02T06:39:22.262Z",
-      "updated_at": "2026-12-02T06:39:22.262Z"
+      "updated_at": "2026-12-02T06:48:55.719Z"
     },
     {
       "id": "FIND-0002",
       "type": "finding",
       "title": "enable_regulated overwrites existing Regulated host trust root without CON-01 proof and is_regulated_lock_active trusts unvalidated in-repo downgrade records",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -295,16 +296,17 @@
           },
           "at": "2026-12-02T06:39:45.383Z",
           "by": "controller"
-        }
+        },
+        "resolution": "enable_regulated now checks read_host_trust_root and refuses overwriting an existing Regulated host trust root without a CON-01 proof; is_regulated_lock_active now requires matching schema_version, repo_id, SoDMode::Solo, non-empty receipt_id, and a matching validated Regulated cryptographic ApprovalReceipt before clearing the lock; proven by sc0003_enable_regulated_refuses_overwrite_and_rejects_unvalidated_downgrade_history."
       },
       "created_at": "2026-12-02T06:39:45.383Z",
-      "updated_at": "2026-12-02T06:39:45.383Z"
+      "updated_at": "2026-12-02T06:49:06.529Z"
     },
     {
       "id": "FIND-0003",
       "type": "finding",
       "title": "update_policy mutates .ro/ nonces and receipts before write_host_trust_root and allows key-rotation or mirror transitions that brick load_effective_policy",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -330,16 +332,17 @@
           },
           "at": "2026-12-02T06:40:07.430Z",
           "by": "controller"
-        }
+        },
+        "resolution": "update_policy now verifies new_policy self-signature strictly against new_policy, writes the host trust root before mutating .ro/ nonces/receipts/history, and removes any stale .ro/authority-policy.json mirror when write_in_repo_mirror is false; proven by sc0003_sc0004_update_policy_atomic_trust_root_ordering_key_rotation_and_mirror_cleanup."
       },
       "created_at": "2026-12-02T06:40:07.430Z",
-      "updated_at": "2026-12-02T06:40:07.430Z"
+      "updated_at": "2026-12-02T06:49:17.711Z"
     },
     {
       "id": "FIND-0004",
       "type": "finding",
       "title": "Regulated self-approval and Four-Eyes SoD allow untrimmed actor whitespace bypass and unbound approver role self-assertion",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -365,16 +368,17 @@
           },
           "at": "2026-12-02T06:40:38.208Z",
           "by": "controller"
-        }
+        },
+        "resolution": "verify_submission_against_policy now trims actor/approver for self-approval and Four-Eyes role lookups, rejects untrimmed actor/action_digest with ApprovalTokenInvalid, and enforce_four_eyes_sod rejects any approver absent from a non-empty policy.four_eyes_roles map with SodFourEyesViolation; proven by sc0003_regulated_untrimmed_actor_and_unbound_approver_role_rejected."
       },
       "created_at": "2026-12-02T06:40:38.208Z",
-      "updated_at": "2026-12-02T06:40:38.208Z"
+      "updated_at": "2026-12-02T06:49:29.577Z"
     },
     {
       "id": "FIND-0005",
       "type": "finding",
       "title": "con01_authority.rs lacks required failure-path tests for SC-0001 action_digest and SuiteSessionToken checks and SC-0003 unreadable trust root and invalid update_policy proofs",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "blocking": true,
@@ -400,10 +404,28 @@
           },
           "at": "2026-12-02T06:41:04.117Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Added failure-path tests in crates/ro-authority/tests/con01_authority.rs covering mismatched action_digest on PersonSignedToken and SuiteSessionToken, forged/unknown-issuer/expired SuiteSessionToken, unreadable host trust root returning approval_trust_root_missing, and invalid update_policy proofs (forged, TTY, self-approved, wrong-digest, non-enrolled key, and same-role Four-Eyes violation)."
       },
       "created_at": "2026-12-02T06:41:04.117Z",
-      "updated_at": "2026-12-02T06:41:04.117Z"
+      "updated_at": "2026-12-02T06:49:37.079Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "test pass for FIND-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0001",
+        "fingerprint": "d4f945d2e1587ac79eb86c32278fa0bbe0525ed2405063c92c5c99f639012ab0",
+        "summary": "cargo test -p ro-authority (9 passed, 0 failed) and cargo clippy -p ro-authority --all-targets --no-deps -- -D warnings (0 warnings); 3 new defect-reproduction tests failed before the verifier.rs fix and all 9 tests pass after.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T06:48:44.445Z",
+      "updated_at": "2026-12-02T06:48:44.445Z"
     }
   ],
   "edges": [
@@ -492,87 +514,15 @@
       "created_at": "2026-12-02T06:39:22.262Z"
     },
     {
-      "source": "WORK-0002",
+      "source": "EVD-0004",
       "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:39:22.262Z"
-    },
-    {
-      "source": "WORK-0002",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:39:45.383Z"
-    },
-    {
-      "source": "SC-0003",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:39:45.383Z"
-    },
-    {
-      "source": "CON-0003",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:39:45.383Z"
-    },
-    {
-      "source": "WORK-0002",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:40:07.430Z"
-    },
-    {
-      "source": "SC-0003",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:40:07.430Z"
-    },
-    {
-      "source": "SC-0004",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:40:07.430Z"
-    },
-    {
-      "source": "WORK-0002",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:40:38.208Z"
-    },
-    {
-      "source": "SC-0003",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:40:38.208Z"
-    },
-    {
-      "source": "CON-0003",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:40:38.208Z"
-    },
-    {
-      "source": "WORK-0002",
-      "target": "FIND-0005",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:41:04.117Z"
-    },
-    {
-      "source": "SC-0001",
-      "target": "FIND-0005",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:41:04.117Z"
-    },
-    {
-      "source": "SC-0003",
-      "target": "FIND-0005",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T06:41:04.117Z"
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:48:44.445Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 4,
+    "EVD": 5,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,
