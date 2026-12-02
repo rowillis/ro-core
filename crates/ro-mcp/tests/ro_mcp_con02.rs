@@ -32,6 +32,70 @@ impl Clock for TestFixedClock {
     }
 }
 
+fn staged_ro_mcp_bin(home: &Path) -> PathBuf {
+    let dest = home.join(if cfg!(windows) {
+        ".test-bin-ro-mcp.exe"
+    } else {
+        ".test-bin-ro-mcp"
+    });
+    if dest.exists() {
+        return dest;
+    }
+
+    let src = env!("CARGO_BIN_EXE_ro-mcp");
+    let mut bytes = Vec::new();
+    let mut last_err = None;
+    for _ in 0..60 {
+        match fs::read(src) {
+            Ok(data) if data.len() > 1024 => {
+                bytes = data;
+                break;
+            }
+            Ok(_) => {
+                last_err = Some(std::io::Error::new(
+                    std::io::ErrorKind::Other,
+                    "empty or truncated ro-mcp binary during read",
+                ));
+            }
+            Err(err)
+                if matches!(
+                    err.kind(),
+                    std::io::ErrorKind::NotFound
+                        | std::io::ErrorKind::PermissionDenied
+                        | std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::Interrupted
+                        | std::io::ErrorKind::Other
+                ) =>
+            {
+                last_err = Some(err);
+            }
+            Err(err) => panic!("read compiled ro-mcp binary {src}: {err}"),
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    if bytes.is_empty() {
+        panic!(
+            "read compiled ro-mcp binary {src} after retries: {:?}",
+            last_err
+        );
+    }
+
+    let tmp = home.join(if cfg!(windows) {
+        ".test-bin-ro-mcp.tmp.exe"
+    } else {
+        ".test-bin-ro-mcp.tmp"
+    });
+    fs::write(&tmp, &bytes).expect("write staged ro-mcp binary");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755))
+            .expect("chmod staged ro-mcp binary");
+    }
+    fs::rename(&tmp, &dest).expect("rename staged ro-mcp binary");
+    dest
+}
+
 fn setup_repo(clock: &dyn Clock) -> (TempDir, TempDir, String) {
     let ws = TempDir::new().expect("temp workspace");
     let home = TempDir::new().expect("temp home");
@@ -463,7 +527,7 @@ fn sc0003_compiled_ro_mcp_binary_rejects_now_flag_and_synthetic_clock_fields() {
     let clock = TestFixedClock(1_796_220_000);
     let (ws, home, _) = setup_repo(&clock);
 
-    let bin = PathBuf::from(env!("CARGO_BIN_EXE_ro-mcp"));
+    let bin = staged_ro_mcp_bin(home.path());
 
     // 1. CLI --now flag must be refused by compiled non-test ro-mcp binary
     let flag_out = Command::new(&bin)

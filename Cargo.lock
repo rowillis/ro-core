@@ -710,7 +710,10 @@ dependencies = [
 name = "ro-integration-tests"
 version = "0.1.0"
 dependencies = [
+ "ro-authority",
+ "ro-core",
  "ro-exec",
+ "ro-mcp",
  "ro-store",
  "ro-surfaces",
  "serde_json",

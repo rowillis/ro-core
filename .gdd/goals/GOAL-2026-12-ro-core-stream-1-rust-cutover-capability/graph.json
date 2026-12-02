@@ -178,7 +178,7 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Implement gdd-v2 32.1.3 migration round-trip, gate-invariant, and security parity integration tests in ro-integration-tests",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -191,10 +191,17 @@
           "Cargo.lock",
           "crates/ro-integration-tests/**"
         ],
-        "plan_row": 468
+        "plan_row": 468,
+        "criterion_claim": {
+          "criterion": "SC-0004",
+          "claim": "Implemented gdd-v2 32.1.3 migration round-trip, gate-invariant, carried security-invariant, and CON-01..CON-04 parity integration suite in crates/ro-integration-tests/tests/parity_32_1_3.rs and exported test-only FixedClock in crates/ro-integration-tests/src/lib.rs.",
+          "scope": "in",
+          "at": "2026-12-02T17:11:16.842Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:11:31.459Z"
     },
     {
       "id": "WORK-0003",
@@ -264,6 +271,43 @@
       },
       "created_at": "2026-12-02T17:00:39.351Z",
       "updated_at": "2026-12-02T17:00:39.351Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "4 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "crates/ro-integration-tests/Cargo.toml",
+          "crates/ro-integration-tests/src/lib.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "Reused Rust crate primitives (ro_core::RoEngine, ro_authority::AuthorityVerifier, ro_exec::ReadOnlyGate/ZeroShellRunner/ValidatedEndpointUrl, ro_mcp::McpServer); controller declaration extractor does not index .rs symbols."
+        }
+      },
+      "created_at": "2026-12-02T17:11:16.842Z",
+      "updated_at": "2026-12-02T17:11:16.842Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "test pass for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0002",
+        "fingerprint": "31c7dc51d4bacbef0ff768fda17dd62dd34a140f87732e32a01c4e07e89a8ced",
+        "summary": "cargo test --offline -p ro-integration-tests --test parity_32_1_3 passed 5/5 (vendored gdd-v2 32.1.3 migration round-trip & migration_source_invalid negative fixture, enumerated status/next/anchor/overlap/audit/test/cert/CON-01 accept gates, ACP v1 permission gate + non-chained tokenizer + 6/64 KiB brief cap + compiled ro/ro-mcp clock refusal, CON-01..CON-04); windows_fs passed 5/5; surfaces check 0 drift.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:11:31.459Z",
+      "updated_at": "2026-12-02T17:11:31.459Z"
     }
   ],
   "edges": [
@@ -374,11 +418,29 @@
       "target": "WORK-0001",
       "relation": "verifies",
       "created_at": "2026-12-02T17:00:39.351Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T17:11:16.842Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-02T17:11:16.842Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:11:31.459Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 2,
+    "EVD": 3,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
@@ -386,7 +448,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 2,
+    "SRC": 3,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,
