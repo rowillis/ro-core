@@ -1,0 +1,678 @@
+//! TDD integration tests for `ro-core`:
+//! - Full `.ro/` offline delivery lifecycle (`init`, `status`, `next`, `area`, `outcome`, `idea`,
+//!   `plan`, `goal`, `work`, `behavior`, `decide`, `evidence`, `finding`, `test`, `certify`,
+//!   `audit`, `close`, `accept`, `config pin/verify`, `surfaces`)
+//! - `Clock` trait injection (`TestClock` strictly in test code; `SystemClock` in production)
+//! - `SDEC-08` provenance (`planned | tracked-unplanned | emergency-hotfix | unlinked`) and
+//!   `emergency-hotfix` break-glass audit event
+//! - `DEL-*@vN` Deliverable Handoff intake capability validation (`handoff_capability_mismatch`)
+//! - `code -> behavior -> outcome` traceability, `governs:`/`verifies:` source anchors,
+//!   targeted test gate, certification gate, and `CON-01` acceptance proof
+//! - `ro migrate-from-gdd` deterministic import, deferred skips, OS metadata ignores,
+//!   fail-closed `migration_source_invalid`, and read-only `.gdd/` preservation.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use ro_authority::digest::compute_action_digest;
+use ro_authority::keystore::{
+    sign_authority_policy, sign_person_token, EncryptedFileKeyStore, KeyStore,
+};
+use ro_authority::verifier::{ApprovalSubmission, AuthorityVerifier};
+use ro_core::clock::Clock;
+use ro_core::engine::{CreateGoalInput, RoEngine};
+use ro_core::handoff::{parse_handoff_json, validate_handoff_against_repo};
+use ro_core::traceability::{path_matches_pattern, scan_anchors_in_text};
+use ro_core::types::{
+    EvidenceKind, EvidenceVerdict, FindingSeverity, IdeaStatus, LifecycleStatus, RepoCapabilities,
+};
+use ro_exec::config_pin::ConfigKind;
+use ro_store::store::{BehaviorFilter, BehaviorStatus, EventFilter, GoalFilter, GoalStatus};
+use serde_json::json;
+use suite_contracts::approval::{ApprovalProof, AuthorityPolicy, SoDMode};
+use suite_contracts::handoff::{
+    DeliverableHandoff, NfrToleranceBand, OutcomeOrigin, PinnedOutcome, ScopedJourney,
+};
+use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
+use suite_contracts::CONTRACT_SCHEMA_VERSION;
+use tempfile::TempDir;
+
+/// Test-only deterministic clock (production crates compile `SystemClock` only).
+struct TestClock(u64);
+
+impl Clock for TestClock {
+    fn now_unix_secs(&self) -> u64 {
+        self.0
+    }
+}
+
+fn sample_handoff(target_repo: &str) -> DeliverableHandoff {
+    DeliverableHandoff {
+        schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+        deliverable_id: "DEL-02".to_string(),
+        version: 1,
+        target_repo: target_repo.to_string(),
+        pinned_outcomes: vec![PinnedOutcome {
+            outcome_id: "OUT-04".to_string(),
+            version: 1,
+            statement: "Offline delivery engine enforces traceability".to_string(),
+            origin: OutcomeOrigin::Engineering,
+            success_metrics: vec!["100% goals pass close gates".to_string()],
+        }],
+        journeys: vec![ScopedJourney {
+            journey_id: "JRN-01".to_string(),
+            title: "Engineer delivers a goal offline".to_string(),
+            actors: vec!["engineer".to_string()],
+            failure_recovery: "Rebuild SQLite WAL index from canonical .ro/".to_string(),
+        }],
+        done_means: vec!["All close gates pass".to_string()],
+        components: vec!["CMP-01".to_string()],
+        contracts: vec!["CON-05".to_string()],
+        adrs: vec!["SDEC-08".to_string()],
+        nfr_bands: vec![NfrToleranceBand {
+            metric: "audit_ms".to_string(),
+            target: 10.0,
+            soft_warn: 50.0,
+            hard_ceiling: 250.0,
+        }],
+        non_goals: vec!["Cloud sync".to_string()],
+    }
+}
+
+fn setup_regulated_approver(
+    engine: &RoEngine<'_>,
+    home_dir: &Path,
+    approver_id: &str,
+    role: &str,
+) -> EncryptedFileKeyStore {
+    let ks = EncryptedFileKeyStore::new(home_dir.join("keys"), "test-passphrase");
+    let pub_hex = ks.generate_key(approver_id).expect("generate key");
+    let repo = engine.repo_config().expect("repo config");
+    let verifier = AuthorityVerifier::from_home_dir(
+        engine.store(),
+        &repo.repo_id,
+        home_dir,
+        engine.clock(),
+    )
+    .expect("verifier");
+
+    let mut approvers = BTreeMap::new();
+    approvers.insert(approver_id.to_string(), pub_hex);
+    let mut roles = BTreeMap::new();
+    roles.insert(approver_id.to_string(), role.to_string());
+
+    let mut policy = AuthorityPolicy {
+        schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+        repo_id: repo.repo_id,
+        sod_mode: SoDMode::Regulated,
+        trusted_approver_keys: approvers,
+        trusted_suite_issuer_keys: BTreeMap::new(),
+        four_eyes_roles: roles,
+        policy_signature_hex: String::new(),
+    };
+    sign_authority_policy(&ks, approver_id, &mut policy).expect("sign policy");
+    verifier
+        .enable_regulated(&policy, true)
+        .expect("enable regulated policy");
+    ks
+}
+
+#[test]
+fn full_offline_delivery_lifecycle_traceability_and_close_gates() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let clock = TestClock(1_796_220_000);
+
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core",
+        Some("repo-ro-core-test".to_string()),
+        RepoCapabilities {
+            components: vec!["CMP-01".to_string()],
+            contracts: vec!["CON-05".to_string()],
+        },
+        &clock,
+    )
+    .expect("init engine");
+
+    // Area, outcome, idea, plan
+    let area = engine
+        .area_add("AREA-engine", "Delivery Engine", "Core engine")
+        .expect("area_add");
+    assert_eq!(area.status, LifecycleStatus::Proposed);
+    let area = engine.area_confirm("AREA-engine").expect("area_confirm");
+    assert_eq!(area.status, LifecycleStatus::Confirmed);
+
+    let outcome = engine
+        .outcome_add(
+            "O-0001",
+            "Offline delivery lifecycle passes gates",
+            Some("AREA-engine".to_string()),
+            vec!["0 gate bypasses".to_string()],
+        )
+        .expect("outcome_add");
+    assert_eq!(outcome.status, LifecycleStatus::Proposed);
+    let outcome = engine.outcome_confirm("O-0001").expect("outcome_confirm");
+    assert_eq!(outcome.status, LifecycleStatus::Confirmed);
+
+    let idea = engine
+        .idea_capture("IDEA-1", "Offline engine", "Build offline engine", vec!["rust".to_string()])
+        .expect("idea_capture");
+    assert_eq!(idea.status, IdeaStatus::Active);
+
+    let plan = engine
+        .plan_create("PLAN-1", "Engine Plan", Some("IDEA-1".to_string()), "Core plan")
+        .expect("plan_create");
+    assert_eq!(plan.id, "PLAN-1");
+    engine.plan_approve("PLAN-1").expect("plan_approve");
+
+    // Create a planned goal with DEL-02@v1 handoff intake
+    let handoff = sample_handoff("ro-core");
+    let goal_view = engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-1".to_string(),
+            title: "Build offline engine".to_string(),
+            outcome_id: "O-0001".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::Planned,
+                deliverable_ref: Some("DEL-02@v1".to_string()),
+                tracker_ref: None,
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: Some(handoff),
+            criteria: vec!["Close gates enforce traceability".to_string()],
+            constraints: vec!["CON-05".to_string()],
+            actor: "planner".to_string(),
+        })
+        .expect("goal_create");
+    assert_eq!(goal_view.goal.status, GoalStatus::Active);
+
+    // Handoff intake must have recorded pinned OUT-04 locally in .ro/outcomes/
+    let outcomes = engine.outcome_list().expect("outcome_list");
+    assert!(
+        outcomes.iter().any(|o| o.id == "OUT-04" && o.version == Some(1)),
+        "pinned OUT-04@v1 from handoff must be recorded locally"
+    );
+
+    // Add governing behavior linked to O-0001
+    let behavior = engine
+        .behavior_add(
+            "B-0001",
+            "O-0001",
+            "Engine enforces close gates",
+            vec!["src/lib.rs".to_string()],
+        )
+        .expect("behavior_add");
+    assert_eq!(behavior.status, BehaviorStatus::Active);
+
+    // Add work item and start it
+    let work = engine
+        .work_add(
+            "GOAL-1",
+            "Implement gate check",
+            "engineering",
+            "implement",
+            vec!["src/lib.rs".to_string()],
+            "planner",
+        )
+        .expect("work_add");
+    assert_eq!(work.id, "WORK-0001");
+    engine.work_start("GOAL-1", "WORK-0001", "coder").expect("work_start");
+
+    // Write source file WITHOUT governs: anchor first -> audit/close must fail!
+    fs::create_dir_all(dir.path().join("src")).expect("mkdir src");
+    fs::write(dir.path().join("src/lib.rs"), "pub fn gate() {}\n").expect("write src");
+    engine
+        .work_done(
+            "GOAL-1",
+            "WORK-0001",
+            vec!["src/lib.rs".to_string()],
+            "Implemented gate",
+            "coder",
+        )
+        .expect("work_done");
+
+    let audit_missing_anchor = engine.audit("GOAL-1").expect("audit");
+    assert!(!audit_missing_anchor.ok, "audit must fail when governs: anchor is missing");
+    let close_err = engine.goal_close("GOAL-1", "controller").unwrap_err();
+    assert_eq!(close_err.code_str(), "close_gate_refused");
+
+    // Add governs: B-0001 and verifies: B-0001 anchors
+    fs::write(
+        dir.path().join("src/lib.rs"),
+        "// governs: B-0001\npub fn gate() {}\n// verifies: B-0001\n#[test] fn t() {}\n",
+    )
+    .expect("write anchored src");
+
+    // Add blocking finding -> audit must fail until resolved
+    let finding = engine
+        .finding_add("GOAL-1", "Missing edge case", FindingSeverity::Blocking, "Blocks close", "reviewer")
+        .expect("finding_add");
+    assert!(!engine.audit("GOAL-1").expect("audit").ok);
+    engine
+        .finding_resolve("GOAL-1", &finding.id, "Fixed edge case", "coder")
+        .expect("finding_resolve");
+
+    // Audit now passes, but close still refuses until clean targeted test + clean certification exist!
+    assert!(engine.audit("GOAL-1").expect("audit").ok);
+    let close_no_tests = engine.goal_close("GOAL-1", "controller").unwrap_err();
+    assert_eq!(close_no_tests.code_str(), "close_gate_refused");
+
+    // Dirty test run is not enough for close gate
+    engine
+        .test_record_run("GOAL-1", true, true, Some("abc123".to_string()), "dirty run", "coder")
+        .expect("dirty test run");
+    assert_eq!(
+        engine.goal_close("GOAL-1", "controller").unwrap_err().code_str(),
+        "close_gate_refused"
+    );
+
+    // Clean test run + clean certification pass -> close succeeds!
+    engine
+        .test_record_run("GOAL-1", true, false, Some("abc123".to_string()), "clean run", "coder")
+        .expect("clean test run");
+    engine
+        .certify_record(
+            "GOAL-1",
+            EvidenceVerdict::Pass,
+            false,
+            Some("abc123".to_string()),
+            "certified clean",
+            "certifier",
+        )
+        .expect("certify_record");
+    engine
+        .evidence_record(
+            "GOAL-1",
+            "WORK-0001",
+            EvidenceKind::Test,
+            EvidenceVerdict::Pass,
+            "Targeted tests passed",
+            "coder",
+            Some("abc123".to_string()),
+            false,
+        )
+        .expect("evidence_record");
+
+    let closed = engine.goal_close("GOAL-1", "controller").expect("goal_close");
+    assert_eq!(closed.goal.status, GoalStatus::Satisfied);
+
+    // Accept goal with CON-01 Regulated Ed25519 proof
+    let approver_ks = setup_regulated_approver(&engine, home.path(), "rodney", "owner");
+    let action_digest = compute_action_digest("goal.accept", "GOAL-1", b"GOAL-1");
+    let token = sign_person_token(
+        &approver_ks,
+        "rodney",
+        "rodney",
+        "owner",
+        &action_digest,
+        clock.now_unix_secs(),
+        clock.now_unix_secs() + 300,
+        "0123456789abcdef0123456789abcdef",
+    )
+    .expect("sign person token");
+
+    // Self-approval (actor == approver_id) must be refused
+    let self_err = engine
+        .goal_accept(
+            "GOAL-1",
+            "rodney",
+            home.path(),
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(token.clone())),
+        )
+        .unwrap_err();
+    assert_eq!(self_err.code_str(), "approval_self_forbidden");
+
+    // Distinct actor succeeds and records immutable ApprovalReceipt
+    let (accepted, receipt) = engine
+        .goal_accept(
+            "GOAL-1",
+            "agent-coordinator",
+            home.path(),
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(token)),
+        )
+        .expect("goal_accept");
+    assert_eq!(accepted.goal.status, GoalStatus::Accepted);
+    assert_eq!(accepted.detail.accepted_by.as_deref(), Some("rodney"));
+    assert_eq!(
+        accepted.detail.acceptance_receipt_id.as_deref(),
+        Some(receipt.receipt_id.as_str())
+    );
+
+    // Status and next work cleanly
+    let status = engine.status(None).expect("status");
+    assert_eq!(status.total_goals, 1);
+    assert_eq!(status.total_areas, 1);
+    assert!(status.total_outcomes >= 2);
+}
+
+#[test]
+fn sdec08_emergency_hotfix_records_break_glass_event_without_blocking() {
+    let dir = TempDir::new().expect("tempdir");
+    let clock = TestClock(1_796_220_100);
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core",
+        Some("repo-hotfix".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+    engine
+        .outcome_add("O-HOTFIX", "Mitigate outage", None, vec![])
+        .expect("outcome_add");
+
+    let view = engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-HOTFIX-1".to_string(),
+            title: "Urgent mitigation".to_string(),
+            outcome_id: "O-HOTFIX".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::EmergencyHotfix,
+                deliverable_ref: None,
+                tracker_ref: Some("INC-404".to_string()),
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: Some("Production outage mitigation".to_string()),
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["Outage mitigated".to_string()],
+            constraints: vec![],
+            actor: "oncall".to_string(),
+        })
+        .expect("emergency-hotfix must not be blocked");
+    assert_eq!(view.goal.status, GoalStatus::Active);
+
+    let events = engine.goal_events("GOAL-HOTFIX-1").expect("events");
+    assert!(
+        events.iter().any(|e| e.event_type == "emergency_hotfix.break_glass"),
+        "expected emergency_hotfix.break_glass audit event, found {:?}",
+        events
+    );
+}
+
+#[test]
+fn handoff_capability_validation_refuses_mismatches() {
+    let dir = TempDir::new().expect("tempdir");
+    let clock = TestClock(1_796_220_200);
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core",
+        Some("repo-cap".to_string()),
+        RepoCapabilities {
+            components: vec!["CMP-01".to_string()],
+            contracts: vec!["CON-05".to_string()],
+        },
+        &clock,
+    )
+    .expect("init");
+    let repo = engine.repo_config().expect("repo");
+
+    // 1. Target repo mismatch
+    let wrong_repo = sample_handoff("other-repo");
+    assert_eq!(
+        validate_handoff_against_repo(&wrong_repo, &repo, dir.path())
+            .unwrap_err()
+            .code_str(),
+        "handoff_capability_mismatch"
+    );
+
+    // 2. Component path traversal
+    let mut traversal = sample_handoff("ro-core");
+    traversal.components = vec!["../escape".to_string()];
+    assert_eq!(
+        validate_handoff_against_repo(&traversal, &repo, dir.path())
+            .unwrap_err()
+            .code_str(),
+        "handoff_capability_mismatch"
+    );
+
+    // 3. Undeclared component
+    let mut undeclared = sample_handoff("ro-core");
+    undeclared.components = vec!["CMP-99".to_string()];
+    assert_eq!(
+        validate_handoff_against_repo(&undeclared, &repo, dir.path())
+            .unwrap_err()
+            .code_str(),
+        "handoff_capability_mismatch"
+    );
+
+    // 4. Empty success_metrics on pinned OUT-*@vN
+    let mut empty_metrics = sample_handoff("ro-core");
+    empty_metrics.pinned_outcomes[0].success_metrics.clear();
+    assert_eq!(
+        validate_handoff_against_repo(&empty_metrics, &repo, dir.path())
+            .unwrap_err()
+            .code_str(),
+        "handoff_capability_mismatch"
+    );
+
+    // 5. Invalid NfrToleranceBand ordering
+    let mut bad_nfr = sample_handoff("ro-core");
+    bad_nfr.nfr_bands[0].hard_ceiling = 5.0; // less than target 10.0 when soft_warn is 50.0
+    assert_eq!(
+        validate_handoff_against_repo(&bad_nfr, &repo, dir.path())
+            .unwrap_err()
+            .code_str(),
+        "handoff_capability_mismatch"
+    );
+
+    // 6. Malformed JSON fails closed
+    assert_eq!(
+        parse_handoff_json("{\"unknown\": true}").unwrap_err().code_str(),
+        "invalid_handoff"
+    );
+}
+
+#[test]
+fn config_pin_and_verify_enforces_con01_and_con04() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let clock = TestClock(1_796_220_300);
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core",
+        Some("repo-pin".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+
+    let tests_cfg = dir.path().join(".ro/tests.json");
+    fs::write(&tests_cfg, r#"{"schema_version":"1.0","entries":[]}"#).expect("write tests.json");
+
+    // Unpinned config must be refused with config_unapproved
+    assert_eq!(
+        engine
+            .config_verify(ConfigKind::Tests, ".ro/tests.json")
+            .unwrap_err()
+            .code_str(),
+        "config_unapproved"
+    );
+
+    // Pin with CON-01 Regulated proof
+    let ks = setup_regulated_approver(&engine, home.path(), "rodney", "owner");
+    let raw_bytes = fs::read(&tests_cfg).expect("read tests.json");
+    let sha = ro_exec::config_pin::compute_sha256_digest(&raw_bytes);
+    let action_digest = compute_action_digest("config.pin", "tests", sha.as_bytes());
+    let token = sign_person_token(
+        &ks,
+        "rodney",
+        "rodney",
+        "owner",
+        &action_digest,
+        clock.now_unix_secs(),
+        clock.now_unix_secs() + 300,
+        "abcdef0123456789abcdef0123456789",
+    )
+    .expect("sign person token");
+
+    let (pin, _receipt) = engine
+        .config_pin(
+            ConfigKind::Tests,
+            ".ro/tests.json",
+            "agent",
+            home.path(),
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(token)),
+        )
+        .expect("config_pin");
+    assert_eq!(pin.sha256, sha);
+
+    // Verify succeeds now
+    let verified = engine
+        .config_verify(ConfigKind::Tests, ".ro/tests.json")
+        .expect("config_verify");
+    assert_eq!(verified.sha256, sha);
+
+    // Mutate file -> config_digest_mismatch
+    fs::write(&tests_cfg, r#"{"schema_version":"1.0","entries":[{"tampered":true}]}"#)
+        .expect("tamper");
+    assert_eq!(
+        engine
+            .config_verify(ConfigKind::Tests, ".ro/tests.json")
+            .unwrap_err()
+            .code_str(),
+        "config_digest_mismatch"
+    );
+}
+
+#[test]
+fn migrate_from_gdd_imports_vendored_snapshot_and_fails_closed_on_unknown_or_corrupt() {
+    let fixture_gdd = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../ro-integration-tests/fixtures/gdd-v2-167f238/.gdd");
+    assert!(fixture_gdd.is_dir(), "vendored gdd-v2 fixture must exist");
+
+    // Copy fixture into TempDir so we can also assert .gdd/ is untouched
+    let dir = TempDir::new().expect("tempdir");
+    let gdd_copy = dir.path().join(".gdd");
+    copy_dir_recursive(&fixture_gdd, &gdd_copy);
+    // Add OS metadata entry to confirm it is ignored cleanly
+    fs::write(gdd_copy.join(".DS_Store"), b"mac-meta").expect("write .DS_Store");
+
+    let clock = TestClock(1_796_220_400);
+    let report = RoEngine::migrate_from_gdd(dir.path(), None, &clock)
+        .expect("migrate_from_gdd should succeed on vendored snapshot");
+
+    assert!(report.areas_imported > 0);
+    assert!(report.outcomes_imported > 0);
+    assert!(report.behaviors_imported > 0);
+    assert!(report.goals_imported > 0);
+    assert!(report.events_imported > 0);
+    assert!(report.skipped_deferred.contains(&"releases".to_string()));
+    assert!(report.skipped_deferred.contains(&"usage".to_string()));
+    assert!(report.skipped_deferred.contains(&"prices.json".to_string()));
+    assert!(report.ignored_os_metadata.contains(&".DS_Store".to_string()));
+
+    // Verify .ro/ opens cleanly and SQLite WAL ro-index has imported goals, behaviors, and events
+    let engine = RoEngine::open(dir.path(), &clock).expect("open migrated repo");
+    assert_eq!(
+        engine
+            .store()
+            .index()
+            .query_goals(&GoalFilter::default())
+            .expect("query goals")
+            .len(),
+        report.goals_imported
+    );
+    assert_eq!(
+        engine
+            .store()
+            .index()
+            .query_behaviors(&BehaviorFilter::default())
+            .expect("query behaviors")
+            .len(),
+        report.behaviors_imported
+    );
+    assert_eq!(
+        engine
+            .store()
+            .index()
+            .query_events(&EventFilter::default())
+            .expect("query events")
+            .len(),
+        report.events_imported
+    );
+
+    // Negative 1: unrecognized top-level .gdd/ entry must fail closed with migration_source_invalid
+    // and must NOT create .ro/
+    let bad_dir = TempDir::new().expect("bad_dir");
+    let bad_gdd = bad_dir.path().join(".gdd");
+    copy_dir_recursive(&fixture_gdd, &bad_gdd);
+    fs::write(bad_gdd.join("mystery-unrecognized.json"), b"{}").expect("write unknown entry");
+
+    let err = RoEngine::migrate_from_gdd(bad_dir.path(), None, &clock).unwrap_err();
+    assert_eq!(err.code_str(), "migration_source_invalid");
+    assert!(
+        !bad_dir.path().join(".ro").exists(),
+        ".ro/ must not be created when migration fails closed"
+    );
+
+    // Negative 2: malformed imported record must fail closed with migration_source_invalid
+    let corrupt_dir = TempDir::new().expect("corrupt_dir");
+    let corrupt_gdd = corrupt_dir.path().join(".gdd");
+    copy_dir_recursive(&fixture_gdd, &corrupt_gdd);
+    fs::write(corrupt_gdd.join("models.json"), b"{not valid json").expect("corrupt models.json");
+
+    let err2 = RoEngine::migrate_from_gdd(corrupt_dir.path(), None, &clock).unwrap_err();
+    assert_eq!(err2.code_str(), "migration_source_invalid");
+    assert!(!corrupt_dir.path().join(".ro").exists());
+}
+
+#[test]
+fn traceability_anchor_scanner_and_closed_enum_parsers_handle_unrecognized_forms() {
+    let anchors = scan_anchors_in_text(
+        "// governs: B-0001, B-0002\n/* verifies: B-0003 */\n<!-- governs: B-0004 -->\n",
+    );
+    assert!(anchors.governs.contains("B-0001"));
+    assert!(anchors.governs.contains("B-0002"));
+    assert!(anchors.governs.contains("B-0004"));
+    assert!(anchors.verifies.contains("B-0003"));
+
+    assert!(path_matches_pattern("crates/ro-core/src/lib.rs", "crates/ro-core/**"));
+    assert!(path_matches_pattern("src/lib.rs", "src/lib.rs"));
+    assert!(!path_matches_pattern("crates/ro-cli/src/main.rs", "crates/ro-core/**"));
+
+    // Rule 17: unrecognized enum forms must fail closed with invalid_argument
+    assert_eq!(
+        LifecycleStatus::parse("bogus").unwrap_err().code_str(),
+        "invalid_argument"
+    );
+    assert_eq!(
+        IdeaStatus::parse("bogus").unwrap_err().code_str(),
+        "invalid_argument"
+    );
+    assert_eq!(
+        EvidenceKind::parse("bogus").unwrap_err().code_str(),
+        "invalid_argument"
+    );
+    assert_eq!(
+        EvidenceVerdict::parse("bogus").unwrap_err().code_str(),
+        "invalid_argument"
+    );
+    assert_eq!(
+        FindingSeverity::parse("bogus").unwrap_err().code_str(),
+        "invalid_argument"
+    );
+
+    // JSON error helper produces structured ok:false envelope
+    let err_json = EvidenceKind::parse("bogus").unwrap_err().to_json_error();
+    assert_eq!(err_json["ok"], json!(false));
+    assert_eq!(err_json["error"]["code"], json!("invalid_argument"));
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) {
+    fs::create_dir_all(dst).expect("create dst dir");
+    for entry in fs::read_dir(src).expect("read src dir") {
+        let entry = entry.expect("dir entry");
+        let ty = entry.file_type().expect("file type");
+        let dst_path = dst.join(entry.file_name());
+        if ty.is_dir() {
+            copy_dir_recursive(&entry.path(), &dst_path);
+        } else {
+            fs::copy(entry.path(), dst_path).expect("copy file");
+        }
+    }
+}

@@ -149,7 +149,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement core .ro/ domain engine Clock trait SDEC-08 provenance Handoff intake traceability and migrate-from-gdd in ro-core",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -162,10 +162,17 @@
           "Cargo.lock",
           "crates/ro-core/**"
         ],
-        "plan_row": 463
+        "plan_row": 463,
+        "criterion_claim": {
+          "criterion": "SC-0002",
+          "claim": "Implemented the ro-core offline .ro/ delivery engine enforcing SDEC-08 provenance, DEL-*@vN Handoff capability validation, emergency-hotfix break-glass events, code->behavior->outcome traceability and source anchor/test/certification close gates, Clock trait, CON-01/CON-04 integration, and fail-closed migrate-from-gdd importer with TDD tests.",
+          "scope": "in",
+          "at": "2026-12-02T14:23:57.551Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T12:11:05.883Z",
-      "updated_at": "2026-12-02T12:11:05.883Z"
+      "updated_at": "2026-12-02T14:24:09.043Z"
     },
     {
       "id": "WORK-0002",
@@ -209,6 +216,51 @@
       },
       "created_at": "2026-12-02T12:11:05.883Z",
       "updated_at": "2026-12-02T12:11:05.883Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "12 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/ro-core/Cargo.toml",
+          "crates/ro-core/src/clock.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/error.rs",
+          "crates/ro-core/src/handoff.rs",
+          "crates/ro-core/src/lib.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-core/tests/ro_core_engine.rs"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "Reused Rust crates ro-store, ro-authority, ro-exec, ro-surfaces, and suite-contracts directly via Cargo workspace dependencies"
+        }
+      },
+      "created_at": "2026-12-02T14:23:57.551Z",
+      "updated_at": "2026-12-02T14:23:57.551Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "93b9b1a661f6c52ae3ce281d36a6f9c0a5e685cb2f8506c6405a3d3dea322890",
+        "summary": "Observed 6 TDD integration tests fail against stubs, then implemented ro-core and verified cargo check --offline -p ro-core (0 warnings), cargo test --offline -p ro-core (1 unit + 6 integration tests passed), and ./gdd surfaces check --json (drift=[], orphans=[], nested=[]).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T14:24:09.043Z",
+      "updated_at": "2026-12-02T14:24:09.043Z"
     }
   ],
   "edges": [
@@ -301,11 +353,29 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
       "relation": "derived_from",
       "created_at": "2026-12-02T12:11:05.883Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T14:23:57.551Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-02T14:23:57.551Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T14:24:09.043Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 1,
+    "EVD": 2,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
@@ -313,7 +383,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 2,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,

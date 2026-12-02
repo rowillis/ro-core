@@ -663,6 +663,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "ro-core"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "ro-authority",
+ "ro-exec",
+ "ro-store",
+ "ro-surfaces",
+ "serde",
+ "serde_json",
+ "sha2",
+ "suite-contracts",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "ro-exec"
 version = "0.1.0"
 dependencies = [

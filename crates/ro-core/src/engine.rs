@@ -1,0 +1,1533 @@
+//! Core `.ro/` offline delivery engine (`RoEngine`).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use ro_authority::digest::compute_action_digest;
+use ro_authority::tty::NonInteractiveReader;
+use ro_authority::verifier::{ApprovalRequest, ApprovalSubmission, AuthorityVerifier};
+use ro_exec::config_pin::{
+    compute_sha256_digest, load_pinned_config, ConfigKind, ConfigPinRecord, ConfigPinStore,
+    VerifiedConfig,
+};
+use ro_store::atomic::{atomic_write_json, read_json};
+use ro_store::store::{
+    BehaviorFilter, BehaviorRecord, BehaviorStatus, EventRecord, GoalFilter, GoalRecord,
+    GoalStatus, RoStore, STORE_SCHEMA_VERSION,
+};
+use ro_surfaces::{CheckReport, SurfaceManager, SyncReport};
+use serde_json::json;
+use suite_contracts::approval::ApprovalReceipt;
+use suite_contracts::handoff::DeliverableHandoff;
+use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
+
+use crate::clock::{now_iso8601, Clock};
+use crate::error::CoreError;
+use crate::handoff::{validate_handoff_against_repo, validate_provenance};
+use crate::traceability::{
+    ensure_rel_path_within_workspace, path_matches_pattern, scan_anchors_in_file,
+};
+use crate::types::{
+    validate_safe_id, AreaRecord, AuditReport, CertificationRecord, CriterionRecord,
+    DecisionRecord, DecisionStatus, EvidenceKind, EvidenceRecord, EvidenceVerdict, FindingRecord,
+    FindingSeverity, FindingStatus, GoalDetail, GoalView, IdeaRecord, IdeaStatus, LifecycleStatus,
+    MigrationReport, NextAction, OutcomeRecord, PlanRecord, PlanStatus, RepoCapabilities,
+    RepoConfig, StatusReport, TestRegistryEntry, TestRunRecord, WorkItemRecord, WorkItemStatus,
+};
+
+/// Parameters for creating a new goal with `SDEC-08` provenance and optional `DEL-*@vN` Handoff.
+#[derive(Debug, Clone)]
+pub struct CreateGoalInput {
+    pub goal_id: String,
+    pub title: String,
+    pub outcome_id: String,
+    pub provenance: GoalProvenance,
+    pub handoff: Option<DeliverableHandoff>,
+    pub criteria: Vec<String>,
+    pub constraints: Vec<String>,
+    pub actor: String,
+}
+
+/// Offline `.ro/` domain engine.
+pub struct RoEngine<'a> {
+    workspace_root: PathBuf,
+    store: RoStore,
+    clock: &'a dyn Clock,
+}
+
+impl<'a> RoEngine<'a> {
+    /// Initializes a new `.ro/` repository in `workspace_root`.
+    pub fn init(
+        workspace_root: impl AsRef<Path>,
+        repo_name: impl Into<String>,
+        repo_id: Option<String>,
+        capabilities: RepoCapabilities,
+        clock: &'a dyn Clock,
+    ) -> Result<Self, CoreError> {
+        let workspace_root = workspace_root.as_ref().to_path_buf();
+        let ro_dir = workspace_root.join(".ro");
+        let repo_path = ro_dir.join("repo.json");
+        if repo_path.exists() {
+            return Err(CoreError::AlreadyInitialized {
+                detail: format!("{} already exists", repo_path.display()),
+            });
+        }
+
+        let repo_name = repo_name.into();
+        if repo_name.trim().is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "repo_name must not be empty".to_string(),
+            });
+        }
+        let repo_id = repo_id.unwrap_or_else(|| sanitize_repo_id(&repo_name));
+        validate_safe_id("repo_id", &repo_id)?;
+
+        let store = RoStore::open(&workspace_root)?;
+        for sub in ["areas", "outcomes", "ideas", "plans"] {
+            fs::create_dir_all(ro_dir.join(sub))?;
+        }
+
+        let now = now_iso8601(clock);
+        let cfg = RepoConfig {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            repo_id: repo_id.clone(),
+            repo_name,
+            description: String::new(),
+            default_branch: "main".to_string(),
+            capabilities,
+            created_at: now.clone(),
+            updated_at: now,
+        };
+        cfg.validate()?;
+        atomic_write_json(&repo_path, &cfg)?;
+
+        let verifier = AuthorityVerifier::new(&store, &repo_id, ro_dir.join(".solo-placeholder"), clock)?;
+        verifier.init_solo_baseline()?;
+
+        Ok(Self {
+            workspace_root,
+            store,
+            clock,
+        })
+    }
+
+    /// Opens an existing `.ro/` repository in `workspace_root`.
+    pub fn open(
+        workspace_root: impl AsRef<Path>,
+        clock: &'a dyn Clock,
+    ) -> Result<Self, CoreError> {
+        let workspace_root = workspace_root.as_ref().to_path_buf();
+        let repo_path = workspace_root.join(".ro").join("repo.json");
+        if !repo_path.is_file() {
+            return Err(CoreError::NotInitialized {
+                detail: format!("{} does not exist", repo_path.display()),
+            });
+        }
+        let cfg: RepoConfig = read_json(&repo_path)?;
+        cfg.validate()?;
+        let store = RoStore::open(&workspace_root)?;
+        Ok(Self {
+            workspace_root,
+            store,
+            clock,
+        })
+    }
+
+    pub fn workspace_root(&self) -> &Path {
+        &self.workspace_root
+    }
+
+    pub fn store(&self) -> &RoStore {
+        &self.store
+    }
+
+    pub fn clock(&self) -> &'a dyn Clock {
+        self.clock
+    }
+
+    pub fn repo_config(&self) -> Result<RepoConfig, CoreError> {
+        let path = self.store.ro_dir().join("repo.json");
+        let cfg: RepoConfig = read_json(&path)?;
+        cfg.validate()?;
+        Ok(cfg)
+    }
+
+    /// Computes repository status summary and next bounded action.
+    pub fn status(&self, goal_id: Option<&str>) -> Result<StatusReport, CoreError> {
+        let repo = self.repo_config()?;
+        let all_goals = self.goal_list()?;
+        let active_goals: Vec<GoalRecord> = all_goals
+            .iter()
+            .filter(|g| {
+                matches!(
+                    g.status,
+                    GoalStatus::Active | GoalStatus::Blocked | GoalStatus::AwaitingHuman
+                )
+            })
+            .filter(|g| goal_id.is_none_or(|id| g.goal_id == id))
+            .cloned()
+            .collect();
+
+        let mut open_work_items = 0usize;
+        let mut open_blocking_findings = 0usize;
+        let mut pending_decisions = 0usize;
+        for g in &active_goals {
+            if let Ok(detail) = self.read_goal_detail(&g.goal_id) {
+                open_work_items += detail
+                    .work_items
+                    .iter()
+                    .filter(|w| matches!(w.status, WorkItemStatus::Ready | WorkItemStatus::Active | WorkItemStatus::Blocked))
+                    .count();
+                open_blocking_findings += detail
+                    .findings
+                    .iter()
+                    .filter(|f| f.severity == FindingSeverity::Blocking && f.status == FindingStatus::Open)
+                    .count();
+                pending_decisions += detail
+                    .decisions
+                    .iter()
+                    .filter(|d| d.status == DecisionStatus::Pending)
+                    .count();
+            }
+        }
+
+        let next = self.next(goal_id)?;
+        Ok(StatusReport {
+            repo_id: repo.repo_id,
+            repo_name: repo.repo_name,
+            active_goals,
+            total_goals: all_goals.len(),
+            total_areas: self.area_list()?.len(),
+            total_outcomes: self.outcome_list()?.len(),
+            total_ideas: self.idea_list()?.len(),
+            total_plans: self.plan_list()?.len(),
+            total_behaviors: self.behavior_list(None, None, None)?.len(),
+            open_work_items,
+            open_blocking_findings,
+            pending_decisions,
+            next,
+        })
+    }
+
+    /// Selects the single next bounded action for the target or first active goal.
+    pub fn next(&self, goal_id: Option<&str>) -> Result<NextAction, CoreError> {
+        let goals = self.goal_list()?;
+        let target = match goal_id {
+            Some(id) => goals.into_iter().find(|g| g.goal_id == id),
+            None => goals
+                .into_iter()
+                .find(|g| matches!(g.status, GoalStatus::Active | GoalStatus::Satisfied)),
+        };
+
+        let Some(goal) = target else {
+            return Ok(NextAction {
+                action: "idle".to_string(),
+                goal_id: None,
+                subject_id: None,
+                reason: "No active or satisfied goal found".to_string(),
+                human_authorization_required: false,
+            });
+        };
+
+        if goal.status == GoalStatus::Satisfied {
+            return Ok(NextAction {
+                action: "accept_goal".to_string(),
+                goal_id: Some(goal.goal_id.clone()),
+                subject_id: Some(goal.goal_id),
+                reason: "Goal is satisfied and awaiting CON-01 human acceptance".to_string(),
+                human_authorization_required: true,
+            });
+        }
+
+        let detail = self.read_goal_detail(&goal.goal_id)?;
+
+        if let Some(dec) = detail.decisions.iter().find(|d| d.status == DecisionStatus::Pending) {
+            return Ok(NextAction {
+                action: "resolve_decision".to_string(),
+                goal_id: Some(goal.goal_id),
+                subject_id: Some(dec.id.clone()),
+                reason: format!("Pending decision: {}", dec.question),
+                human_authorization_required: dec.requires_human,
+            });
+        }
+
+        if let Some(find) = detail
+            .findings
+            .iter()
+            .find(|f| f.severity == FindingSeverity::Blocking && f.status == FindingStatus::Open)
+        {
+            return Ok(NextAction {
+                action: "resolve_finding".to_string(),
+                goal_id: Some(goal.goal_id),
+                subject_id: Some(find.id.clone()),
+                reason: format!("Open blocking finding: {}", find.title),
+                human_authorization_required: false,
+            });
+        }
+
+        if let Some(work) = detail
+            .work_items
+            .iter()
+            .find(|w| w.status == WorkItemStatus::Active)
+            .or_else(|| detail.work_items.iter().find(|w| w.status == WorkItemStatus::Ready))
+        {
+            return Ok(NextAction {
+                action: "execute_work".to_string(),
+                goal_id: Some(goal.goal_id),
+                subject_id: Some(work.id.clone()),
+                reason: format!("Execute work item: {}", work.title),
+                human_authorization_required: false,
+            });
+        }
+
+        let has_clean_test = detail.test_runs.iter().any(|r| r.passed && !r.dirty);
+        if !has_clean_test {
+            return Ok(NextAction {
+                action: "run_tests".to_string(),
+                goal_id: Some(goal.goal_id),
+                subject_id: None,
+                reason: "Clean passing targeted test run required before certification".to_string(),
+                human_authorization_required: false,
+            });
+        }
+
+        let has_clean_cert = detail
+            .certification
+            .as_ref()
+            .is_some_and(|c| c.verdict == EvidenceVerdict::Pass && !c.dirty);
+        if !has_clean_cert {
+            return Ok(NextAction {
+                action: "certify_goal".to_string(),
+                goal_id: Some(goal.goal_id),
+                subject_id: None,
+                reason: "Clean passing certification required before close".to_string(),
+                human_authorization_required: false,
+            });
+        }
+
+        Ok(NextAction {
+            action: "close_goal".to_string(),
+            goal_id: Some(goal.goal_id.clone()),
+            subject_id: Some(goal.goal_id),
+            reason: "All work, tests, and certification passed; ready to close goal".to_string(),
+            human_authorization_required: false,
+        })
+    }
+
+    // -----------------------------------------------------------------------
+    // Areas, Outcomes, Ideas, Plans
+    // -----------------------------------------------------------------------
+
+    pub fn area_add(
+        &self,
+        id: impl Into<String>,
+        name: impl Into<String>,
+        description: impl Into<String>,
+    ) -> Result<AreaRecord, CoreError> {
+        let now = now_iso8601(self.clock);
+        let rec = AreaRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            id: id.into(),
+            name: name.into(),
+            description: description.into(),
+            status: LifecycleStatus::Proposed,
+            created_at: now.clone(),
+            updated_at: now,
+        };
+        rec.validate()?;
+        atomic_write_json(
+            &self.store.ro_dir().join("areas").join(format!("{}.json", rec.id)),
+            &rec,
+        )?;
+        Ok(rec)
+    }
+
+    pub fn area_list(&self) -> Result<Vec<AreaRecord>, CoreError> {
+        read_json_dir(&self.store.ro_dir().join("areas"))
+    }
+
+    pub fn area_confirm(&self, id: &str) -> Result<AreaRecord, CoreError> {
+        validate_safe_id("area_id", id)?;
+        let path = self.store.ro_dir().join("areas").join(format!("{id}.json"));
+        if !path.is_file() {
+            return Err(CoreError::NotFound {
+                detail: format!("area {id:?} not found"),
+            });
+        }
+        let mut rec: AreaRecord = read_json(&path)?;
+        rec.status = LifecycleStatus::Confirmed;
+        rec.updated_at = now_iso8601(self.clock);
+        atomic_write_json(&path, &rec)?;
+        Ok(rec)
+    }
+
+    pub fn outcome_add(
+        &self,
+        id: impl Into<String>,
+        statement: impl Into<String>,
+        area_id: Option<String>,
+        success_metrics: Vec<String>,
+    ) -> Result<OutcomeRecord, CoreError> {
+        let now = now_iso8601(self.clock);
+        let rec = OutcomeRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            id: id.into(),
+            statement: statement.into(),
+            area_id,
+            status: LifecycleStatus::Proposed,
+            version: None,
+            success_metrics,
+            created_at: now.clone(),
+            updated_at: now,
+        };
+        rec.validate()?;
+        atomic_write_json(
+            &self
+                .store
+                .ro_dir()
+                .join("outcomes")
+                .join(format!("{}.json", rec.id)),
+            &rec,
+        )?;
+        Ok(rec)
+    }
+
+    pub fn outcome_list(&self) -> Result<Vec<OutcomeRecord>, CoreError> {
+        read_json_dir(&self.store.ro_dir().join("outcomes"))
+    }
+
+    pub fn outcome_confirm(&self, id: &str) -> Result<OutcomeRecord, CoreError> {
+        validate_safe_id("outcome_id", id)?;
+        let path = self.store.ro_dir().join("outcomes").join(format!("{id}.json"));
+        if !path.is_file() {
+            return Err(CoreError::NotFound {
+                detail: format!("outcome {id:?} not found"),
+            });
+        }
+        let mut rec: OutcomeRecord = read_json(&path)?;
+        rec.status = LifecycleStatus::Confirmed;
+        rec.updated_at = now_iso8601(self.clock);
+        atomic_write_json(&path, &rec)?;
+        Ok(rec)
+    }
+
+    pub fn idea_capture(
+        &self,
+        id: impl Into<String>,
+        title: impl Into<String>,
+        description: impl Into<String>,
+        tags: Vec<String>,
+    ) -> Result<IdeaRecord, CoreError> {
+        let now = now_iso8601(self.clock);
+        let rec = IdeaRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            id: id.into(),
+            title: title.into(),
+            description: description.into(),
+            status: IdeaStatus::Active,
+            tags,
+            created_at: now.clone(),
+            updated_at: now,
+        };
+        rec.validate()?;
+        atomic_write_json(
+            &self.store.ro_dir().join("ideas").join(format!("{}.json", rec.id)),
+            &rec,
+        )?;
+        Ok(rec)
+    }
+
+    pub fn idea_list(&self) -> Result<Vec<IdeaRecord>, CoreError> {
+        read_json_dir(&self.store.ro_dir().join("ideas"))
+    }
+
+    pub fn idea_set_status(&self, id: &str, status: IdeaStatus) -> Result<IdeaRecord, CoreError> {
+        validate_safe_id("idea_id", id)?;
+        let path = self.store.ro_dir().join("ideas").join(format!("{id}.json"));
+        if !path.is_file() {
+            return Err(CoreError::NotFound {
+                detail: format!("idea {id:?} not found"),
+            });
+        }
+        let mut rec: IdeaRecord = read_json(&path)?;
+        rec.status = status;
+        rec.updated_at = now_iso8601(self.clock);
+        atomic_write_json(&path, &rec)?;
+        Ok(rec)
+    }
+
+    pub fn plan_create(
+        &self,
+        id: impl Into<String>,
+        title: impl Into<String>,
+        idea_id: Option<String>,
+        summary: impl Into<String>,
+    ) -> Result<PlanRecord, CoreError> {
+        let now = now_iso8601(self.clock);
+        let rec = PlanRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            id: id.into(),
+            title: title.into(),
+            idea_id,
+            status: PlanStatus::Draft,
+            summary: summary.into(),
+            markdown_path: None,
+            created_at: now.clone(),
+            updated_at: now,
+        };
+        rec.validate()?;
+        atomic_write_json(
+            &self.store.ro_dir().join("plans").join(format!("{}.json", rec.id)),
+            &rec,
+        )?;
+        Ok(rec)
+    }
+
+    pub fn plan_list(&self) -> Result<Vec<PlanRecord>, CoreError> {
+        read_json_dir(&self.store.ro_dir().join("plans"))
+    }
+
+    pub fn plan_approve(&self, id: &str) -> Result<PlanRecord, CoreError> {
+        self.plan_set_status(id, PlanStatus::Approved)
+    }
+
+    pub fn plan_close(&self, id: &str) -> Result<PlanRecord, CoreError> {
+        self.plan_set_status(id, PlanStatus::Closed)
+    }
+
+    fn plan_set_status(&self, id: &str, status: PlanStatus) -> Result<PlanRecord, CoreError> {
+        validate_safe_id("plan_id", id)?;
+        let path = self.store.ro_dir().join("plans").join(format!("{id}.json"));
+        if !path.is_file() {
+            return Err(CoreError::NotFound {
+                detail: format!("plan {id:?} not found"),
+            });
+        }
+        let mut rec: PlanRecord = read_json(&path)?;
+        rec.status = status;
+        rec.updated_at = now_iso8601(self.clock);
+        atomic_write_json(&path, &rec)?;
+        Ok(rec)
+    }
+
+    // -----------------------------------------------------------------------
+    // Goals, SDEC-08 Provenance, DEL-*@vN Handoff Intake
+    // -----------------------------------------------------------------------
+
+    pub fn goal_create(&self, input: CreateGoalInput) -> Result<GoalView, CoreError> {
+        validate_safe_id("goal_id", &input.goal_id)?;
+        if input.title.trim().is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "goal title must not be empty".to_string(),
+            });
+        }
+        validate_provenance(&input.provenance)?;
+
+        let repo = self.repo_config()?;
+        let now = now_iso8601(self.clock);
+
+        // If a DEL-*@vN Handoff package is supplied, validate against repo capabilities
+        // and record every pinned OUT-*@vN locally in .ro/outcomes/.
+        if let Some(handoff) = &input.handoff {
+            validate_handoff_against_repo(handoff, &repo, &self.workspace_root)?;
+            if let Some(del_ref) = &input.provenance.deliverable_ref {
+                let expected_ref = format!("{}@v{}", handoff.deliverable_id, handoff.version);
+                if del_ref != &expected_ref {
+                    return Err(CoreError::HandoffCapabilityMismatch {
+                        detail: format!(
+                            "provenance deliverable_ref {del_ref:?} does not match handoff {expected_ref:?}"
+                        ),
+                    });
+                }
+            }
+            for pinned in &handoff.pinned_outcomes {
+                let outcome_path = self
+                    .store
+                    .ro_dir()
+                    .join("outcomes")
+                    .join(format!("{}.json", pinned.outcome_id));
+                let rec = OutcomeRecord {
+                    schema_version: STORE_SCHEMA_VERSION.to_string(),
+                    id: pinned.outcome_id.clone(),
+                    statement: pinned.statement.clone(),
+                    area_id: None,
+                    status: LifecycleStatus::Confirmed,
+                    version: Some(pinned.version),
+                    success_metrics: pinned.success_metrics.clone(),
+                    created_at: now.clone(),
+                    updated_at: now.clone(),
+                };
+                rec.validate()?;
+                atomic_write_json(&outcome_path, &rec)?;
+            }
+        }
+
+        let goal = GoalRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            goal_id: input.goal_id.clone(),
+            title: input.title,
+            status: GoalStatus::Active,
+            outcome_id: input.outcome_id,
+            provenance: Some(input.provenance.clone()),
+            created_at: now.clone(),
+            updated_at: now.clone(),
+        };
+
+        let mut detail = GoalDetail::new(&input.goal_id);
+        for c in input.criteria {
+            let cid = detail.next_id("SC");
+            detail.criteria.push(CriterionRecord {
+                id: cid,
+                statement: c,
+                satisfied: false,
+            });
+        }
+        detail.constraints = input.constraints;
+        detail.handoff = input.handoff;
+
+        self.store.write_goal(&goal)?;
+        self.write_goal_detail(&detail)?;
+
+        self.emit_event(
+            &mut detail,
+            "goal.created",
+            &input.actor,
+            json!({
+                "title": goal.title,
+                "outcome_id": goal.outcome_id,
+                "provenance_kind": input.provenance.kind.as_str(),
+            }),
+        )?;
+
+        // SDEC-08: emergency-hotfix records a break-glass audit event without blocking urgent work.
+        if input.provenance.kind == GoalProvenanceKind::EmergencyHotfix {
+            self.emit_event(
+                &mut detail,
+                "emergency_hotfix.break_glass",
+                &input.actor,
+                json!({
+                    "accountable_owner": input.provenance.accountable_owner,
+                    "tracker_ref": input.provenance.tracker_ref,
+                    "break_glass_reason": input.provenance.break_glass_reason,
+                    "reconciliation_ref": input.provenance.reconciliation_ref,
+                }),
+            )?;
+        }
+        self.write_goal_detail(&detail)?;
+
+        Ok(GoalView { goal, detail })
+    }
+
+    pub fn goal_list(&self) -> Result<Vec<GoalRecord>, CoreError> {
+        Ok(self.store.index().query_goals(&GoalFilter::default())?)
+    }
+
+    pub fn goal_get(&self, goal_id: &str) -> Result<GoalView, CoreError> {
+        let goal = self.store.read_goal(goal_id)?;
+        let detail = self.read_goal_detail(goal_id)?;
+        Ok(GoalView { goal, detail })
+    }
+
+    pub fn goal_events(&self, goal_id: &str) -> Result<Vec<EventRecord>, CoreError> {
+        Ok(self.store.read_events(goal_id)?)
+    }
+
+    // -----------------------------------------------------------------------
+    // Work items
+    // -----------------------------------------------------------------------
+
+    pub fn work_add(
+        &self,
+        goal_id: &str,
+        title: impl Into<String>,
+        kind: impl Into<String>,
+        capability: impl Into<String>,
+        paths: Vec<String>,
+        actor: &str,
+    ) -> Result<WorkItemRecord, CoreError> {
+        let _goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let now = now_iso8601(self.clock);
+        let id = detail.next_id("WORK");
+        let rec = WorkItemRecord {
+            id: id.clone(),
+            title: title.into(),
+            kind: kind.into(),
+            capability: capability.into(),
+            status: WorkItemStatus::Ready,
+            paths,
+            changed_paths: Vec::new(),
+            claim: None,
+            created_at: now.clone(),
+            updated_at: now,
+        };
+        detail.work_items.push(rec.clone());
+        self.emit_event(&mut detail, "work.added", actor, json!({ "work_id": id }))?;
+        self.write_goal_detail(&detail)?;
+        Ok(rec)
+    }
+
+    pub fn work_start(
+        &self,
+        goal_id: &str,
+        work_id: &str,
+        actor: &str,
+    ) -> Result<WorkItemRecord, CoreError> {
+        let _goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let now = now_iso8601(self.clock);
+        let item = detail
+            .work_items
+            .iter_mut()
+            .find(|w| w.id == work_id)
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("work item {work_id:?} not found in goal {goal_id:?}"),
+            })?;
+        item.status = WorkItemStatus::Active;
+        item.updated_at = now;
+        let updated = item.clone();
+        self.emit_event(
+            &mut detail,
+            "work.started",
+            actor,
+            json!({ "work_id": work_id }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(updated)
+    }
+
+    pub fn work_done(
+        &self,
+        goal_id: &str,
+        work_id: &str,
+        changed_paths: Vec<String>,
+        claim: impl Into<String>,
+        actor: &str,
+    ) -> Result<WorkItemRecord, CoreError> {
+        for rel in &changed_paths {
+            ensure_rel_path_within_workspace(&self.workspace_root, rel)?;
+        }
+        let _goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let now = now_iso8601(self.clock);
+        let claim = claim.into();
+        let item = detail
+            .work_items
+            .iter_mut()
+            .find(|w| w.id == work_id)
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("work item {work_id:?} not found in goal {goal_id:?}"),
+            })?;
+        item.status = WorkItemStatus::Done;
+        item.changed_paths = changed_paths.clone();
+        item.claim = Some(claim.clone());
+        item.updated_at = now;
+        let updated = item.clone();
+        self.emit_event(
+            &mut detail,
+            "work.done",
+            actor,
+            json!({ "work_id": work_id, "changed_paths": changed_paths, "claim": claim }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(updated)
+    }
+
+    // -----------------------------------------------------------------------
+    // Behaviors
+    // -----------------------------------------------------------------------
+
+    pub fn behavior_add(
+        &self,
+        behavior_id: impl Into<String>,
+        outcome_id: impl Into<String>,
+        statement: impl Into<String>,
+        applies_to: Vec<String>,
+    ) -> Result<BehaviorRecord, CoreError> {
+        let now = now_iso8601(self.clock);
+        let rec = BehaviorRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            behavior_id: behavior_id.into(),
+            outcome_id: outcome_id.into(),
+            statement: statement.into(),
+            status: BehaviorStatus::Active,
+            applies_to,
+            created_at: now.clone(),
+            updated_at: now,
+        };
+        self.store.write_behavior(&rec)?;
+        Ok(rec)
+    }
+
+    pub fn behavior_list(
+        &self,
+        applies_to: Option<&str>,
+        outcome_id: Option<&str>,
+        status: Option<BehaviorStatus>,
+    ) -> Result<Vec<BehaviorRecord>, CoreError> {
+        let all = self.store.index().query_behaviors(&BehaviorFilter {
+            status,
+            outcome_id: outcome_id.map(str::to_string),
+            applies_to: None,
+        })?;
+        match applies_to {
+            None => Ok(all),
+            Some(target) => Ok(all
+                .into_iter()
+                .filter(|b| b.applies_to.iter().any(|pat| path_matches_pattern(target, pat)))
+                .collect()),
+        }
+    }
+
+    pub fn behavior_retire(&self, behavior_id: &str) -> Result<BehaviorRecord, CoreError> {
+        let mut rec = self.store.read_behavior(behavior_id)?;
+        rec.status = BehaviorStatus::Retired;
+        rec.updated_at = now_iso8601(self.clock);
+        self.store.write_behavior(&rec)?;
+        Ok(rec)
+    }
+
+    // -----------------------------------------------------------------------
+    // Decisions, Evidence, Findings
+    // -----------------------------------------------------------------------
+
+    pub fn decide_request(
+        &self,
+        goal_id: &str,
+        question: impl Into<String>,
+        options: Vec<String>,
+        requires_human: bool,
+        actor: &str,
+    ) -> Result<DecisionRecord, CoreError> {
+        let _goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let now = now_iso8601(self.clock);
+        let id = detail.next_id("DEC");
+        let rec = DecisionRecord {
+            id: id.clone(),
+            question: question.into(),
+            options,
+            status: DecisionStatus::Pending,
+            selected_option: None,
+            rationale: None,
+            requires_human,
+            approved_by: None,
+            approval_receipt_id: None,
+            created_at: now.clone(),
+            updated_at: now,
+        };
+        detail.decisions.push(rec.clone());
+        self.emit_event(
+            &mut detail,
+            "decision.requested",
+            actor,
+            json!({ "decision_id": id, "requires_human": requires_human }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(rec)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn decide_resolve(
+        &self,
+        goal_id: &str,
+        decision_id: &str,
+        selected_option: impl Into<String>,
+        rationale: impl Into<String>,
+        actor: &str,
+        home_dir: Option<&Path>,
+        approval: Option<ApprovalSubmission>,
+    ) -> Result<DecisionRecord, CoreError> {
+        let _goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let selected_option = selected_option.into();
+        let rationale = rationale.into();
+
+        let requires_human = detail
+            .decisions
+            .iter()
+            .find(|d| d.id == decision_id)
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("decision {decision_id:?} not found in goal {goal_id:?}"),
+            })?
+            .requires_human;
+
+        let mut receipt_opt = None;
+        if requires_human {
+            let home = home_dir.ok_or_else(|| CoreError::InvalidArgument {
+                detail: "home_dir required to verify CON-01 proof for human decision".to_string(),
+            })?;
+            let sub = approval.ok_or_else(|| {
+                CoreError::Authority(ro_authority::error::AuthorityError::out_of_band_required(
+                    "CON-01 out-of-band proof required to resolve human decision",
+                ))
+            })?;
+            let action_digest = compute_action_digest(
+                "decide.resolve",
+                decision_id,
+                selected_option.as_bytes(),
+            );
+            let req = ApprovalRequest {
+                actor: actor.to_string(),
+                actor_role: None,
+                required_approver_role: None,
+                action_digest,
+                summary: format!("Resolve decision {decision_id} -> {selected_option}"),
+            };
+            receipt_opt = Some(self.verify_human_action(&req, home, sub)?);
+        }
+
+        let now = now_iso8601(self.clock);
+        let dec = detail
+            .decisions
+            .iter_mut()
+            .find(|d| d.id == decision_id)
+            .expect("decision verified above");
+        dec.status = DecisionStatus::Resolved;
+        dec.selected_option = Some(selected_option.clone());
+        dec.rationale = Some(rationale);
+        if let Some(rcpt) = &receipt_opt {
+            dec.approved_by = Some(rcpt.approver_id.clone());
+            dec.approval_receipt_id = Some(rcpt.receipt_id.clone());
+        }
+        dec.updated_at = now;
+        let updated = dec.clone();
+        self.emit_event(
+            &mut detail,
+            "decision.resolved",
+            actor,
+            json!({
+                "decision_id": decision_id,
+                "selected_option": selected_option,
+                "approval_receipt_id": updated.approval_receipt_id,
+            }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(updated)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn evidence_record(
+        &self,
+        goal_id: &str,
+        subject_id: impl Into<String>,
+        kind: EvidenceKind,
+        verdict: EvidenceVerdict,
+        summary: impl Into<String>,
+        actor: &str,
+        commit_sha: Option<String>,
+        dirty: bool,
+    ) -> Result<EvidenceRecord, CoreError> {
+        let _goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let id = detail.next_id("EVD");
+        let rec = EvidenceRecord {
+            id: id.clone(),
+            subject_id: subject_id.into(),
+            kind,
+            verdict,
+            summary: summary.into(),
+            actor: actor.to_string(),
+            commit_sha,
+            dirty,
+            created_at: now_iso8601(self.clock),
+        };
+        detail.evidence.push(rec.clone());
+        self.emit_event(
+            &mut detail,
+            "evidence.recorded",
+            actor,
+            json!({ "evidence_id": id, "subject_id": rec.subject_id, "verdict": rec.verdict }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(rec)
+    }
+
+    pub fn finding_add(
+        &self,
+        goal_id: &str,
+        title: impl Into<String>,
+        severity: FindingSeverity,
+        why: impl Into<String>,
+        actor: &str,
+    ) -> Result<FindingRecord, CoreError> {
+        let why = why.into();
+        if why.trim().is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "finding --why must not be empty".to_string(),
+            });
+        }
+        let _goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let now = now_iso8601(self.clock);
+        let id = detail.next_id("FIND");
+        let rec = FindingRecord {
+            id: id.clone(),
+            title: title.into(),
+            severity,
+            status: FindingStatus::Open,
+            why,
+            resolution: None,
+            actor: actor.to_string(),
+            created_at: now.clone(),
+            updated_at: now,
+        };
+        detail.findings.push(rec.clone());
+        self.emit_event(
+            &mut detail,
+            "finding.added",
+            actor,
+            json!({ "finding_id": id, "severity": severity }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(rec)
+    }
+
+    pub fn finding_resolve(
+        &self,
+        goal_id: &str,
+        finding_id: &str,
+        resolution: impl Into<String>,
+        actor: &str,
+    ) -> Result<FindingRecord, CoreError> {
+        self.update_finding(goal_id, finding_id, FindingStatus::Resolved, resolution.into(), actor)
+    }
+
+    pub fn finding_ignore(
+        &self,
+        goal_id: &str,
+        finding_id: &str,
+        why: impl Into<String>,
+        actor: &str,
+    ) -> Result<FindingRecord, CoreError> {
+        self.update_finding(goal_id, finding_id, FindingStatus::Ignored, why.into(), actor)
+    }
+
+    fn update_finding(
+        &self,
+        goal_id: &str,
+        finding_id: &str,
+        status: FindingStatus,
+        note: String,
+        actor: &str,
+    ) -> Result<FindingRecord, CoreError> {
+        let _goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let now = now_iso8601(self.clock);
+        let f = detail
+            .findings
+            .iter_mut()
+            .find(|f| f.id == finding_id)
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("finding {finding_id:?} not found in goal {goal_id:?}"),
+            })?;
+        f.status = status;
+        f.resolution = Some(note.clone());
+        f.updated_at = now;
+        let updated = f.clone();
+        self.emit_event(
+            &mut detail,
+            "finding.updated",
+            actor,
+            json!({ "finding_id": finding_id, "status": status, "resolution": note }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(updated)
+    }
+
+    // -----------------------------------------------------------------------
+    // Test Registry, Test Runs, Certification
+    // -----------------------------------------------------------------------
+
+    pub fn test_register(
+        &self,
+        goal_id: &str,
+        pattern: impl Into<String>,
+        command: Vec<String>,
+        covers_behaviors: Vec<String>,
+        actor: &str,
+    ) -> Result<TestRegistryEntry, CoreError> {
+        if command.is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "test registry command argv must not be empty".to_string(),
+            });
+        }
+        let _goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let id = detail.next_id("TEST");
+        let entry = TestRegistryEntry {
+            id: id.clone(),
+            pattern: pattern.into(),
+            command,
+            covers_behaviors,
+        };
+        detail.test_registry.push(entry.clone());
+        self.emit_event(
+            &mut detail,
+            "test.registered",
+            actor,
+            json!({ "test_id": id }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(entry)
+    }
+
+    pub fn test_record_run(
+        &self,
+        goal_id: &str,
+        passed: bool,
+        dirty: bool,
+        commit_sha: Option<String>,
+        summary: impl Into<String>,
+        actor: &str,
+    ) -> Result<TestRunRecord, CoreError> {
+        let _goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let run_id = detail.next_id("RUN");
+        let rec = TestRunRecord {
+            run_id: run_id.clone(),
+            passed,
+            dirty,
+            commit_sha,
+            executed_at: now_iso8601(self.clock),
+            summary: summary.into(),
+        };
+        detail.test_runs.push(rec.clone());
+        self.emit_event(
+            &mut detail,
+            "test.run_recorded",
+            actor,
+            json!({ "run_id": run_id, "passed": passed, "dirty": dirty }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(rec)
+    }
+
+    pub fn certify_record(
+        &self,
+        goal_id: &str,
+        verdict: EvidenceVerdict,
+        dirty: bool,
+        commit_sha: Option<String>,
+        summary: impl Into<String>,
+        actor: &str,
+    ) -> Result<CertificationRecord, CoreError> {
+        let _goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let cert_id = detail.next_id("CERT");
+        let rec = CertificationRecord {
+            cert_id: cert_id.clone(),
+            verdict,
+            actor: actor.to_string(),
+            commit_sha,
+            dirty,
+            summary: summary.into(),
+            certified_at: now_iso8601(self.clock),
+        };
+        detail.certification = Some(rec.clone());
+        self.emit_event(
+            &mut detail,
+            "certification.recorded",
+            actor,
+            json!({ "cert_id": cert_id, "verdict": verdict, "dirty": dirty }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(rec)
+    }
+
+    // -----------------------------------------------------------------------
+    // Traceability Audit, Close Gates, CON-01 Acceptance
+    // -----------------------------------------------------------------------
+
+    /// Audits `code -> behavior -> outcome` traceability, source anchors (`governs:`/`verifies:`),
+    /// open work items, blocking findings, and pending decisions for `goal_id`.
+    pub fn audit(&self, goal_id: &str) -> Result<AuditReport, CoreError> {
+        let goal = self.store.read_goal(goal_id)?;
+        let detail = self.read_goal_detail(goal_id)?;
+        let mut issues = Vec::new();
+
+        // 1. Outcome link check
+        let outcomes: BTreeMap<String, OutcomeRecord> = self
+            .outcome_list()?
+            .into_iter()
+            .map(|o| (o.id.clone(), o))
+            .collect();
+        if goal.outcome_id.trim().is_empty() || !outcomes.contains_key(&goal.outcome_id) {
+            issues.push(format!(
+                "goal {goal_id} outcome_id {:?} does not link to a recorded outcome in .ro/outcomes/",
+                goal.outcome_id
+            ));
+        }
+
+        // 2. Unfinished work items
+        for w in &detail.work_items {
+            if !matches!(w.status, WorkItemStatus::Done | WorkItemStatus::Waived) {
+                issues.push(format!("work item {} is still {:?}", w.id, w.status));
+            }
+        }
+
+        // 3. Open blocking findings
+        for f in &detail.findings {
+            if f.severity == FindingSeverity::Blocking && f.status == FindingStatus::Open {
+                issues.push(format!("open blocking finding {}: {}", f.id, f.title));
+            }
+        }
+
+        // 4. Pending decisions
+        for d in &detail.decisions {
+            if d.status == DecisionStatus::Pending {
+                issues.push(format!("pending decision {}: {}", d.id, d.question));
+            }
+        }
+
+        // 5. code -> behavior -> outcome & source anchor checks
+        let active_behaviors = self.behavior_list(None, None, Some(BehaviorStatus::Active))?;
+        let mut checked_paths = BTreeSet::new();
+        let mut all_governs = BTreeSet::new();
+        let mut all_verifies = BTreeSet::new();
+        let mut governed_behaviors_required = BTreeSet::new();
+
+        for w in &detail.work_items {
+            for rel_path in &w.changed_paths {
+                checked_paths.insert(rel_path.clone());
+                let matching: Vec<&BehaviorRecord> = active_behaviors
+                    .iter()
+                    .filter(|b| b.applies_to.iter().any(|p| path_matches_pattern(rel_path, p)))
+                    .collect();
+
+                if !matching.is_empty() {
+                    let full_path = self.workspace_root.join(rel_path);
+                    let anchors = if full_path.is_file() {
+                        scan_anchors_in_file(&self.workspace_root, rel_path)?
+                    } else {
+                        Default::default()
+                    };
+                    all_governs.extend(anchors.governs.iter().cloned());
+                    all_verifies.extend(anchors.verifies.iter().cloned());
+
+                    for b in matching {
+                        governed_behaviors_required.insert(b.behavior_id.clone());
+                        if b.outcome_id.trim().is_empty() || !outcomes.contains_key(&b.outcome_id) {
+                            issues.push(format!(
+                                "behavior {} lacks valid outcome link (outcome_id={:?})",
+                                b.behavior_id, b.outcome_id
+                            ));
+                        }
+                        if !anchors.governs.contains(&b.behavior_id) {
+                            issues.push(format!(
+                                "changed file {rel_path} is missing `governs: {}` source anchor",
+                                b.behavior_id
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+
+        // Every required governed behavior must be verified via `verifies: <B-id>` or covered by test registry
+        let registered_covered: BTreeSet<String> = detail
+            .test_registry
+            .iter()
+            .flat_map(|t| t.covers_behaviors.iter().cloned())
+            .collect();
+        for b_id in &governed_behaviors_required {
+            if !all_verifies.contains(b_id) && !registered_covered.contains(b_id) {
+                issues.push(format!(
+                    "governed behavior {b_id} is missing a `verifies: {b_id}` anchor or test registry coverage"
+                ));
+            }
+        }
+
+        Ok(AuditReport {
+            goal_id: goal_id.to_string(),
+            ok: issues.is_empty(),
+            issues,
+            checked_paths: checked_paths.into_iter().collect(),
+            governed_behaviors: all_governs.into_iter().collect(),
+            verified_behaviors: all_verifies.into_iter().collect(),
+        })
+    }
+
+    /// Closes a goal (`Active -> Satisfied`) after enforcing traceability, source anchors,
+    /// clean targeted test run, and clean non-stale certification gates.
+    pub fn goal_close(&self, goal_id: &str, actor: &str) -> Result<GoalView, CoreError> {
+        let mut goal = self.store.read_goal(goal_id)?;
+        if goal.status != GoalStatus::Active {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "goal {goal_id} cannot be closed from status {:?}",
+                    goal.status
+                ),
+            });
+        }
+
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let audit = self.audit(goal_id)?;
+        let mut reasons = audit.issues;
+
+        // Clean targeted test gate
+        let has_clean_test = detail.test_runs.iter().any(|r| r.passed && !r.dirty);
+        if !has_clean_test {
+            reasons.push("no clean passing targeted test run recorded (dirty=false required)".to_string());
+        }
+
+        // Clean non-stale certification gate
+        match &detail.certification {
+            None => reasons.push("no certification recorded".to_string()),
+            Some(cert) => {
+                if cert.verdict != EvidenceVerdict::Pass {
+                    reasons.push(format!("certification verdict is {:?}, expected pass", cert.verdict));
+                }
+                if cert.dirty {
+                    reasons.push("certification was recorded on a dirty working tree".to_string());
+                }
+                if let Some(latest_work_ts) = detail.work_items.iter().map(|w| w.updated_at.as_str()).max() {
+                    if cert.certified_at.as_str() < latest_work_ts {
+                        reasons.push("certification is stale relative to latest work item update".to_string());
+                    }
+                }
+            }
+        }
+
+        if !reasons.is_empty() {
+            return Err(CoreError::CloseGateRefused {
+                detail: format!("close gate refused for goal {goal_id}: {} issue(s)", reasons.len()),
+                reasons,
+            });
+        }
+
+        let now = now_iso8601(self.clock);
+        goal.status = GoalStatus::Satisfied;
+        goal.updated_at = now;
+        self.store.write_goal(&goal)?;
+        self.emit_event(&mut detail, "goal.closed", actor, json!({ "status": "satisfied" }))?;
+        self.write_goal_detail(&detail)?;
+        Ok(GoalView { goal, detail })
+    }
+
+    /// Accepts a satisfied goal (`Satisfied -> Accepted`) with mandatory `CON-01` proof.
+    pub fn goal_accept(
+        &self,
+        goal_id: &str,
+        actor: &str,
+        home_dir: &Path,
+        approval: ApprovalSubmission,
+    ) -> Result<(GoalView, ApprovalReceipt), CoreError> {
+        let mut goal = self.store.read_goal(goal_id)?;
+        if goal.status != GoalStatus::Satisfied {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "goal {goal_id} must be satisfied before acceptance (current: {:?})",
+                    goal.status
+                ),
+            });
+        }
+
+        let action_digest = compute_action_digest("goal.accept", goal_id, goal_id.as_bytes());
+        let req = ApprovalRequest {
+            actor: actor.to_string(),
+            actor_role: None,
+            required_approver_role: None,
+            action_digest,
+            summary: format!("Accept satisfied goal {goal_id}"),
+        };
+        let receipt = self.verify_human_action(&req, home_dir, approval)?;
+
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let now = now_iso8601(self.clock);
+        goal.status = GoalStatus::Accepted;
+        goal.updated_at = now.clone();
+        detail.acceptance_receipt_id = Some(receipt.receipt_id.clone());
+        detail.accepted_by = Some(receipt.approver_id.clone());
+        detail.accepted_at = Some(now);
+
+        self.store.write_goal(&goal)?;
+        self.emit_event(
+            &mut detail,
+            "goal.accepted",
+            actor,
+            json!({
+                "approved_by": receipt.approver_id,
+                "approval_receipt_id": receipt.receipt_id,
+            }),
+        )?;
+        self.write_goal_detail(&detail)?;
+
+        Ok((GoalView { goal, detail }, receipt))
+    }
+
+    // -----------------------------------------------------------------------
+    // CON-04 Config Pinning & CON-06 Surface Manager Integration
+    // -----------------------------------------------------------------------
+
+    pub fn config_pin(
+        &self,
+        kind: ConfigKind,
+        config_rel_path: &str,
+        actor: &str,
+        home_dir: &Path,
+        approval: ApprovalSubmission,
+    ) -> Result<(ConfigPinRecord, ApprovalReceipt), CoreError> {
+        ensure_rel_path_within_workspace(&self.workspace_root, config_rel_path)?;
+        let full_path = self.workspace_root.join(config_rel_path);
+        let bytes = fs::read(&full_path)?;
+        let sha256 = compute_sha256_digest(&bytes);
+
+        let action_digest = compute_action_digest("config.pin", kind.as_str(), sha256.as_bytes());
+        let req = ApprovalRequest {
+            actor: actor.to_string(),
+            actor_role: None,
+            required_approver_role: None,
+            action_digest,
+            summary: format!("Pin {} execution config at {config_rel_path}", kind.as_str()),
+        };
+        let receipt = self.verify_human_action(&req, home_dir, approval)?;
+
+        let pin_store_path = self.store.ro_dir().join("config-pins.json");
+        let mut store = if pin_store_path.is_file() {
+            ConfigPinStore::load_from_file(&pin_store_path)?
+        } else {
+            ConfigPinStore::new()
+        };
+        let record = ConfigPinRecord {
+            kind,
+            path: config_rel_path.to_string(),
+            sha256,
+            approval_receipt_id: receipt.receipt_id.clone(),
+            approved_by: receipt.approver_id.clone(),
+            pinned_at: now_iso8601(self.clock),
+        };
+        store.insert(record.clone())?;
+        store.save_to_file(&pin_store_path)?;
+        Ok((record, receipt))
+    }
+
+    pub fn config_verify(
+        &self,
+        kind: ConfigKind,
+        config_rel_path: &str,
+    ) -> Result<VerifiedConfig, CoreError> {
+        ensure_rel_path_within_workspace(&self.workspace_root, config_rel_path)?;
+        let pin_store_path = self.store.ro_dir().join("config-pins.json");
+        let pins = ConfigPinStore::load_from_file(&pin_store_path)?;
+        let full_path = self.workspace_root.join(config_rel_path);
+        Ok(load_pinned_config(kind, &full_path, &pins)?)
+    }
+
+    pub fn surfaces_check(&self) -> Result<CheckReport, CoreError> {
+        let mgr = SurfaceManager::new(&self.workspace_root);
+        Ok(mgr.check()?)
+    }
+
+    pub fn surfaces_sync(&self) -> Result<SyncReport, CoreError> {
+        let mgr = SurfaceManager::new(&self.workspace_root);
+        Ok(mgr.sync_all()?)
+    }
+
+    pub fn migrate_from_gdd(
+        workspace_root: &Path,
+        source_gdd_dir: Option<&Path>,
+        clock: &dyn Clock,
+    ) -> Result<MigrationReport, CoreError> {
+        crate::migrate::migrate_from_gdd(workspace_root, source_gdd_dir, clock)
+    }
+
+    pub fn verify_human_action(
+        &self,
+        request: &ApprovalRequest,
+        home_dir: &Path,
+        approval: ApprovalSubmission,
+    ) -> Result<ApprovalReceipt, CoreError> {
+        let repo = self.repo_config()?;
+        let verifier = AuthorityVerifier::from_home_dir(
+            &self.store,
+            &repo.repo_id,
+            home_dir,
+            self.clock,
+        )?;
+        let reader = NonInteractiveReader;
+        Ok(verifier.verify_and_record(request, approval, &reader)?)
+    }
+
+    // -----------------------------------------------------------------------
+    // Internal helpers
+    // -----------------------------------------------------------------------
+
+    fn goal_detail_path(&self, goal_id: &str) -> PathBuf {
+        self.store
+            .ro_dir()
+            .join("goals")
+            .join(goal_id)
+            .join("detail.json")
+    }
+
+    fn read_goal_detail(&self, goal_id: &str) -> Result<GoalDetail, CoreError> {
+        validate_safe_id("goal_id", goal_id)?;
+        let path = self.goal_detail_path(goal_id);
+        if !path.is_file() {
+            return Ok(GoalDetail::new(goal_id));
+        }
+        Ok(read_json(&path)?)
+    }
+
+    fn write_goal_detail(&self, detail: &GoalDetail) -> Result<(), CoreError> {
+        let path = self.goal_detail_path(&detail.goal_id);
+        atomic_write_json(&path, detail)?;
+        Ok(())
+    }
+
+    fn emit_event(
+        &self,
+        detail: &mut GoalDetail,
+        event_type: &str,
+        actor: &str,
+        payload: serde_json::Value,
+    ) -> Result<EventRecord, CoreError> {
+        let raw_id = detail.next_id("EVT");
+        let event_id = format!("{}-{raw_id}", detail.goal_id);
+        let event = EventRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            event_id,
+            goal_id: detail.goal_id.clone(),
+            event_type: event_type.to_string(),
+            actor: actor.to_string(),
+            timestamp: now_iso8601(self.clock),
+            payload,
+        };
+        self.store.append_event(&event)?;
+        Ok(event)
+    }
+}
+
+fn sanitize_repo_id(repo_name: &str) -> String {
+    let slug: String = repo_name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    format!("repo-{}", slug.trim_matches('-'))
+}
+
+fn read_json_dir<T: serde::de::DeserializeOwned>(dir: &Path) -> Result<Vec<T>, CoreError> {
+    if !dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut paths: Vec<PathBuf> = fs::read_dir(dir)?
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("json"))
+        .collect();
+    paths.sort();
+    let mut items = Vec::with_capacity(paths.len());
+    for path in paths {
+        items.push(read_json(&path)?);
+    }
+    Ok(items)
+}

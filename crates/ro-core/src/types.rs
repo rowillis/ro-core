@@ -1,0 +1,611 @@
+//! Canonical `.ro/` domain records and reports.
+
+use std::collections::BTreeMap;
+
+use ro_store::store::{BehaviorRecord, GoalRecord, STORE_SCHEMA_VERSION};
+use serde::{Deserialize, Serialize};
+use suite_contracts::handoff::DeliverableHandoff;
+
+use crate::error::CoreError;
+
+pub const RO_CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Repository capabilities declared in `.ro/repo.json` for `DEL-*@vN` Handoff intake validation.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RepoCapabilities {
+    /// Declared component identifiers or relative paths supported by this repository.
+    /// When non-empty, handoff `components` must be a subset of this list.
+    #[serde(default)]
+    pub components: Vec<String>,
+    /// Declared contract identifiers or relative paths supported by this repository.
+    /// When non-empty, handoff `contracts` must be a subset of this list.
+    #[serde(default)]
+    pub contracts: Vec<String>,
+}
+
+/// Canonical repository metadata stored at `.ro/repo.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RepoConfig {
+    pub schema_version: String,
+    pub repo_id: String,
+    pub repo_name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default = "default_branch_name")]
+    pub default_branch: String,
+    #[serde(default)]
+    pub capabilities: RepoCapabilities,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+fn default_branch_name() -> String {
+    "main".to_string()
+}
+
+impl RepoConfig {
+    pub fn validate(&self) -> Result<(), CoreError> {
+        validate_schema_version(&self.schema_version)?;
+        validate_safe_id("repo_id", &self.repo_id)?;
+        if self.repo_name.trim().is_empty() {
+            return Err(CoreError::SchemaViolation {
+                detail: "repo_name must not be empty".to_string(),
+            });
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LifecycleStatus {
+    Proposed,
+    Confirmed,
+    Retired,
+}
+
+impl LifecycleStatus {
+    pub fn parse(raw: &str) -> Result<Self, CoreError> {
+        match raw {
+            "proposed" => Ok(Self::Proposed),
+            "confirmed" => Ok(Self::Confirmed),
+            "retired" => Ok(Self::Retired),
+            _ => Err(CoreError::InvalidArgument {
+                detail: format!("unrecognized lifecycle status: {raw:?}"),
+            }),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AreaRecord {
+    pub schema_version: String,
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    pub status: LifecycleStatus,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl AreaRecord {
+    pub fn validate(&self) -> Result<(), CoreError> {
+        validate_schema_version(&self.schema_version)?;
+        validate_safe_id("area_id", &self.id)?;
+        if self.name.trim().is_empty() {
+            return Err(CoreError::SchemaViolation {
+                detail: "area name must not be empty".to_string(),
+            });
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OutcomeRecord {
+    pub schema_version: String,
+    pub id: String,
+    pub statement: String,
+    #[serde(default)]
+    pub area_id: Option<String>,
+    pub status: LifecycleStatus,
+    #[serde(default)]
+    pub version: Option<u32>,
+    #[serde(default)]
+    pub success_metrics: Vec<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl OutcomeRecord {
+    pub fn validate(&self) -> Result<(), CoreError> {
+        validate_schema_version(&self.schema_version)?;
+        validate_safe_id("outcome_id", &self.id)?;
+        if self.statement.trim().is_empty() {
+            return Err(CoreError::SchemaViolation {
+                detail: "outcome statement must not be empty".to_string(),
+            });
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IdeaStatus {
+    Active,
+    Parked,
+    Discarded,
+    Promoted,
+}
+
+impl IdeaStatus {
+    pub fn parse(raw: &str) -> Result<Self, CoreError> {
+        match raw {
+            "active" => Ok(Self::Active),
+            "parked" => Ok(Self::Parked),
+            "discarded" => Ok(Self::Discarded),
+            "promoted" => Ok(Self::Promoted),
+            _ => Err(CoreError::InvalidArgument {
+                detail: format!("unrecognized idea status: {raw:?}"),
+            }),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IdeaRecord {
+    pub schema_version: String,
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    pub status: IdeaStatus,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl IdeaRecord {
+    pub fn validate(&self) -> Result<(), CoreError> {
+        validate_schema_version(&self.schema_version)?;
+        validate_safe_id("idea_id", &self.id)?;
+        if self.title.trim().is_empty() {
+            return Err(CoreError::SchemaViolation {
+                detail: "idea title must not be empty".to_string(),
+            });
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlanStatus {
+    Draft,
+    Approved,
+    Closed,
+}
+
+impl PlanStatus {
+    pub fn parse(raw: &str) -> Result<Self, CoreError> {
+        match raw {
+            "draft" => Ok(Self::Draft),
+            "approved" => Ok(Self::Approved),
+            "closed" => Ok(Self::Closed),
+            _ => Err(CoreError::InvalidArgument {
+                detail: format!("unrecognized plan status: {raw:?}"),
+            }),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanRecord {
+    pub schema_version: String,
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub idea_id: Option<String>,
+    pub status: PlanStatus,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub markdown_path: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl PlanRecord {
+    pub fn validate(&self) -> Result<(), CoreError> {
+        validate_schema_version(&self.schema_version)?;
+        validate_safe_id("plan_id", &self.id)?;
+        if self.title.trim().is_empty() {
+            return Err(CoreError::SchemaViolation {
+                detail: "plan title must not be empty".to_string(),
+            });
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkItemStatus {
+    Ready,
+    Active,
+    Done,
+    Waived,
+    Blocked,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkItemRecord {
+    pub id: String,
+    pub title: String,
+    pub kind: String,
+    pub capability: String,
+    pub status: WorkItemStatus,
+    #[serde(default)]
+    pub paths: Vec<String>,
+    #[serde(default)]
+    pub changed_paths: Vec<String>,
+    #[serde(default)]
+    pub claim: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceKind {
+    Test,
+    Review,
+    Certify,
+    Manual,
+    Probe,
+}
+
+impl EvidenceKind {
+    pub fn parse(raw: &str) -> Result<Self, CoreError> {
+        match raw {
+            "test" => Ok(Self::Test),
+            "review" => Ok(Self::Review),
+            "certify" => Ok(Self::Certify),
+            "manual" => Ok(Self::Manual),
+            "probe" => Ok(Self::Probe),
+            _ => Err(CoreError::InvalidArgument {
+                detail: format!("unrecognized evidence kind: {raw:?}"),
+            }),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceVerdict {
+    Pass,
+    Fail,
+    Info,
+}
+
+impl EvidenceVerdict {
+    pub fn parse(raw: &str) -> Result<Self, CoreError> {
+        match raw {
+            "pass" => Ok(Self::Pass),
+            "fail" => Ok(Self::Fail),
+            "info" => Ok(Self::Info),
+            _ => Err(CoreError::InvalidArgument {
+                detail: format!("unrecognized evidence verdict: {raw:?}"),
+            }),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvidenceRecord {
+    pub id: String,
+    pub subject_id: String,
+    pub kind: EvidenceKind,
+    pub verdict: EvidenceVerdict,
+    pub summary: String,
+    pub actor: String,
+    #[serde(default)]
+    pub commit_sha: Option<String>,
+    #[serde(default)]
+    pub dirty: bool,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FindingSeverity {
+    Blocking,
+    Advisory,
+}
+
+impl FindingSeverity {
+    pub fn parse(raw: &str) -> Result<Self, CoreError> {
+        match raw {
+            "blocking" => Ok(Self::Blocking),
+            "advisory" => Ok(Self::Advisory),
+            _ => Err(CoreError::InvalidArgument {
+                detail: format!("unrecognized finding severity: {raw:?}"),
+            }),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FindingStatus {
+    Open,
+    Resolved,
+    Ignored,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FindingRecord {
+    pub id: String,
+    pub title: String,
+    pub severity: FindingSeverity,
+    pub status: FindingStatus,
+    pub why: String,
+    #[serde(default)]
+    pub resolution: Option<String>,
+    pub actor: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DecisionStatus {
+    Pending,
+    Resolved,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionRecord {
+    pub id: String,
+    pub question: String,
+    #[serde(default)]
+    pub options: Vec<String>,
+    pub status: DecisionStatus,
+    #[serde(default)]
+    pub selected_option: Option<String>,
+    #[serde(default)]
+    pub rationale: Option<String>,
+    #[serde(default = "default_true")]
+    pub requires_human: bool,
+    #[serde(default)]
+    pub approved_by: Option<String>,
+    #[serde(default)]
+    pub approval_receipt_id: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CriterionRecord {
+    pub id: String,
+    pub statement: String,
+    pub satisfied: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TestRegistryEntry {
+    pub id: String,
+    pub pattern: String,
+    pub command: Vec<String>,
+    #[serde(default)]
+    pub covers_behaviors: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TestRunRecord {
+    pub run_id: String,
+    pub passed: bool,
+    pub dirty: bool,
+    #[serde(default)]
+    pub commit_sha: Option<String>,
+    pub executed_at: String,
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CertificationRecord {
+    pub cert_id: String,
+    pub verdict: EvidenceVerdict,
+    pub actor: String,
+    #[serde(default)]
+    pub commit_sha: Option<String>,
+    pub dirty: bool,
+    pub summary: String,
+    pub certified_at: String,
+}
+
+/// Extended per-goal state stored at `.ro/goals/<GOAL-*>/detail.json`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GoalDetail {
+    pub schema_version: String,
+    pub goal_id: String,
+    #[serde(default)]
+    pub criteria: Vec<CriterionRecord>,
+    #[serde(default)]
+    pub constraints: Vec<String>,
+    #[serde(default)]
+    pub work_items: Vec<WorkItemRecord>,
+    #[serde(default)]
+    pub evidence: Vec<EvidenceRecord>,
+    #[serde(default)]
+    pub findings: Vec<FindingRecord>,
+    #[serde(default)]
+    pub decisions: Vec<DecisionRecord>,
+    #[serde(default)]
+    pub handoff: Option<DeliverableHandoff>,
+    #[serde(default)]
+    pub test_registry: Vec<TestRegistryEntry>,
+    #[serde(default)]
+    pub test_runs: Vec<TestRunRecord>,
+    #[serde(default)]
+    pub certification: Option<CertificationRecord>,
+    #[serde(default)]
+    pub acceptance_receipt_id: Option<String>,
+    #[serde(default)]
+    pub accepted_by: Option<String>,
+    #[serde(default)]
+    pub accepted_at: Option<String>,
+    #[serde(default)]
+    pub next_sequences: BTreeMap<String, u64>,
+}
+
+impl GoalDetail {
+    pub fn new(goal_id: impl Into<String>) -> Self {
+        let mut next_sequences = BTreeMap::new();
+        for key in ["SC", "WORK", "EVD", "FIND", "DEC", "TEST", "RUN", "CERT", "EVT"] {
+            next_sequences.insert(key.to_string(), 1);
+        }
+        Self {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            goal_id: goal_id.into(),
+            criteria: Vec::new(),
+            constraints: Vec::new(),
+            work_items: Vec::new(),
+            evidence: Vec::new(),
+            findings: Vec::new(),
+            decisions: Vec::new(),
+            handoff: None,
+            test_registry: Vec::new(),
+            test_runs: Vec::new(),
+            certification: None,
+            acceptance_receipt_id: None,
+            accepted_by: None,
+            accepted_at: None,
+            next_sequences,
+        }
+    }
+
+    pub fn next_id(&mut self, prefix: &str) -> String {
+        let entry = self.next_sequences.entry(prefix.to_string()).or_insert(1);
+        let num = *entry;
+        *entry += 1;
+        format!("{prefix}-{num:04}")
+    }
+}
+
+/// Combined view of a goal's canonical `GoalRecord` and `GoalDetail`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GoalView {
+    pub goal: GoalRecord,
+    pub detail: GoalDetail,
+}
+
+/// Summary status report returned by `RoEngine::status`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StatusReport {
+    pub repo_id: String,
+    pub repo_name: String,
+    pub active_goals: Vec<GoalRecord>,
+    pub total_goals: usize,
+    pub total_areas: usize,
+    pub total_outcomes: usize,
+    pub total_ideas: usize,
+    pub total_plans: usize,
+    pub total_behaviors: usize,
+    pub open_work_items: usize,
+    pub open_blocking_findings: usize,
+    pub pending_decisions: usize,
+    pub next: NextAction,
+}
+
+/// Deterministic next bounded action selected by `RoEngine::next`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NextAction {
+    pub action: String,
+    pub goal_id: Option<String>,
+    pub subject_id: Option<String>,
+    pub reason: String,
+    pub human_authorization_required: bool,
+}
+
+/// Traceability and gate audit report for a goal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuditReport {
+    pub goal_id: String,
+    pub ok: bool,
+    pub issues: Vec<String>,
+    pub checked_paths: Vec<String>,
+    pub governed_behaviors: Vec<String>,
+    pub verified_behaviors: Vec<String>,
+}
+
+/// Summary of `ro migrate-from-gdd`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MigrationReport {
+    pub source_dir: String,
+    pub target_dir: String,
+    pub imported_entries: Vec<String>,
+    pub skipped_deferred: Vec<String>,
+    pub ignored_os_metadata: Vec<String>,
+    pub areas_imported: usize,
+    pub outcomes_imported: usize,
+    pub behaviors_imported: usize,
+    pub ideas_imported: usize,
+    pub plans_imported: usize,
+    pub goals_imported: usize,
+    pub events_imported: usize,
+}
+
+pub fn validate_schema_version(version: &str) -> Result<(), CoreError> {
+    if version != STORE_SCHEMA_VERSION {
+        return Err(CoreError::SchemaViolation {
+            detail: format!(
+                "unsupported schema_version {version:?}; expected {STORE_SCHEMA_VERSION:?}"
+            ),
+        });
+    }
+    Ok(())
+}
+
+pub fn validate_safe_id(label: &str, id: &str) -> Result<(), CoreError> {
+    if id.is_empty()
+        || id.trim().is_empty()
+        || id == "."
+        || id.contains('/')
+        || id.contains('\\')
+        || id.contains("..")
+        || id.contains('\0')
+    {
+        return Err(CoreError::InvalidArgument {
+            detail: format!("invalid {label}: {id:?}"),
+        });
+    }
+    Ok(())
+}
+
+/// Convenience helper for converting a `BehaviorRecord` list into IDs.
+pub fn behavior_ids(behaviors: &[BehaviorRecord]) -> Vec<String> {
+    behaviors.iter().map(|b| b.behavior_id.clone()).collect()
+}

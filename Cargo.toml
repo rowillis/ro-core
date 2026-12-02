@@ -10,6 +10,9 @@ license = "MIT"
 [workspace.dependencies]
 suite-contracts = { git = "https://github.com/rowillis/ro-suite.git", rev = "a4f0e0bab022f91f2a87603a899e007f0371e0de" }
 ro-store = { path = "crates/ro-store" }
+ro-authority = { path = "crates/ro-authority" }
+ro-exec = { path = "crates/ro-exec" }
+ro-surfaces = { path = "crates/ro-surfaces" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
