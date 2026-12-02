@@ -673,6 +673,47 @@
       },
       "created_at": "2026-12-02T22:49:09.481Z",
       "updated_at": "2026-12-02T22:49:09.481Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-core-acceptance-ux",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-acceptance-ux",
+        "fingerprint": "9d678c31fd2a108906f05f0c59a1728074b08eda613976d76a0cb4ab0bbdd1c6",
+        "summary": "Certified PASS on clean HEAD 22d8967: all 4 outcomes (O-0cbe7977, O-5821c6aa, O-73877149, O-5a919dd4), SC-0001..SC-0004, CON-0001..CON-0007, live 3-OS CI 46986153459, and controller gate RUN-20261202T223558Z-9ab509a8 pass cleanly.",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini-4-neon-high",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "same",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:0bbe903e517818b5f0fc2248b90c8f001920b75e90b4ec1b96f01045f66bf1e6",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:0bbe903e517818b5f0fc2248b90c8f001920b75e90b4ec1b96f01045f66bf1e6",
+          "brief_fingerprint": "sha256:0440de6ba085822c1816a7663cb59d187e885bf2cb31bae916abb475402ad635",
+          "assessment_fingerprint": "cebb061c6a7d5ade45ab53dc4707bbce6b35d3f2ee44a78e0bfe1bacb5618ef0",
+          "result": "certified",
+          "code_fingerprint": "d17ef07819ab2421cd6ea77b64d779d07f9be3af2763370de7f62a0210a26dfb",
+          "contract_fingerprint": "6056e441d8e621f97e861475310a86026c612195ca89c1973914116c118acecd",
+          "receipt_event_id": "EVT-000038",
+          "receipt_fingerprint": "f2c0101ffba94ed31ca54b43d7eca482492ded013c40dc399d795f89addc870c"
+        },
+        "notes": [
+          "In [commands.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/commands.rs#L751-L758), `resolved.strip_prefix(&canonical_ws)` returns `Err` when `engine.workspace_root()` is not already canonicalized (for example `/var/folders/...` on macOS where `/var` links to `/private/var`), so `resolved_inside_metadata` evaluates to `false` in that case; this is harmless because `is_metadata_rel_path(trimmed)` already blocks `.ro/` and `.gdd/` case-insensitively and `resolve_rel_path_within_workspace` blocks traversal and symlinks before writing.",
+          "In [acceptance.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/acceptance.rs#L169-L173), the loop re-inserting `o.id` when `o.id == goal.outcome_id` is a harmless no-op since line 167 already inserted `goal.outcome_id`.",
+          "In [acceptance.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/acceptance.rs#L236-L241), `non_blocking_findings` covers unresolved `FindingSeverity::Advisory` findings (`Open` and `Ignored`) as specified; a `FindingSeverity::Blocking` finding transitioned to `FindingStatus::Ignored` via `ro finding ignore` is neither counted in `open_blocking_count` nor listed in `non_blocking_findings`.",
+          "In [commands.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/commands.rs#L749-L750), `--output` delegates to `ro_store::safe_fs::normalize_relative_path`, which refuses `./`-prefixed paths (such as `./reports/accept.md`) with `path_outside_workspace`, matching the safe-refusal convention across `ro-store`."
+        ]
+      },
+      "created_at": "2026-12-02T22:57:09.812Z",
+      "updated_at": "2026-12-02T22:57:09.812Z"
     }
   ],
   "edges": [
@@ -873,11 +914,17 @@
       "target": "CON-0007",
       "relation": "verifies",
       "created_at": "2026-12-02T22:49:09.481Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "GOAL-2026-12-ro-core-acceptance-ux",
+      "relation": "verifies",
+      "created_at": "2026-12-02T22:57:09.812Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 14,
+    "EVD": 15,
     "FIND": 3,
     "DEC": 1,
     "RISK": 1,
