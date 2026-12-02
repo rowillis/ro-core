@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0",
+  "grant": null,
+  "history": [],
+  "merge_grant": {
+    "id": "RMG-0001",
+    "approved_by": "Rodney Willis",
+    "at": "2026-11-17T16:52:27.240Z",
+    "covers": [
+      "merge satisfied goals into the integration branch locally"
+    ]
+  },
+  "merge_history": [],
+  "scoped_merge_grants": [],
+  "scoped_merge_history": [
+    {
+      "schema_version": "1.0",
+      "id": "SMG-0001",
+      "scope_kind": "goal",
+      "target_id": "GOAL-2026-12-fix-windows-11-30-defects",
+      "tier": "push_main",
+      "integration_branch": "main",
+      "target_branch": "main",
+      "remote": "origin",
+      "force_push": false,
+      "requires_passing_gates": [
+        "close-check",
+        "release verify"
+      ],
+      "approved_by": "Rodney Willis",
+      "actor": "agent",
+      "at": "2026-12-01T03:17:37.278Z",
+      "land_commit": "41d67c660af7c629fe2ab89e3546de2950fb201c",
+      "status": "expired",
+      "expired_at": "2026-12-01T04:34:20.634Z",
+      "expired_reason": "pushed",
+      "pushed_commit": "5f03f424097140e3f30f9d615f5834919131fa7e",
+      "completed_by": "agent"
+    }
+  ]
+}

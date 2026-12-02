@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "id": "B-00a55e0b",
+  "statement": "A reversal rollback puts back only what the reversal wrote and only where its own work is still there, reporting a path somebody else wrote as left_alone and a path it declined to write as left_at_base_commit with an executable POSIX-shell git checkout command that quotes each accepted path and treats it as a literal pathspec to restore it from HEAD",
+  "status": "active",
+  "group": [],
+  "applies_to": [".gdd-controller/lib/reversal.mjs"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-08-refusal-reverses-the-work"
+  },
+  "created_at": "2026-08-24T19:23:53Z",
+  "updated_at": "2026-11-25T00:11:17.397Z",
+  "supports": ["O-e7d590e8"],
+  "amended_by": [
+    "GOAL-2026-10-integrate-certified-adopter-review",
+    "GOAL-2026-11-split-gdd-mjs-into-cohesive-modules-read"
+  ],
+  "last_amended": {
+    "at": "2026-11-25T00:11:17.397Z",
+    "goal_id": "GOAL-2026-11-split-gdd-mjs-into-cohesive-modules-read"
+  }
+}

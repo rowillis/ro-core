@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-08-a-boolean-global-flag-before-the-command",
+  "nodes": [
+    {
+      "id": "GOAL-2026-08-a-boolean-global-flag-before-the-command",
+      "type": "goal",
+      "title": "A boolean global flag before the command name works the way help says",
+      "status": "active",
+      "attributes": {
+        "outcome": "gdd --dry-run goal cancel ... (and any boolean global flag placed before the command name) runs the intended command instead of refusing unknown_command"
+      },
+      "created_at": "2026-08-28T02:10:31Z",
+      "updated_at": "2026-08-28T02:11:29Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "a boolean global flag placed before the command name does not consume the next token as its value",
+      "status": "pending",
+      "attributes": {
+        "statement": "a boolean global flag placed before the command name does not consume the next token as its value"
+      },
+      "created_at": "2026-08-28T02:10:31Z",
+      "updated_at": "2026-08-28T02:10:31Z"
+    },
+    {
+      "id": "SC-0002",
+      "type": "success_criterion",
+      "title": "any flag whose value itself begins with -- (for example a --constraint or --summary describing another flag) is taken as that flag's value rather than parsed as a second flag",
+      "status": "pending",
+      "attributes": {
+        "statement": "any flag whose value itself begins with -- (for example a --constraint or --summary describing another flag) is taken as that flag's value rather than parsed as a second flag"
+      },
+      "created_at": "2026-08-28T02:11:29Z",
+      "updated_at": "2026-08-28T02:11:29Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "flags that already take a value in this position (workspace, actor, now, process-root, operation-id) keep doing so; only boolean flags and the -- prefixed value case change",
+      "status": "pending",
+      "attributes": {
+        "statement": "flags that already take a value in this position (workspace, actor, now, process-root, operation-id) keep doing so; only boolean flags and the -- prefixed value case change"
+      },
+      "created_at": "2026-08-28T02:11:29Z",
+      "updated_at": "2026-08-28T02:11:29Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-08-a-boolean-global-flag-before-the-command",
+      "relation": "derived_from",
+      "created_at": "2026-08-28T02:10:31Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "GOAL-2026-08-a-boolean-global-flag-before-the-command",
+      "relation": "derived_from",
+      "created_at": "2026-08-28T02:11:29Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-08-a-boolean-global-flag-before-the-command",
+      "relation": "derived_from",
+      "created_at": "2026-08-28T02:11:29Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 1,
+    "EVD": 1,
+    "FIND": 1,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 1,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 3,
+    "CON": 2
+  }
+}

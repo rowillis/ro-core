@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "id": "B-0020eda7",
+  "statement": "idea capture --tag and idea refine --tag/--untag (each repeatable) set an idea's tags: ASCII upper case is lowered and nothing else transformed, and a tag must then match ^[a-z0-9](?:-?[a-z0-9])*$ in 1 to 50 characters, else invalid_value {flag, value, rule}; an idea carries at most 10 distinct tags in first-added order, else invalid_value {limit: 10, would_carry}; refine refuses a tag given to both --tag and --untag with invalid_value {flag: tag, value} and an --untag the idea does not carry with unknown_tag {tag, carried}; a tag already carried adds nothing (alone it refuses no_change); every check runs before anything is written; changes list +tag T and -tag T, idea.refined carries tags_added and tags_removed when non-empty, tag flags never bump the revision, and an idea with no tags omits the field, which idea.schema.json admits only as an array of at most 10 unique rule-conforming strings.; idea refine given --tag or --untag on an idea whose stored tags field is not a list of rule-conforming tags refuses unreadable_state {idea_id, field: tags} and writes nothing.",
+  "status": "active",
+  "applies_to": [".gdd-controller/commands/ideas.mjs",".gdd-controller/schemas/idea.schema.json"],
+  "supports": ["O-43d9e947"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-10-tag-ideas"
+  },
+  "created_at": "2026-10-28T04:13:11.422Z",
+  "updated_at": "2026-11-24T15:40:57.639Z",
+  "file_grain": [
+    {
+      "path": ".gdd-controller/schemas/idea.schema.json",
+      "why": "the tags property of the idea schema admits the rule as a whole; no single declaration owns it"
+    }
+  ],
+  "amended_by": [
+    "GOAL-2026-10-tag-ideas",
+    "GOAL-2026-11-split-gdd-mjs-slice-4-plan-and-idea"
+  ],
+  "last_amended": {
+    "at": "2026-11-24T15:40:57.639Z",
+    "goal_id": "GOAL-2026-11-split-gdd-mjs-slice-4-plan-and-idea"
+  }
+}

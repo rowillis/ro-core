@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "id": "B-0136909c",
+  "statement": "Release composition evidence is fingerprinted over member events excluding release events. Ready and deploy require the latest passing controller-produced full-run observation with counts and process-gate results, even for one member; an observation a --rerun-failed run recorded or an authenticated clean same-HEAD gdd test all run automatically reused by release verify (recording reused_from) is one of those, because its counts and process-gate checks verify the whole suite at HEAD, while any newer failing, dirty, or newer/same-second corrupt RUN-*-<head8>*.json run at HEAD disqualifies reuse. Historical reported claims require fresh verification. A newer failure blocks, changed membership or member events refuse composition_stale, and a full-run commit that is not an ancestor of HEAD, or any later commit up to HEAD that changes a path outside .gdd/, refuses full_run_wrong_commit naming that commit and path; commits changing only controller records do not. Fresh passing verification at the current merged HEAD clears a release failure.",
+  "status": "active",
+  "group": ["controller","releases"],
+  "applies_to": [".gdd-controller/commands/releases.mjs",".gdd-controller/lib/releases.mjs"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-09-bulk-build-a-release"
+  },
+  "created_at": "2026-09-04T10:00:18Z",
+  "updated_at": "2026-11-29T00:43:00.666Z",
+  "amended_by": [
+    "GOAL-2026-10-tests-name-their-behaviors",
+    "GOAL-2026-10-targeted-test-runs-release-verify",
+    "GOAL-2026-10-one-job-simplification-release",
+    "GOAL-2026-11-release-completion-rechecks-the-verified",
+    "GOAL-2026-11-release-verify-can-re-run-only-the-tests",
+    "GOAL-2026-11-split-gdd-mjs-slice-5-work-decision-and",
+    "GOAL-2026-11-native-windows-full-release-verify",
+    "GOAL-2026-11-narrowed-test-all-rerun-failed-and"
+  ],
+  "supports": ["O-468e0911","O-0b774db6"],
+  "last_amended": {
+    "at": "2026-11-29T00:43:00.666Z",
+    "goal_id": "GOAL-2026-11-narrowed-test-all-rerun-failed-and"
+  }
+}

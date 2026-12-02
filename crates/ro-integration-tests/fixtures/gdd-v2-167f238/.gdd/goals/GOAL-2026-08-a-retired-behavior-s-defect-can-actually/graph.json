@@ -1,0 +1,70 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-08-a-retired-behavior-s-defect-can-actually",
+  "nodes": [
+    {
+      "id": "GOAL-2026-08-a-retired-behavior-s-defect-can-actually",
+      "type": "goal",
+      "title": "A retired behavior's defect can actually be cleared",
+      "status": "active",
+      "attributes": {
+        "outcome": "A behavior retired by a goal refusal no longer leaves a permanently unclosable bug in gdd bugs"
+      },
+      "created_at": "2026-08-28T02:09:09Z",
+      "updated_at": "2026-08-28T02:09:09Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "gdd bugs does not report a defect carried by a retired behavior as outstanding",
+      "status": "pending",
+      "attributes": {
+        "statement": "gdd bugs does not report a defect carried by a retired behavior as outstanding"
+      },
+      "created_at": "2026-08-28T02:09:09Z",
+      "updated_at": "2026-08-28T02:09:09Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "a behavior's defect field is still visible on the behavior record itself, for history; only the bugs listing (or the retirement) changes",
+      "status": "pending",
+      "attributes": {
+        "statement": "a behavior's defect field is still visible on the behavior record itself, for history; only the bugs listing (or the retirement) changes"
+      },
+      "created_at": "2026-08-28T02:09:09Z",
+      "updated_at": "2026-08-28T02:09:09Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-08-a-retired-behavior-s-defect-can-actually",
+      "relation": "derived_from",
+      "created_at": "2026-08-28T02:09:09Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-08-a-retired-behavior-s-defect-can-actually",
+      "relation": "derived_from",
+      "created_at": "2026-08-28T02:09:09Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 1,
+    "EVD": 1,
+    "FIND": 1,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 1,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 2,
+    "CON": 2
+  }
+}

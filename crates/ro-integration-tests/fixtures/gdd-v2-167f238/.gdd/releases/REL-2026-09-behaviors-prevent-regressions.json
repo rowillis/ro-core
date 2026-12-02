@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "id": "REL-2026-09-behaviors-prevent-regressions",
+  "name": "Behaviors prevent regressions",
+  "goal_ids": [
+    "GOAL-2026-09-every-behavior-on-a-mjs-file-is-anchored",
+    "GOAL-2026-09-goal-close-asks-only-about-behaviors-on",
+    "GOAL-2026-09-an-unaffected-behavior-is-waived-with-a",
+    "GOAL-2026-09-a-goal-that-changes-code-produces-a",
+    "GOAL-2026-09-preserved-behavior-evidence-is-auditable",
+    "GOAL-2026-09-every-plan-states-the-behaviors-it-will",
+    "GOAL-2026-09-a-goal-that-diverges-from-its-plan-says",
+    "GOAL-2026-09-a-regression-against-a-documented",
+    "GOAL-2026-09-a-plan-names-the-behavior-work-its-goals"
+  ],
+  "status": "ready",
+  "created_at": "2026-09-07T14:44:13Z",
+  "deployed_at": null,
+  "composition_evidence": [
+    {
+      "summary": "All eight surviving goals of the release are accepted and merged onto one baseline, and the full gate passes on it: surfaces check reports 322 rendered with no drift and no orphans, the validators exit 0 across every goal, and 693 tests pass with none failing. The composition was exercised end to end on the baseline rather than per goal: a plan driven from plan new through plan specify, plan to-goal, goal close and plan close is written by the controller in the house form its own reader accepts, closes without an author editing the Behavior delta subsection, and reports its remainder. The mechanisms interlock as designed -- goal close now refuses no_behavior_delta when a change records no capture, amend or retire; refuses behavior_overlap_unaddressed until every governing behavior is disposed of, with each waiver carrying a stated reason; refuses plan_divergence_unstated when a goal departs from its plan's forecast; and plan close names what the plan promised that nothing answered for. The ninth goal, anchor narrowing, was cancelled after nine independent verifications found the same class of silent failure, so the anchors it depends on are laid but unread and the overlap set is computed at file grain.",
+      "verdict": "pass",
+      "references": [],
+      "baseline": {
+        "GOAL-2026-09-a-goal-that-changes-code-produces-a": "EVT-000043",
+        "GOAL-2026-09-a-goal-that-diverges-from-its-plan-says": "EVT-000180",
+        "GOAL-2026-09-a-plan-names-the-behavior-work-its-goals": "EVT-000125",
+        "GOAL-2026-09-a-regression-against-a-documented": "EVT-000036",
+        "GOAL-2026-09-an-unaffected-behavior-is-waived-with-a": "EVT-000029",
+        "GOAL-2026-09-every-behavior-on-a-mjs-file-is-anchored": "EVT-000047",
+        "GOAL-2026-09-every-plan-states-the-behaviors-it-will": "EVT-000034",
+        "GOAL-2026-09-goal-close-asks-only-about-behaviors-on": "EVT-000003",
+        "GOAL-2026-09-preserved-behavior-evidence-is-auditable": "EVT-000035"
+      },
+      "fingerprint": "3669460bb767bdd50ee0f952755deab910bc0f11707e44638ae64a66f66de7d7",
+      "recorded_by": "controller",
+      "recorded_at": "2026-09-08T17:57:11Z"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0",
+  "id": "O-0634cc82",
+  "statement": "A person lists every release and reads its lifecycle status, its members and the suite verdict that gated it.",
+  "area_id": "AREA-reading-state-from-the-cli",
+  "status": "retired",
+  "kind": "delivered",
+  "source": {"goal_ids":[],"idea_ids":[],"plans":["2026-11-controller-reads-for-the-v2-app.md"]},
+  "proposed_by": {
+    "actor": "controller",
+    "goal_id": null,
+    "at": "2026-11-05T19:25:45.886Z"
+  },
+  "amended_by": [],
+  "approvals": [
+    {
+      "action": "reject",
+      "approved_by": "Rodney Willis",
+      "at": "2026-11-05T20:05:58.990Z"
+    }
+  ],
+  "history": [
+    {
+      "at": "2026-11-05T19:25:45.886Z",
+      "actor": "controller",
+      "action": "propose"
+    },
+    {
+      "at": "2026-11-05T20:05:58.990Z",
+      "actor": "controller",
+      "action": "reject",
+      "reason": "Duplicate of O-9e10b690. The same statement was proposed twice against the same plan and the same area by a repeated outcome propose call; O-9e10b690 is the record to keep.",
+      "approved_by": "Rodney Willis"
+    }
+  ],
+  "created_at": "2026-11-05T19:25:45.886Z",
+  "updated_at": "2026-11-05T20:05:58.990Z",
+  "retired": {
+    "reason": "Duplicate of O-9e10b690. The same statement was proposed twice against the same plan and the same area by a repeated outcome propose call; O-9e10b690 is the record to keep.",
+    "at": "2026-11-05T20:05:58.990Z"
+  }
+}

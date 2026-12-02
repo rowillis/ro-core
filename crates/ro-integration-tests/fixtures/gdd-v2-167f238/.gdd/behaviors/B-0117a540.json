@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "id": "B-0117a540",
+  "statement": "plan close reports every behavior id a plan's ### Behavior delta subsection names that none of the plan's emitted goals claimed -- claimed being captured with behavior capture --goal, amended with behavior amend --goal, or retired on a --retires promise the goal kept, a promise to a still-active behavior counting as unclaimed -- split into unkept_forecast for an id filed inside a bucket that forecasts a claim (Replace, Amend, or Establish, per BEHAVIOR_DELTA_CLAIM_BUCKETS), each row carrying its bucket in the house-form spelling, and deferred_behavior_work for an id noted outside every bucket, each row carrying the #### heading standing over the id at the line it was noted, not the first heading in the subsection, when there was one. A bucket names an id once however many of its own entries repeat it, and deferred_behavior_work likewise reports an id noted outside every bucket only once however many times the subsection repeats it there -- but an id forecast in two different buckets is two forecasts and two rows, one per bucket, because a plan naming it under both Replace and Amend cannot be read as one promise. A Keep id is in neither of these two lists whether or not a goal claimed it, because Keep forecasts that nothing claims it. The whole report comes off one parseBehaviorDelta of the plan document -- buckets for the first list, noted_not_forecast and noted_under for the second, unreadable for the third -- and nothing in plan close reads a bucket lead of its own. Beside them, unreadable_behavior_delta carries every reason that parse gave for being unsure, verbatim: a bucket label that is not the house form, quoted with its line number and the house form to write instead; a bucket stranded below the heading that ended the subsection; a fence or an HTML comment left open; a second ### Behavior delta subsection; a construct inside a bucket there is no rule for. It carries no behavior-id rows of its own -- an id that happens to sit on a quoted label line is part of the quotation, not an entry -- because a label the reader will not open a bucket from takes no id with it: the ids under such a line stay in whichever bucket stands above it, or are noted outside every bucket, and the two lists above report them as usual. It is the caveat on those two rather than a third remainder. On an idea-rooted plan an emitted goal whose goal.json will not parse is skipped rather than turned into a refusal; on a defect-rooted plan, plan close first runs unclaimedDefects, which reads each emitted goal.json without a guard, so an unreadable one refuses there before the remainder is read. All of these fields are informational, omitted when empty, and refuse nothing, as is every other field of the same report.",
+  "status": "active",
+  "group": ["controller","plans"],
+  "applies_to": [".gdd-controller/commands/plans.mjs",".gdd-controller/lib/plans.mjs"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-09-a-plan-names-the-behavior-work-its-goals"
+  },
+  "created_at": "2026-09-08T06:04:05Z",
+  "updated_at": "2026-11-24T15:41:10.132Z",
+  "amended_by": [
+    "GOAL-2026-09-a-plan-names-the-behavior-work-its-goals",
+    "GOAL-2026-09-this-repository-s-catalog-is-anchored",
+    "GOAL-2026-11-split-gdd-mjs-slice-4-plan-and-idea"
+  ],
+  "resolved_conflicts": [
+    {
+      "with": "B-8f1e1c37",
+      "kind": "contradiction",
+      "report": "Sweep batch 7 over the final packing (GPT-5.6 Sol): B-8f1e1c37 says an emptiness lead-in empties the bucket whatever stands under it and forecasts zero, while B-0117a540 and harvestIds retain the ids named under such a marker and plan close reports them as unkept forecasts.",
+      "reported_by": "Claude Fable 5.1",
+      "at": "2026-09-15T12:35:42Z",
+      "goal_id": "GOAL-2026-09-this-repository-s-catalog-is-anchored",
+      "resolution": "amended",
+      "resolved_by_goal": "GOAL-2026-09-this-repository-s-catalog-is-anchored",
+      "resolved_at": "2026-09-15T12:36:50Z"
+    }
+  ],
+  "supports": ["O-5a132fae"],
+  "verified": {
+    "goal_id": "GOAL-2026-09-a-plan-s-approval-survives-conversion",
+    "evidence_id": "EVD-0011",
+    "fingerprint": "a39c8ad0654a3fdf73b0e96ac9e488f6ceeddcb6f4ddeec11d4276abd9b2651b",
+    "at": "2026-09-30T20:27:25Z"
+  },
+  "last_amended": {
+    "at": "2026-11-24T15:41:10.132Z",
+    "goal_id": "GOAL-2026-11-split-gdd-mjs-slice-4-plan-and-idea"
+  }
+}

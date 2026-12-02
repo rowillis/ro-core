@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "id": "B-013d0151",
+  "statement": "Adding goals to a planned release clears its recorded landing in the same transaction as membership and joining-goal integration updates, requiring renewed release landing before completion. Previews and refused additions preserve the stored landing.",
+  "status": "active",
+  "applies_to": [".gdd-controller/commands/releases.mjs"],
+  "supports": ["O-1761c0e0"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-10-one-job-simplification-clean-repository"
+  },
+  "created_at": "2026-10-18T12:30:58.001Z",
+  "updated_at": "2026-11-24T18:22:28.085Z",
+  "amended_by": [
+    "GOAL-2026-11-split-gdd-mjs-slice-5-work-decision-and"
+  ],
+  "last_amended": {
+    "at": "2026-11-24T18:22:28.085Z",
+    "goal_id": "GOAL-2026-11-split-gdd-mjs-slice-5-work-decision-and"
+  }
+}

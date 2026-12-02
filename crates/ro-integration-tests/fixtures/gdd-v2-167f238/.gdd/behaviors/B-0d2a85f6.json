@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "id": "B-0d2a85f6",
+  "statement": "When the filter leaves anything on the board, the peel tree and the icicle each open their lede with 'N of M goals on the board': M is the number of goals in everything the controller returned and N the number of those the filter keeps. Goals are counted wherever they sit -- a root goal, a plan's goals, an idea's direct goals and the goals of the plans nested under an idea -- and ideas and plans are not counted.",
+  "status": "retired",
+  "applies_to": [".gdd-app/client/filter.js",".gdd-app/client/peel.js",".gdd-app/client/icicle.js"],
+  "supports": ["O-65e8b5fe"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-10-tests-name-their-behaviors"
+  },
+  "created_at": "2026-10-02T21:24:36Z",
+  "updated_at": "2026-11-08T22:19:46.647Z",
+  "retired": {
+    "reason": "The peel tree, the icicle and their shared filter are retired with the screens they described; the Pipeline screen supersedes them.",
+    "approved_by": "Rodney Willis",
+    "at": "2026-11-08T22:19:46.647Z"
+  }
+}

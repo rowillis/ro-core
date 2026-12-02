@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "entries": [
+    {
+      "pattern": ".gdd-controller/validators/*.test.mjs",
+      "command": "node --test --test-reporter=./.gdd-controller/lib/node-test-reporter.mjs --test-name-pattern={names} {files}",
+      "results": "node"
+    },
+    {
+      "pattern": ".gdd-app/test/**",
+      "command": "node --test --test-reporter=./.gdd-controller/lib/node-test-reporter.mjs --test-name-pattern={names} {files}",
+      "results": "node"
+    }
+  ]
+}
