@@ -1198,6 +1198,1119 @@
       },
       "created_at": "2026-12-02T21:42:20.967Z",
       "updated_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "49ea66aa-ab2e-41ae-9cb3-d06d79852ac4",
+          "subject_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012",
+            "CON-0013",
+            "CON-0014",
+            "CON-0015",
+            "O-9d60abad",
+            "O-1e794015",
+            "O-0c7b6d6f",
+            "O-b60cff19",
+            "O-8da72293",
+            "O-2a6e6f7d",
+            "O-29204322",
+            "O-8c81a2bc",
+            "O-9b4992a9",
+            "O-a3fe68d8",
+            "O-923bb115",
+            "O-9d980a88",
+            "O-9325807b",
+            "O-5232aef8",
+            "O-2174e4f9",
+            "O-454ce1de"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-ro-core-hardening-and-acceptance-ux/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "697d7c794ec130ff64ccd32a19320c7e69e66f7c",
+        "contract_fingerprint": "b5e956cfaa6bb71e9ee7eaaeca57e8c447f4e72141a906e153a3048e3e8e3abc",
+        "code_fingerprint": "f2e5b9ae9f534444191c85f58855f3e61de18f1c7a8a9f5a7e94e8096acf88e1",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:4857950584eb054747964c44d117923b11cb29164d245cfe11e04278b2bc25c6",
+        "transcript_fingerprint": "sha256:eedaf683f321dc6d554b696a86c4a7e4ff1a7072feeabc086a9aa0b880bfa633",
+        "report_path": ".gdd/reviews/GOAL-2026-12-ro-core-hardening-and-acceptance-ux/49ea66aa-ab2e-41ae-9cb3-d06d79852ac4.report.json",
+        "rung": {
+          "provider": "gemini",
+          "model": "gemini-4-neon-high",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001"
+            ],
+            "rationale": "Per-goal .goal.lock serialization, stale post-verification race refusals retaining ApprovalReceipt with human_action.stale_state_refused, locked RoIndex::rebuild_from_canonical timeout refusal and post-release recovery, Duration::MAX overflow-safe lock acquisition, and Unix shared-lock concurrency are all implemented and verified by macOS controller gate EVD-0010. However, the Windows half of the shared OS lock claim has no controller-verifiable or person-attested windows-latest CI evidence at commit 6ccaf726136f9298eb27ebf698b3e704add46c4f (F-0001).",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate at HEAD",
+                "expected": "Passing workspace test gate at reviewed code commit 6ccaf726136f9298eb27ebf698b3e704add46c4f and verifiable Windows CI result",
+                "observed": "T-dd00a908 passed via EVD-0010 on macOS only; no controller-held windows-latest CI result exists for run 46974517160"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:617-1737",
+                "input_origin": "diff inspection",
+                "expected": "All goal mutators acquire .goals-create.lock -> .goal.lock and stale post-verification races retain ApprovalReceipt and emit human_action.stale_state_refused",
+                "observed": "All goal mutators acquire .goal.lock; goal_accept, decide_resolve, and certify_record_verified re-check state under .goal.lock and emit human_action.stale_state_refused returning invalid_state_transition"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/lock.rs:93-227",
+                "input_origin": "diff inspection",
+                "expected": "checked_add/saturating timeout bounds for Duration::MAX and shared/exclusive locks on Unix and Windows",
+                "observed": "Unix flock and Windows LockFileEx shared/exclusive logic and checked_add timeout handling read correctly; Windows cfg branch was not executed by local macOS gate EVD-0010"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/tests/ro_store_contracts.rs:1469-1580",
+                "input_origin": "diff inspection",
+                "expected": "Tests for Duration::MAX, shared concurrency, and locked rebuild LockContentionTimeout refusal",
+                "observed": "os_lock_handles_duration_max_shared_concurrency_and_locked_index_rebuild covers all three clauses including >5s hold asserting LockContentionTimeout with index unchanged"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Duplicate goal_create fails closed with goal_already_exists under .goals-create.lock -> .goal.lock before modifying files or pinned outcomes; ConfigPinStore::save_to_file writes atomically via NamedTempFile flush, sync_all, persist, and Unix parent-dir sync; migrate_from_gdd imports verified criteria as satisfied and applies goal.json status even without a graph.json goal node; and path_matches_pattern matches **/*.rs across behavior_list and audit, all verified by passing controller gate EVD-0010.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "Workspace test suite passes cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f",
+                "observed": "RUN-20261202T212724Z-6ccaf726 (T-dd00a908 rev 8) passed with dirty=false"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:617-662",
+                "input_origin": "diff inspection",
+                "expected": "Duplicate goal ID refuses with CoreError::GoalAlreadyExists without mutating state",
+                "observed": "Checks goal.json and detail.json existence under .goals-create.lock and .goal.lock before writing pinned outcomes or goal files"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/config_pin.rs:142-163",
+                "input_origin": "diff inspection",
+                "expected": "Atomic temp-file + fsync + persist save for .ro/config-pins.json",
+                "observed": "Uses NamedTempFile::new_in(parent), write_all, flush, sync_all, persist, and Unix parent dir sync_all"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:770-829",
+                "input_origin": "diff inspection",
+                "expected": "verified criteria map to satisfied=true and goal.json status overrides regardless of graph.json goal node",
+                "observed": "Matches verified criterion status to satisfied=true and applies goal_json_status after node iteration"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:128-197",
+                "input_origin": "diff inspection",
+                "expected": "Recursive **/*.rs globs match nested paths in behavior_list and audit",
+                "observed": "glob_segments_match and wildcard_segment_match match recursive ** globs; verified by recursive_glob_patterns_match_across_path_matches_behavior_list_and_audit in crates/ro-core/tests/ro_core_engine.rs:2750-2881"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "validate_env_name rejects HOME, PATH, USERPROFILE, and PATHEXT case-insensitively with env_var_not_allowlisted; probe_loopback_http enforces one wall-clock Instant deadline across connect, write, headers, and streaming body reads; and SurfaceManager::sync_selected rejects empty generator_version or template id with surface_manifest_invalid in preflight before writing any disk files, all covered by regression tests passing in EVD-0010.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro-exec and ro-surfaces regression tests pass cleanly",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/env.rs:145-166",
+                "input_origin": "diff inspection",
+                "expected": "Reserved HOME/PATH/USERPROFILE/PATHEXT rejected as api_key_env",
+                "observed": "RESERVED_API_KEY_ENV_NAMES checked with eq_ignore_ascii_case returning EnvVarNotAllowlisted; tested in crates/ro-exec/tests/con03_exec.rs:689-720"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/endpoint.rs:207-365",
+                "input_origin": "diff inspection",
+                "expected": "Single wall-clock deadline across loopback HTTP probe phases",
+                "observed": "remaining_probe_budget and read_bounded_stream_with_deadline enforce one deadline; tested against slow-drip listener in crates/ro-exec/tests/con04_pinning_and_endpoints.rs:400-431"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-surfaces/src/manager.rs:144-156",
+                "input_origin": "diff inspection",
+                "expected": "Empty generator_version or template id fails preflight with SurfaceManifestInvalid before creating files",
+                "observed": "Checks trimmed generator_version and tpl.id in preflight before writes; tested in crates/ro-surfaces/tests/surface_manager.rs:487-516"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro run fails closed on explicit (role, harness) mismatches, resolves the first matching rung when --harness is omitted, parses rung.harness before ReadOnlyGate, and enforces identical read-only refusals; ro area add preserves exact ID and name casing; failed ro test run and ro certify run persist failure records and exit 1 with stdout JSON ok=false and child exit_code intact; ro mcp serve --json emits zero non-JSON-RPC output on EOF; compiled ro CLI E2E tests directly verify ro mcp manifest|serve and ro --certification-config refusal; and parity_32_1_3 unconditionally runs cargo build --offline --locked for ro, ro-mcp, and acp_stub_agent.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro-cli E2E and parity_32_1_3 tests pass cleanly",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:337-415",
+                "input_origin": "diff inspection",
+                "expected": "Strict explicit --harness matching and omitted-harness validation before ReadOnlyGate",
+                "observed": "Some(explicit) fails closed on mismatch; None selects first role rung, parses AgentHarness before check_readonly_gate; unit-tested at acp.rs:860-865 and E2E-tested at ro_cli_e2e.rs:3294-3383"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:268-275",
+                "input_origin": "diff inspection",
+                "expected": "ro area add preserves exact ID and display name casing",
+                "observed": "Only rec.status debug string is lowercased; verified at ro_cli_e2e.rs:3169-3178"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:1546-1679",
+                "input_origin": "diff inspection",
+                "expected": "Failed test/certify runs persist records, exit 1, and print stdout JSON with ok=false and child exit_code",
+                "observed": "Uses CommandOutput::with_failure(..., 1) after engine.test_record_run / engine.certify_record; verified at ro_cli_e2e.rs:3385-3466"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:2049-2066",
+                "input_origin": "diff inspection",
+                "expected": "ro mcp serve --json is silent on EOF and compiled CLI checks verify mcp manifest|serve and --certification-config",
+                "observed": "CommandOutput::silent() emits empty stdout on EOF; verified at ro_cli_e2e.rs:3468-3515"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/parity_32_1_3.rs:130-200",
+                "input_origin": "diff inspection",
+                "expected": "parity_32_1_3 always builds fresh workspace binaries",
+                "observed": "Unconditionally invokes cargo build --offline --locked --bin ro --bin ro-mcp --bin acp_stub_agent --message-format=json"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Bootstrap isolation is preserved: git diff b6b8b8c..HEAD modifies only 23 Rust files under crates/ and canonical .gdd/ records; zero repo-root GDD surfaces were overwritten and every new test runs inside tempfile::TempDir.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/tests/ro_cli_e2e.rs:3091-3095",
+                "input_origin": "diff inspection",
+                "expected": "All new ro/.ro/ integration tests execute inside TempDir and no repo-root GDD surfaces change",
+                "observed": "All added tests isolate state in TempDir and zero repo-root GDD surfaces appear in the goal diff"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate at HEAD",
+                "expected": "Gate passes without surface drift",
+                "observed": "T-dd00a908 passed at HEAD revision 8"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Standalone offline Rust engine preserved with zero Node.js dependency; ro migrate-from-gdd improved for 32.1.3+ verified criteria and goal.json status parity while parity_32_1_3 continues to run offline with Node absent from PATH.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:770-829",
+                "input_origin": "diff inspection",
+                "expected": "Offline Rust migration and CLI/JSON parity without Node.js",
+                "observed": "Pure Rust implementation; parity_32_1_3 runs cargo build --offline --locked and tests without Node in PATH"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "Offline workspace test suite passes",
+                "observed": "T-dd00a908 (cargo test --offline) passed cleanly"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "CON-05 storage and locking invariants are strengthened: new .goals-create.lock and .goal.lock locks use OsLockHandle kernel FD locks (zero PID lockfiles), ConfigPinStore::save_to_file now uses atomic NamedTempFile + fsync + persist + Unix dir sync, and RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing JSONL tails or rewriting SQLite WAL index state.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/index.rs:346-350",
+                "input_origin": "diff inspection",
+                "expected": "Kernel FD locks, atomic writes, and locked index rebuild",
+                "observed": "rebuild_from_canonical acquires .store.lock exclusively; engine.rs uses OsLockHandle exclusively; config_pin.rs writes atomically with sync_all"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro-store and ro-exec contract tests pass",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "CON-01 out-of-band human approval guarantees remain intact: verifier.rs scopes only Solo InteractiveTty confirmation outside .store.lock, reloads effective policy under .store.lock, strictly rejects TTY in Regulated mode both before and after prompting, preserves cryptographic token verification and SoD under .store.lock, and post-verification stale races retain immutable ApprovalReceipt records.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-authority/src/verifier.rs:337-401",
+                "input_origin": "diff inspection",
+                "expected": "Regulated rejects TTY, cryptographic/session checks and nonce replay protection remain locked, receipts stay immutable",
+                "observed": "Regulated mode checked both pre-prompt and post-prompt under .store.lock; non-TTY proofs verify and persist atomically under .store.lock"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro-authority and ro-core race tests pass",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0005",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "CON-03 zero-shell execution, env_clear() child allowlist, scratch dirs, and uniform ReadOnlyGate checks are preserved and tightened by rejecting HOME/PATH/USERPROFILE/PATHEXT as api_key_env and enforcing identical ReadOnlyGate checks for both explicit and omitted --harness.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/env.rs:145-166",
+                "input_origin": "diff inspection",
+                "expected": "Zero shell wrappers added, reserved env vars blocked as api_key_env, uniform ReadOnlyGate preserved",
+                "observed": "validate_env_name rejects reserved names; acp.rs enforces ReadOnlyGate identically for explicit and omitted --harness"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "con03_exec and ro_cli_e2e tests pass",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0006",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "CON-04 digest pinning and endpoint trust invariants are preserved and strengthened by atomic ConfigPinStore saves and single wall-clock deadline enforcement across loopback HTTP probe connect, write, headers, and body reads.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/endpoint.rs:253-375",
+                "input_origin": "diff inspection",
+                "expected": "Digest pinning intact and loopback probes respect total wall-clock timeout and size cap",
+                "observed": "probe_loopback_http enforces single deadline across all I/O phases alongside MAX_PROBE_HEADER_BYTES and max_response_bytes"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "con04_pinning_and_endpoints tests pass",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0007",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001"
+            ],
+            "rationale": "Manifest-owned surface tracking, preflight validation, and .github/workflows/ci.yml matrix configuration (ubuntu-latest, macos-latest, windows-latest running windows_fs) are intact. However, no controller-verifiable artifact or person-attested record inside .gdd/ confirms that the windows-latest CI matrix job actually ran and passed on commit 6ccaf726136f9298eb27ebf698b3e704add46c4f (F-0001).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-surfaces/src/manager.rs:135-235",
+                "input_origin": "diff inspection",
+                "expected": "Manifest-owned surfaces preflight all invariants before writing",
+                "observed": "Preflight validates generator_version, template id, paths, collisions, symlinks, ownership, and drift before writing"
+              },
+              {
+                "kind": "code",
+                "reference": ".github/workflows/ci.yml:15-31",
+                "input_origin": "repository inspection",
+                "expected": "3-OS CI matrix runs workspace tests and windows_fs on windows-latest",
+                "observed": "Workflow defines ubuntu-latest, macos-latest, windows-latest matrix; however, no controller-held evidence confirms run 46974517160 passed on windows-latest at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate at HEAD",
+                "expected": "Verifiable Windows CI result for reviewed commit",
+                "observed": "Only local macOS run EVD-0010 is recorded in controller gates"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0008",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "CON-02 MCP allowlist, workspace confinement, --certification-config refusal, and release clock isolation remain intact; compiled ro CLI E2E checks directly verify ro mcp manifest, silent ro mcp serve --json EOF, and --certification-config unpinned_config_path_forbidden refusal.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/args.rs:140-154",
+                "input_origin": "diff inspection",
+                "expected": "--now and --certification-config unconditionally rejected on compiled ro binaries",
+                "observed": "Unconditional early rejections preserved and verified directly in crates/ro-cli/tests/ro_cli_e2e.rs:3468-3515"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro-mcp and ro-cli CON-02 tests pass",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0009",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "SDEC-08 MVP scope boundary is preserved: all changes harden existing Stream 1 commands and crates without introducing deferred SDEC-09 release/flag governance, usage/prices cost ledger, or web UI code.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:257-2071",
+                "input_origin": "diff inspection",
+                "expected": "No deferred SDEC-09, cost ledger, or web UI features added",
+                "observed": "Diff modifies only existing area, test, certify, run, and mcp command handlers"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "Workspace tests pass within Stream 1 scope",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0010",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro-store continues to enforce mutual exclusion solely via OS kernel FD locks behind OsLockHandle, returns lock_contention_timeout on contended handles, releases locks on process exit, creates zero PID lockfiles, and now handles Duration::MAX safely without panicking.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/lock.rs:78-135",
+                "input_origin": "diff inspection",
+                "expected": "Kernel FD locking with lock_contention_timeout and zero PID files",
+                "observed": "OsLockHandle::acquire uses flock/LockFileEx with checked_add timeout and returns LockContentionTimeout on expiry"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro_store_contracts passes",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0011",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro-store retains atomic temp-file fsync/rename writers, JSONL tail recovery, and SQLite WAL indexing, and now protects direct RoIndex::rebuild_from_canonical calls with an exclusive .store.lock while avoiding self-deadlock in RoStore::rebuild_index.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/store.rs:276-280",
+                "input_origin": "diff inspection",
+                "expected": "Atomic persistence, JSONL recovery, and WAL rebuild locking intact",
+                "observed": "RoStore::rebuild_index acquires .store.lock once and delegates to rebuild_from_canonical_unlocked"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro_store_contracts passes",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0012",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro-exec preserves env_clear() child isolation, 0700/0600 tempfile scratch dirs, and https://-only URL launches, and strengthens EnvAllowlist by rejecting reserved HOME/PATH/USERPROFILE/PATHEXT as api_key_env.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/env.rs:62-166",
+                "input_origin": "diff inspection",
+                "expected": "Child env allowlist isolates HOME and rejects reserved api_key_env names",
+                "observed": "resolve_from_map enforces closed allowlist and validate_env_name rejects reserved names"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "con03_exec passes",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0013",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro-exec preserves SHA-256 pin verification (config_unapproved/config_digest_mismatch) and HTTPS/loopback endpoint restrictions within the 10s/1 MiB cap, while making ConfigPinStore saves atomic and enforcing total wall-clock deadlines on loopback probes.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/config_pin.rs:126-250",
+                "input_origin": "diff inspection",
+                "expected": "SHA-256 pin verification and 10s/1 MiB endpoint caps intact",
+                "observed": "Pin verification logic unchanged; save_to_file is atomic and probe_loopback_http enforces total deadline"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "con04_pinning_and_endpoints passes",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0014",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "SurfaceManager and SurfaceManifest retain template packaging, SHA-256 manifest persistence, drift/unowned/collision/symlink/reparse-point refusals, and now validate non-empty generator_version and template id during preflight before writing files.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-surfaces/src/manager.rs:135-236",
+                "input_origin": "diff inspection",
+                "expected": "All CON-06 surface safety checks preserved and metadata validated before disk writes",
+                "observed": "Preflight checks generator_version, tpl.id, paths, case collisions, symlinks/reparse points, ownership, and drift before writes"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "surface_manager tests pass",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0015",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "parity_32_1_3 retains all offline 32.1.3 migration, gate, ACP v1 stdio, brief cap, release clock, and CON-01..CON-04 checks with Node absent from PATH, and now always builds fresh workspace ro, ro-mcp, and acp_stub_agent binaries via cargo build --offline --locked.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/parity_32_1_3.rs:130-200",
+                "input_origin": "diff inspection",
+                "expected": "Offline parity suite runs against freshly built workspace binaries",
+                "observed": "compiled_bins unconditionally invokes cargo build --offline --locked and stages fresh executables"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "parity_32_1_3 passes offline",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "O-9d60abad",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "validate_env_name rejects HOME, PATH, USERPROFILE, and PATHEXT case-insensitively as api_key_env with env_var_not_allowlisted, preventing rung credentials from overriding isolated paths.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/env.rs:145-166",
+                "input_origin": "diff inspection",
+                "expected": "Reserved env names rejected as api_key_env",
+                "observed": "RESERVED_API_KEY_ENV_NAMES rejected case-insensitively; verified in crates/ro-exec/tests/con03_exec.rs:689-720"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "con03_exec passes",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "O-1e794015",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "probe_loopback_http enforces one wall-clock Instant deadline across connect, write, headers, and streaming response reads so slow-drip local listeners cannot stall execution.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/endpoint.rs:207-365",
+                "input_origin": "diff inspection",
+                "expected": "Single wall-clock deadline enforced across all probe phases",
+                "observed": "remaining_probe_budget and read_bounded_stream_with_deadline bound total duration; verified by slow-drip test at con04_pinning_and_endpoints.rs:400-431"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "con04_pinning_and_endpoints passes",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "O-0c7b6d6f",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "RoEngine serializes all goal mutators via .goals-create.lock -> .goal.lock so concurrent updates never overwrite or lose one another, and handles stale post-verification races cleanly with human_action.stale_state_refused while retaining ApprovalReceipt.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:617-1737",
+                "input_origin": "diff inspection",
+                "expected": "Every goal mutator acquires exclusive .goal.lock",
+                "observed": "All 15 goal mutators serialize on .goal.lock; verified by concurrent_work_add_mutations_serialize_without_lost_updates and deterministic stale race tests in ro_core_engine.rs:2017-2611"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro_core_engine tests pass",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "O-b60cff19",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "RoEngine::goal_create checks goal existence under .goals-create.lock and .goal.lock before creating or modifying any files and fails closed with goal_already_exists.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:617-639",
+                "input_origin": "diff inspection",
+                "expected": "Duplicate goal ID fails closed without modifying prior goal state",
+                "observed": "Returns CoreError::GoalAlreadyExists before writing handoff outcomes or goal files; tested in ro_core_engine.rs:2614-2674 and ro_cli_e2e.rs:3263-3288"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "Engine and CLI duplicate-goal tests pass",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "O-8da72293",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Failed ro test run and ro certify run commands persist failure records in canonical goal state, print stdout payloads with ok=false and preserved child exit_code, and exit 1.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:1546-1679",
+                "input_origin": "diff inspection",
+                "expected": "Failed test/certify runs persist failure records and exit 1 with stdout ok=false",
+                "observed": "Returns CommandOutput::with_failure(human, payload, 1) after persisting records; verified in ro_cli_e2e.rs:3385-3466"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro_cli_e2e passes",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "O-2a6e6f7d",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro area add formats human stdout preserving exact caller-provided area ID and display name casing while lowercasing only the status enum token.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:268-275",
+                "input_origin": "diff inspection",
+                "expected": "Human stdout preserves area ID and display name casing",
+                "observed": "Only format!(\"{:?}\", rec.status).to_lowercase() is lowercased; verified in ro_cli_e2e.rs:3169-3178"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro_cli_e2e passes",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "O-29204322",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "migrate_from_gdd imports GDD 32.1.3+ verified criteria as satisfied: true and applies canonical goal.json status even when graph.json omits a goal node.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:770-829",
+                "input_origin": "diff inspection",
+                "expected": "verified criteria become satisfied=true and goal.json status applies unconditionally",
+                "observed": "Matches verified criterion status and applies goal_json_status after node traversal; verified in ro_core_engine.rs:2677-2747"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro_core_engine migration test passes",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "O-8c81a2bc",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "path_matches_pattern matches recursive ** globs such as **/*.rs and prefix/**/*.rs across nested paths and is used consistently by RoEngine::behavior_list and RoEngine::audit.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:128-197",
+                "input_origin": "diff inspection",
+                "expected": "Recursive ** globs match nested target files in behavior_list and audit",
+                "observed": "glob_segments_match handles recursive ** segments; verified in ro_core_engine.rs:2750-2881"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro_core_engine glob tests pass",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "O-9b4992a9",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro run --role R --harness H fails closed with invalid_argument when (R, H) is absent from pinned models.json instead of falling back to another harness, while omitted --harness resolves the first rung for R and validates it through AgentHarness::parse and ReadOnlyGate.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:369-415",
+                "input_origin": "diff inspection",
+                "expected": "Explicit --harness mismatch refuses instead of falling back",
+                "observed": "Some(explicit) matches exact (role, harness) or returns invalid_argument; verified in ro_cli_e2e.rs:3333-3383"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro_cli_e2e passes",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "O-a3fe68d8",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing canonical JSONL tails or rewriting SQLite WAL index state, refusing with LockContentionTimeout while held and succeeding once released.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/index.rs:346-357",
+                "input_origin": "diff inspection",
+                "expected": "rebuild_from_canonical acquires .store.lock exclusively before any repair or rewrite",
+                "observed": "Acquires .store.lock exclusively via OsLockHandle::acquire_exclusive; verified in ro_store_contracts.rs:1498-1580"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro_store_contracts passes",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "O-923bb115",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "OsLockHandle::acquire computes deadline with Instant::now().checked_add(options.timeout) and saturates millisecond reporting via u64::try_from(...).unwrap_or(u64::MAX), preventing panics on Duration::MAX.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/lock.rs:93-119",
+                "input_origin": "diff inspection",
+                "expected": "Duration::MAX never overflows Instant arithmetic or panics",
+                "observed": "checked_add handles overflow cleanly; verified in ro_store_contracts.rs:1473-1476"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro_store_contracts passes",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "O-9d980a88",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001"
+            ],
+            "rationale": "OsLockHandle::acquire_shared grants concurrent shared locks while excluding exclusive writers on Unix (verified by EVD-0010) and implements matching Windows LockFileEx flags in crates/ro-store/src/lock.rs:179-227, but no controller-verifiable or person-attested windows-latest CI evidence confirms the Windows implementation compiled and passed at commit 6ccaf726136f9298eb27ebf698b3e704add46c4f (F-0001).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/lock.rs:137-227",
+                "input_origin": "diff inspection",
+                "expected": "Shared OS locks work across POSIX and Windows",
+                "observed": "Unix flock and Windows LockFileEx code reads cleanly; only Unix executed locally"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate at HEAD",
+                "expected": "Verifiable cross-platform CI evidence including windows-latest",
+                "observed": "Only local macOS run EVD-0010 is held by controller; GitHub Actions run 46974517160 is unverified producer text"
+              }
+            ]
+          },
+          {
+            "check_id": "O-9325807b",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ConfigPinStore::save_to_file persists .ro/config-pins.json via NamedTempFile in the target directory, write_all, flush, sync_all, atomic persist, and Unix parent directory sync, leaving prior files intact on failure.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/config_pin.rs:142-163",
+                "input_origin": "diff inspection",
+                "expected": "Atomic temp-file write + fsync + persist for .ro/config-pins.json",
+                "observed": "Writes to NamedTempFile::new_in(parent), flushes, syncs, and persists atomically; verified in con04_pinning_and_endpoints.rs:335-398"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "con04_pinning_and_endpoints passes",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "O-5232aef8",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro mcp serve marks its CommandOutput as silent so run_cli and main emit zero trailing non-JSON-RPC bytes on stdout at EOF even when --json is passed.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:2061-2065",
+                "input_origin": "diff inspection",
+                "expected": "Zero trailing non-JSON-RPC stdout on ro mcp serve --json EOF",
+                "observed": "CommandOutput::silent() produces empty stdout; verified in ro_cli_e2e.rs:3478-3515"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "ro_cli_e2e passes",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "O-2174e4f9",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "SurfaceManager::sync_selected validates non-empty trimmed generator_version and template id in preflight before creating any directories or writing any managed file or manifest to disk.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-surfaces/src/manager.rs:144-156",
+                "input_origin": "diff inspection",
+                "expected": "Invalid generator_version or template id fails preflight with zero disk writes",
+                "observed": "Preflight returns SurfaceManifestInvalid before apply loop; verified in surface_manager.rs:487-516"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "surface_manager tests pass",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          },
+          {
+            "check_id": "O-454ce1de",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "parity_32_1_3 removes the stale prebuilt binary shortcut and always invokes cargo build --offline --locked --bin ro --bin ro-mcp --bin acp_stub_agent --message-format=json before staging and running parity checks.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/parity_32_1_3.rs:130-200",
+                "input_origin": "diff inspection",
+                "expected": "Parity suite always builds fresh ro, ro-mcp, and acp_stub_agent binaries",
+                "observed": "compiled_bins unconditionally builds all three binaries via cargo build --offline --locked"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller gate at HEAD",
+                "expected": "parity_32_1_3 passes",
+                "observed": "T-dd00a908 passed cleanly at 6ccaf726136f9298eb27ebf698b3e704add46c4f"
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "F-0001": "FIND-0007"
+        }
+      },
+      "created_at": "2026-12-02T21:51:54.080Z",
+      "updated_at": "2026-12-02T21:51:54.080Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "Missing controller-verifiable or person-attested windows-latest CI evidence at commit 6ccaf726136f9298eb27ebf698b3e704add46c4f for SC-0001, CON-0007, and O-9d980a88",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Missing controller-verifiable or person-attested windows-latest CI evidence at commit 6ccaf726136f9298eb27ebf698b3e704add46c4f for SC-0001, CON-0007, and O-9d980a88",
+        "subject_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+        "review_id": "REV-0001",
+        "report_key": "F-0001",
+        "check_ids": [
+          "SC-0001",
+          "CON-0007",
+          "O-9d980a88"
+        ],
+        "impact": {
+          "target_id": "O-9d980a88",
+          "explanation": "Without a controller-verifiable artifact or person-attested record confirming GitHub Actions run 46974517160 passed on windows-latest at commit 6ccaf726136f9298eb27ebf698b3e704add46c4f, the Windows LockFileEx shared/exclusive lock path (crates/ro-store/src/lock.rs:179-227) and windows_fs::shared_os_locks_allow_concurrent_readers_and_exclude_writers (crates/ro-integration-tests/tests/windows_fs.rs:509-529) remain unverified by controller evidence, leaving the cross-platform promise of O-9d980a88, SC-0001, and CON-0007 unproven."
+        },
+        "review_evidence": [
+          {
+            "kind": "record",
+            "reference": "Gates at HEAD",
+            "input_origin": "controller gate at HEAD",
+            "expected": "Controller-verifiable or person-attested windows-latest CI result for commit 6ccaf726136f9298eb27ebf698b3e704add46c4f",
+            "observed": "Only local macOS registry run T-dd00a908 (EVD-0010) is recorded in controller gates; run 46974517160 appears only in producer resolution prose and unviewed advisor reference EVD-0011"
+          },
+          {
+            "kind": "record",
+            "reference": "EVD-0010",
+            "input_origin": "controller gate at HEAD",
+            "expected": "Execution of #[cfg(windows)] lock code and windows_fs on windows-latest",
+            "observed": "RUN-20261202T212724Z-6ccaf726 executed locally on macOS (HOMEBREW_PREFIX/XPC_SERVICE_NAME present), where #[cfg(windows)] does not compile or execute"
+          },
+          {
+            "kind": "code",
+            "reference": "crates/ro-store/src/lock.rs:179-227",
+            "input_origin": "diff inspection",
+            "expected": "Windows LockFileEx shared/exclusive lock path verified on windows-latest",
+            "observed": "Platform-gated #[cfg(windows)] implementation is untested by local macOS gate EVD-0010"
+          },
+          {
+            "kind": "command",
+            "reference": "gh run view 46974517160 --repo rowillis/ro-core --json headSha,status,conclusion,jobs",
+            "input_origin": "goal record verification",
+            "expected": "Confirmed headSha 6ccaf726136f9298eb27ebf698b3e704add46c4f with Test (windows-latest) job conclusion success recorded in .gdd/",
+            "observed": "No controller-held CI artifact or person-attested evidence record exists in .gdd/ confirming run 46974517160 headSha and windows-latest job status"
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0001",
+          "CON-0007"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T21:51:54.080Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Committed verbatim GitHub Actions 3-OS CI JSON outputs for runs 46974517160 (6ccaf72) and 46976030270 (d5f3040) at docs/reviews/GOAL-2026-12-ro-core-hardening-and-acceptance-ux/ci-run-evidence.json and recorded controller evidence EVD-0027 referencing that file and both CI run URLs so certifier can inspect windows-latest success offline.",
+          "evidence": [
+            "EVD-0027"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T21:53:01.871Z"
+        },
+        "resolution": "Committed verbatim GitHub Actions 3-OS CI JSON outputs for runs 46974517160 (6ccaf72) and 46976030270 (d5f3040) at docs/reviews/GOAL-2026-12-ro-core-hardening-and-acceptance-ux/ci-run-evidence.json and recorded controller evidence EVD-0027 referencing that file and both CI run URLs so certifier can inspect windows-latest success offline."
+      },
+      "created_at": "2026-12-02T21:51:54.080Z",
+      "updated_at": "2026-12-02T21:53:01.871Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "d786e79e26ef310d44e4a11c36cb53e2407b330e300705496d78e475f27516be",
+        "summary": "Exported verbatim GitHub Actions 3-OS CI results (runs 46974517160 on 6ccaf72 and 46976030270 on d5f3040, identical crates/ source and tests) confirming Test (windows-latest), Test (ubuntu-latest), and Test (macos-latest) all completed with conclusion=success including windows_fs and LockFileEx tests.",
+        "references": [
+          "docs/reviews/GOAL-2026-12-ro-core-hardening-and-acceptance-ux/ci-run-evidence.json",
+          "https://github.com/rowillis/ro-core/actions/runs/46974517160",
+          "https://github.com/rowillis/ro-core/actions/runs/46976030270"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:53:01.409Z",
+      "updated_at": "2026-12-02T21:53:01.409Z"
+    },
+    {
+      "id": "EVD-0028",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "089e7a1d1d12a49113962c75f0f18a209afe9a17bb38a11c0f7bcfa65ea00f8b",
+        "summary": "Exported verbatim GitHub Actions 3-OS CI results (runs 46974517160 on 6ccaf72 and 46976030270 on d5f3040, identical crates/ source and tests) confirming Test (windows-latest), Test (ubuntu-latest), and Test (macos-latest) all completed with conclusion=success including windows_fs and LockFileEx tests.",
+        "references": [
+          "docs/reviews/GOAL-2026-12-ro-core-hardening-and-acceptance-ux/ci-run-evidence.json",
+          "https://github.com/rowillis/ro-core/actions/runs/46974517160",
+          "https://github.com/rowillis/ro-core/actions/runs/46976030270"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:53:01.409Z",
+      "updated_at": "2026-12-02T21:53:01.409Z"
     }
   ],
   "edges": [
@@ -1524,12 +2637,30 @@
       "target": "CON-0015",
       "relation": "verifies",
       "created_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "source": "FIND-0007",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T21:51:54.080Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:53:01.409Z"
+    },
+    {
+      "source": "EVD-0028",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:53:01.409Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 27,
-    "FIND": 7,
+    "EVD": 29,
+    "FIND": 8,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
@@ -1538,7 +2669,7 @@
     "SPEC": 1,
     "SRC": 4,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 5,
     "CON": 16
