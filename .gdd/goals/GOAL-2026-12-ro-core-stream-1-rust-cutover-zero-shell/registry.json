@@ -1,0 +1,262 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+  "revision": 12,
+  "digest": "ade9bcf05fc042b0f874628756e776b12bf5f7ab024e3b9da56e4a9464e1af54",
+  "created_at": "2026-12-02T07:58:08.297Z",
+  "updated_at": "2026-12-02T08:49:57.743Z",
+  "initial_selection": {
+    "by": "agent",
+    "at": "2026-12-02T07:58:08.297Z",
+    "reason": null,
+    "imported_run_id": null,
+    "kind": "agent"
+  },
+  "entries": [
+    {
+      "entry_id": "T-98331bde",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-exec/src/config_pin.rs",
+          "crates/ro-exec/src/endpoint.rs",
+          "crates/ro-exec/src/env.rs",
+          "crates/ro-exec/src/error.rs",
+          "crates/ro-exec/src/lib.rs",
+          "crates/ro-exec/src/readonly.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-exec/src/scratch.rs",
+          "crates/ro-exec/src/url.rs",
+          "crates/ro-exec/src/windows_path.rs",
+          "crates/ro-exec/tests/con03_exec.rs",
+          "crates/ro-exec/tests/con04_pinning_and_endpoints.rs"
+        ],
+        "entry_pattern": "**/*.rs"
+      },
+      "status": "PASS",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "ee38b72053a73c5d18240bbb3dc91f5ba388510f76b50fa4a820d93f44ef5bd0",
+      "history": [
+        {
+          "at": "2026-12-02T07:58:08.297Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T07:58:09.188Z",
+          "from": "PENDING",
+          "to": "PENDING",
+          "cause": "run_inputs_unstable",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T075809Z-1f8dddd3",
+            "evidence_id": "EVD-0003",
+            "invocation_id": "RUN-20261202T075809Z-1f8dddd3:inv-12",
+            "commit": "1f8dddd3facfb1fdeabb4796abdad3f6355c9c49",
+            "dirty": false,
+            "inputs_digest": "2dfe67ef32edf7a230105b60294a985819be3687c735cdc3c5fb1ada09677dc7"
+          },
+          "detail": {
+            "reason": "the run's inputs changed while it ran, so it supplies no pass; the run result's unstable_inputs names them",
+            "behaviors": [],
+            "paths": [],
+            "attribution": "none"
+          }
+        },
+        {
+          "at": "2026-12-02T07:58:32.162Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T075832Z-ccb159f4",
+            "evidence_id": "EVD-0004",
+            "invocation_id": "RUN-20261202T075832Z-ccb159f4:inv-12",
+            "commit": "ccb159f4fb6a3d2320996bb6fc5b052a728c6f0e",
+            "dirty": false,
+            "inputs_digest": "2dfe67ef32edf7a230105b60294a985819be3687c735cdc3c5fb1ada09677dc7"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T08:15:10.524Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-run ro-exec tests after FIND-0001..0004 CON-03 fixes at 119618f",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T08:15:11.140Z",
+          "from": "PENDING",
+          "to": "PENDING",
+          "cause": "run_inputs_unstable",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T081511Z-828b6270",
+            "evidence_id": "EVD-0007",
+            "invocation_id": "RUN-20261202T081511Z-828b6270:inv-12",
+            "commit": "828b627091ed1b909fdec033c617f9c71576306e",
+            "dirty": false,
+            "inputs_digest": "a119558b1794f70197d7bbb427d76bce5025c769873274b6f3f418ad1b0929ec"
+          },
+          "detail": {
+            "reason": "the run's inputs changed while it ran, so it supplies no pass; the run result's unstable_inputs names them",
+            "behaviors": [],
+            "paths": [],
+            "attribution": "none"
+          }
+        },
+        {
+          "at": "2026-12-02T08:15:36.062Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T081536Z-b9c2d52e",
+            "evidence_id": "EVD-0008",
+            "invocation_id": "RUN-20261202T081536Z-b9c2d52e:inv-12",
+            "commit": "b9c2d52e7762fd5bb997b1c10b41c01b52ab11f6",
+            "dirty": false,
+            "inputs_digest": "a119558b1794f70197d7bbb427d76bce5025c769873274b6f3f418ad1b0929ec"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T08:28:55.524Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-run ro-exec tests after FIND-0005/0006 fix in readonly.rs",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T08:28:56.727Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T082856Z-13783650",
+            "evidence_id": "EVD-0012",
+            "invocation_id": "RUN-20261202T082856Z-13783650:inv-12",
+            "commit": "13783650ad9bf4c465c6f5c47d31d1fdca92aa7d",
+            "dirty": true,
+            "inputs_digest": "23275190512d02aa1cf3d9e51b97b1e1ec02e2d275854db1fbd23eb739ab3a2e"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T08:29:25.571Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-run ro-exec tests on committed FIND-0005/0006 fix",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T08:29:26.123Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T082926Z-e2011680",
+            "evidence_id": "EVD-0013",
+            "invocation_id": "RUN-20261202T082926Z-e2011680:inv-12",
+            "commit": "e2011680dc0152be2c9071239f07a6f2b18bb9cb",
+            "dirty": false,
+            "inputs_digest": "23275190512d02aa1cf3d9e51b97b1e1ec02e2d275854db1fbd23eb739ab3a2e"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T08:49:57.174Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-run tests after certifier F-0001 backslash/dollar escape fix",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T08:49:57.743Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T084957Z-611997a2",
+            "evidence_id": "EVD-0024",
+            "invocation_id": "RUN-20261202T084957Z-611997a2:inv-12",
+            "commit": "611997a2986e383e2b14340ab41be195d59e831b",
+            "dirty": false,
+            "inputs_digest": "d6f730d1c4fcbcf858209edb6df07831506ddc10b4861e564a709b97275d7fd2"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        }
+      ]
+    }
+  ],
+  "removed": []
+}

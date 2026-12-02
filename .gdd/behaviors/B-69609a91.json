@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "id": "B-69609a91",
+  "statement": "ro-exec verifies tests, models, and certification configs against approved SHA-256 pins (config_unapproved/config_digest_mismatch) and restricts endpoint probes and secret transmission to HTTPS or explicit loopback targets within a 10s/1 MiB cap.",
+  "status": "active",
+  "applies_to": ["crates/ro-exec/src/config_pin.rs","crates/ro-exec/src/endpoint.rs"],
+  "creation": {
+    "at": "2026-12-02T08:38:44.224Z",
+    "head_commit": "06ac6eb5cfbdf06f2834c4b0afcbcd388b86765e",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:65ebfaadfb2fed89ef3487bbb7e4b29682d2599e796d4086a5d7203c00b07c2d",
+    "declarations": []
+  },
+  "supports": ["O-b63b768f"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-exec/src/config_pin.rs",
+      "why": "CON-04 SHA-256 config pin manifest verification for tests, models, and certification verified by tests/con04_pinning_and_endpoints.rs."
+    },
+    {
+      "path": "crates/ro-exec/src/endpoint.rs",
+      "why": "CON-04 ValidatedEndpointUrl HTTPS/loopback guard, 1 MiB response cap, and secret transmission guard verified by tests/con04_pinning_and_endpoints.rs."
+    }
+  ],
+  "created_at": "2026-12-02T08:38:44.224Z",
+  "updated_at": "2026-12-02T08:38:44.224Z"
+}
