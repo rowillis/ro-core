@@ -910,3 +910,89 @@ fn sc0002_staged_mutation_edge_cases_digest_mismatch_replay_expiry_solo_tty_and_
     );
     assert!(a_ok.get("error").is_none(), "amend confirm failed: {a_ok}");
 }
+
+#[test]
+fn slice2_mcp_finding_add_consequence_validation_and_ro_status_shape_preserved() {
+    let clock = TestFixedClock(1_796_220_500);
+    let (ws, home, _) = setup_repo(&clock);
+    let tty = ApprovingTtyReader;
+    let mut server = McpServer::new(ws.path(), home.path(), &clock)
+        .expect("server")
+        .with_tty_reader(&tty);
+
+    // 1. ro_status JSON shape must NOT include before_you_accept
+    let status_resp = rpc_call_tool(&mut server, 201, "ro_status", json!({ "goal_id": "GOAL-mcp-1" }));
+    assert!(status_resp.get("error").is_none(), "ro_status failed: {status_resp}");
+    assert!(
+        status_resp["result"]["data"].get("before_you_accept").is_none(),
+        "ro_status must remain unchanged without before_you_accept: {status_resp}"
+    );
+    assert!(
+        status_resp["result"].get("before_you_accept").is_none(),
+        "ro_status result must remain unchanged: {status_resp}"
+    );
+
+    // 2. Reject trimmed-empty and control-char consequence with invalid_params
+    for bad_cons in ["   ", "line\nbreak", "cr\rbreak", "nul\0byte"] {
+        let bad_resp = rpc_call_tool(
+            &mut server,
+            202,
+            "ro_finding_add",
+            json!({
+                "goal_id": "GOAL-mcp-1",
+                "summary": "Bad consequence",
+                "why": "Validation test",
+                "consequence": bad_cons,
+                "blocking": false,
+                "actor": "mcp-agent"
+            }),
+        );
+        assert_eq!(error_code(&bad_resp), "invalid_params");
+    }
+
+    // 3. Stage ro_finding_add with consequence -> confirm -> verify persisted in .ro/
+    let stage_resp = rpc_call_tool(
+        &mut server,
+        203,
+        "ro_finding_add",
+        json!({
+            "goal_id": "GOAL-mcp-1",
+            "summary": "Advisory backlog note",
+            "why": "Deferred optimization",
+            "consequence": "  Throughput stays capped at 50 ops/sec until batching lands  ",
+            "blocking": false,
+            "actor": "mcp-agent"
+        }),
+    );
+    assert!(stage_resp.get("error").is_none(), "stage failed: {stage_resp}");
+    let env: StagedMutationEnvelope =
+        serde_json::from_value(stage_resp["result"]["envelope"].clone()).expect("envelope");
+
+    let confirm_resp = rpc_call_tool(
+        &mut server,
+        204,
+        "ro_stage_confirm",
+        json!({
+            "stage_id": env.stage_id,
+            "action_digest": env.action_digest,
+            "interactive_tty_approver_id": "solo-human"
+        }),
+    );
+    assert!(
+        confirm_resp.get("error").is_none(),
+        "confirm failed: {confirm_resp}"
+    );
+    assert_eq!(confirm_resp["result"]["committed"], json!(true));
+
+    let eng = RoEngine::open(ws.path(), &clock).expect("open engine");
+    let detail = eng.goal_get("GOAL-mcp-1").expect("goal_get").detail;
+    let saved = detail
+        .findings
+        .iter()
+        .find(|f| f.title == "Advisory backlog note")
+        .expect("saved finding");
+    assert_eq!(
+        saved.consequence.as_deref(),
+        Some("Throughput stays capped at 50 ops/sec until batching lands")
+    );
+}

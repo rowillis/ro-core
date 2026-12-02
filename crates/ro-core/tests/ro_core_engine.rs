@@ -2879,3 +2879,385 @@ fn recursive_glob_patterns_match_across_path_matches_behavior_list_and_audit() {
     assert_eq!(audit.governed_behaviors, vec!["B-GLOB".to_string()]);
     assert_eq!(audit.verified_behaviors, vec!["B-GLOB".to_string()]);
 }
+
+#[test]
+fn before_you_accept_report_consequences_uncovered_paths_and_unlinked_behaviors() {
+    use ro_core::types::{FindingRecord, LifecycleStatus};
+    use ro_store::store::RoStore;
+
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let clock = TestClock(1_733_010_000);
+    let eng = RoEngine::init(
+        dir.path(),
+        "accept-ux-repo",
+        Some("repo-accept-ux".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+    let ks = setup_regulated_approver(&eng, home.path(), "rodney", "lead");
+
+    // 1. Area + two outcomes (one confirmed, one left proposed)
+    eng.area_add("AREA-UX", "Acceptance UX", "UX behaviors").expect("area_add");
+    let area_tok = sign_person_token(
+        &ks,
+        "rodney",
+        "rodney",
+        "lead",
+        compute_action_digest("area.confirm", "AREA-UX", b"AREA-UX"),
+        1_733_010_000,
+        1_733_010_300,
+        "c1c2c3d4e5f60718293a4b5c6d7e8f01",
+    )
+    .unwrap();
+    eng.area_confirm(
+        "AREA-UX",
+        "agent",
+        home.path(),
+        ApprovalSubmission::Proof(ApprovalProof::PersonSigned(area_tok)),
+    )
+    .unwrap();
+
+    eng.outcome_add(
+        "O-CONF",
+        "Acceptance report renders readable Markdown tables",
+        Some("AREA-UX".to_string()),
+        vec!["Markdown tables sort by ID".to_string()],
+    )
+    .unwrap();
+    let out_tok = sign_person_token(
+        &ks,
+        "rodney",
+        "rodney",
+        "lead",
+        compute_action_digest("outcome.confirm", "O-CONF", b"O-CONF"),
+        1_733_010_000,
+        1_733_010_300,
+        "c1c2c3d4e5f60718293a4b5c6d7e8f02",
+    )
+    .unwrap();
+    eng.outcome_confirm(
+        "O-CONF",
+        "agent",
+        home.path(),
+        ApprovalSubmission::Proof(ApprovalProof::PersonSigned(out_tok)),
+    )
+    .unwrap();
+
+    eng.outcome_add(
+        "O-UNCONF",
+        "Proposed outcome not yet confirmed",
+        Some("AREA-UX".to_string()),
+        vec!["Pending review".to_string()],
+    )
+    .unwrap();
+
+    // Seed active behaviors: one covered+confirmed (later amended to cover uncovered path),
+    // plus unlinked behaviors covering empty_outcome_id, missing_outcome, and unconfirmed_outcome.
+    let b_cov = eng
+        .behavior_add(
+            "B-COV",
+            "O-CONF",
+            "Covered behavior for initial code path",
+            vec!["crates/covered.rs".to_string()],
+        )
+        .unwrap();
+    let b_unconf = eng
+        .behavior_add(
+            "B-UNCONF",
+            "O-UNCONF",
+            "Points at proposed outcome",
+            vec!["crates/other.rs".to_string()],
+        )
+        .unwrap();
+
+    let store = RoStore::open(dir.path()).unwrap();
+    let mut b_empty = b_cov.clone();
+    b_empty.behavior_id = "B-EMPTY".to_string();
+    b_empty.outcome_id = "   ".to_string();
+    b_empty.statement = "Missing outcome id link".to_string();
+    b_empty.applies_to = vec!["crates/empty_only.rs".to_string()];
+    store.write_behavior(&b_empty).unwrap();
+
+    let mut b_missing = b_cov.clone();
+    b_missing.behavior_id = "B-MISSING".to_string();
+    b_missing.outcome_id = "O-DOES-NOT-EXIST".to_string();
+    b_missing.statement = "Points at missing outcome".to_string();
+    b_missing.applies_to = vec!["crates/missing_only.rs".to_string()];
+    store.write_behavior(&b_missing).unwrap();
+
+    // Unknown goal returns not_found
+    let nf = eng
+        .before_you_accept("GOAL-UNKNOWN")
+        .expect_err("unknown goal must fail");
+    assert_eq!(nf.code_str(), "not_found");
+
+    // 2. Create goal & finish work touching metadata (.ro/, .gdd/) + covered + uncovered source files
+    eng.goal_create(CreateGoalInput {
+        goal_id: "GOAL-ACCEPT".to_string(),
+        title: "Verify acceptance report".to_string(),
+        outcome_id: "O-CONF".to_string(),
+        provenance: GoalProvenance {
+            kind: GoalProvenanceKind::Unlinked,
+            deliverable_ref: None,
+            tracker_ref: None,
+            accountable_owner: "rodney".to_string(),
+            break_glass_reason: Some("acceptance ux test".to_string()),
+            reconciliation_ref: None,
+        },
+        handoff: None,
+        criteria: vec!["Markdown report passes".to_string()],
+        constraints: vec![],
+        actor: "agent".to_string(),
+    })
+    .unwrap();
+
+    fs::create_dir_all(dir.path().join("crates")).unwrap();
+    fs::write(
+        dir.path().join("crates/covered.rs"),
+        "// governs: B-COV\n// verifies: B-COV\npub fn c() {}\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("crates/uncovered.rs"),
+        "pub fn u() {}\n",
+    )
+    .unwrap();
+
+    let work = eng
+        .work_add(
+            "GOAL-ACCEPT",
+            "Touch covered, uncovered, and metadata paths",
+            "engineering",
+            "implement",
+            vec![
+                "crates/covered.rs".to_string(),
+                "crates/uncovered.rs".to_string(),
+                ".ro/notes.json".to_string(),
+                ".gdd/cache.json".to_string(),
+            ],
+            "agent",
+        )
+        .unwrap();
+    eng.work_start("GOAL-ACCEPT", &work.id, "agent").unwrap();
+    eng.work_done(
+        "GOAL-ACCEPT",
+        &work.id,
+        vec![
+            "crates/covered.rs".to_string(),
+            "crates/uncovered.rs".to_string(),
+            ".ro/notes.json".to_string(),
+            ".gdd/cache.json".to_string(),
+        ],
+        "Implemented work item",
+        "agent",
+    )
+    .unwrap();
+
+    // 3. Findings & consequence validation + legacy FindingRecord deserialization
+    let err_empty = eng
+        .finding_add_with_consequence(
+            "GOAL-ACCEPT",
+            "Bad empty consequence",
+            FindingSeverity::Advisory,
+            "why",
+            Some("   ".to_string()),
+            "agent",
+        )
+        .expect_err("whitespace consequence must fail");
+    assert_eq!(err_empty.code_str(), "invalid_argument");
+
+    for bad in ["line\nbreak", "cr\rbreak", "nul\0byte"] {
+        let err_ctrl = eng
+            .finding_add_with_consequence(
+                "GOAL-ACCEPT",
+                "Bad ctrl consequence",
+                FindingSeverity::Advisory,
+                "why",
+                Some(bad.to_string()),
+                "agent",
+            )
+            .expect_err("control chars in consequence must fail");
+        assert_eq!(err_ctrl.code_str(), "invalid_argument");
+    }
+
+    let f_with_cons = eng
+        .finding_add_with_consequence(
+            "GOAL-ACCEPT",
+            "Advisory with consequence",
+            FindingSeverity::Advisory,
+            "Needs follow-up hardening",
+            Some("  Leaves retry backoff fixed until v2  ".to_string()),
+            "agent",
+        )
+        .unwrap();
+    assert_eq!(
+        f_with_cons.consequence.as_deref(),
+        Some("Leaves retry backoff fixed until v2")
+    );
+
+    // Verify legacy FindingRecord JSON without `consequence` deserializes cleanly
+    let mut legacy_val = serde_json::to_value(&f_with_cons).unwrap();
+    legacy_val.as_object_mut().unwrap().remove("consequence");
+    let legacy_decoded: FindingRecord = serde_json::from_value(legacy_val).unwrap();
+    assert_eq!(legacy_decoded.consequence, None);
+
+    // Advisory without consequence
+    eng.finding_add_with_consequence(
+        "GOAL-ACCEPT",
+        "Advisory missing consequence",
+        FindingSeverity::Advisory,
+        "Unexplained quirk",
+        None,
+        "agent",
+    )
+    .unwrap();
+
+    // Resolved advisory should NOT appear in unresolved non-blocking findings
+    let f_resolved = eng
+        .finding_add_with_consequence(
+            "GOAL-ACCEPT",
+            "Resolved advisory",
+            FindingSeverity::Advisory,
+            "Fixed already",
+            None,
+            "agent",
+        )
+        .unwrap();
+    eng.finding_resolve("GOAL-ACCEPT", &f_resolved.id, "fixed", "agent")
+        .unwrap();
+
+    // 4. Inspect Active goal report: uncovered paths, unlinked behaviors, missing consequence, digest determinism
+    let report_active_1 = eng.before_you_accept("GOAL-ACCEPT").expect("report active 1");
+    let report_active_2 = eng.before_you_accept("GOAL-ACCEPT").expect("report active 2");
+    assert_eq!(report_active_1.status, GoalStatus::Active);
+    assert_eq!(report_active_1.digest, report_active_2.digest);
+    assert_eq!(report_active_1.markdown, report_active_2.markdown);
+    assert!(report_active_1.digest.starts_with("sha256:"));
+    assert!(!report_active_1.markdown.contains("T00:"));
+    assert!(!report_active_1.markdown.contains("1970-"));
+
+    assert_eq!(
+        report_active_1.uncovered_code_paths,
+        vec!["crates/uncovered.rs".to_string()]
+    );
+    assert_eq!(report_active_1.unlinked_behaviors.len(), 3);
+    assert_eq!(report_active_1.unlinked_behaviors[0].behavior_id, "B-EMPTY");
+    assert_eq!(report_active_1.unlinked_behaviors[0].reason, "empty_outcome_id");
+    assert_eq!(report_active_1.unlinked_behaviors[1].behavior_id, "B-MISSING");
+    assert_eq!(report_active_1.unlinked_behaviors[1].reason, "missing_outcome");
+    assert_eq!(report_active_1.unlinked_behaviors[2].behavior_id, b_unconf.behavior_id);
+    assert_eq!(report_active_1.unlinked_behaviors[2].reason, "unconfirmed_outcome");
+
+    assert_eq!(report_active_1.non_blocking_findings.len(), 2);
+    assert_eq!(
+        report_active_1.non_blocking_findings[0].consequence.as_deref(),
+        Some("Leaves retry backoff fixed until v2")
+    );
+    assert!(!report_active_1.non_blocking_findings[0].consequence_missing);
+    assert!(report_active_1.non_blocking_findings[1].consequence.is_none());
+    assert!(report_active_1.non_blocking_findings[1].consequence_missing);
+    assert!(report_active_1.markdown.contains("**MISSING CONSEQUENCE**"));
+    assert!(report_active_1.markdown.contains("Leaves retry backoff fixed until v2"));
+
+    // 5. Fix uncovered path & unlinked behaviors, close goal, and re-verify on Satisfied goal
+    fs::write(
+        dir.path().join("crates/uncovered.rs"),
+        "// governs: B-COV\n// verifies: B-COV\npub fn u() {}\n",
+    )
+    .unwrap();
+    let mut b_cov_updated = b_cov.clone();
+    b_cov_updated.applies_to = vec![
+        "crates/covered.rs".to_string(),
+        "crates/uncovered.rs".to_string(),
+    ];
+    store.write_behavior(&b_cov_updated).unwrap();
+    // Confirm O-UNCONF and relink B-EMPTY & B-MISSING to confirmed outcomes
+    let out_unconf_tok = sign_person_token(
+        &ks,
+        "rodney",
+        "rodney",
+        "lead",
+        compute_action_digest("outcome.confirm", "O-UNCONF", b"O-UNCONF"),
+        1_733_010_000,
+        1_733_010_300,
+        "c1c2c3d4e5f60718293a4b5c6d7e8f03",
+    )
+    .unwrap();
+    eng.outcome_confirm(
+        "O-UNCONF",
+        "agent",
+        home.path(),
+        ApprovalSubmission::Proof(ApprovalProof::PersonSigned(out_unconf_tok)),
+    )
+    .unwrap();
+    b_empty.outcome_id = "O-CONF".to_string();
+    store.write_behavior(&b_empty).unwrap();
+    b_missing.outcome_id = "O-CONF".to_string();
+    store.write_behavior(&b_missing).unwrap();
+
+    eng.test_record_run("GOAL-ACCEPT", true, false, Some("sha-clean".to_string()), "pass", "agent")
+        .unwrap();
+    eng.certify_record(
+        "GOAL-ACCEPT",
+        EvidenceVerdict::Pass,
+        false,
+        Some("sha-clean".to_string()),
+        "cert pass",
+        "certifier",
+    )
+    .unwrap();
+    eng.goal_close("GOAL-ACCEPT", "controller").unwrap();
+
+    let report_satisfied = eng.before_you_accept("GOAL-ACCEPT").expect("report satisfied");
+    assert_eq!(report_satisfied.status, GoalStatus::Satisfied);
+    assert!(report_satisfied.uncovered_code_paths.is_empty());
+    assert!(report_satisfied.unlinked_behaviors.is_empty());
+    assert_eq!(
+        report_satisfied
+            .outcomes
+            .iter()
+            .find(|o| o.id == "O-CONF")
+            .unwrap()
+            .status,
+        match LifecycleStatus::Confirmed {
+            LifecycleStatus::Confirmed => "confirmed",
+            _ => unreachable!(),
+        }
+    );
+
+    // 6. Metadata directory path check must be case-insensitive across Windows NTFS and macOS APFS.
+    assert!(ro_core::acceptance::is_metadata_rel_path(".ro/accept.md"));
+    assert!(ro_core::acceptance::is_metadata_rel_path(".RO/goals/GOAL-ACCEPT/goal.json"));
+    assert!(ro_core::acceptance::is_metadata_rel_path(".Gdd/cache.json"));
+    assert!(ro_core::acceptance::is_metadata_rel_path("./.Ro/out.md"));
+    assert!(!ro_core::acceptance::is_metadata_rel_path("reports/accept.md"));
+
+    // 7. Accept the goal via CON-01 proof and verify before_you_accept succeeds deterministically on Accepted.
+    let accept_tok = sign_person_token(
+        &ks,
+        "rodney",
+        "rodney",
+        "lead",
+        compute_action_digest("goal.accept", "GOAL-ACCEPT", b"GOAL-ACCEPT"),
+        1_733_010_000,
+        1_733_010_300,
+        "c1c2c3d4e5f60718293a4b5c6d7e8f04",
+    )
+    .unwrap();
+    eng.goal_accept(
+        "GOAL-ACCEPT",
+        "agent",
+        home.path(),
+        ApprovalSubmission::Proof(ApprovalProof::PersonSigned(accept_tok)),
+    )
+    .expect("goal_accept succeeds");
+
+    let report_accepted_1 = eng.before_you_accept("GOAL-ACCEPT").expect("report accepted 1");
+    let report_accepted_2 = eng.before_you_accept("GOAL-ACCEPT").expect("report accepted 2");
+    assert_eq!(report_accepted_1.status, GoalStatus::Accepted);
+    assert!(report_accepted_1.uncovered_code_paths.is_empty());
+    assert!(report_accepted_1.unlinked_behaviors.is_empty());
+    assert_eq!(report_accepted_1.digest, report_accepted_2.digest);
+}

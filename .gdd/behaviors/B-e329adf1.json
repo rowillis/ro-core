@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0",
+  "id": "B-e329adf1",
+  "statement": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
+  "status": "active",
+  "applies_to": ["crates/ro-core/src/acceptance.rs","crates/ro-core/src/lib.rs","crates/ro-core/src/engine.rs","crates/ro-cli/src/args.rs","crates/ro-cli/src/commands.rs","crates/ro-core/tests/ro_core_engine.rs","crates/ro-cli/tests/ro_cli_e2e.rs"],
+  "creation": {
+    "at": "2026-12-02T22:27:36.488Z",
+    "head_commit": "c5b3336da581ff1480f6252627c06eb9c521668c",
+    "dirty": false,
+    "declarations_digest": "sha256+lf:d35a8f6293725fe604db6555c9e52de8f7b05c38246a87614a2a97d626dbe80a",
+    "declarations": []
+  },
+  "supports": ["O-0cbe7977"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-acceptance-ux"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-core/src/acceptance.rs",
+      "why": "Report struct, deterministic ID-sorted Markdown builder, and LF digest live here."
+    },
+    {
+      "path": "crates/ro-core/src/lib.rs",
+      "why": "Re-exports BeforeYouAcceptReport types and is_metadata_rel_path helper."
+    },
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Exposes RoEngine::before_you_accept across all goal statuses and not_found validation."
+    },
+    {
+      "path": "crates/ro-cli/src/args.rs",
+      "why": "Registers --output option on the closed CLI argument parser."
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "Implements ro goal acceptance-report --output confinement and status embedding."
+    },
+    {
+      "path": "crates/ro-core/tests/ro_core_engine.rs",
+      "why": "Unit and integration checks for digest determinism and active/satisfied reports."
+    },
+    {
+      "path": "crates/ro-cli/tests/ro_cli_e2e.rs",
+      "why": "CLI E2E tests for acceptance-report Markdown, status JSON, and output confinement."
+    }
+  ],
+  "created_at": "2026-12-02T22:27:36.488Z",
+  "updated_at": "2026-12-02T22:27:36.488Z"
+}

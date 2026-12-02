@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use ro_authority::tty::InteractiveConfirmationReader;
 use ro_authority::verifier::ApprovalSubmission;
 use ro_core::clock::Clock;
+use ro_core::types::validate_optional_consequence;
 use ro_core::engine::RoEngine;
 use ro_core::types::RO_CORE_VERSION;
 use serde_json::{json, Value};
@@ -528,10 +529,24 @@ impl<'a> McpServer<'a> {
     }
 
     fn tool_stage_finding_add(&mut self, args: &Value) -> Result<Value, McpError> {
-        reject_unknown_keys(args, &["goal_id", "summary", "why", "blocking", "actor"])?;
+        reject_unknown_keys(
+            args,
+            &["goal_id", "summary", "why", "consequence", "blocking", "actor"],
+        )?;
         let goal_id = req_str(args, "goal_id")?;
         let summary_text = req_str(args, "summary")?;
         let why = req_str(args, "why")?;
+        let raw_consequence = match args.get("consequence") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(s)) => Some(s.as_str()),
+            Some(_) => {
+                return Err(McpError::InvalidParams {
+                    detail: "optional field \"consequence\" must be a string".to_string(),
+                });
+            }
+        };
+        let consequence = validate_optional_consequence(raw_consequence)
+            .map_err(|detail| McpError::InvalidParams { detail })?;
         let blocking = args
             .get("blocking")
             .and_then(Value::as_bool)
@@ -547,7 +562,9 @@ impl<'a> McpServer<'a> {
         let _ = engine.goal_get(&goal_id)?;
 
         let summary = format!("Add finding on {goal_id}: {summary_text}");
-        let diff_summary = format!("+ finding(blocking={blocking}, summary={summary_text:?})");
+        let diff_summary = format!(
+            "+ finding(blocking={blocking}, summary={summary_text:?}, consequence={consequence:?})"
+        );
         let envelope = self.staging.stage(
             &self.workspace_root,
             "ro_finding_add",
@@ -561,6 +578,7 @@ impl<'a> McpServer<'a> {
                 goal_id: goal_id.clone(),
                 summary: summary_text,
                 why,
+                consequence,
                 blocking,
                 actor: actor.clone(),
             },
