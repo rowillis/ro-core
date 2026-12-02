@@ -17,78 +17,78 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "`cargo test -p ro-authority` verifies Ed25519 key generation/loading via `KeyStore`, `PersonSignedToken` and `SuiteSessionToken` canonical claim signing/verification bound to `action_digest`, `expires_at`, and single-use `nonce`, refusing forged signatures/unknown keys or tampered `.ro/authority-policy.json` mirrors with `approval_token_invalid`, expired tokens with `approval_token_expired`, and reused nonces with `approval_token_replayed`.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-authority` verifies Ed25519 key generation/loading via `KeyStore`, `PersonSignedToken` and `SuiteSessionToken` canonical claim signing/verification bound to `action_digest`, `expires_at`, and single-use `nonce`, refusing forged signatures/unknown keys or tampered `.ro/authority-policy.json` mirrors with `approval_token_invalid`, expired tokens with `approval_token_expired`, and reused nonces with `approval_token_replayed`."
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T07:23:18.743Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "`cargo test -p ro-authority` verifies `Solo` mode accepts an interactive confirmation bound to `action_digest` on a live POSIX PTY fixture (and via the trait-abstracted `CONIN$` confirmation reader for `windows-latest` live testing in Slice 4) and refuses non-TTY/piped input without a valid cryptographic token using `approval_out_of_band_required`.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-authority` verifies `Solo` mode accepts an interactive confirmation bound to `action_digest` on a live POSIX PTY fixture (and via the trait-abstracted `CONIN$` confirmation reader for `windows-latest` live testing in Slice 4) and refuses non-TTY/piped input without a valid cryptographic token using `approval_out_of_band_required`."
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T07:23:18.743Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "`cargo test -p ro-authority` verifies `Regulated` mode strictly rejects TTY-only confirmations (`approval_out_of_band_required`), fails closed if the host trust root (`$HOME/.config/ro/authority/<repo-id>.json`) is missing or unreadable once `Regulated` is recorded in `.ro/authority-history.jsonl` (`approval_trust_root_missing`), enforces `approved_by != actor` (`approval_self_forbidden`), enforces Four-Eyes persona/role separation (`sod_four_eyes_violation`), and refuses any downgrade from `Regulated` to `Solo` or public-key modification without a valid existing `Regulated` `CON-01` proof.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-authority` verifies `Regulated` mode strictly rejects TTY-only confirmations (`approval_out_of_band_required`), fails closed if the host trust root (`$HOME/.config/ro/authority/<repo-id>.json`) is missing or unreadable once `Regulated` is recorded in `.ro/authority-history.jsonl` (`approval_trust_root_missing`), enforces `approved_by != actor` (`approval_self_forbidden`), enforces Four-Eyes persona/role separation (`sod_four_eyes_violation`), and refuses any downgrade from `Regulated` to `Solo` or public-key modification without a valid existing `Regulated` `CON-01` proof."
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T07:23:18.743Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "`cargo test -p ro-authority` verifies every accepted confirmation records its consumed nonce in `.ro/approval-nonces.jsonl` and persists an immutable `ApprovalReceipt` record in `.ro/` via `ro-store`, leaving canonical state untouched on every refusal.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-authority` verifies every accepted confirmation records its consumed nonce in `.ro/approval-nonces.jsonl` and persists an immutable `ApprovalReceipt` record in `.ro/` via `ro-store`, leaving canonical state untouched on every refusal."
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T07:23:18.743Z"
     },
     {
       "id": "CON-0001",
       "type": "constraint",
       "title": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0)."
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T07:23:18.743Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0)."
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T07:23:18.743Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0)."
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T07:23:18.743Z"
     },
     {
       "id": "WORK-0001",
@@ -766,6 +766,139 @@
       },
       "created_at": "2026-12-02T07:19:00.607Z",
       "updated_at": "2026-12-02T07:19:00.607Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "194938b0afdd5806225a68642129f0a94442d8c16cef7770f44b2ba735e43000",
+        "summary": "Independent advisor review at HEAD b90c706c (gate EVD-0011, T-7d669ed9 exit-only pass at clean 3fceeb24): SC-0001..SC-0004 and CON-0001..CON-0003 hold. All 11 tests in crates/ro-authority/tests/con01_authority.rs fail without their guards across KeyStore/tokens/mirror (SC-0001), Solo PTY/CONIN$/non-TTY (SC-0002), Regulated TTY/trust-root/SoD/downgrade/replay (SC-0003), and nonce/receipt atomicity (SC-0004). Surfaces check clean, TempDir-isolated, offline pinned suite-contracts a4f0e0ba.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T071615Z-3fceeb24.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:23:18.743Z",
+      "updated_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "c03b7e2cf53b566e1d80c68637b2a6391430c2fef235f6f4a3c110c6cd5c3717",
+        "summary": "Independent advisor review at HEAD b90c706c (gate EVD-0011, T-7d669ed9 exit-only pass at clean 3fceeb24): SC-0001..SC-0004 and CON-0001..CON-0003 hold. All 11 tests in crates/ro-authority/tests/con01_authority.rs fail without their guards across KeyStore/tokens/mirror (SC-0001), Solo PTY/CONIN$/non-TTY (SC-0002), Regulated TTY/trust-root/SoD/downgrade/replay (SC-0003), and nonce/receipt atomicity (SC-0004). Surfaces check clean, TempDir-isolated, offline pinned suite-contracts a4f0e0ba.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T071615Z-3fceeb24.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:23:18.743Z",
+      "updated_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "b25af6687178cb758870cb9814b0b957a9a61d67afe710989780f27df2d578a5",
+        "summary": "Independent advisor review at HEAD b90c706c (gate EVD-0011, T-7d669ed9 exit-only pass at clean 3fceeb24): SC-0001..SC-0004 and CON-0001..CON-0003 hold. All 11 tests in crates/ro-authority/tests/con01_authority.rs fail without their guards across KeyStore/tokens/mirror (SC-0001), Solo PTY/CONIN$/non-TTY (SC-0002), Regulated TTY/trust-root/SoD/downgrade/replay (SC-0003), and nonce/receipt atomicity (SC-0004). Surfaces check clean, TempDir-isolated, offline pinned suite-contracts a4f0e0ba.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T071615Z-3fceeb24.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:23:18.743Z",
+      "updated_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "dac80812a3d902e365b004346a0b8549990878d2659e585ac699cbcddb1ec74d",
+        "summary": "Independent advisor review at HEAD b90c706c (gate EVD-0011, T-7d669ed9 exit-only pass at clean 3fceeb24): SC-0001..SC-0004 and CON-0001..CON-0003 hold. All 11 tests in crates/ro-authority/tests/con01_authority.rs fail without their guards across KeyStore/tokens/mirror (SC-0001), Solo PTY/CONIN$/non-TTY (SC-0002), Regulated TTY/trust-root/SoD/downgrade/replay (SC-0003), and nonce/receipt atomicity (SC-0004). Surfaces check clean, TempDir-isolated, offline pinned suite-contracts a4f0e0ba.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T071615Z-3fceeb24.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:23:18.743Z",
+      "updated_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "1a59debd25a34d8d5178a272610678c08c070f7f0da1c573148e0cfb93b65619",
+        "summary": "Independent advisor review at HEAD b90c706c (gate EVD-0011, T-7d669ed9 exit-only pass at clean 3fceeb24): SC-0001..SC-0004 and CON-0001..CON-0003 hold. All 11 tests in crates/ro-authority/tests/con01_authority.rs fail without their guards across KeyStore/tokens/mirror (SC-0001), Solo PTY/CONIN$/non-TTY (SC-0002), Regulated TTY/trust-root/SoD/downgrade/replay (SC-0003), and nonce/receipt atomicity (SC-0004). Surfaces check clean, TempDir-isolated, offline pinned suite-contracts a4f0e0ba.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T071615Z-3fceeb24.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:23:18.743Z",
+      "updated_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "7f6083ee7d2b1606c7cf1ccc05758bd6ed0570db99bd029761b0bc495d6cd04b",
+        "summary": "Independent advisor review at HEAD b90c706c (gate EVD-0011, T-7d669ed9 exit-only pass at clean 3fceeb24): SC-0001..SC-0004 and CON-0001..CON-0003 hold. All 11 tests in crates/ro-authority/tests/con01_authority.rs fail without their guards across KeyStore/tokens/mirror (SC-0001), Solo PTY/CONIN$/non-TTY (SC-0002), Regulated TTY/trust-root/SoD/downgrade/replay (SC-0003), and nonce/receipt atomicity (SC-0004). Surfaces check clean, TempDir-isolated, offline pinned suite-contracts a4f0e0ba.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T071615Z-3fceeb24.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:23:18.743Z",
+      "updated_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "1f6bde4c1ea06d8771f543117ffb4c66148267303464861fc4600e748fbd6907",
+        "summary": "Independent advisor review at HEAD b90c706c (gate EVD-0011, T-7d669ed9 exit-only pass at clean 3fceeb24): SC-0001..SC-0004 and CON-0001..CON-0003 hold. All 11 tests in crates/ro-authority/tests/con01_authority.rs fail without their guards across KeyStore/tokens/mirror (SC-0001), Solo PTY/CONIN$/non-TTY (SC-0002), Regulated TTY/trust-root/SoD/downgrade/replay (SC-0003), and nonce/receipt atomicity (SC-0004). Surfaces check clean, TempDir-isolated, offline pinned suite-contracts a4f0e0ba.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T071615Z-3fceeb24.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:23:18.743Z",
+      "updated_at": "2026-12-02T07:23:18.743Z"
     }
   ],
   "edges": [
@@ -912,11 +1045,53 @@
       "target": "WORK-0002",
       "relation": "verifies",
       "created_at": "2026-12-02T07:19:00.607Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:23:18.743Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 13,
+    "EVD": 20,
     "FIND": 10,
     "DEC": 1,
     "RISK": 1,
