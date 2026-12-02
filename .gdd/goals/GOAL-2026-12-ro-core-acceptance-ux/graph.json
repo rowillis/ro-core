@@ -17,12 +17,12 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "`ro finding add --consequence <text>` and optional `consequence` on MCP `ro_finding_add` persist and reload finding consequences while rejecting trimmed-empty or control characters (`invalid_argument` on CLI, `invalid_params` on MCP), and legacy `.ro/` goal files lacking `consequence` continue loading cleanly.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro finding add --consequence <text>` and optional `consequence` on MCP `ro_finding_add` persist and reload finding consequences while rejecting trimmed-empty or control characters (`invalid_argument` on CLI, `invalid_params` on MCP), and legacy `.ro/` goal files lacking `consequence` continue loading cleanly."
       },
       "created_at": "2026-12-02T20:35:18.443Z",
-      "updated_at": "2026-12-02T20:35:18.443Z"
+      "updated_at": "2026-12-02T22:30:44.674Z"
     },
     {
       "id": "SC-0002",
@@ -39,34 +39,34 @@
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "For goals whose work touched files outside `.ro/` and `.gdd/` or whose `.ro/behaviors/` contains behaviors with empty, missing, or unconfirmed `outcome_id` links, the acceptance report enumerates every uncovered changed path and unlinked behavior, and reports empty lists when every changed path is governed and every active behavior links to a confirmed outcome.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "For goals whose work touched files outside `.ro/` and `.gdd/` or whose `.ro/behaviors/` contains behaviors with empty, missing, or unconfirmed `outcome_id` links, the acceptance report enumerates every uncovered changed path and unlinked behavior, and reports empty lists when every changed path is governed and every active behavior links to a confirmed outcome."
       },
       "created_at": "2026-12-02T20:35:18.443Z",
-      "updated_at": "2026-12-02T20:35:18.443Z"
+      "updated_at": "2026-12-02T22:30:48.476Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "Managed surfaces synced via `ro-surfaces` contain explicit instructions to write narrow, present-tense outcomes, short single-guarantee behaviors with thorough code coverage, `--consequence` on non-blocking findings, and `ro goal acceptance-report` review before acceptance, with zero surface drift on root GDD `32.1.3` files.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Managed surfaces synced via `ro-surfaces` contain explicit instructions to write narrow, present-tense outcomes, short single-guarantee behaviors with thorough code coverage, `--consequence` on non-blocking findings, and `ro goal acceptance-report` review before acceptance, with zero surface drift on root GDD `32.1.3` files."
       },
       "created_at": "2026-12-02T20:35:18.443Z",
-      "updated_at": "2026-12-02T20:35:18.443Z"
+      "updated_at": "2026-12-02T22:30:51.025Z"
     },
     {
       "id": "CON-0001",
       "type": "constraint",
       "title": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0)."
       },
       "created_at": "2026-12-02T20:35:18.443Z",
-      "updated_at": "2026-12-02T20:35:18.443Z"
+      "updated_at": "2026-12-02T22:31:00.683Z"
     },
     {
       "id": "CON-0002",
@@ -328,6 +328,152 @@
       },
       "created_at": "2026-12-02T22:28:29.698Z",
       "updated_at": "2026-12-02T22:28:29.698Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "ro goal acceptance-report --output writes into .ro/ when the path uses different letter case (e.g. .RO/goals/<ID>/goal.json) on case-insensitive filesystems",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "ro goal acceptance-report --output writes into .ro/ when the path uses different letter case (e.g. .RO/goals/<ID>/goal.json) on case-insensitive filesystems",
+        "subject_id": "SC-0002",
+        "affected_node_ids": [],
+        "blocking_claim": {
+          "reason": "SC-0002 requires --output to refuse .ro/ and .gdd/. The refusal compares only the literal first segment (is_metadata_rel_path matches exactly \".ro\"/\".gdd\") and the resolved path from resolve_workspace_rel_path is not canonicalized, so the strip_prefix re-check sees \".RO/...\" too. On default macOS APFS and Windows NTFS (both case-insensitive, and Windows is in the CON-0004 CI matrix) \".RO/x.md\" or \".Gdd/x.md\" resolves to the metadata directory and atomic_write_bytes overwrites it; --output .RO/goals/G/goal.json would replace canonical goal state with Markdown. Read in crates/ro-cli/src/commands.rs goal acceptance-report branch, crates/ro-core/src/acceptance.rs is_metadata_rel_path, crates/ro-store/src/safe_fs.rs resolve_workspace_rel_path. The CLI e2e test only tries lowercase .ro/ and .gdd/. Fix: compare the first segment case-insensitively (ASCII lowercase) or compare against the on-disk identity of .ro/.gdd (same-file check), and add a test for .RO/ and .Gdd/. A file-writing probe could not be run in this advisor session (sandbox refused file creation), so this is established by reading the code.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T22:30:30.574Z",
+          "by": "controller"
+        },
+        "resolution": "Updated is_metadata_rel_path in crates/ro-core/src/acceptance.rs to compare first path segment case-insensitively (eq_ignore_ascii_case for .ro and .gdd) and added .RO/.Gdd refusal tests in ro_cli_e2e.rs and ro_core_engine.rs (commit 02d55cc)."
+      },
+      "created_at": "2026-12-02T22:30:30.574Z",
+      "updated_at": "2026-12-02T22:33:18.059Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "7beb5adb4402b490051bb36b8addb13d2b44c66f94fbe79d7ae1d9ae7ef4664b",
+        "summary": "Advisor review at baee59b: CLI --consequence and MCP consequence share validate_optional_consequence (empty/control chars -> invalid_argument / invalid_params); serde(default) keeps legacy records loading. New tests fail without the change: ro_cli_e2e slice2_acceptance_report_*, ro_mcp_con02 slice2_mcp_finding_add_consequence_*, ro_core_engine before_you_accept_report_* (legacy decode). Gate T-dc5926b0 exit-only pass.",
+        "references": [
+          "crates/ro-core/src/types.rs",
+          "crates/ro-mcp/src/server.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T22:30:44.674Z",
+      "updated_at": "2026-12-02T22:30:44.674Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "2485fafa1aec55d408a2e90384fe4ea86429615aa02dcd17bf0746dcbe0a96b3",
+        "summary": "Advisor review at baee59b: report lists every non-metadata changed path no active behavior applies_to matches, and every active behavior with empty, missing or unconfirmed outcome_id (with reason); both empty once governed/linked. ro_core_engine before_you_accept_report_consequences_uncovered_paths_and_unlinked_behaviors asserts exact lists (active) and empty lists (satisfied); fails without the change. Gate T-dc5926b0 exit-only pass.",
+        "references": [
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-core/tests/ro_core_engine.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T22:30:48.476Z",
+      "updated_at": "2026-12-02T22:30:48.476Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "9bd23633655dd1af9d8633cf6cd72f859da08349a192c292c45f3c33cf3283db",
+        "summary": "Advisor review at baee59b: ro-surfaces templates (ro, ro-plan, ro-goal, ro-run skills, commands/ro.md, copilot-instructions) state narrow present-tense outcomes, short single-guarantee behaviors with coverage, --consequence on non-blocking findings, and acceptance-report review before acceptance. surface_manager slice2_templates_instruct_* syncs into a TempDir and checks phrases; fails without the change. Commit 8394679 touches only crates/, no root GDD surface. Gate T-dc5926b0 pass.",
+        "references": [
+          "crates/ro-surfaces/tests/surface_manager.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T22:30:51.025Z",
+      "updated_at": "2026-12-02T22:30:51.025Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "No test runs the acceptance report on an accepted goal",
+      "status": "resolved",
+      "attributes": {
+        "classification": "risk",
+        "blocking": false,
+        "summary": "No test runs the acceptance report on an accepted goal",
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0002 says the report succeeds for active through accepted goals; tests reach only active and satisfied. The code has no status guard, so it likely works, but nothing would catch a later regression. Add an assertion after goal_accept in the same repair as FIND-0001.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T22:30:55.405Z",
+          "by": "controller"
+        },
+        "resolution": "Added GoalStatus::Accepted test coverage for RoEngine::before_you_accept (including digest determinism) in ro_core_engine.rs (commit 02d55cc)."
+      },
+      "created_at": "2026-12-02T22:30:55.405Z",
+      "updated_at": "2026-12-02T22:33:18.503Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "1a59debd25a34d8d5178a272610678c08c070f7f0da1c573148e0cfb93b65619",
+        "summary": "Advisor review: git diff 313c0f9..baee59b outside .gdd/ changes only crates/** (20 files); no repo-root GDD surface edited, templates stay in crates/ro-surfaces/templates/, and the new CLI/core/MCP/surface tests run inside tempfile::TempDir.",
+        "references": [
+          "crates/ro-surfaces/templates"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T22:31:00.683Z",
+      "updated_at": "2026-12-02T22:31:00.683Z"
     }
   ],
   "edges": [
@@ -456,12 +602,36 @@
       "target": "SRC-0003",
       "relation": "implements",
       "created_at": "2026-12-02T22:28:29.698Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T22:30:44.674Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T22:30:48.476Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T22:30:51.025Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T22:31:00.683Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 2,
-    "FIND": 1,
+    "EVD": 6,
+    "FIND": 3,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
