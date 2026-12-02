@@ -11,6 +11,7 @@ use zip::ZipArchive;
 
 use crate::atomic::{atomic_write_bytes, sha256_hex};
 use crate::error::StoreError;
+use crate::safe_fs::fold_path_for_collision;
 
 const UNIX_FILE_TYPE_MASK: u32 = 0o170000;
 const UNIX_IFREG: u32 = 0o100000;
@@ -120,18 +121,6 @@ fn validate_entry_type(
         }
     }
     Ok(())
-}
-
-/// Folds an archive entry path for cross-platform filesystem collision detection:
-/// Unicode canonical decomposition (NFD) + case folding + NFD, so NFC/NFD variants
-/// (e.g. macOS APFS) and case-only variants map to the same collision key.
-fn fold_path_for_collision(path: &str) -> String {
-    if path.is_ascii() {
-        return path.to_ascii_lowercase();
-    }
-    let decomposed = crate::unicode_nfd::to_nfd(path);
-    let lowered = decomposed.to_lowercase();
-    crate::unicode_nfd::to_nfd(&lowered)
 }
 
 /// Tracks Unicode-normalized case-folded full paths, regular file paths, and ancestor
