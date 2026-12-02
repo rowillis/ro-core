@@ -28,8 +28,23 @@
     {
       "path": "crates/ro-store/src/lib.rs",
       "why": "Rust source file outside JS/TS anchor grammar; crate root exports and schema pin constant."
+    },
+    {
+      "path": "Cargo.toml",
+      "why": "Cargo workspace manifest binds all workspace crates and pinned git deps; no single test file verifies it."
+    },
+    {
+      "path": "crates/ro-store/Cargo.toml",
+      "why": "Crate manifest declares offline pre-warmed dependencies for ro-store; no single test file verifies it."
     }
   ],
   "created_at": "2026-12-02T05:42:33.514Z",
-  "updated_at": "2026-12-02T05:42:33.514Z"
+  "updated_at": "2026-12-02T05:43:16.337Z",
+  "amended_by": [
+    "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared"
+  ],
+  "last_amended": {
+    "at": "2026-12-02T05:43:16.337Z",
+    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared"
+  }
 }
