@@ -1678,7 +1678,77 @@
           "actor": "controller",
           "recorded_at": "2026-12-02T18:07:43.482Z"
         },
-        "resolution": "Replaced raw fs::read in crates/ro-mcp/src/staging.rs with jail::resolve_jailed_path and read_jailed_file (O_NOFOLLOW); validated behavior_id and goal detail target_rel before engine access across all staged mutation tools in crates/ro-mcp/src/server.rs; added regression tests in crates/ro-mcp/tests/ro_mcp_con02.rs (421fd4b, RUN-20261202T180306Z-421fd4bd)."
+        "resolution": "Replaced raw fs::read in crates/ro-mcp/src/staging.rs with jail::resolve_jailed_path and read_jailed_file (O_NOFOLLOW); validated behavior_id and goal detail target_rel before engine access across all staged mutation tools in crates/ro-mcp/src/server.rs; added regression tests in crates/ro-mcp/tests/ro_mcp_con02.rs (421fd4b, RUN-20261202T180306Z-421fd4bd).",
+        "independent_assessment": {
+          "finding_id": "FIND-0004",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Under normal product use, a compiled ro-mcp or ro mcp serve process receiving a standard MCP JSON-RPC tools/call request for ro_behavior_add with a traversal behavior_id (e.g., \"../../../outside\") or targeting an out-of-workspace symlink at .ro/behaviors/escape.json or .ro/goals/<goal_id>/detail.json previously executed raw std::fs::read(&workspace_root.join(target_rel_path)) in StagingStore::stage before validation, reading external files outside the workspace root.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/server.rs:447-493",
+                "input_origin": "Normal MCP tools/call ro_behavior_add request with user-supplied behavior_id",
+                "expected": "Validate behavior_id and target_rel inside the workspace jail before any filesystem read",
+                "observed": "Original implementation bypassed resolve_jailed_path on target_rel and called raw fs::read in StagingStore::stage; repaired at HEAD in server.rs:462-470 and staging.rs:100,279-295"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-3d12e5f4",
+            "rationale": "Bypassing the workspace path jail in staged-mutation tools directly contradicted O-3d12e5f4 (ro mcp enforces workspace-jailed I/O under CON-02), SC-0001 (reject traversal and out-of-workspace symlink paths with path_outside_workspace), and CON-0007 by following external symlinks and returning their SHA-256 in before_digest.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/staging.rs:100,279-295",
+                "input_origin": "before_digest computation in StagingStore::stage",
+                "expected": "Fail closed with path_outside_workspace without reading files outside workspace_root",
+                "observed": "Before repair, raw fs::read followed symlinks and traversal components outside workspace_root into before_digest, directly breaking O-3d12e5f4 workspace-jailed I/O"
+              }
+            ]
+          },
+          "rationale": "The coder's fixed adjudication (commit 421fd4b, EVD-0021) is independently verified as complete at HEAD with no remaining siblings: crates/ro-mcp/src/staging.rs:100,279-295 replaced raw fs::read with jailed_file_sha256_if_exists calling jail::resolve_jailed_path (per-component symlink/reparse check + canonicalization) and jail::read_jailed_file (O_NOFOLLOW/FILE_FLAG_OPEN_REPARSE_POINT); crates/ro-mcp/src/server.rs validates target_rel via resolve_jailed_path before engine access across all 5 staged-mutation tools (lines 372-373, 418-419, 462-470 including explicit behavior_id separator/traversal guard, 502-503, 543-544); sibling read tools either filter SQLite index records in memory (ro_status/ro_next), validate safe IDs via ro-store::store::validate_safe_id (ro_goal_get/ro_audit), or jail paths directly (ro_behavior_list/ro_workspace_read); and crates/ro-mcp/tests/ro_mcp_con02.rs:369-476 adds regression tests for traversal behavior_id, symlinked .ro/behaviors/escape.json, and symlinked .ro/goals/GOAL-mcp-1/detail.json across ro_work_add, ro_work_done, ro_goal_propose_amend, and ro_finding_add, all passing under clean controller gate T-a464286a (EVD-0021 / Gates at HEAD).",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-mcp/src/staging.rs:100,279-295",
+              "input_origin": "HEAD inspection of StagingStore::stage and jailed_file_sha256_if_exists",
+              "expected": "All before_digest reads confined to workspace via resolve_jailed_path and O_NOFOLLOW read_jailed_file",
+              "observed": "jailed_file_sha256_if_exists resolves target_rel_path through jail::resolve_jailed_path, checks symlink_metadata, and reads strictly via jail::read_jailed_file (O_NOFOLLOW/FILE_FLAG_OPEN_REPARSE_POINT)"
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-mcp/src/server.rs:372-545",
+              "input_origin": "HEAD inspection of all 5 staged-mutation handlers and sibling read tools",
+              "expected": "Every staged-mutation handler validates behavior_id/target_rel via resolve_jailed_path before engine access",
+              "observed": "ro_work_add (372-373), ro_work_done (418-419), ro_behavior_add (462-470), ro_goal_propose_amend (502-503), and ro_finding_add (543-544) all call resolve_jailed_path before open_engine/goal_get/staging.stage; sibling read tools use validate_safe_id (crates/ro-store/src/store.rs:115-129,198-200) or jail helpers"
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-mcp/tests/ro_mcp_con02.rs:369-476",
+              "input_origin": "HEAD inspection of FIND-0004 regression tests",
+              "expected": "Regression tests verify path_outside_workspace for traversal behavior_id, symlinked behavior target, and symlinked detail.json across all sibling staged tools",
+              "observed": "Tests assert error_code == path_outside_workspace for behavior_id \"../../../secret\", symlinked .ro/behaviors/escape.json, and symlinked .ro/goals/GOAL-mcp-1/detail.json on ro_work_add, ro_work_done, ro_goal_propose_amend, and ro_finding_add"
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0021",
+              "input_origin": "Controller test run RUN-20261202T180306Z-421fd4bd for T-a464286a",
+              "expected": "Clean controller test pass after FIND-0004 fix",
+              "observed": "T-a464286a recorded PASS at commit 421fd4bd5881bcfa7e09e358c0e858bba4f39042 (dirty: false)"
+            },
+            {
+              "kind": "record",
+              "reference": ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-capability/registry.json",
+              "input_origin": "Goal test registry revision 6",
+              "expected": "T-a464286a covers modified ro-mcp files and is PASS on clean commit",
+              "observed": "Revision 6 digest a62fcb4aac9037b199949346ebd2558d4aab41df325e4bd0170127675fc3b92c lists crates/ro-mcp/src/staging.rs, crates/ro-mcp/src/server.rs, and crates/ro-mcp/tests/ro_mcp_con02.rs under T-a464286a with status PASS (EVD-0021)"
+            }
+          ],
+          "transcript_fingerprint": "sha256:ab5c759755fbfbd3a4362b3790de3656a7f722f8236ec420fe38df329ea0a6da"
+        }
       },
       "created_at": "2026-12-02T18:01:04.987Z",
       "updated_at": "2026-12-02T18:07:43.482Z"
@@ -1722,6 +1792,107 @@
       },
       "created_at": "2026-12-02T18:03:06.364Z",
       "updated_at": "2026-12-02T18:03:06.364Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-capability: [commands.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-cli/src/commands.rs#L2033-L2049) (`cmd_mcp` / `B-0bf8e637`): `ro mcp` / `ro mcp serve` accepts `--json` (unconditionally allowed by `ParsedArgs::validate`), and after `serve_stdio` exits on EOF `run_cli` prints a trailing non-JSON-RPC JSON object `{\"command\":\"mcp\",\"ok\":true,\"served\":true}` to stdout; also neither `ro mcp manifest|serve` nor `ro --certification-config` is exercised directly via the compiled `ro` binary in [ro_cli_e2e.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-cli/tests/ro_cli_e2e.rs). Reproducing command: `printf '' | target/debug/ro mcp serve --workspace <ws> --home <home> --json`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[commands.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-cli/src/commands.rs#L2033-L2049) (`cmd_mcp` / `B-0bf8e637`): `ro mcp` / `ro mcp serve` accepts `--json` (unconditionally allowed by `ParsedArgs::validate`), and after `serve_stdio` exits on EOF `run_cli` prints a trailing non-JSON-RPC JSON object `{\"command\":\"mcp\",\"ok\":true,\"served\":true}` to stdout; also neither `ro mcp manifest|serve` nor `ro --certification-config` is exercised directly via the compiled `ro` binary in [ro_cli_e2e.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-cli/tests/ro_cli_e2e.rs). Reproducing command: `printf '' | target/debug/ro mcp serve --workspace <ws> --home <home> --json`.",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+          "round": 1,
+          "transcript_fingerprint": "sha256:ab5c759755fbfbd3a4362b3790de3656a7f722f8236ec420fe38df329ea0a6da"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T18:14:19.937Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T18:14:19.937Z",
+      "updated_at": "2026-12-02T18:14:19.937Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-capability: [parity_32_1_3.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-integration-tests/tests/parity_32_1_3.rs#L138-L145) (`compiled_bins`): checks only `candidate_ro.is_file() && candidate_ro_mcp.is_file()` before skipping `cargo build --offline --bin ro --bin ro-mcp`, so an incremental `cargo test --offline -p ro-integration-tests --test parity_32_1_3` run after editing `crates/ro-cli` or `crates/ro-mcp` without rebuilding them first can test stale `target/debug/ro` / `target/debug/ro-mcp` binaries. Reproducing command: build workspace once, modify `crates/ro-cli/src/args.rs`, then run `cargo test --offline -p ro-integration-tests --test parity_32_1_3`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[parity_32_1_3.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-integration-tests/tests/parity_32_1_3.rs#L138-L145) (`compiled_bins`): checks only `candidate_ro.is_file() && candidate_ro_mcp.is_file()` before skipping `cargo build --offline --bin ro --bin ro-mcp`, so an incremental `cargo test --offline -p ro-integration-tests --test parity_32_1_3` run after editing `crates/ro-cli` or `crates/ro-mcp` without rebuilding them first can test stale `target/debug/ro` / `target/debug/ro-mcp` binaries. Reproducing command: build workspace once, modify `crates/ro-cli/src/args.rs`, then run `cargo test --offline -p ro-integration-tests --test parity_32_1_3`.",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+          "round": 1,
+          "transcript_fingerprint": "sha256:ab5c759755fbfbd3a4362b3790de3656a7f722f8236ec420fe38df329ea0a6da"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T18:14:19.937Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T18:14:19.937Z",
+      "updated_at": "2026-12-02T18:14:19.937Z"
+    },
+    {
+      "id": "EVD-0022",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "fingerprint": "168b1895aefac32b64e32f9db7517098f44a88e529c1b2065fe8eb62856866fa",
+        "summary": "Independent Slice 6 certification passed round 1 on clean commit b2c1673 (EVD-0021 RUN-20261202T180306Z-421fd4bd; FIND-0004 verified fixed; all criteria SC-0001..SC-0004, CON-0001..CON-0008, O-c4c044ec, and O-3d12e5f4 satisfied).",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini-4-neon-high",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "same",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:ab5c759755fbfbd3a4362b3790de3656a7f722f8236ec420fe38df329ea0a6da",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:ab5c759755fbfbd3a4362b3790de3656a7f722f8236ec420fe38df329ea0a6da",
+          "brief_fingerprint": "sha256:aa20ed3167455249f7bb646080a745c29af53f86a050463a385833e2b60554e8",
+          "assessment_fingerprint": "72f781d6c0d026a076aa69d57667516660104065b6fedd10aa429b1f9862f6ef",
+          "result": "certified",
+          "code_fingerprint": "0d01e56f771b67636087831c3da267394a11398b5a0526725da01b66143cc6a4",
+          "contract_fingerprint": "efaff340db33308b73e9669a7e395888a617ae233be18f6a4434add5d31cc9e6",
+          "receipt_event_id": "EVT-000072",
+          "receipt_fingerprint": "9bb068f9341175b4ad48937ffc088538f6c989213fc5079a60f450319a612dcc"
+        },
+        "notes": [
+          "[commands.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-cli/src/commands.rs#L1) module doc comment still reads `all 25 Stream 1 ro CLI commands` after adding `mcp` (now 26 commands in `dispatch` and `B-0bf8e637`).",
+          "[ro_mcp_con02.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-mcp/tests/ro_mcp_con02.rs#L655) test function name includes `expiry`, though the test body covers digest mismatch, replay, Solo TTY, and all tools without advancing the clock past `DEFAULT_STAGE_TTL_SECS` to assert `stage_expired`.",
+          "[args.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-cli/src/args.rs#L147-L153) maps `--certification-config` to `unpinned_config_path_forbidden`, while `--models-config` and `--tests-config` return `invalid_argument` on `ro` (whereas [main.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-mcp/src/main.rs#L45-L56) in `ro-mcp` maps all three to `unpinned_config_path_forbidden`).",
+          "[acp_stub_agent.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-integration-tests/src/bin/acp_stub_agent.rs) is compiled and exercised under `T-a464286a` (`cargo test --offline` via `CARGO_BIN_EXE_acp_stub_agent` in `parity_32_1_3.rs`), though it was not listed in `T-a464286a.identity.files` in `registry.json` or `work done` changed paths.",
+          "The retained `REV-0001` gap `gaps:1480c6452178829df4f65a813d30e6e2e7b4c8b3feb097cd72fe900e431b0bdc` is explicitly withdrawn via the structured `corrections` entry below after independently verifying the repair and regression tests at HEAD under `EVD-0021` / `Gates at HEAD`.",
+          "Retained non-blocking minor findings and notes from `REV-0001` carry forward automatically without affecting certification."
+        ]
+      },
+      "created_at": "2026-12-02T18:14:38.566Z",
+      "updated_at": "2026-12-02T18:14:38.566Z"
     }
   ],
   "edges": [
@@ -1982,12 +2153,18 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
       "relation": "verifies",
       "created_at": "2026-12-02T18:03:06.364Z"
+    },
+    {
+      "source": "EVD-0022",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+      "relation": "verifies",
+      "created_at": "2026-12-02T18:14:38.566Z"
     }
   ],
   "next_sequences": {
     "WORK": 5,
-    "EVD": 22,
-    "FIND": 5,
+    "EVD": 23,
+    "FIND": 7,
     "DEC": 2,
     "RISK": 1,
     "HYP": 1,
