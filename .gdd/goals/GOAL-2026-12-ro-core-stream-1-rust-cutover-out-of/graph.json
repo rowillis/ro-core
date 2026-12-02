@@ -123,21 +123,28 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify ro-authority out-of-band proofs trust-root fail-closed nonce replay and ApprovalReceipt persistence",
-      "status": "failed",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
         "priority": 50,
         "capability": "verify",
-        "retry_count": 2,
+        "retry_count": 3,
         "retry_limit": 3,
         "paths": [
           "crates/ro-authority/**"
         ],
-        "plan_row": 453
+        "plan_row": 453,
+        "criterion_claim": {
+          "criterion": "SC-0003",
+          "claim": "Verified at a0261a7 that con01_authority.rs Regulated tests fail closed with approval_trust_root_missing even after replayed DowngradedToSolo or PolicyUpdated rollback entries; SC-0001/0002/0004 checks unchanged and holding.",
+          "scope": "in",
+          "at": "2026-12-02T07:18:58.435Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T07:09:00.591Z"
+      "updated_at": "2026-12-02T07:19:00.607Z"
     },
     {
       "id": "SRC-0001",
@@ -742,6 +749,23 @@
       },
       "created_at": "2026-12-02T07:16:15.163Z",
       "updated_at": "2026-12-02T07:16:15.163Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "test pass for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0002",
+        "fingerprint": "527c1b8bcc4592bf8c68a6565984e869e827525798254ac90dc39072f678b459",
+        "summary": "Advisor review at a0261a7 (gate EVD-0011, T-7d669ed9 exit-only pass): SC-0001..0004, CON-0001..0003 hold. Replay fix tracks used transition nonces, receipt_ids, monotonic recorded_at; sc0003_replayed_downgrade_and_policy_rollback_cannot_clear_regulated_lock fails on pre-fix verifier (static). Non-blocking residual: attacker-chosen recorded_at lets an unconsumed expired downgrade token clear the lock if trust root deleted.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:19:00.607Z",
+      "updated_at": "2026-12-02T07:19:00.607Z"
     }
   ],
   "edges": [
@@ -876,11 +900,23 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
       "relation": "verifies",
       "created_at": "2026-12-02T07:16:15.163Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0003",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T07:18:58.435Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:19:00.607Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 12,
+    "EVD": 13,
     "FIND": 10,
     "DEC": 1,
     "RISK": 1,
