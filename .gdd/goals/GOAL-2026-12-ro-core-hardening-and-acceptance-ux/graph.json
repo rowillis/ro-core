@@ -61,172 +61,172 @@
       "id": "CON-0001",
       "type": "constraint",
       "title": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0)."
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:42:20.967Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0)."
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:42:20.967Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "[CON-05] OS file locks, durable storage, and strict archive integrity (CMP-04, CON-05): kernel flock/LockFileEx FD locks (zero PID lockfiles), temp-file + fsync (file + parent dir) + atomic rename writers, atomic event appends, disposable SQLite WAL ro-index, and Rust zip crate validation rejecting path traversal, symlinks, .git/ paths, duplicate/case-folded collisions, and content_digest mismatches (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-05, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-05] OS file locks, durable storage, and strict archive integrity (CMP-04, CON-05): kernel flock/LockFileEx FD locks (zero PID lockfiles), temp-file + fsync (file + parent dir) + atomic rename writers, atomic event appends, disposable SQLite WAL ro-index, and Rust zip crate validation rejecting path traversal, symlinks, .git/ paths, duplicate/case-folded collisions, and content_digest mismatches (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-05, commit 5580228)."
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:42:20.967Z"
     },
     {
       "id": "CON-0004",
       "type": "constraint",
       "title": "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0)."
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:42:20.967Z"
     },
     {
       "id": "CON-0005",
       "type": "constraint",
       "title": "[CON-03] Zero-shell subprocess execution, child env allowlist, safe temp dirs, and uniform read-only rungs (CMP-01, CON-03): Command::new(exe).args(argv) with structured per-arg placeholder binding (zero /bin/sh -c, cmd /c, shell: true, or string interpolation), env_clear() child env allowlist, Windows relative-PATH rejection and shell-free .cmd/.bat resolution, https://-only OS-native URL launcher, tempfile 0700/0600 temp dirs, and uniform read-only rung allowlist banning bare node, rg, git diff, and git log write escapes (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-03, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-03] Zero-shell subprocess execution, child env allowlist, safe temp dirs, and uniform read-only rungs (CMP-01, CON-03): Command::new(exe).args(argv) with structured per-arg placeholder binding (zero /bin/sh -c, cmd /c, shell: true, or string interpolation), env_clear() child env allowlist, Windows relative-PATH rejection and shell-free .cmd/.bat resolution, https://-only OS-native URL launcher, tempfile 0700/0600 temp dirs, and uniform read-only rung allowlist banning bare node, rg, git diff, and git log write escapes (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-03, commit 5580228)."
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:42:20.967Z"
     },
     {
       "id": "CON-0006",
       "type": "constraint",
       "title": "[CON-04] Digest-pinned execution configs and served-endpoint trust (CMP-01, CON-04): verify SHA-256 / CON-01 approved digests before loading test, model, or certification configs; enforce HTTPS on all non-loopback endpoints (127.0.0.1/[::1]/localhost exempt) with strict response-size caps and timeouts; never transmit api_key_env secrets to unapproved or cleartext targets (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-04, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-04] Digest-pinned execution configs and served-endpoint trust (CMP-01, CON-04): verify SHA-256 / CON-01 approved digests before loading test, model, or certification configs; enforce HTTPS on all non-loopback endpoints (127.0.0.1/[::1]/localhost exempt) with strict response-size caps and timeouts; never transmit api_key_env secrets to unapproved or cleartext targets (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-04, commit 5580228)."
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:42:20.967Z"
     },
     {
       "id": "CON-0007",
       "type": "constraint",
       "title": "[CON-06] Manifest-owned surfaces and real Windows CI coverage (CMP-05, CMP-06, CON-06): SHA-256 manifest ownership tracking (never brittle comment-header matching) refusing silent overwrite of customized/unowned files; cross-platform CI matrix (ubuntu-latest, macos-latest, windows-latest) with ro-integration-tests windows_fs covering NTFS symlinks/junctions, O_NOFOLLOW/reparse-point safety, paths with spaces/#/% and case-insensitive collision/skip rules (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-06, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-06] Manifest-owned surfaces and real Windows CI coverage (CMP-05, CMP-06, CON-06): SHA-256 manifest ownership tracking (never brittle comment-header matching) refusing silent overwrite of customized/unowned files; cross-platform CI matrix (ubuntu-latest, macos-latest, windows-latest) with ro-integration-tests windows_fs covering NTFS symlinks/junctions, O_NOFOLLOW/reparse-point safety, paths with spaces/#/% and case-insensitive collision/skip rules (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-06, commit 5580228)."
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:42:20.967Z"
     },
     {
       "id": "CON-0008",
       "type": "constraint",
       "title": "[CON-02] Capability-scoped MCP server and test-only clock injection (CMP-03, CON-02, SDEC-03): explicit static allowlist MCP tool registry with zero arbitrary shell execution and zero arbitrary --certification-config paths; canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks; mutating tools stage diff preview + CON-01 confirm token only; Clock trait with SystemClock in production and FixedClock strictly behind #[cfg(test)] or test-only integration crate, --now omitted from all compiled non-test ro binaries, and ro-mcp rejecting synthetic clock fields with test_clock_unavailable_in_release_build (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-02, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-02] Capability-scoped MCP server and test-only clock injection (CMP-03, CON-02, SDEC-03): explicit static allowlist MCP tool registry with zero arbitrary shell execution and zero arbitrary --certification-config paths; canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks; mutating tools stage diff preview + CON-01 confirm token only; Clock trait with SystemClock in production and FixedClock strictly behind #[cfg(test)] or test-only integration crate, --now omitted from all compiled non-test ro binaries, and ro-mcp rejecting synthetic clock fields with test_clock_unavailable_in_release_build (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-02, commit 5580228)."
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:42:20.967Z"
     },
     {
       "id": "CON-0009",
       "type": "constraint",
       "title": "[SDEC-08-SCOPE] Stream 1 self-hosting MVP scope boundary (SDEC-08, handoff §4 #2): include init, status, next, repo/version, idea, plan, area, outcome, goal (with SDEC-08 provenance planned|tracked-unplanned|emergency-hotfix|unlinked and Deliverable Handoff intake), work, behavior (code -> behavior -> outcome traceability and source anchors), decide, config, authority (trust-root and key enrollment), evidence, finding, test registry+runner, certify, audit/close, models, run, surfaces, mcp, and migrate-from-gdd; explicitly defer release/SDEC-09 branch-and-flag governance, usage/prices cost ledger, and .gdd-app web UI parity (source: docs/ro-core-cutover-handoff.md §4 #2, commit 5e38dc0; ro-planning/architecture/decisions.md SDEC-08/SDEC-09, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[SDEC-08-SCOPE] Stream 1 self-hosting MVP scope boundary (SDEC-08, handoff §4 #2): include init, status, next, repo/version, idea, plan, area, outcome, goal (with SDEC-08 provenance planned|tracked-unplanned|emergency-hotfix|unlinked and Deliverable Handoff intake), work, behavior (code -> behavior -> outcome traceability and source anchors), decide, config, authority (trust-root and key enrollment), evidence, finding, test registry+runner, certify, audit/close, models, run, surfaces, mcp, and migrate-from-gdd; explicitly defer release/SDEC-09 branch-and-flag governance, usage/prices cost ledger, and .gdd-app web UI parity (source: docs/ro-core-cutover-handoff.md §4 #2, commit 5e38dc0; ro-planning/architecture/decisions.md SDEC-08/SDEC-09, commit 5580228)."
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:42:20.967Z"
     },
     {
       "id": "CON-0010",
       "type": "constraint",
       "title": "ro-store enforces mutual exclusion via OS kernel file-descriptor locks behind OsLockHandle, returns lock_contention_timeout on contended handles, releases locks on abrupt child exit, and creates zero PID lockfiles.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-store enforces mutual exclusion via OS kernel file-descriptor locks behind OsLockHandle, returns lock_contention_timeout on contended handles, releases locks on abrupt child exit, and creates zero PID lockfiles.",
         "behavior_id": "B-33d7a639"
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:42:20.967Z"
     },
     {
       "id": "CON-0011",
       "type": "constraint",
       "title": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
         "behavior_id": "B-76792827"
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:42:20.967Z"
     },
     {
       "id": "CON-0012",
       "type": "constraint",
       "title": "ro-exec isolates child environments with env_clear() and an explicit allowlist (PATH, isolated HOME, single api_key_env, RO_*), creates POSIX 0700/0600 tempfile scratch storage, and restricts URL launches strictly to https:// hosts.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-exec isolates child environments with env_clear() and an explicit allowlist (PATH, isolated HOME, single api_key_env, RO_*), creates POSIX 0700/0600 tempfile scratch storage, and restricts URL launches strictly to https:// hosts.",
         "behavior_id": "B-f561e319"
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:42:20.967Z"
     },
     {
       "id": "CON-0013",
       "type": "constraint",
       "title": "ro-exec verifies tests, models, and certification configs against approved SHA-256 pins (config_unapproved/config_digest_mismatch) and restricts endpoint probes and secret transmission to HTTPS or explicit loopback targets within a 10s/1 MiB cap.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-exec verifies tests, models, and certification configs against approved SHA-256 pins (config_unapproved/config_digest_mismatch) and restricts endpoint probes and secret transmission to HTTPS or explicit loopback targets within a 10s/1 MiB cap.",
         "behavior_id": "B-69609a91"
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:42:20.967Z"
     },
     {
       "id": "CON-0014",
       "type": "constraint",
       "title": "SurfaceManager and SurfaceManifest package skill and command templates under crates/ro-surfaces/templates/, persist SHA-256 digests in .ro/surfaces-manifest.json, refuse local user drift (SurfaceHashDrift) and unowned targets (SurfaceUnownedConflict) before writing, reject unknown SurfaceTarget values (UnknownSurfaceTarget) and case/duplicate path collisions, and refuse symlinks and Windows NTFS junctions/reparse points via ro_store::safe_fs.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "SurfaceManager and SurfaceManifest package skill and command templates under crates/ro-surfaces/templates/, persist SHA-256 digests in .ro/surfaces-manifest.json, refuse local user drift (SurfaceHashDrift) and unowned targets (SurfaceUnownedConflict) before writing, reject unknown SurfaceTarget values (UnknownSurfaceTarget) and case/duplicate path collisions, and refuse symlinks and Windows NTFS junctions/reparse points via ro_store::safe_fs.",
         "behavior_id": "B-f84248fd"
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:42:20.967Z"
     },
     {
       "id": "CON-0015",
       "type": "constraint",
       "title": "Offline parity suite (`parity_32_1_3`) with compiled `acp_stub_agent` and vendored `gdd-v2` `32.1.3` snapshot validates deterministic `.gdd -> .ro` migration (including `migration_source_invalid`), enumerated `status`/`next`/`audit`/anchor/overlap/test/certify/`CON-01` close and accept gates, real `ro run` ACP v1 stdio lifecycle (`initialize` -> `session/new` -> `session/prompt` + `session/request_permission` plan/reject-all via `ReadOnlyGate`), brief caps (`run_brief_too_long`), release clock refusal + `FixedClock` `#[cfg(test)]` isolation, and native `CON-01`–`CON-04` invariants inside isolated tempdirs with Node absent from PATH.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Offline parity suite (`parity_32_1_3`) with compiled `acp_stub_agent` and vendored `gdd-v2` `32.1.3` snapshot validates deterministic `.gdd -> .ro` migration (including `migration_source_invalid`), enumerated `status`/`next`/`audit`/anchor/overlap/test/certify/`CON-01` close and accept gates, real `ro run` ACP v1 stdio lifecycle (`initialize` -> `session/new` -> `session/prompt` + `session/request_permission` plan/reject-all via `ReadOnlyGate`), brief caps (`run_brief_too_long`), release clock refusal + `FixedClock` `#[cfg(test)]` isolation, and native `CON-01`–`CON-04` invariants inside isolated tempdirs with Node absent from PATH.",
         "behavior_id": "B-06ae8a8c"
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T20:35:09.082Z"
+      "updated_at": "2026-12-02T21:42:20.967Z"
     },
     {
       "id": "WORK-0001",
@@ -937,6 +937,267 @@
       },
       "created_at": "2026-12-02T21:40:33.211Z",
       "updated_at": "2026-12-02T21:40:33.211Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "1a59debd25a34d8d5178a272610678c08c070f7f0da1c573148e0cfb93b65619",
+        "summary": "Advisor round 12 review of diff b6b8b8c..d66ef8f (code 6ccaf72), no rerun; gate T-dd00a908 passes at HEAD rev 8. Only crates/ and .gdd/ changed; tests use TempDir; no shell, Node, PID lockfile, --now or deferred feature added; new locks are OsLockHandle; pins write atomically; rebuild takes .store.lock; Regulated still refuses TTY; probe has total deadline; surfaces preflight before write; parity builds current bins. Windows CI run 46974517160 not viewed (FIND-0006).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:42:20.967Z",
+      "updated_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "7f6083ee7d2b1606c7cf1ccc05758bd6ed0570db99bd029761b0bc495d6cd04b",
+        "summary": "Advisor round 12 review of diff b6b8b8c..d66ef8f (code 6ccaf72), no rerun; gate T-dd00a908 passes at HEAD rev 8. Only crates/ and .gdd/ changed; tests use TempDir; no shell, Node, PID lockfile, --now or deferred feature added; new locks are OsLockHandle; pins write atomically; rebuild takes .store.lock; Regulated still refuses TTY; probe has total deadline; surfaces preflight before write; parity builds current bins. Windows CI run 46974517160 not viewed (FIND-0006).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:42:20.967Z",
+      "updated_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "test pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "656c542d8e80f3f04d6970afc6bd549403a59ca85d72892e7dd51bfb4c928c3b",
+        "summary": "Advisor round 12 review of diff b6b8b8c..d66ef8f (code 6ccaf72), no rerun; gate T-dd00a908 passes at HEAD rev 8. Only crates/ and .gdd/ changed; tests use TempDir; no shell, Node, PID lockfile, --now or deferred feature added; new locks are OsLockHandle; pins write atomically; rebuild takes .store.lock; Regulated still refuses TTY; probe has total deadline; surfaces preflight before write; parity builds current bins. Windows CI run 46974517160 not viewed (FIND-0006).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:42:20.967Z",
+      "updated_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "1f6bde4c1ea06d8771f543117ffb4c66148267303464861fc4600e748fbd6907",
+        "summary": "Advisor round 12 review of diff b6b8b8c..d66ef8f (code 6ccaf72), no rerun; gate T-dd00a908 passes at HEAD rev 8. Only crates/ and .gdd/ changed; tests use TempDir; no shell, Node, PID lockfile, --now or deferred feature added; new locks are OsLockHandle; pins write atomically; rebuild takes .store.lock; Regulated still refuses TTY; probe has total deadline; surfaces preflight before write; parity builds current bins. Windows CI run 46974517160 not viewed (FIND-0006).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:42:20.967Z",
+      "updated_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "test pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "98768c499f419924b49a76c9b7b5d8ad5fc26d499498b4585f48a79ca1d8422d",
+        "summary": "Advisor round 12 review of diff b6b8b8c..d66ef8f (code 6ccaf72), no rerun; gate T-dd00a908 passes at HEAD rev 8. Only crates/ and .gdd/ changed; tests use TempDir; no shell, Node, PID lockfile, --now or deferred feature added; new locks are OsLockHandle; pins write atomically; rebuild takes .store.lock; Regulated still refuses TTY; probe has total deadline; surfaces preflight before write; parity builds current bins. Windows CI run 46974517160 not viewed (FIND-0006).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:42:20.967Z",
+      "updated_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "2c23599faad1bd2bee0a604c0245812e4b83b46389f9eed00940877db1bcea09",
+        "summary": "Advisor round 12 review of diff b6b8b8c..d66ef8f (code 6ccaf72), no rerun; gate T-dd00a908 passes at HEAD rev 8. Only crates/ and .gdd/ changed; tests use TempDir; no shell, Node, PID lockfile, --now or deferred feature added; new locks are OsLockHandle; pins write atomically; rebuild takes .store.lock; Regulated still refuses TTY; probe has total deadline; surfaces preflight before write; parity builds current bins. Windows CI run 46974517160 not viewed (FIND-0006).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:42:20.967Z",
+      "updated_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "089e7a1d1d12a49113962c75f0f18a209afe9a17bb38a11c0f7bcfa65ea00f8b",
+        "summary": "Advisor round 12 review of diff b6b8b8c..d66ef8f (code 6ccaf72), no rerun; gate T-dd00a908 passes at HEAD rev 8. Only crates/ and .gdd/ changed; tests use TempDir; no shell, Node, PID lockfile, --now or deferred feature added; new locks are OsLockHandle; pins write atomically; rebuild takes .store.lock; Regulated still refuses TTY; probe has total deadline; surfaces preflight before write; parity builds current bins. Windows CI run 46974517160 not viewed (FIND-0006).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:42:20.967Z",
+      "updated_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "6b7aa2e7b54a2324fa5f1c0207753d0575791a3ff2766bfe9e93bdb9c60c5fd7",
+        "summary": "Advisor round 12 review of diff b6b8b8c..d66ef8f (code 6ccaf72), no rerun; gate T-dd00a908 passes at HEAD rev 8. Only crates/ and .gdd/ changed; tests use TempDir; no shell, Node, PID lockfile, --now or deferred feature added; new locks are OsLockHandle; pins write atomically; rebuild takes .store.lock; Regulated still refuses TTY; probe has total deadline; surfaces preflight before write; parity builds current bins. Windows CI run 46974517160 not viewed (FIND-0006).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:42:20.967Z",
+      "updated_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "eb06feaf52e3bef4528b1c8bf75a76ffc33f16d541ebeb9e7e7834896422436b",
+        "summary": "Advisor round 12 review of diff b6b8b8c..d66ef8f (code 6ccaf72), no rerun; gate T-dd00a908 passes at HEAD rev 8. Only crates/ and .gdd/ changed; tests use TempDir; no shell, Node, PID lockfile, --now or deferred feature added; new locks are OsLockHandle; pins write atomically; rebuild takes .store.lock; Regulated still refuses TTY; probe has total deadline; surfaces preflight before write; parity builds current bins. Windows CI run 46974517160 not viewed (FIND-0006).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:42:20.967Z",
+      "updated_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "test pass for CON-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0010",
+        "fingerprint": "ecd9d185572df2d05e6b83b9242d8a1bf0fe74e250d61fbd448ceea5a03ce90d",
+        "summary": "Advisor round 12 review of diff b6b8b8c..d66ef8f (code 6ccaf72), no rerun; gate T-dd00a908 passes at HEAD rev 8. Only crates/ and .gdd/ changed; tests use TempDir; no shell, Node, PID lockfile, --now or deferred feature added; new locks are OsLockHandle; pins write atomically; rebuild takes .store.lock; Regulated still refuses TTY; probe has total deadline; surfaces preflight before write; parity builds current bins. Windows CI run 46974517160 not viewed (FIND-0006).",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:d33214e127a7066893a3d7d8db1b2acd78a42147849063e42ede8245c0b57aec"
+      },
+      "created_at": "2026-12-02T21:42:20.967Z",
+      "updated_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "id": "EVD-0022",
+      "type": "evidence",
+      "title": "test pass for CON-0011",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0011",
+        "fingerprint": "61b78a83456d11521855e9d3ca31b44c80e79a5293da67747a8a41239d4f90a3",
+        "summary": "Advisor round 12 review of diff b6b8b8c..d66ef8f (code 6ccaf72), no rerun; gate T-dd00a908 passes at HEAD rev 8. Only crates/ and .gdd/ changed; tests use TempDir; no shell, Node, PID lockfile, --now or deferred feature added; new locks are OsLockHandle; pins write atomically; rebuild takes .store.lock; Regulated still refuses TTY; probe has total deadline; surfaces preflight before write; parity builds current bins. Windows CI run 46974517160 not viewed (FIND-0006).",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:8f38f924e9d3c466efb42a79e094389758bf1a69c6c810738955ff5f0367261d"
+      },
+      "created_at": "2026-12-02T21:42:20.967Z",
+      "updated_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "id": "EVD-0023",
+      "type": "evidence",
+      "title": "test pass for CON-0012",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0012",
+        "fingerprint": "a58ced9c7bc67bcf1b3157a2abd66836cf69370c04303ea1a733a7f6175bf274",
+        "summary": "Advisor round 12 review of diff b6b8b8c..d66ef8f (code 6ccaf72), no rerun; gate T-dd00a908 passes at HEAD rev 8. Only crates/ and .gdd/ changed; tests use TempDir; no shell, Node, PID lockfile, --now or deferred feature added; new locks are OsLockHandle; pins write atomically; rebuild takes .store.lock; Regulated still refuses TTY; probe has total deadline; surfaces preflight before write; parity builds current bins. Windows CI run 46974517160 not viewed (FIND-0006).",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:7c72c9ce8256750e39966e41aec29aeba3d12abce9f7d6d712d5fb6faab968ad"
+      },
+      "created_at": "2026-12-02T21:42:20.967Z",
+      "updated_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "id": "EVD-0024",
+      "type": "evidence",
+      "title": "test pass for CON-0013",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0013",
+        "fingerprint": "12d74786c3d02d7553b241f41de0054f0d361188645a1250de1bd5a55685c661",
+        "summary": "Advisor round 12 review of diff b6b8b8c..d66ef8f (code 6ccaf72), no rerun; gate T-dd00a908 passes at HEAD rev 8. Only crates/ and .gdd/ changed; tests use TempDir; no shell, Node, PID lockfile, --now or deferred feature added; new locks are OsLockHandle; pins write atomically; rebuild takes .store.lock; Regulated still refuses TTY; probe has total deadline; surfaces preflight before write; parity builds current bins. Windows CI run 46974517160 not viewed (FIND-0006).",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:089a0518bed9b4096e9a80db33f068244e7bf1e9df79d8b01c78dc0d90975fbb"
+      },
+      "created_at": "2026-12-02T21:42:20.967Z",
+      "updated_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "id": "EVD-0025",
+      "type": "evidence",
+      "title": "test pass for CON-0014",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0014",
+        "fingerprint": "5727c2e6c41ee75a7eaf013e4117df89b2a79de64b53f0996bec0dcadbb05abd",
+        "summary": "Advisor round 12 review of diff b6b8b8c..d66ef8f (code 6ccaf72), no rerun; gate T-dd00a908 passes at HEAD rev 8. Only crates/ and .gdd/ changed; tests use TempDir; no shell, Node, PID lockfile, --now or deferred feature added; new locks are OsLockHandle; pins write atomically; rebuild takes .store.lock; Regulated still refuses TTY; probe has total deadline; surfaces preflight before write; parity builds current bins. Windows CI run 46974517160 not viewed (FIND-0006).",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e050e10fe9998a6edf5a201b9d17a350c74970b03c9f64b6a10170ff7b850f74"
+      },
+      "created_at": "2026-12-02T21:42:20.967Z",
+      "updated_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "id": "EVD-0026",
+      "type": "evidence",
+      "title": "test pass for CON-0015",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0015",
+        "fingerprint": "cb565fa53965ed42dddb2df49ce40ae83e4391e6ee3039f3c80a0a54249bc429",
+        "summary": "Advisor round 12 review of diff b6b8b8c..d66ef8f (code 6ccaf72), no rerun; gate T-dd00a908 passes at HEAD rev 8. Only crates/ and .gdd/ changed; tests use TempDir; no shell, Node, PID lockfile, --now or deferred feature added; new locks are OsLockHandle; pins write atomically; rebuild takes .store.lock; Regulated still refuses TTY; probe has total deadline; surfaces preflight before write; parity builds current bins. Windows CI run 46974517160 not viewed (FIND-0006).",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:021e01c1ab2515585785135183683e02f0bc4c0fbfefde4d429b57948d6d0051"
+      },
+      "created_at": "2026-12-02T21:42:20.967Z",
+      "updated_at": "2026-12-02T21:42:20.967Z"
     }
   ],
   "edges": [
@@ -1173,11 +1434,101 @@
       "target": "SC-0001",
       "relation": "verifies",
       "created_at": "2026-12-02T21:40:33.211Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "CON-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "source": "EVD-0022",
+      "target": "CON-0011",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "source": "EVD-0023",
+      "target": "CON-0012",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "source": "EVD-0024",
+      "target": "CON-0013",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "source": "EVD-0025",
+      "target": "CON-0014",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:42:20.967Z"
+    },
+    {
+      "source": "EVD-0026",
+      "target": "CON-0015",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:42:20.967Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 12,
+    "EVD": 27,
     "FIND": 7,
     "DEC": 1,
     "RISK": 1,
