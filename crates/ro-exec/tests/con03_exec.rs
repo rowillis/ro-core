@@ -501,6 +501,12 @@ fn unified_readonly_allowlist_rejects_escapes_identically_across_all_harnesses()
         "/tmp/pwn/cat Cargo.toml",
         "./cat Cargo.toml",
         "/usr/bin/../tmp/git status",
+        // State-mutating controller evidence subcommands (FIND-0005/FIND-0006)
+        "./gdd evidence record --goal GOAL-1 --subject SC-0001 --kind test --verdict pass --summary x",
+        "./gdd evidence inadmissible --goal GOAL-1 --node EVD-0001 --reason x",
+        "ro evidence record --goal GOAL-1 --subject SC-0001 --kind test --verdict pass --summary x",
+        "ro evidence",
+        "gdd evidence",
         // Unrecognized / non-allowlisted commands (Rule 17)
         "python3 -c 'print(1)'",
         "curl https://example.com",

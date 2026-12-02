@@ -54,7 +54,6 @@ const ALLOWED_CONTROLLER_SUBCOMMANDS: &[&str] = &[
     "ideas",
     "plans",
     "findings",
-    "evidence",
     "audit",
     "handoff",
     "help",
