@@ -172,7 +172,7 @@
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify ro-exec zero-shell isolation config pinning endpoint trust and read-only allowlist",
-      "status": "ready",
+      "status": "failed",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -186,7 +186,7 @@
         "plan_row": 457
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T08:16:07.298Z"
+      "updated_at": "2026-12-02T08:22:14.387Z"
     },
     {
       "id": "SRC-0001",
@@ -601,6 +601,85 @@
       },
       "created_at": "2026-12-02T08:15:36.062Z",
       "updated_at": "2026-12-02T08:15:36.062Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "test fail for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0003",
+        "fingerprint": "14c10d1785153b216545f7630812e81f130c36d49d4fa3b3e8f17688e0fddcc4",
+        "summary": "Advisor re-audit at f79bead1 (EVD-0008 exit-only pass on T-98331bde at b9c2d52e, dirty: false; surfaces check clean). FIND-0002/0003/0004 verified fixed; SC-0001..SC-0004 & CON-0001/0002/0004 hold. 1 blocking CON-03/SC-0005 defect remains: crates/ro-exec/src/readonly.rs allowlists bare 'evidence', letting read-only rungs (including Certifier) execute mutating './gdd evidence record', './gdd evidence inadmissible', and 'ro evidence record'.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T08:22:14.387Z",
+      "updated_at": "2026-12-02T08:22:14.387Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "test failure for WORK-0003",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor re-audit at f79bead1 (EVD-0008 exit-only pass on T-98331bde at b9c2d52e, dirty: false; surfaces check clean). FIND-0002/0003/0004 verified fixed; SC-0001..SC-0004 & CON-0001/0002/0004 hold. 1 blocking CON-03/SC-0005 defect remains: crates/ro-exec/src/readonly.rs allowlists bare 'evidence', letting read-only rungs (including Certifier) execute mutating './gdd evidence record', './gdd evidence inadmissible', and 'ro evidence record'.",
+        "subject_id": "WORK-0003",
+        "evidence_id": "EVD-0009",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T08:22:14.387Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T08:22:14.387Z",
+      "updated_at": "2026-12-02T08:22:14.387Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "ReadOnlyGate allowlists bare 'evidence' controller subcommand in crates/ro-exec/src/readonly.rs, permitting state-mutating evidence writes in read-only rungs",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "ReadOnlyGate allowlists bare 'evidence' controller subcommand in crates/ro-exec/src/readonly.rs, permitting state-mutating evidence writes in read-only rungs",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0005",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "In crates/ro-exec/src/readonly.rs:45-64 and 288-297, ALLOWED_CONTROLLER_SUBCOMMANDS includes bare 'evidence' and validate_controller_readonly returns Ok(()) without checking trailing subcommands. Both './gdd evidence record', './gdd evidence inadmissible', and 'ro evidence record' are state-mutating write commands (gdd has no read-only 'evidence' command). Consequently, ReadOnlyGate::authorize allows every read-only role (including ReadOnlyRole::Certifier) across all four harnesses to mutate canonical .gdd/.ro state and forge or invalidate evidence. Remove bare 'evidence' from ALLOWED_CONTROLLER_SUBCOMMANDS (only allow explicit read-only subcommands if needed, like 'surfaces check'/'models resolve') and add regression assertions in crates/ro-exec/tests/con03_exec.rs rejecting './gdd evidence record', './gdd evidence inadmissible', and 'ro evidence record' with readonly_harness_violation.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000046",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T08:22:41.894Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T08:22:41.894Z",
+      "updated_at": "2026-12-02T08:22:41.894Z"
     }
   ],
   "edges": [
@@ -747,12 +826,42 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
       "relation": "verifies",
       "created_at": "2026-12-02T08:15:36.062Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T08:22:14.387Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0005",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T08:22:14.387Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "FIND-0006",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T08:22:41.894Z"
+    },
+    {
+      "source": "SC-0005",
+      "target": "FIND-0006",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T08:22:41.894Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "FIND-0006",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T08:22:41.894Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 9,
-    "FIND": 5,
+    "EVD": 10,
+    "FIND": 7,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
