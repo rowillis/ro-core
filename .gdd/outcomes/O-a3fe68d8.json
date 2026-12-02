@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "id": "O-a3fe68d8",
+  "statement": "Canonical index rebuilds always hold the store exclusive lock before repairing JSONL tails or rewriting index state.",
+  "area_id": "AREA-durable-storage",
+  "status": "confirmed",
+  "kind": "delivered",
+  "source": {"goal_ids":[],"idea_ids":[],"plans":[]},
+  "proposed_by": {
+    "actor": "controller",
+    "goal_id": null,
+    "at": "2026-12-02T20:16:07.545Z"
+  },
+  "amended_by": [],
+  "approvals": [
+    {
+      "action": "confirm",
+      "approved_by": "Rodney Willis",
+      "at": "2026-12-02T20:16:07.727Z"
+    }
+  ],
+  "history": [
+    {
+      "at": "2026-12-02T20:16:07.545Z",
+      "actor": "controller",
+      "action": "propose"
+    },
+    {
+      "at": "2026-12-02T20:16:07.727Z",
+      "actor": "controller",
+      "action": "confirm",
+      "approved_by": "Rodney Willis"
+    }
+  ],
+  "created_at": "2026-12-02T20:16:07.545Z",
+  "updated_at": "2026-12-02T20:16:07.727Z"
+}
