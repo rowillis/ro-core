@@ -6,7 +6,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, OpenOptions};
-use std::path::{Component, Path};
+use std::io::Read;
+use std::path::{Path, PathBuf};
 
 use crate::error::StoreError;
 
@@ -132,39 +133,19 @@ pub fn open_file_nofollow(path: &Path) -> Result<File, StoreError> {
     Ok(File::open(path)?)
 }
 
-/// Opens `rel_path` strictly inside `workspace_root`, rejecting path traversal (`..`, root,
-/// drive prefixes) and refusing any symlink or NTFS directory junction/reparse point at any
-/// intermediate directory or leaf component.
+/// Opens `rel_path` strictly inside `workspace_root`, rejecting path traversal (`..`, `.`,
+/// empty segments, backslashes normalizing to traversal, root, home, or drive prefixes) and
+/// refusing any symlink or NTFS directory junction/reparse point at any intermediate directory
+/// or leaf component.
 pub fn open_workspace_file_nofollow(
     workspace_root: &Path,
     rel_path: &Path,
 ) -> Result<File, StoreError> {
-    let raw = rel_path.to_string_lossy();
-    if raw.is_empty() || raw.contains('\0') {
-        return Err(StoreError::PathTraversal {
-            path: raw.into_owned(),
-        });
-    }
-
-    let mut segments = Vec::new();
-    for component in rel_path.components() {
-        match component {
-            Component::Normal(seg) => segments.push(seg),
-            Component::CurDir
-            | Component::ParentDir
-            | Component::RootDir
-            | Component::Prefix(_) => {
-                return Err(StoreError::PathTraversal {
-                    path: rel_path.display().to_string(),
-                });
-            }
-        }
-    }
-    if segments.is_empty() {
-        return Err(StoreError::PathTraversal {
-            path: rel_path.display().to_string(),
-        });
-    }
+    let raw = rel_path.to_str().ok_or_else(|| StoreError::PathTraversal {
+        path: rel_path.display().to_string(),
+    })?;
+    let normalized = normalize_relative_path(raw)?;
+    let segments: Vec<&str> = normalized.split('/').collect();
 
     let mut current = workspace_root.to_path_buf();
     for seg in &segments[..segments.len() - 1] {
@@ -180,15 +161,71 @@ pub fn open_workspace_file_nofollow(
     open_file_nofollow(&current)
 }
 
-/// Normalizes a relative path string to forward slashes and rejects traversal/empty segments.
-fn normalize_relative_path(raw: &str) -> Result<String, StoreError> {
-    if raw.is_empty() || raw.contains('\0') || raw.starts_with('/') || raw.starts_with('\\') {
+/// Validates that `rel_path` is a clean relative path confined strictly within `workspace_root`,
+/// normalizing backslashes to forward slashes and rejecting traversal (`..`, `.`, empty segments,
+/// absolute/drive/home prefixes, NUL bytes) as well as any existing symlink or NTFS reparse point
+/// at any intermediate directory or leaf component (including dangling symlinks).
+///
+/// Returns the resolved `PathBuf` under `workspace_root`.
+pub fn resolve_workspace_rel_path(
+    workspace_root: &Path,
+    rel_path: &str,
+) -> Result<PathBuf, StoreError> {
+    let normalized = normalize_relative_path(rel_path)?;
+    let mut current = workspace_root.to_path_buf();
+    let mut missing_ancestor = false;
+    for seg in normalized.split('/') {
+        current.push(seg);
+        if !missing_ancestor {
+            match fs::symlink_metadata(&current) {
+                Ok(meta) => {
+                    if metadata_is_symlink_or_reparse_point(&meta) {
+                        return Err(StoreError::SymlinkOrReparsePointForbidden {
+                            path: current.display().to_string(),
+                        });
+                    }
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                    missing_ancestor = true;
+                }
+                Err(err) => return Err(StoreError::Io(err)),
+            }
+        }
+    }
+    Ok(current)
+}
+
+/// Reads a regular file strictly inside `workspace_root` using `O_NOFOLLOW` /
+/// `FILE_FLAG_OPEN_REPARSE_POINT`, refusing traversal and any symlink or NTFS reparse point
+/// at any intermediate directory or leaf component.
+pub fn read_workspace_file_nofollow(
+    workspace_root: &Path,
+    rel_path: &str,
+) -> Result<Vec<u8>, StoreError> {
+    let mut file = open_workspace_file_nofollow(workspace_root, Path::new(rel_path))?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
+/// Normalizes a relative path string to forward slashes and rejects traversal,
+/// whitespace-only paths, NUL bytes, absolute/drive/home prefixes, and empty/`.`/`..` segments.
+pub fn normalize_relative_path(raw: &str) -> Result<String, StoreError> {
+    if raw.is_empty()
+        || raw.trim().is_empty()
+        || raw.contains('\0')
+        || raw.starts_with('/')
+        || raw.starts_with('\\')
+        || raw == "~"
+        || raw.starts_with("~/")
+        || raw.starts_with("~\\")
+    {
         return Err(StoreError::PathTraversal {
             path: raw.to_string(),
         });
     }
     let bytes = raw.as_bytes();
-    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+    if bytes.len() >= 2 && bytes[1] == b':' {
         return Err(StoreError::PathTraversal {
             path: raw.to_string(),
         });

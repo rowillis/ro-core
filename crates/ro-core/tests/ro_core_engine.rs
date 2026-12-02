@@ -1,0 +1,2014 @@
+//! TDD integration tests for `ro-core`:
+//! - Full `.ro/` offline delivery lifecycle (`init`, `status`, `next`, `area`, `outcome`, `idea`,
+//!   `plan`, `goal`, `work`, `behavior`, `decide`, `evidence`, `finding`, `test`, `certify`,
+//!   `audit`, `close`, `accept`, `config pin/verify`, `surfaces`)
+//! - `Clock` trait injection (`TestClock` strictly in test code; `SystemClock` in production)
+//! - `SDEC-08` provenance (`planned | tracked-unplanned | emergency-hotfix | unlinked`) and
+//!   `emergency-hotfix` break-glass audit event
+//! - `DEL-*@vN` Deliverable Handoff intake capability validation (`handoff_capability_mismatch`)
+//! - `code -> behavior -> outcome` traceability, `governs:`/`verifies:` source anchors,
+//!   targeted test gate, certification gate, and `CON-01` acceptance proof
+//! - `ro migrate-from-gdd` deterministic import, deferred skips, OS metadata ignores,
+//!   fail-closed `migration_source_invalid`, and read-only `.gdd/` preservation.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use ro_authority::digest::compute_action_digest;
+use ro_authority::keystore::{
+    sign_authority_policy, sign_person_token, EncryptedFileKeyStore, KeyStore,
+};
+use ro_authority::verifier::{ApprovalSubmission, AuthorityVerifier};
+use ro_core::clock::Clock;
+use ro_core::engine::{CreateGoalInput, RoEngine};
+use ro_core::handoff::{parse_handoff_json, validate_handoff_against_repo};
+use ro_core::traceability::{path_matches_pattern, scan_anchors_in_text};
+use ro_core::types::{
+    EvidenceKind, EvidenceVerdict, FindingSeverity, IdeaStatus, LifecycleStatus, RepoCapabilities,
+};
+use ro_exec::config_pin::ConfigKind;
+use ro_store::store::{BehaviorFilter, BehaviorStatus, EventFilter, GoalFilter, GoalStatus};
+use serde_json::json;
+use suite_contracts::approval::{ApprovalProof, AuthorityPolicy, SoDMode};
+use suite_contracts::handoff::{
+    DeliverableHandoff, NfrToleranceBand, OutcomeOrigin, PinnedOutcome, ScopedJourney,
+};
+use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
+use suite_contracts::CONTRACT_SCHEMA_VERSION;
+use tempfile::TempDir;
+
+/// Test-only deterministic clock (production crates compile `SystemClock` only).
+struct TestClock(u64);
+
+impl Clock for TestClock {
+    fn now_unix_secs(&self) -> u64 {
+        self.0
+    }
+}
+
+fn sample_handoff(target_repo: &str) -> DeliverableHandoff {
+    DeliverableHandoff {
+        schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+        deliverable_id: "DEL-02".to_string(),
+        version: 1,
+        target_repo: target_repo.to_string(),
+        pinned_outcomes: vec![PinnedOutcome {
+            outcome_id: "OUT-04".to_string(),
+            version: 1,
+            statement: "Offline delivery engine enforces traceability".to_string(),
+            origin: OutcomeOrigin::Engineering,
+            success_metrics: vec!["100% goals pass close gates".to_string()],
+        }],
+        journeys: vec![ScopedJourney {
+            journey_id: "JRN-01".to_string(),
+            title: "Engineer delivers a goal offline".to_string(),
+            actors: vec!["engineer".to_string()],
+            failure_recovery: "Rebuild SQLite WAL index from canonical .ro/".to_string(),
+        }],
+        done_means: vec!["All close gates pass".to_string()],
+        components: vec!["CMP-01".to_string()],
+        contracts: vec!["CON-05".to_string()],
+        adrs: vec!["SDEC-08".to_string()],
+        nfr_bands: vec![NfrToleranceBand {
+            metric: "audit_ms".to_string(),
+            target: 10.0,
+            soft_warn: 50.0,
+            hard_ceiling: 250.0,
+        }],
+        non_goals: vec!["Cloud sync".to_string()],
+    }
+}
+
+fn setup_regulated_approver(
+    engine: &RoEngine<'_>,
+    home_dir: &Path,
+    approver_id: &str,
+    role: &str,
+) -> EncryptedFileKeyStore {
+    let ks = EncryptedFileKeyStore::new(home_dir.join("keys"), "test-passphrase");
+    let pub_hex = ks.generate_key(approver_id).expect("generate key");
+    let repo = engine.repo_config().expect("repo config");
+    let verifier = AuthorityVerifier::from_home_dir(
+        engine.store(),
+        &repo.repo_id,
+        home_dir,
+        engine.clock(),
+    )
+    .expect("verifier");
+
+    let mut approvers = BTreeMap::new();
+    approvers.insert(approver_id.to_string(), pub_hex);
+    let mut roles = BTreeMap::new();
+    roles.insert(approver_id.to_string(), role.to_string());
+
+    let mut policy = AuthorityPolicy {
+        schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+        repo_id: repo.repo_id,
+        sod_mode: SoDMode::Regulated,
+        trusted_approver_keys: approvers,
+        trusted_suite_issuer_keys: BTreeMap::new(),
+        four_eyes_roles: roles,
+        policy_signature_hex: String::new(),
+    };
+    sign_authority_policy(&ks, approver_id, &mut policy).expect("sign policy");
+    verifier
+        .enable_regulated(&policy, true)
+        .expect("enable regulated policy");
+    ks
+}
+
+#[test]
+fn full_offline_delivery_lifecycle_traceability_and_close_gates() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let clock = TestClock(1_796_220_000);
+
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core",
+        Some("repo-ro-core-test".to_string()),
+        RepoCapabilities {
+            components: vec!["CMP-01".to_string()],
+            contracts: vec!["CON-05".to_string()],
+        },
+        &clock,
+    )
+    .expect("init engine");
+
+    let approver_ks = setup_regulated_approver(&engine, home.path(), "rodney", "owner");
+    let sign_proof = |action: &str, subject: &str, nonce: &str| {
+        let digest = compute_action_digest(action, subject, subject.as_bytes());
+        let token = sign_person_token(
+            &approver_ks,
+            "rodney",
+            "rodney",
+            "owner",
+            digest,
+            clock.0,
+            clock.0 + 300,
+            nonce,
+        )
+        .expect("sign proof");
+        ApprovalSubmission::Proof(ApprovalProof::PersonSigned(token))
+    };
+
+    // Area, outcome, idea, plan
+    let area = engine
+        .area_add("AREA-engine", "Delivery Engine", "Core engine")
+        .expect("area_add");
+    assert_eq!(area.status, LifecycleStatus::Proposed);
+    let (area, area_rcpt) = engine
+        .area_confirm(
+            "AREA-engine",
+            "agent",
+            home.path(),
+            sign_proof("area.confirm", "AREA-engine", "a1b2c3d4e5f60718293a4b5c6d7e8f01"),
+        )
+        .expect("area_confirm");
+    assert_eq!(area.status, LifecycleStatus::Confirmed);
+    assert_eq!(area_rcpt.approver_id, "rodney");
+
+    let outcome = engine
+        .outcome_add(
+            "O-0001",
+            "Offline delivery lifecycle passes gates",
+            Some("AREA-engine".to_string()),
+            vec!["0 gate bypasses".to_string()],
+        )
+        .expect("outcome_add");
+    assert_eq!(outcome.status, LifecycleStatus::Proposed);
+    let (outcome, outcome_rcpt) = engine
+        .outcome_confirm(
+            "O-0001",
+            "agent",
+            home.path(),
+            sign_proof("outcome.confirm", "O-0001", "a1b2c3d4e5f60718293a4b5c6d7e8f02"),
+        )
+        .expect("outcome_confirm");
+    assert_eq!(outcome.status, LifecycleStatus::Confirmed);
+    assert_eq!(outcome_rcpt.approver_id, "rodney");
+
+    let idea = engine
+        .idea_capture("IDEA-1", "Offline engine", "Build offline engine", vec!["rust".to_string()])
+        .expect("idea_capture");
+    assert_eq!(idea.status, IdeaStatus::Active);
+
+    let plan = engine
+        .plan_create("PLAN-1", "Engine Plan", Some("IDEA-1".to_string()), "Core plan")
+        .expect("plan_create");
+    assert_eq!(plan.id, "PLAN-1");
+    let (plan, plan_rcpt) = engine
+        .plan_approve(
+            "PLAN-1",
+            "agent",
+            home.path(),
+            sign_proof("plan.approve", "PLAN-1", "a1b2c3d4e5f60718293a4b5c6d7e8f03"),
+        )
+        .expect("plan_approve");
+    assert_eq!(plan.status, ro_core::types::PlanStatus::Approved);
+    assert_eq!(plan_rcpt.approver_id, "rodney");
+
+    // Create a planned goal with DEL-02@v1 handoff intake
+    let handoff = sample_handoff("ro-core");
+    let goal_view = engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-1".to_string(),
+            title: "Build offline engine".to_string(),
+            outcome_id: "O-0001".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::Planned,
+                deliverable_ref: Some("DEL-02@v1".to_string()),
+                tracker_ref: None,
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: Some(handoff),
+            criteria: vec!["Close gates enforce traceability".to_string()],
+            constraints: vec!["CON-05".to_string()],
+            actor: "planner".to_string(),
+        })
+        .expect("goal_create");
+    assert_eq!(goal_view.goal.status, GoalStatus::Active);
+
+    // Handoff intake must have recorded pinned OUT-04 locally in .ro/outcomes/
+    let outcomes = engine.outcome_list().expect("outcome_list");
+    assert!(
+        outcomes.iter().any(|o| o.id == "OUT-04" && o.version == Some(1)),
+        "pinned OUT-04@v1 from handoff must be recorded locally"
+    );
+
+    // Add governing behavior linked to O-0001
+    let behavior = engine
+        .behavior_add(
+            "B-0001",
+            "O-0001",
+            "Engine enforces close gates",
+            vec!["src/lib.rs".to_string()],
+        )
+        .expect("behavior_add");
+    assert_eq!(behavior.status, BehaviorStatus::Active);
+
+    // Add work item and start it
+    let work = engine
+        .work_add(
+            "GOAL-1",
+            "Implement gate check",
+            "engineering",
+            "implement",
+            vec!["src/lib.rs".to_string()],
+            "planner",
+        )
+        .expect("work_add");
+    assert_eq!(work.id, "WORK-0001");
+    engine.work_start("GOAL-1", "WORK-0001", "coder").expect("work_start");
+
+    // Write source file WITHOUT governs: anchor first -> audit/close must fail!
+    fs::create_dir_all(dir.path().join("src")).expect("mkdir src");
+    fs::write(dir.path().join("src/lib.rs"), "pub fn gate() {}\n").expect("write src");
+    engine
+        .work_done(
+            "GOAL-1",
+            "WORK-0001",
+            vec!["src/lib.rs".to_string()],
+            "Implemented gate",
+            "coder",
+        )
+        .expect("work_done");
+
+    let audit_missing_anchor = engine.audit("GOAL-1").expect("audit");
+    assert!(!audit_missing_anchor.ok, "audit must fail when governs: anchor is missing");
+    let close_err = engine.goal_close("GOAL-1", "controller").unwrap_err();
+    assert_eq!(close_err.code_str(), "close_gate_refused");
+
+    // Add governs: B-0001 and verifies: B-0001 anchors
+    fs::write(
+        dir.path().join("src/lib.rs"),
+        "// governs: B-0001\npub fn gate() {}\n// verifies: B-0001\n#[test] fn t() {}\n",
+    )
+    .expect("write anchored src");
+
+    // Add blocking finding -> audit must fail until resolved
+    let finding = engine
+        .finding_add("GOAL-1", "Missing edge case", FindingSeverity::Blocking, "Blocks close", "reviewer")
+        .expect("finding_add");
+    assert!(!engine.audit("GOAL-1").expect("audit").ok);
+    engine
+        .finding_resolve("GOAL-1", &finding.id, "Fixed edge case", "coder")
+        .expect("finding_resolve");
+
+    // Audit now passes, but close still refuses until clean targeted test + clean certification exist!
+    assert!(engine.audit("GOAL-1").expect("audit").ok);
+    let close_no_tests = engine.goal_close("GOAL-1", "controller").unwrap_err();
+    assert_eq!(close_no_tests.code_str(), "close_gate_refused");
+
+    // Dirty test run is not enough for close gate
+    engine
+        .test_record_run("GOAL-1", true, true, Some("abc123".to_string()), "dirty run", "coder")
+        .expect("dirty test run");
+    assert_eq!(
+        engine.goal_close("GOAL-1", "controller").unwrap_err().code_str(),
+        "close_gate_refused"
+    );
+
+    // Clean test run + clean certification pass -> close succeeds!
+    engine
+        .test_record_run("GOAL-1", true, false, Some("abc123".to_string()), "clean run", "coder")
+        .expect("clean test run");
+    engine
+        .certify_record(
+            "GOAL-1",
+            EvidenceVerdict::Pass,
+            false,
+            Some("abc123".to_string()),
+            "certified clean",
+            "certifier",
+        )
+        .expect("certify_record");
+    engine
+        .evidence_record(
+            "GOAL-1",
+            "WORK-0001",
+            EvidenceKind::Test,
+            EvidenceVerdict::Pass,
+            "Targeted tests passed",
+            "coder",
+            Some("abc123".to_string()),
+            false,
+        )
+        .expect("evidence_record");
+
+    let closed = engine.goal_close("GOAL-1", "controller").expect("goal_close");
+    assert_eq!(closed.goal.status, GoalStatus::Satisfied);
+
+    // Accept goal with CON-01 Regulated Ed25519 proof
+    let action_digest = compute_action_digest("goal.accept", "GOAL-1", b"GOAL-1");
+    let token = sign_person_token(
+        &approver_ks,
+        "rodney",
+        "rodney",
+        "owner",
+        &action_digest,
+        clock.now_unix_secs(),
+        clock.now_unix_secs() + 300,
+        "0123456789abcdef0123456789abcdef",
+    )
+    .expect("sign person token");
+
+    // Self-approval (actor == approver_id) must be refused
+    let self_err = engine
+        .goal_accept(
+            "GOAL-1",
+            "rodney",
+            home.path(),
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(token.clone())),
+        )
+        .unwrap_err();
+    assert_eq!(self_err.code_str(), "approval_self_forbidden");
+
+    // Distinct actor succeeds and records immutable ApprovalReceipt
+    let (accepted, receipt) = engine
+        .goal_accept(
+            "GOAL-1",
+            "agent-coordinator",
+            home.path(),
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(token)),
+        )
+        .expect("goal_accept");
+    assert_eq!(accepted.goal.status, GoalStatus::Accepted);
+    assert_eq!(accepted.detail.accepted_by.as_deref(), Some("rodney"));
+    assert_eq!(
+        accepted.detail.acceptance_receipt_id.as_deref(),
+        Some(receipt.receipt_id.as_str())
+    );
+
+    // Status and next work cleanly
+    let status = engine.status(None).expect("status");
+    assert_eq!(status.total_goals, 1);
+    assert_eq!(status.total_areas, 1);
+    assert!(status.total_outcomes >= 2);
+}
+
+#[test]
+fn sdec08_emergency_hotfix_records_break_glass_event_without_blocking() {
+    let dir = TempDir::new().expect("tempdir");
+    let clock = TestClock(1_796_220_100);
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core",
+        Some("repo-hotfix".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+    engine
+        .outcome_add("O-HOTFIX", "Mitigate outage", None, vec![])
+        .expect("outcome_add");
+
+    let view = engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-HOTFIX-1".to_string(),
+            title: "Urgent mitigation".to_string(),
+            outcome_id: "O-HOTFIX".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::EmergencyHotfix,
+                deliverable_ref: None,
+                tracker_ref: Some("INC-404".to_string()),
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: Some("Production outage mitigation".to_string()),
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["Outage mitigated".to_string()],
+            constraints: vec![],
+            actor: "oncall".to_string(),
+        })
+        .expect("emergency-hotfix must not be blocked");
+    assert_eq!(view.goal.status, GoalStatus::Active);
+
+    let events = engine.goal_events("GOAL-HOTFIX-1").expect("events");
+    assert!(
+        events.iter().any(|e| e.event_type == "emergency_hotfix.break_glass"),
+        "expected emergency_hotfix.break_glass audit event, found {:?}",
+        events
+    );
+}
+
+#[test]
+fn sdec08_provenance_exercises_tracked_unplanned_and_refuses_invalid_forms() {
+    let dir = TempDir::new().expect("tempdir");
+    let clock = TestClock(1_796_220_150);
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core",
+        Some("repo-prov".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+    engine
+        .outcome_add("O-PROV", "Provenance validation", None, vec![])
+        .expect("outcome_add");
+
+    // tracked-unplanned with tracker_ref succeeds and persists provenance
+    let tracked = engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-TRACKED-1".to_string(),
+            title: "Tracked unplanned work".to_string(),
+            outcome_id: "O-PROV".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::TrackedUnplanned,
+                deliverable_ref: None,
+                tracker_ref: Some("ISSUE-777".to_string()),
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["Tracked work recorded".to_string()],
+            constraints: vec![],
+            actor: "engineer".to_string(),
+        })
+        .expect("tracked-unplanned with tracker_ref must succeed");
+    assert_eq!(
+        tracked.goal.provenance.as_ref().map(|p| p.kind),
+        Some(GoalProvenanceKind::TrackedUnplanned)
+    );
+    assert_eq!(
+        tracked
+            .goal
+            .provenance
+            .as_ref()
+            .and_then(|p| p.tracker_ref.as_deref()),
+        Some("ISSUE-777")
+    );
+
+    // Negative 1: planned without deliverable_ref must fail with invalid_provenance
+    let err_planned = engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-BAD-PLANNED".to_string(),
+            title: "Missing deliverable".to_string(),
+            outcome_id: "O-PROV".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::Planned,
+                deliverable_ref: None,
+                tracker_ref: None,
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec![],
+            constraints: vec![],
+            actor: "planner".to_string(),
+        })
+        .unwrap_err();
+    assert_eq!(err_planned.code_str(), "invalid_provenance");
+
+    // Negative 2: tracked-unplanned without tracker_ref must fail with invalid_provenance
+    let err_tracked = engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-BAD-TRACKED".to_string(),
+            title: "Missing tracker".to_string(),
+            outcome_id: "O-PROV".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::TrackedUnplanned,
+                deliverable_ref: None,
+                tracker_ref: None,
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec![],
+            constraints: vec![],
+            actor: "planner".to_string(),
+        })
+        .unwrap_err();
+    assert_eq!(err_tracked.code_str(), "invalid_provenance");
+
+    // Negative 3: emergency-hotfix without break_glass_reason must fail with invalid_provenance
+    let err_hotfix = engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-BAD-HOTFIX".to_string(),
+            title: "Missing break-glass reason".to_string(),
+            outcome_id: "O-PROV".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::EmergencyHotfix,
+                deliverable_ref: None,
+                tracker_ref: Some("INC-1".to_string()),
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec![],
+            constraints: vec![],
+            actor: "oncall".to_string(),
+        })
+        .unwrap_err();
+    assert_eq!(err_hotfix.code_str(), "invalid_provenance");
+}
+
+#[test]
+fn handoff_capability_validation_refuses_mismatches() {
+    let dir = TempDir::new().expect("tempdir");
+    let clock = TestClock(1_796_220_200);
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core",
+        Some("repo-cap".to_string()),
+        RepoCapabilities {
+            components: vec!["CMP-01".to_string()],
+            contracts: vec!["CON-05".to_string()],
+        },
+        &clock,
+    )
+    .expect("init");
+    let repo = engine.repo_config().expect("repo");
+
+    // 1. Target repo mismatch
+    let wrong_repo = sample_handoff("other-repo");
+    assert_eq!(
+        validate_handoff_against_repo(&wrong_repo, &repo, dir.path())
+            .unwrap_err()
+            .code_str(),
+        "handoff_capability_mismatch"
+    );
+
+    // 2. Component path traversal
+    let mut traversal = sample_handoff("ro-core");
+    traversal.components = vec!["../escape".to_string()];
+    assert_eq!(
+        validate_handoff_against_repo(&traversal, &repo, dir.path())
+            .unwrap_err()
+            .code_str(),
+        "handoff_capability_mismatch"
+    );
+
+    // 3. Undeclared component
+    let mut undeclared = sample_handoff("ro-core");
+    undeclared.components = vec!["CMP-99".to_string()];
+    assert_eq!(
+        validate_handoff_against_repo(&undeclared, &repo, dir.path())
+            .unwrap_err()
+            .code_str(),
+        "handoff_capability_mismatch"
+    );
+
+    // 4. Empty success_metrics on pinned OUT-*@vN
+    let mut empty_metrics = sample_handoff("ro-core");
+    empty_metrics.pinned_outcomes[0].success_metrics.clear();
+    assert_eq!(
+        validate_handoff_against_repo(&empty_metrics, &repo, dir.path())
+            .unwrap_err()
+            .code_str(),
+        "handoff_capability_mismatch"
+    );
+
+    // 5. Invalid NfrToleranceBand ordering
+    let mut bad_nfr = sample_handoff("ro-core");
+    bad_nfr.nfr_bands[0].hard_ceiling = 5.0; // less than target 10.0 when soft_warn is 50.0
+    assert_eq!(
+        validate_handoff_against_repo(&bad_nfr, &repo, dir.path())
+            .unwrap_err()
+            .code_str(),
+        "handoff_capability_mismatch"
+    );
+
+    // 6. Malformed JSON fails closed
+    assert_eq!(
+        parse_handoff_json("{\"unknown\": true}").unwrap_err().code_str(),
+        "invalid_handoff"
+    );
+}
+
+#[test]
+fn config_pin_and_verify_enforces_con01_and_con04() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let clock = TestClock(1_796_220_300);
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core",
+        Some("repo-pin".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+
+    let tests_cfg = dir.path().join(".ro/tests.json");
+    fs::write(&tests_cfg, r#"{"schema_version":"1.0","entries":[]}"#).expect("write tests.json");
+
+    // Unpinned config must be refused with config_unapproved
+    assert_eq!(
+        engine
+            .config_verify(ConfigKind::Tests, ".ro/tests.json")
+            .unwrap_err()
+            .code_str(),
+        "config_unapproved"
+    );
+
+    // Pin with CON-01 Regulated proof
+    let ks = setup_regulated_approver(&engine, home.path(), "rodney", "owner");
+    let raw_bytes = fs::read(&tests_cfg).expect("read tests.json");
+    let sha = ro_exec::config_pin::compute_sha256_digest(&raw_bytes);
+    let action_digest = compute_action_digest("config.pin", "tests", sha.as_bytes());
+    let token = sign_person_token(
+        &ks,
+        "rodney",
+        "rodney",
+        "owner",
+        &action_digest,
+        clock.now_unix_secs(),
+        clock.now_unix_secs() + 300,
+        "abcdef0123456789abcdef0123456789",
+    )
+    .expect("sign person token");
+
+    let (pin, _receipt) = engine
+        .config_pin(
+            ConfigKind::Tests,
+            ".ro/tests.json",
+            "agent",
+            home.path(),
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(token)),
+        )
+        .expect("config_pin");
+    assert_eq!(pin.sha256, sha);
+
+    // Verify succeeds now
+    let verified = engine
+        .config_verify(ConfigKind::Tests, ".ro/tests.json")
+        .expect("config_verify");
+    assert_eq!(verified.sha256, sha);
+
+    // Mutate file -> config_digest_mismatch
+    fs::write(&tests_cfg, r#"{"schema_version":"1.0","entries":[{"tampered":true}]}"#)
+        .expect("tamper");
+    assert_eq!(
+        engine
+            .config_verify(ConfigKind::Tests, ".ro/tests.json")
+            .unwrap_err()
+            .code_str(),
+        "config_digest_mismatch"
+    );
+}
+
+#[test]
+fn migrate_from_gdd_imports_vendored_snapshot_and_fails_closed_on_unknown_or_corrupt() {
+    let fixture_gdd = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../ro-integration-tests/fixtures/gdd-v2-167f238/.gdd");
+    assert!(fixture_gdd.is_dir(), "vendored gdd-v2 fixture must exist");
+
+    // Copy fixture into TempDir so we can assert .gdd/ is byte-for-byte untouched
+    let dir = TempDir::new().expect("tempdir");
+    let gdd_copy = dir.path().join(".gdd");
+    copy_dir_recursive(&fixture_gdd, &gdd_copy);
+    // Add OS metadata entry to confirm it is ignored cleanly
+    fs::write(gdd_copy.join(".DS_Store"), b"mac-meta").expect("write .DS_Store");
+    let gdd_before = snapshot_dir_bytes(&gdd_copy, &[]);
+
+    let clock = TestClock(1_796_220_400);
+    let report = RoEngine::migrate_from_gdd(dir.path(), None, &clock)
+        .expect("migrate_from_gdd should succeed on vendored snapshot");
+
+    // Assert .gdd/ is byte-for-byte unchanged after migration
+    let gdd_after = snapshot_dir_bytes(&gdd_copy, &[]);
+    assert_eq!(
+        gdd_before, gdd_after,
+        ".gdd/ must remain byte-for-byte unchanged after migrate_from_gdd"
+    );
+
+    assert!(report.areas_imported > 0);
+    assert!(report.outcomes_imported > 0);
+    assert!(report.behaviors_imported > 0);
+    assert!(report.goals_imported > 0);
+    assert!(report.events_imported > 0);
+    assert!(report.skipped_deferred.contains(&"releases".to_string()));
+    assert!(report.skipped_deferred.contains(&"usage".to_string()));
+    assert!(report.skipped_deferred.contains(&"prices.json".to_string()));
+    assert!(report.ignored_os_metadata.contains(&".DS_Store".to_string()));
+
+    // Verify .ro/ opens cleanly and SQLite WAL ro-index has imported goals, behaviors, and events
+    let engine = RoEngine::open(dir.path(), &clock).expect("open migrated repo");
+    assert_eq!(
+        engine
+            .store()
+            .index()
+            .query_goals(&GoalFilter::default())
+            .expect("query goals")
+            .len(),
+        report.goals_imported
+    );
+    assert_eq!(
+        engine
+            .store()
+            .index()
+            .query_behaviors(&BehaviorFilter::default())
+            .expect("query behaviors")
+            .len(),
+        report.behaviors_imported
+    );
+    assert_eq!(
+        engine
+            .store()
+            .index()
+            .query_events(&EventFilter::default())
+            .expect("query events")
+            .len(),
+        report.events_imported
+    );
+
+    // Negative 1: unrecognized top-level .gdd/ entry must fail closed with migration_source_invalid
+    // and must NOT create .ro/
+    let bad_dir = TempDir::new().expect("bad_dir");
+    let bad_gdd = bad_dir.path().join(".gdd");
+    copy_dir_recursive(&fixture_gdd, &bad_gdd);
+    fs::write(bad_gdd.join("mystery-unrecognized.json"), b"{}").expect("write unknown entry");
+
+    let err = RoEngine::migrate_from_gdd(bad_dir.path(), None, &clock).unwrap_err();
+    assert_eq!(err.code_str(), "migration_source_invalid");
+    assert!(
+        !bad_dir.path().join(".ro").exists(),
+        ".ro/ must not be created when migration fails closed"
+    );
+
+    // Negative 2: malformed imported record must fail closed with migration_source_invalid
+    let corrupt_dir = TempDir::new().expect("corrupt_dir");
+    let corrupt_gdd = corrupt_dir.path().join(".gdd");
+    copy_dir_recursive(&fixture_gdd, &corrupt_gdd);
+    fs::write(corrupt_gdd.join("models.json"), b"{not valid json").expect("corrupt models.json");
+
+    let err2 = RoEngine::migrate_from_gdd(corrupt_dir.path(), None, &clock).unwrap_err();
+    assert_eq!(err2.code_str(), "migration_source_invalid");
+    assert!(!corrupt_dir.path().join(".ro").exists());
+
+    // Negative 3 (FIND-0003): unrecognized status strings and missing behavior outcome link
+    // must fail closed with migration_source_invalid (never coerced to Proposed/Active/Ready)
+    let bad_area_dir = TempDir::new().expect("bad_area");
+    copy_dir_recursive(&fixture_gdd, &bad_area_dir.path().join(".gdd"));
+    fs::write(
+        bad_area_dir.path().join(".gdd/areas/AREA-bad.json"),
+        r#"{"id":"AREA-bad","name":"Bad","status":"Confirmed"}"#,
+    )
+    .expect("write bad area");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_area_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+    assert!(!bad_area_dir.path().join(".ro").exists());
+
+    let bad_outcome_dir = TempDir::new().expect("bad_outcome");
+    copy_dir_recursive(&fixture_gdd, &bad_outcome_dir.path().join(".gdd"));
+    fs::write(
+        bad_outcome_dir.path().join(".gdd/outcomes/O-bad.json"),
+        r#"{"id":"O-bad","statement":"Bad","status":"bogus_status"}"#,
+    )
+    .expect("write bad outcome");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_outcome_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    let bad_beh_status_dir = TempDir::new().expect("bad_beh_status");
+    copy_dir_recursive(&fixture_gdd, &bad_beh_status_dir.path().join(".gdd"));
+    fs::write(
+        bad_beh_status_dir.path().join(".gdd/behaviors/B-badstat.json"),
+        r#"{"id":"B-badstat","statement":"Bad","outcome_id":"O-1","status":"Retired"}"#,
+    )
+    .expect("write bad behavior status");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_beh_status_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    let bad_beh_outcome_dir = TempDir::new().expect("bad_beh_outcome");
+    copy_dir_recursive(&fixture_gdd, &bad_beh_outcome_dir.path().join(".gdd"));
+    fs::write(
+        bad_beh_outcome_dir.path().join(".gdd/behaviors/B-noout.json"),
+        r#"{"id":"B-noout","statement":"Missing outcome link","status":"active"}"#,
+    )
+    .expect("write behavior without outcome_id");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_beh_outcome_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    let bad_goal_status_dir = TempDir::new().expect("bad_goal_status");
+    copy_dir_recursive(&fixture_gdd, &bad_goal_status_dir.path().join(".gdd"));
+    let bad_goal_dir = bad_goal_status_dir.path().join(".gdd/goals/GOAL-BAD");
+    fs::create_dir_all(&bad_goal_dir).expect("mkdir bad goal");
+    fs::write(
+        bad_goal_dir.join("graph.json"),
+        r#"{"goal_id":"GOAL-BAD","nodes":[{"id":"GOAL-BAD","type":"goal","title":"Bad","status":"Active"}]}"#,
+    )
+    .expect("write bad goal status");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_goal_status_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    let bad_work_status_dir = TempDir::new().expect("bad_work_status");
+    copy_dir_recursive(&fixture_gdd, &bad_work_status_dir.path().join(".gdd"));
+    let bad_work_dir = bad_work_status_dir.path().join(".gdd/goals/GOAL-BADWORK");
+    fs::create_dir_all(&bad_work_dir).expect("mkdir bad work goal");
+    fs::write(
+        bad_work_dir.join("graph.json"),
+        r#"{"goal_id":"GOAL-BADWORK","nodes":[{"id":"GOAL-BADWORK","type":"goal","title":"Ok","status":"active"},{"id":"WORK-1","type":"work_item","title":"Bad work","status":"typo_status"}]}"#,
+    )
+    .expect("write bad work status");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_work_status_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    // Determinism check (FIND-0004c): running migrate_from_gdd twice at different wall-clock times
+    // (including records with missing created_at/updated_at timestamps) must produce byte-for-byte
+    // identical canonical .ro/ outputs.
+    let det_parent_1 = TempDir::new().expect("det1");
+    let det_parent_2 = TempDir::new().expect("det2");
+    let ws1 = det_parent_1.path().join("same-repo");
+    let ws2 = det_parent_2.path().join("same-repo");
+    copy_dir_recursive(&fixture_gdd, &ws1.join(".gdd"));
+    copy_dir_recursive(&fixture_gdd, &ws2.join(".gdd"));
+    // Add a record with omitted created_at/updated_at to prove missing timestamps are deterministic
+    let no_ts_area = r#"{"id":"AREA-nots","name":"No Timestamp Area","status":"confirmed"}"#;
+    fs::write(ws1.join(".gdd/areas/AREA-nots.json"), no_ts_area).expect("write area 1");
+    fs::write(ws2.join(".gdd/areas/AREA-nots.json"), no_ts_area).expect("write area 2");
+
+    let clock_a = TestClock(1_796_220_400);
+    let clock_b = TestClock(1_796_299_999);
+    RoEngine::migrate_from_gdd(&ws1, None, &clock_a).expect("migrate run 1");
+    RoEngine::migrate_from_gdd(&ws2, None, &clock_b).expect("migrate run 2");
+
+    let ro_tree_1 = snapshot_dir_bytes(
+        &ws1.join(".ro"),
+        &["index.sqlite", "index.sqlite-wal", "index.sqlite-shm", ".lock"],
+    );
+    let ro_tree_2 = snapshot_dir_bytes(
+        &ws2.join(".ro"),
+        &["index.sqlite", "index.sqlite-wal", "index.sqlite-shm", ".lock"],
+    );
+    assert_eq!(
+        ro_tree_1, ro_tree_2,
+        "two migrate_from_gdd runs at different clocks must produce byte-for-byte identical canonical .ro/ files"
+    );
+
+    // FIND-0007: GDD 32.1.3 stores a goal's outcome link in goal.json (`"outcomes": ["O-..."]`).
+    // Verify migrate_from_gdd reads goal.json outcomes so imported goals preserve outcome_id and
+    // pass the audit outcome-link check, and fails closed with migration_source_invalid when an
+    // active goal has no outcome link or malformed goal.json outcomes.
+    let goal_link_dir = TempDir::new().expect("goal_link");
+    copy_dir_recursive(&fixture_gdd, &goal_link_dir.path().join(".gdd"));
+    fs::write(
+        goal_link_dir.path().join(".gdd/outcomes/O-linked01.json"),
+        r#"{"id":"O-linked01","statement":"Linked outcome","status":"confirmed","area_id":"AREA-1"}"#,
+    )
+    .expect("write outcome");
+    let linked_goal_dir = goal_link_dir.path().join(".gdd/goals/GOAL-LINKED-1");
+    fs::create_dir_all(&linked_goal_dir).expect("mkdir linked goal");
+    fs::write(
+        linked_goal_dir.join("goal.json"),
+        r#"{"schema_version":"1.0","id":"GOAL-LINKED-1","title":"Linked Goal","status":"active","outcomes":["O-linked01"]}"#,
+    )
+    .expect("write goal.json");
+    fs::write(
+        linked_goal_dir.join("graph.json"),
+        r#"{"goal_id":"GOAL-LINKED-1","nodes":[{"id":"GOAL-LINKED-1","type":"goal","title":"Linked Goal","status":"active"}]}"#,
+    )
+    .expect("write graph.json");
+    RoEngine::migrate_from_gdd(goal_link_dir.path(), None, &clock)
+        .expect("migrate goal with goal.json outcomes");
+    let linked_engine = RoEngine::open(goal_link_dir.path(), &clock).expect("open migrated repo");
+    let imported_goal = linked_engine
+        .store()
+        .read_goal("GOAL-LINKED-1")
+        .expect("read imported GOAL-LINKED-1");
+    assert_eq!(
+        imported_goal.outcome_id, "O-linked01",
+        "migrate_from_gdd must import outcome_id from goal.json outcomes[]"
+    );
+    let audit = linked_engine.audit("GOAL-LINKED-1").expect("audit migrated goal");
+    assert!(
+        !audit
+            .issues
+            .iter()
+            .any(|i| i.contains("does not link to a recorded outcome")),
+        "migrated goal with goal.json outcomes must pass outcome-link audit: {:?}",
+        audit.issues
+    );
+
+    // Active goal missing outcome link in both goal.json and graph.json must fail closed
+    let missing_goal_out_dir = TempDir::new().expect("missing_goal_out");
+    copy_dir_recursive(&fixture_gdd, &missing_goal_out_dir.path().join(".gdd"));
+    let orphan_goal_dir = missing_goal_out_dir.path().join(".gdd/goals/GOAL-ORPHAN");
+    fs::create_dir_all(&orphan_goal_dir).expect("mkdir orphan goal");
+    fs::write(
+        orphan_goal_dir.join("goal.json"),
+        r#"{"schema_version":"1.0","id":"GOAL-ORPHAN","title":"Orphan Goal","status":"active"}"#,
+    )
+    .expect("write orphan goal.json");
+    fs::write(
+        orphan_goal_dir.join("graph.json"),
+        r#"{"goal_id":"GOAL-ORPHAN","nodes":[{"id":"GOAL-ORPHAN","type":"goal","title":"Orphan Goal","status":"active"}]}"#,
+    )
+    .expect("write orphan graph.json");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(missing_goal_out_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+    assert!(!missing_goal_out_dir.path().join(".ro").exists());
+
+    // Goal with explicitly empty `"outcomes": []` in goal.json must fail closed
+    let empty_outcomes_dir = TempDir::new().expect("empty_outcomes");
+    copy_dir_recursive(&fixture_gdd, &empty_outcomes_dir.path().join(".gdd"));
+    let empty_goal_dir = empty_outcomes_dir.path().join(".gdd/goals/GOAL-EMPTY-OUT");
+    fs::create_dir_all(&empty_goal_dir).expect("mkdir empty outcomes goal");
+    fs::write(
+        empty_goal_dir.join("goal.json"),
+        r#"{"schema_version":"1.0","id":"GOAL-EMPTY-OUT","title":"Empty Outcomes","status":"active","outcomes":[]}"#,
+    )
+    .expect("write empty outcomes goal.json");
+    fs::write(
+        empty_goal_dir.join("graph.json"),
+        r#"{"goal_id":"GOAL-EMPTY-OUT","nodes":[{"id":"GOAL-EMPTY-OUT","type":"goal","title":"Empty Outcomes","status":"active"}]}"#,
+    )
+    .expect("write empty outcomes graph.json");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(empty_outcomes_dir.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+}
+
+#[test]
+fn migrate_from_gdd_imports_idea_directories_maps_validate_errors_and_checks_plan_status() {
+    let fixture_gdd = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../ro-integration-tests/fixtures/gdd-v2-167f238/.gdd");
+    let clock = TestClock(1_796_220_400);
+
+    // 1. Real GDD 32.1.3 `.gdd/ideas/<IDEA-ID>/idea.json` directory is imported (not silently dropped)
+    //    and JSON plan `status` ("draft") is preserved.
+    let ok_dir = TempDir::new().expect("ok_dir");
+    copy_dir_recursive(&fixture_gdd, &ok_dir.path().join(".gdd"));
+    let idea_dir = ok_dir.path().join(".gdd/ideas/IDEA-2026-12-sample");
+    fs::create_dir_all(&idea_dir).expect("mkdir idea dir");
+    fs::write(
+        idea_dir.join("idea.json"),
+        r#"{
+            "schema_version": "1.0",
+            "id": "IDEA-2026-12-sample",
+            "title": "Sample 32.1.3 Idea",
+            "status": "open",
+            "need": "Preserve directory-layout ideas during migration",
+            "tags": ["migration", "gdd-32"]
+        }"#,
+    )
+    .expect("write idea.json");
+    fs::write(
+        ok_dir.path().join(".gdd/plans/PLAN-draft.json"),
+        r#"{"id":"PLAN-draft","title":"Draft Plan","status":"draft","summary":"In progress"}"#,
+    )
+    .expect("write draft plan");
+
+    let report = RoEngine::migrate_from_gdd(ok_dir.path(), None, &clock)
+        .expect("migrate_from_gdd should import directory-layout idea and draft JSON plan");
+    assert_eq!(
+        report.ideas_imported, 1,
+        "directory-layout .gdd/ideas/<ID>/idea.json must be imported"
+    );
+    let imported_idea_raw = fs::read_to_string(
+        ok_dir.path().join(".ro/ideas/IDEA-2026-12-sample.json"),
+    )
+    .expect("read imported idea");
+    let imported_idea: serde_json::Value =
+        serde_json::from_str(&imported_idea_raw).expect("parse imported idea");
+    assert_eq!(imported_idea["id"], "IDEA-2026-12-sample");
+    assert_eq!(imported_idea["title"], "Sample 32.1.3 Idea");
+    assert_eq!(imported_idea["status"], "active");
+    assert_eq!(
+        imported_idea["description"],
+        "Preserve directory-layout ideas during migration"
+    );
+    let imported_plan_raw = fs::read_to_string(ok_dir.path().join(".ro/plans/PLAN-draft.json"))
+        .expect("read imported draft plan");
+    let imported_plan: serde_json::Value =
+        serde_json::from_str(&imported_plan_raw).expect("parse imported draft plan");
+    assert_eq!(imported_plan["status"], "draft");
+
+    // 2. Malformed `.gdd/ideas/<ID>/idea.json` must fail closed with migration_source_invalid
+    let bad_idea_json = TempDir::new().expect("bad_idea_json");
+    copy_dir_recursive(&fixture_gdd, &bad_idea_json.path().join(".gdd"));
+    let bad_idea_dir = bad_idea_json.path().join(".gdd/ideas/IDEA-corrupt");
+    fs::create_dir_all(&bad_idea_dir).expect("mkdir bad idea dir");
+    fs::write(bad_idea_dir.join("idea.json"), b"{not valid json").expect("write corrupt idea");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_idea_json.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+    assert!(!bad_idea_json.path().join(".ro").exists());
+
+    // 3. Idea directory missing `idea.json` must fail closed with migration_source_invalid
+    let missing_idea_json = TempDir::new().expect("missing_idea_json");
+    copy_dir_recursive(&fixture_gdd, &missing_idea_json.path().join(".gdd"));
+    fs::create_dir_all(missing_idea_json.path().join(".gdd/ideas/IDEA-empty"))
+        .expect("mkdir empty idea dir");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(missing_idea_json.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+    assert!(!missing_idea_json.path().join(".ro").exists());
+
+    // 4. `validate()` failures in area, outcome, idea, and plan must map to migration_source_invalid
+    let bad_area_id = TempDir::new().expect("bad_area_id");
+    copy_dir_recursive(&fixture_gdd, &bad_area_id.path().join(".gdd"));
+    fs::write(
+        bad_area_id.path().join(".gdd/areas/AREA-bad.json"),
+        r#"{"id":"../bad","name":"Bad","status":"confirmed"}"#,
+    )
+    .expect("write bad area id");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_area_id.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+    assert!(!bad_area_id.path().join(".ro").exists());
+
+    let bad_outcome_id = TempDir::new().expect("bad_outcome_id");
+    copy_dir_recursive(&fixture_gdd, &bad_outcome_id.path().join(".gdd"));
+    fs::write(
+        bad_outcome_id.path().join(".gdd/outcomes/O-bad.json"),
+        r#"{"id":"../bad","statement":"Bad","status":"confirmed"}"#,
+    )
+    .expect("write bad outcome id");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_outcome_id.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    let bad_idea_id = TempDir::new().expect("bad_idea_id");
+    copy_dir_recursive(&fixture_gdd, &bad_idea_id.path().join(".gdd"));
+    let bad_idea_id_dir = bad_idea_id.path().join(".gdd/ideas/IDEA-badid");
+    fs::create_dir_all(&bad_idea_id_dir).expect("mkdir bad idea id dir");
+    fs::write(
+        bad_idea_id_dir.join("idea.json"),
+        r#"{"id":"../bad","title":"Bad","status":"open"}"#,
+    )
+    .expect("write bad idea id");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_idea_id.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    let bad_plan_id = TempDir::new().expect("bad_plan_id");
+    copy_dir_recursive(&fixture_gdd, &bad_plan_id.path().join(".gdd"));
+    fs::write(
+        bad_plan_id.path().join(".gdd/plans/PLAN-bad.json"),
+        r#"{"id":"../bad","title":"Bad","status":"approved"}"#,
+    )
+    .expect("write bad plan id");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_plan_id.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    let bad_plan_title = TempDir::new().expect("bad_plan_title");
+    copy_dir_recursive(&fixture_gdd, &bad_plan_title.path().join(".gdd"));
+    fs::write(
+        bad_plan_title.path().join(".gdd/plans/PLAN-empty-title.json"),
+        r#"{"id":"PLAN-empty-title","title":"   ","status":"approved"}"#,
+    )
+    .expect("write empty plan title");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_plan_title.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    // 5. Invalid `status` in JSON plan must fail closed with migration_source_invalid
+    let bad_plan_status = TempDir::new().expect("bad_plan_status");
+    copy_dir_recursive(&fixture_gdd, &bad_plan_status.path().join(".gdd"));
+    fs::write(
+        bad_plan_status.path().join(".gdd/plans/PLAN-badstat.json"),
+        r#"{"id":"PLAN-badstat","title":"Bad Status Plan","status":"bogus_status"}"#,
+    )
+    .expect("write bad plan status");
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_plan_status.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+    assert!(!bad_plan_status.path().join(".ro").exists());
+}
+
+#[test]
+fn traceability_anchor_scanner_and_closed_enum_parsers_handle_unrecognized_forms() {
+    let anchors = scan_anchors_in_text(
+        "// governs: B-0001, B-0002\n/* verifies: B-0003 */\n<!-- governs: B-0004 -->\n",
+    );
+    assert!(anchors.governs.contains("B-0001"));
+    assert!(anchors.governs.contains("B-0002"));
+    assert!(anchors.governs.contains("B-0004"));
+    assert!(anchors.verifies.contains("B-0003"));
+
+    assert!(path_matches_pattern("crates/ro-core/src/lib.rs", "crates/ro-core/**"));
+    assert!(path_matches_pattern("src/lib.rs", "src/lib.rs"));
+    assert!(!path_matches_pattern("crates/ro-cli/src/main.rs", "crates/ro-core/**"));
+
+    // Rule 17: unrecognized enum forms must fail closed with invalid_argument
+    assert_eq!(
+        LifecycleStatus::parse("bogus").unwrap_err().code_str(),
+        "invalid_argument"
+    );
+    assert_eq!(
+        IdeaStatus::parse("bogus").unwrap_err().code_str(),
+        "invalid_argument"
+    );
+    assert_eq!(
+        EvidenceKind::parse("bogus").unwrap_err().code_str(),
+        "invalid_argument"
+    );
+    assert_eq!(
+        EvidenceVerdict::parse("bogus").unwrap_err().code_str(),
+        "invalid_argument"
+    );
+    assert_eq!(
+        FindingSeverity::parse("bogus").unwrap_err().code_str(),
+        "invalid_argument"
+    );
+
+    // JSON error helper produces structured ok:false envelope
+    let err_json = EvidenceKind::parse("bogus").unwrap_err().to_json_error();
+    assert_eq!(err_json["ok"], json!(false));
+    assert_eq!(err_json["error"]["code"], json!("invalid_argument"));
+}
+
+// verifies: B-21f4df25
+#[test]
+fn find0009_engine_solo_tty_reader_and_regulated_area_outcome_plan_gates() {
+    use ro_authority::error::AuthorityError;
+    use ro_authority::tty::{ConinConfirmationReader, ConinConsoleBackend};
+    use suite_contracts::approval::ApprovalProofKind;
+
+    struct MockConsole {
+        interactive: bool,
+        reply: String,
+    }
+    impl ConinConsoleBackend for MockConsole {
+        fn is_interactive_console(&self) -> bool {
+            self.interactive
+        }
+        fn prompt_and_read_line(&self, _prompt: &str) -> Result<String, AuthorityError> {
+            Ok(self.reply.clone())
+        }
+    }
+
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let clock = TestClock(1_796_225_000);
+
+    let solo_reader = ConinConfirmationReader::new(MockConsole {
+        interactive: true,
+        reply: "yes\n".to_string(),
+    });
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core-find0009",
+        Some("repo-find0009".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init")
+    .with_tty_reader(&solo_reader);
+
+    engine
+        .area_add("AREA-1", "Area 1", "desc")
+        .expect("area_add");
+    engine
+        .outcome_add("O-1", "Outcome 1", Some("AREA-1".to_string()), vec![])
+        .expect("outcome_add");
+    engine
+        .plan_create("PLAN-1", "Plan 1", None, "summary")
+        .expect("plan_create");
+
+    // Solo mode with interactive TTY reader confirms and records ApprovalReceipt
+    let (area, rcpt) = engine
+        .area_confirm(
+            "AREA-1",
+            "agent",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect("solo tty area_confirm");
+    assert_eq!(area.status, LifecycleStatus::Confirmed);
+    assert_eq!(rcpt.proof_kind, ApprovalProofKind::TtyInteractiveAck);
+
+    // Enable Regulated mode: InteractiveTty must now be refused for outcome_confirm and plan_approve
+    let ks = setup_regulated_approver(&engine, home.path(), "rodney", "lead");
+    let outcome_err = engine
+        .outcome_confirm(
+            "O-1",
+            "agent",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .unwrap_err();
+    assert_eq!(outcome_err.code_str(), "approval_out_of_band_required");
+
+    let plan_err = engine
+        .plan_approve(
+            "PLAN-1",
+            "agent",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .unwrap_err();
+    assert_eq!(plan_err.code_str(), "approval_out_of_band_required");
+
+    // Valid Ed25519 tokens succeed in Regulated mode
+    let out_digest = compute_action_digest("outcome.confirm", "O-1", b"O-1");
+    let out_tok = sign_person_token(
+        &ks,
+        "rodney",
+        "rodney",
+        "lead",
+        out_digest,
+        clock.0,
+        clock.0 + 300,
+        "b1b2c3d4e5f60718293a4b5c6d7e8f01",
+    )
+    .expect("sign outcome");
+    let (out_rec, out_rcpt) = engine
+        .outcome_confirm(
+            "O-1",
+            "agent",
+            home.path(),
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(out_tok)),
+        )
+        .expect("regulated outcome_confirm");
+    assert_eq!(out_rec.status, LifecycleStatus::Confirmed);
+    assert_eq!(out_rcpt.proof_kind, ApprovalProofKind::PersonSignedToken);
+
+    let plan_digest = compute_action_digest("plan.approve", "PLAN-1", b"PLAN-1");
+    let plan_tok = sign_person_token(
+        &ks,
+        "rodney",
+        "rodney",
+        "lead",
+        plan_digest,
+        clock.0,
+        clock.0 + 300,
+        "b1b2c3d4e5f60718293a4b5c6d7e8f02",
+    )
+    .expect("sign plan");
+    let (plan_rec, plan_rcpt) = engine
+        .plan_approve(
+            "PLAN-1",
+            "agent",
+            home.path(),
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(plan_tok)),
+        )
+        .expect("regulated plan_approve");
+    assert_eq!(plan_rec.status, ro_core::types::PlanStatus::Approved);
+    assert_eq!(plan_rcpt.proof_kind, ApprovalProofKind::PersonSignedToken);
+}
+
+// verifies: B-21f4df25
+#[test]
+fn find0010_audit_scans_verifies_anchors_in_separate_test_files() {
+    let dir = TempDir::new().expect("tempdir");
+    let clock = TestClock(1_796_226_000);
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core-find0010",
+        Some("repo-find0010".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+
+    engine
+        .area_add("AREA-1", "Area 1", "desc")
+        .expect("area_add");
+    engine
+        .outcome_add("O-1", "Outcome 1", Some("AREA-1".to_string()), vec![])
+        .expect("outcome_add");
+    engine
+        .behavior_add(
+            "B-1",
+            "O-1",
+            "Separate test file verifies behavior",
+            vec!["src/lib.rs".to_string()],
+        )
+        .expect("behavior_add");
+
+    engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-1".to_string(),
+            title: "Goal 1".to_string(),
+            outcome_id: "O-1".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::TrackedUnplanned,
+                deliverable_ref: None,
+                tracker_ref: Some("TRACK-10".to_string()),
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["Separate test file verifies B-1".to_string()],
+            constraints: vec![],
+            actor: "planner".to_string(),
+        })
+        .expect("goal_create");
+
+    let work = engine
+        .work_add(
+            "GOAL-1",
+            "Implement and test B-1",
+            "engineering",
+            "implement",
+            vec!["src/lib.rs".to_string(), "tests/lib_test.rs".to_string()],
+            "planner",
+        )
+        .expect("work_add");
+    engine
+        .work_start("GOAL-1", &work.id, "coder")
+        .expect("work_start");
+
+    fs::create_dir_all(dir.path().join("src")).expect("mkdir src");
+    fs::create_dir_all(dir.path().join("tests")).expect("mkdir tests");
+    fs::create_dir_all(dir.path().join("assets")).expect("mkdir assets");
+    fs::write(
+        dir.path().join("src/lib.rs"),
+        "// governs: B-1\npub fn lib_fn() -> u32 { 1 }\n",
+    )
+    .expect("write src/lib.rs");
+    fs::write(
+        dir.path().join("tests/lib_test.rs"),
+        "// verifies: B-1\n#[test] fn it_works() {}\n",
+    )
+    .expect("write tests/lib_test.rs");
+    fs::write(
+        dir.path().join("assets/blob.bin"),
+        [0xff_u8, 0xfe, 0x00, 0x80],
+    )
+    .expect("write binary asset");
+
+    engine
+        .work_done(
+            "GOAL-1",
+            &work.id,
+            vec![
+                "src/lib.rs".to_string(),
+                "tests/lib_test.rs".to_string(),
+                "assets/blob.bin".to_string(),
+            ],
+            "implemented and tested B-1",
+            "coder",
+        )
+        .expect("work_done");
+
+    let audit = engine.audit("GOAL-1").expect("audit");
+    assert!(
+        audit.ok,
+        "audit must pass when verifies: B-1 is in separate test file; issues: {:?}",
+        audit.issues
+    );
+    assert_eq!(audit.governed_behaviors, vec!["B-1".to_string()]);
+    assert_eq!(audit.verified_behaviors, vec!["B-1".to_string()]);
+    assert!(audit.checked_paths.contains(&"src/lib.rs".to_string()));
+    assert!(audit.checked_paths.contains(&"tests/lib_test.rs".to_string()));
+
+    // Removing the verifies anchor from tests/lib_test.rs must cause audit to fail again.
+    fs::write(
+        dir.path().join("tests/lib_test.rs"),
+        "#[test] fn it_works() {}\n",
+    )
+    .expect("overwrite tests/lib_test.rs");
+    let audit_missing = engine.audit("GOAL-1").expect("audit_missing");
+    assert!(!audit_missing.ok);
+    assert!(audit_missing
+        .issues
+        .iter()
+        .any(|i| i.contains("missing a `verifies: B-1`")));
+}
+
+// verifies: B-21f4df25
+#[test]
+fn find0010_extract_anchor_ids_does_not_bleed_across_markers_or_comments() {
+    let same_line = scan_anchors_in_text("// governs: B-1 verifies: B-2\n");
+    assert_eq!(
+        same_line.governs.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-1".to_string()]
+    );
+    assert_eq!(
+        same_line.verifies.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-2".to_string()]
+    );
+
+    let reversed = scan_anchors_in_text("// verifies: B-2 governs: B-1\n");
+    assert_eq!(
+        reversed.governs.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-1".to_string()]
+    );
+    assert_eq!(
+        reversed.verifies.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-2".to_string()]
+    );
+
+    let semicolon_multi = scan_anchors_in_text("// governs: B-1, B-2; verifies: B-3, B-4\n");
+    assert_eq!(
+        semicolon_multi.governs.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-1".to_string(), "B-2".to_string()]
+    );
+    assert_eq!(
+        semicolon_multi.verifies.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-3".to_string(), "B-4".to_string()]
+    );
+
+    let tight_block_comment = scan_anchors_in_text("/* governs: B-1*/ /* verifies: B-2 */\n");
+    assert_eq!(
+        tight_block_comment.governs.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-1".to_string()]
+    );
+    assert_eq!(
+        tight_block_comment.verifies.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-2".to_string()]
+    );
+
+    let tight_html_comment = scan_anchors_in_text("<!-- governs: B-1--> <!-- verifies: B-2 -->\n");
+    assert_eq!(
+        tight_html_comment.governs.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-1".to_string()]
+    );
+    assert_eq!(
+        tight_html_comment.verifies.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-2".to_string()]
+    );
+
+    let prose_after = scan_anchors_in_text("// governs: B-1 (see also B-999)\n");
+    assert_eq!(
+        prose_after.governs.iter().cloned().collect::<Vec<_>>(),
+        vec!["B-1".to_string()]
+    );
+    assert!(prose_after.verifies.is_empty());
+
+    let prefixed_word = scan_anchors_in_text("// custom_governs: B-999\n");
+    assert!(prefixed_word.governs.is_empty());
+    assert!(prefixed_word.verifies.is_empty());
+}
+
+// verifies: B-21f4df25
+#[test]
+fn goal_close_and_next_require_latest_clean_non_stale_test_run_and_cert() {
+    let dir = TempDir::new().expect("tempdir");
+    let clock = TestClock(1_796_220_930);
+    let engine = RoEngine::init(
+        dir.path(),
+        "close-gate-latest-test",
+        None,
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+    engine
+        .area_add("AREA-core", "Core", "Core engine")
+        .expect("area_add");
+    engine
+        .outcome_add(
+            "O-1",
+            "Close gate requires latest clean non-stale test run",
+            Some("AREA-core".to_string()),
+            vec!["latest test run is clean and non-stale".to_string()],
+        )
+        .expect("outcome_add");
+    engine
+        .behavior_add(
+            "B-1",
+            "O-1",
+            "Latest test run and certification must be clean and non-stale",
+            vec!["src/**".to_string()],
+        )
+        .expect("behavior_add");
+    engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-1".to_string(),
+            title: "Verify latest test run close gate".to_string(),
+            outcome_id: "O-1".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::TrackedUnplanned,
+                deliverable_ref: None,
+                tracker_ref: Some("ISSUE-1".to_string()),
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["Close gate requires latest clean non-stale test run".to_string()],
+            constraints: Vec::new(),
+            actor: "planner".to_string(),
+        })
+        .expect("goal_create");
+
+    fs::create_dir_all(dir.path().join("src")).expect("mkdir src");
+    fs::write(
+        dir.path().join("src/lib.rs"),
+        "// governs: B-1\npub fn f() {}\n// verifies: B-1\n#[test] fn t() {}\n",
+    )
+    .expect("write src/lib.rs");
+
+    engine
+        .work_add("GOAL-1", "First item", "implement", "core", vec!["src/lib.rs".to_string()], "planner")
+        .expect("work_add WORK-0001");
+    engine.work_start("GOAL-1", "WORK-0001", "coder").expect("work_start WORK-0001");
+    engine
+        .work_done("GOAL-1", "WORK-0001", vec!["src/lib.rs".to_string()], "Done 1", "coder")
+        .expect("work_done WORK-0001");
+
+    // Record a clean passing test run and clean passing certification.
+    engine
+        .test_record_run("GOAL-1", true, false, Some("sha1".to_string()), "clean pass 1", "coder")
+        .expect("clean pass 1");
+    engine
+        .certify_record(
+            "GOAL-1",
+            EvidenceVerdict::Pass,
+            false,
+            Some("sha1".to_string()),
+            "clean cert 1",
+            "certifier",
+        )
+        .expect("clean cert 1");
+    assert_eq!(engine.next(Some("GOAL-1")).expect("next ready to close").action, "close_goal");
+
+    // 1. A subsequent failing test run must invalidate the earlier passing clean run.
+    engine
+        .test_record_run("GOAL-1", false, false, Some("sha1".to_string()), "failing run", "coder")
+        .expect("failing run");
+    assert_eq!(
+        engine.next(Some("GOAL-1")).expect("next after failing test run").action,
+        "run_tests",
+        "next must require run_tests when latest test run failed"
+    );
+    let err_after_fail = engine
+        .goal_close("GOAL-1", "controller")
+        .expect_err("goal_close must refuse when latest test run failed");
+    assert_eq!(err_after_fail.code_str(), "close_gate_refused");
+
+    // 2. A subsequent dirty passing test run must also invalidate the earlier clean pass.
+    engine
+        .test_record_run("GOAL-1", true, true, Some("sha1".to_string()), "dirty pass", "coder")
+        .expect("dirty pass");
+    assert_eq!(
+        engine.next(Some("GOAL-1")).expect("next after dirty test run").action,
+        "run_tests",
+        "next must require run_tests when latest test run is dirty"
+    );
+    let err_after_dirty = engine
+        .goal_close("GOAL-1", "controller")
+        .expect_err("goal_close must refuse when latest test run is dirty");
+    assert_eq!(err_after_dirty.code_str(), "close_gate_refused");
+
+    // Restore a clean passing test run.
+    engine
+        .test_record_run("GOAL-1", true, false, Some("sha2".to_string()), "clean pass 2", "coder")
+        .expect("clean pass 2");
+    assert_eq!(engine.next(Some("GOAL-1")).expect("next restored").action, "close_goal");
+
+    // 3. Completing a newer work item (WORK-0002) without re-running tests must stale both
+    // the prior test run and the prior certification (even within the same wall-clock second).
+    engine
+        .work_add("GOAL-1", "Second item", "implement", "core", vec!["src/lib.rs".to_string()], "planner")
+        .expect("work_add WORK-0002");
+    engine.work_start("GOAL-1", "WORK-0002", "coder").expect("work_start WORK-0002");
+    engine
+        .work_done("GOAL-1", "WORK-0002", vec!["src/lib.rs".to_string()], "Done 2", "coder")
+        .expect("work_done WORK-0002");
+
+    assert_eq!(
+        engine.next(Some("GOAL-1")).expect("next after WORK-0002").action,
+        "run_tests",
+        "next must require run_tests when latest test run is stale relative to WORK-0002"
+    );
+    let err_stale_work = engine
+        .goal_close("GOAL-1", "controller")
+        .expect_err("goal_close must refuse when latest test run is stale relative to WORK-0002");
+    assert_eq!(err_stale_work.code_str(), "close_gate_refused");
+
+    // 4. Re-running a clean passing test for WORK-0002 satisfies tests, but certification is still stale.
+    engine
+        .test_record_run("GOAL-1", true, false, Some("sha3".to_string()), "clean pass 3", "coder")
+        .expect("clean pass 3");
+    assert_eq!(
+        engine.next(Some("GOAL-1")).expect("next after fresh test run with stale cert").action,
+        "certify_goal",
+        "next must require certify_goal when certification is stale relative to WORK-0002"
+    );
+    let err_stale_cert = engine
+        .goal_close("GOAL-1", "controller")
+        .expect_err("goal_close must refuse when certification is stale relative to WORK-0002");
+    assert_eq!(err_stale_cert.code_str(), "close_gate_refused");
+
+    // 5. Re-certifying cleanly makes next return close_goal and goal_close succeed.
+    engine
+        .certify_record(
+            "GOAL-1",
+            EvidenceVerdict::Pass,
+            false,
+            Some("sha3".to_string()),
+            "clean cert 2",
+            "certifier",
+        )
+        .expect("clean cert 2");
+    assert_eq!(engine.next(Some("GOAL-1")).expect("next ready after fresh cert").action, "close_goal");
+    let closed = engine.goal_close("GOAL-1", "controller").expect("goal_close succeeds");
+    assert_eq!(closed.goal.status, GoalStatus::Satisfied);
+}
+
+#[test]
+fn find0013_path_confinement_rejects_dangling_symlinks_and_backslash_traversal() {
+    use ro_core::traceability::{ensure_rel_path_within_workspace, scan_anchors_in_file};
+
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let outside = TempDir::new().expect("outside");
+    let clock = TestClock(1_796_220_900);
+    let engine = RoEngine::init(
+        dir.path(),
+        "ro-core",
+        Some("repo-find0013".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+    let repo = engine.repo_config().expect("repo_config");
+
+    engine
+        .outcome_add(
+            "O-1",
+            "Path confinement outcome",
+            Some("AREA-1".to_string()),
+            vec!["No workspace escape".to_string()],
+        )
+        .expect("outcome_add");
+    engine
+        .goal_create(CreateGoalInput {
+            goal_id: "GOAL-1".to_string(),
+            title: "Path confinement goal".to_string(),
+            outcome_id: "O-1".to_string(),
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::TrackedUnplanned,
+                deliverable_ref: None,
+                tracker_ref: Some("BUG-13".to_string()),
+                accountable_owner: "rodney".to_string(),
+                break_glass_reason: None,
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            criteria: vec!["Paths stay within workspace".to_string()],
+            constraints: Vec::new(),
+            actor: "rodney".to_string(),
+        })
+        .expect("goal_create");
+    engine
+        .work_add("GOAL-1", "Work item", "implement", "core", Vec::new(), "coder")
+        .expect("work_add");
+    engine
+        .work_start("GOAL-1", "WORK-0001", "coder")
+        .expect("work_start");
+
+    // 1. POSIX backslash traversal must be refused across all entrypoints.
+    let backslash_traversal = r"sub\..\..\etc\passwd";
+    assert_eq!(
+        ensure_rel_path_within_workspace(dir.path(), backslash_traversal)
+            .unwrap_err()
+            .code_str(),
+        "path_outside_workspace",
+        "ensure_rel_path_within_workspace must refuse backslash traversal"
+    );
+    assert_eq!(
+        scan_anchors_in_file(dir.path(), backslash_traversal)
+            .unwrap_err()
+            .code_str(),
+        "path_outside_workspace",
+        "scan_anchors_in_file must refuse backslash traversal"
+    );
+    assert_eq!(
+        engine
+            .work_done(
+                "GOAL-1",
+                "WORK-0001",
+                vec![backslash_traversal.to_string()],
+                "attempted traversal",
+                "coder",
+            )
+            .unwrap_err()
+            .code_str(),
+        "path_outside_workspace",
+        "work_done must refuse backslash traversal"
+    );
+    assert_eq!(
+        engine
+            .config_verify(ConfigKind::Tests, backslash_traversal)
+            .unwrap_err()
+            .code_str(),
+        "path_outside_workspace",
+        "config_verify must refuse backslash traversal"
+    );
+
+    let mut handoff_backslash = sample_handoff("ro-core");
+    handoff_backslash.components = vec![backslash_traversal.to_string()];
+    assert_eq!(
+        validate_handoff_against_repo(&handoff_backslash, &repo, dir.path())
+            .unwrap_err()
+            .code_str(),
+        "handoff_capability_mismatch",
+        "handoff validation must refuse backslash traversal in components"
+    );
+
+    // Home-dir expansion prefixes must also be refused.
+    assert_eq!(
+        ensure_rel_path_within_workspace(dir.path(), "~/secret.json")
+            .unwrap_err()
+            .code_str(),
+        "path_outside_workspace"
+    );
+    let mut handoff_home = sample_handoff("ro-core");
+    handoff_home.contracts = vec!["~/secret.json".to_string()];
+    assert_eq!(
+        validate_handoff_against_repo(&handoff_home, &repo, dir.path())
+            .unwrap_err()
+            .code_str(),
+        "handoff_capability_mismatch"
+    );
+
+    // 2. Dangling & live symlinks (including single-segment and nested paths) must be refused.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+
+        fs::create_dir_all(dir.path().join("components")).expect("create components dir");
+        fs::create_dir_all(dir.path().join("src")).expect("create src dir");
+
+        let nonexistent_outside = outside.path().join("nonexistent-outside");
+        let dangling_nested = dir.path().join("components/escape");
+        symlink(&nonexistent_outside, &dangling_nested).expect("create dangling nested symlink");
+
+        let dangling_top = dir.path().join("escape");
+        symlink(&nonexistent_outside, &dangling_top).expect("create dangling top symlink");
+
+        let live_outside_file = outside.path().join("secret.rs");
+        fs::write(&live_outside_file, "// governs: B-1\n").expect("write outside file");
+        let live_link = dir.path().join("src/link.rs");
+        symlink(&live_outside_file, &live_link).expect("create live file symlink");
+
+        let live_outside_cfg = outside.path().join("tests.json");
+        fs::write(&live_outside_cfg, r#"{"schema_version":"1.0","entries":[]}"#)
+            .expect("write outside cfg");
+        let live_cfg_link = dir.path().join(".ro/tests-link.json");
+        symlink(&live_outside_cfg, &live_cfg_link).expect("create live cfg symlink");
+
+        let dangling_cfg_link = dir.path().join(".ro/dangling-tests.json");
+        symlink(&nonexistent_outside, &dangling_cfg_link).expect("create dangling cfg symlink");
+
+        for bad in [
+            "components/escape",
+            "components/escape/nested.rs",
+            r"components\escape",
+            "escape",
+            "src/link.rs",
+        ] {
+            assert_eq!(
+                ensure_rel_path_within_workspace(dir.path(), bad)
+                    .unwrap_err()
+                    .code_str(),
+                "path_outside_workspace",
+                "ensure_rel_path_within_workspace must refuse symlink path {bad:?}"
+            );
+        }
+
+        // Handoff validation must refuse both nested and top-level dangling symlinks.
+        for bad_comp in ["components/escape", "escape"] {
+            let mut h = sample_handoff("ro-core");
+            h.components = vec![bad_comp.to_string()];
+            assert_eq!(
+                validate_handoff_against_repo(&h, &repo, dir.path())
+                    .unwrap_err()
+                    .code_str(),
+                "handoff_capability_mismatch",
+                "handoff validation must refuse dangling symlink component {bad_comp:?}"
+            );
+        }
+
+        // work_done must refuse dangling symlink path.
+        assert_eq!(
+            engine
+                .work_done(
+                    "GOAL-1",
+                    "WORK-0001",
+                    vec!["components/escape".to_string()],
+                    "dangling symlink",
+                    "coder",
+                )
+                .unwrap_err()
+                .code_str(),
+            "path_outside_workspace"
+        );
+
+        // scan_anchors_in_file must refuse live and dangling symlinks.
+        assert_eq!(
+            scan_anchors_in_file(dir.path(), "src/link.rs")
+                .unwrap_err()
+                .code_str(),
+            "path_outside_workspace"
+        );
+        assert_eq!(
+            scan_anchors_in_file(dir.path(), "components/escape")
+                .unwrap_err()
+                .code_str(),
+            "path_outside_workspace"
+        );
+
+        // config_pin and config_verify must refuse live and dangling symlinks.
+        let ks = setup_regulated_approver(&engine, home.path(), "rodney", "owner");
+        let dummy_sha = ro_exec::config_pin::compute_sha256_digest(b"{}");
+        let action_digest = compute_action_digest("config.pin", "tests", dummy_sha.as_bytes());
+        let token = sign_person_token(
+            &ks,
+            "rodney",
+            "rodney",
+            "owner",
+            &action_digest,
+            clock.now_unix_secs(),
+            clock.now_unix_secs() + 300,
+            "0123456789abcdef0123456789abcdef",
+        )
+        .expect("sign token");
+        assert_eq!(
+            engine
+                .config_pin(
+                    ConfigKind::Tests,
+                    ".ro/tests-link.json",
+                    "agent",
+                    home.path(),
+                    ApprovalSubmission::Proof(ApprovalProof::PersonSigned(token.clone())),
+                )
+                .unwrap_err()
+                .code_str(),
+            "path_outside_workspace"
+        );
+        assert_eq!(
+            engine
+                .config_pin(
+                    ConfigKind::Tests,
+                    ".ro/dangling-tests.json",
+                    "agent",
+                    home.path(),
+                    ApprovalSubmission::Proof(ApprovalProof::PersonSigned(token)),
+                )
+                .unwrap_err()
+                .code_str(),
+            "path_outside_workspace"
+        );
+        assert_eq!(
+            engine
+                .config_verify(ConfigKind::Tests, ".ro/tests-link.json")
+                .unwrap_err()
+                .code_str(),
+            "path_outside_workspace"
+        );
+        assert_eq!(
+            engine
+                .config_verify(ConfigKind::Tests, ".ro/dangling-tests.json")
+                .unwrap_err()
+                .code_str(),
+            "path_outside_workspace"
+        );
+    }
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) {
+    fs::create_dir_all(dst).expect("create dst dir");
+    for entry in fs::read_dir(src).expect("read src dir") {
+        let entry = entry.expect("dir entry");
+        let ty = entry.file_type().expect("file type");
+        let dst_path = dst.join(entry.file_name());
+        if ty.is_dir() {
+            copy_dir_recursive(&entry.path(), &dst_path);
+        } else {
+            fs::copy(entry.path(), dst_path).expect("copy file");
+        }
+    }
+}
+
+fn snapshot_dir_bytes(root: &Path, exclude_names: &[&str]) -> BTreeMap<String, Vec<u8>> {
+    fn walk(
+        base: &Path,
+        cur: &Path,
+        exclude_names: &[&str],
+        out: &mut BTreeMap<String, Vec<u8>>,
+    ) {
+        let mut entries: Vec<_> = fs::read_dir(cur)
+            .expect("read_dir")
+            .map(|e| e.expect("dir entry"))
+            .collect();
+        entries.sort_by_key(|e| e.file_name());
+        for entry in entries {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if exclude_names.contains(&name.as_str()) {
+                continue;
+            }
+            let path = entry.path();
+            if path.is_dir() {
+                walk(base, &path, exclude_names, out);
+            } else {
+                let rel = path
+                    .strip_prefix(base)
+                    .expect("strip_prefix")
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.insert(rel, fs::read(&path).expect("read file bytes"));
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(root, root, exclude_names, &mut out);
+    out
+}

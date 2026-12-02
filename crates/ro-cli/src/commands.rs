@@ -1,0 +1,2012 @@
+//! Command handlers for all 25 Stream 1 `ro` CLI commands with human-readable and `--json` parity.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use ro_authority::digest::compute_action_digest;
+use ro_authority::keystore::{
+    generate_nonce, sign_authority_policy, sign_person_token, EncryptedFileKeyStore, KeyStore,
+};
+use ro_authority::trust_root::{read_authority_history, read_host_trust_root};
+use ro_authority::verifier::{ApprovalSubmission, AuthorityVerifier};
+use ro_core::clock::{Clock, SystemClock};
+use ro_core::engine::{CreateGoalInput, RoEngine};
+use ro_core::handoff::parse_handoff_json;
+use ro_core::traceability::read_rel_path_within_workspace;
+use ro_core::types::{
+    EvidenceKind, EvidenceVerdict, FindingSeverity, IdeaStatus, RepoCapabilities, RO_CORE_VERSION,
+};
+use ro_exec::config_pin::{compute_sha256_digest, ConfigKind, ConfigPinStore};
+use ro_store::store::BehaviorStatus;
+use serde_json::{json, Value};
+use suite_contracts::approval::{ApprovalProof, AuthorityPolicy, SoDMode};
+use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
+use suite_contracts::CONTRACT_SCHEMA_VERSION;
+
+use crate::acp::{
+    execute_acp_run, load_and_validate_models_config, load_pinned_command_config, probe_endpoint,
+    run_zero_shell, AcpRunParams, AgentHarness, AgentRole,
+};
+use crate::args::ParsedArgs;
+use crate::{CliError, CommandOutput};
+
+pub fn dispatch(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    if args.version && args.positionals.is_empty() {
+        args.validate("version", 0, &[], &["version"], false)?;
+        return cmd_version();
+    }
+    if args.help {
+        return Ok(cmd_help());
+    }
+    if args.positionals.is_empty() {
+        args.validate("ro", 0, &[], &["version"], false)?;
+        return Ok(cmd_help());
+    }
+
+    let cmd = args.subcommand(0).unwrap_or("");
+    match cmd {
+        "version" => {
+            args.validate("version", 1, &[], &[], false)?;
+            cmd_version()
+        }
+        "help" => {
+            args.validate("help", 1, &[], &[], false)?;
+            Ok(cmd_help())
+        }
+        "init" => cmd_init(args),
+        "repo" => cmd_repo(args),
+        "status" => cmd_status(args),
+        "next" => cmd_next(args),
+        "area" => cmd_area(args),
+        "outcome" => cmd_outcome(args),
+        "idea" => cmd_idea(args),
+        "plan" => cmd_plan(args),
+        "goal" => cmd_goal(args),
+        "work" => cmd_work(args),
+        "behavior" => cmd_behavior(args),
+        "decide" => cmd_decide(args),
+        "config" => cmd_config(args),
+        "authority" => cmd_authority(args),
+        "evidence" => cmd_evidence(args),
+        "finding" => cmd_finding(args),
+        "test" => cmd_test(args),
+        "certify" => cmd_certify(args),
+        "audit" => cmd_audit(args),
+        "close" => cmd_close(args),
+        "models" => cmd_models(args),
+        "run" => cmd_run(args),
+        "surfaces" => cmd_surfaces(args),
+        "migrate-from-gdd" => cmd_migrate_from_gdd(args),
+        other => Err(CliError::invalid_argument(format!(
+            "unrecognized command {other:?}; run `ro --help` for available commands"
+        ))),
+    }
+}
+
+fn open_engine<'a>(args: &ParsedArgs, clock: &'a dyn Clock) -> Result<RoEngine<'a>, CliError> {
+    let ws = args.resolve_workspace()?;
+    Ok(RoEngine::open(ws, clock)?)
+}
+
+fn cmd_help() -> CommandOutput {
+    let text = "\
+ro - Offline Goal-Driven Delivery Engine
+
+USAGE:
+  ro <command> [subcommand] [options] [--json]
+
+COMMANDS:
+  init               Initialize a new .ro/ repository
+  status             Show repository and goal delivery status
+  next               Select the next bounded delivery action
+  repo               Show repository metadata and capabilities
+  version            Show ro CLI and engine version
+  idea               Capture, list, and manage ideas
+  plan               Create, list, approve, and close plans
+  area               Add, list, and confirm areas
+  outcome            Add, list, and confirm outcomes
+  goal               Create, list, inspect, close, and accept goals (SDEC-08)
+  work               Add, start, complete, and list work items
+  behavior           Add, list, and retire governing behaviors
+  decide             Request, list, and resolve decisions (CON-01)
+  config             Digest, pin, verify, and list execution configs (CON-04)
+  authority          Inspect trust root, generate Ed25519 keys, enable Regulated mode, sign actions
+  evidence           Record and list verification evidence
+  finding            Add, resolve, ignore, and list findings
+  test               Register, list, and run zero-shell targeted tests
+  certify            Run or record independent certification
+  audit              Audit code -> behavior -> outcome traceability and anchors
+  close              Close an active goal (alias for `goal close`)
+  models             List, check, and probe configured model endpoints (CON-04)
+  run                Execute a zero-shell ACP/agent rung (CON-03/CON-04)
+  surfaces           Check and sync manifest-owned agent surfaces (CON-06)
+  migrate-from-gdd   Deterministically import a legacy .gdd/ snapshot into .ro/
+";
+    CommandOutput::new(
+        text.to_string(),
+        json!({
+            "command": "help",
+            "version": RO_CORE_VERSION,
+        }),
+    )
+}
+
+fn cmd_version() -> Result<CommandOutput, CliError> {
+    Ok(CommandOutput::new(
+        format!("ro {RO_CORE_VERSION} (schema {CONTRACT_SCHEMA_VERSION})"),
+        json!({
+            "command": "version",
+            "version": RO_CORE_VERSION,
+            "schema_version": CONTRACT_SCHEMA_VERSION,
+        }),
+    ))
+}
+
+fn cmd_init(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("init", 1, &["name", "repo-id", "component", "contract"], &[], false)?;
+    let ws = args.resolve_workspace()?;
+    let default_name = ws
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("ro-repo")
+        .to_string();
+    let repo_name = args.opt("name").unwrap_or(&default_name).to_string();
+    let repo_id = args.opt("repo-id").map(str::to_string);
+    let capabilities = RepoCapabilities {
+        components: args.opt_all("component"),
+        contracts: args.opt_all("contract"),
+    };
+    let clock = SystemClock;
+    let engine = RoEngine::init(&ws, repo_name, repo_id, capabilities, &clock)?;
+    let cfg = engine.repo_config()?;
+    Ok(CommandOutput::new(
+        format!(
+            "Repository {} ({}) initialized at {}",
+            cfg.repo_name,
+            cfg.repo_id,
+            ws.join(".ro").display()
+        ),
+        json!({
+            "command": "init",
+            "status": "initialized",
+            "repo": cfg,
+        }),
+    ))
+}
+
+fn cmd_repo(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("repo", 1, &[], &[], false)?;
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    let cfg = engine.repo_config()?;
+    Ok(CommandOutput::new(
+        format!(
+            "Repository: {} ({}) branch={} components={} contracts={}",
+            cfg.repo_name,
+            cfg.repo_id,
+            cfg.default_branch,
+            cfg.capabilities.components.len(),
+            cfg.capabilities.contracts.len()
+        ),
+        json!({
+            "command": "repo",
+            "repo": cfg,
+        }),
+    ))
+}
+
+fn cmd_status(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("status", 1, &["goal"], &[], false)?;
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    let goal_id = args.opt("goal");
+    let report = engine.status(goal_id)?;
+    let active_ids: Vec<&str> = report
+        .active_goals
+        .iter()
+        .map(|g| g.goal_id.as_str())
+        .collect();
+    let human = format!(
+        "Repository: {} ({})\nActive goals ({}): {}\nOpen work: {} | Blocking findings: {} | Pending decisions: {}\nNext: {} ({})",
+        report.repo_name,
+        report.repo_id,
+        active_ids.len(),
+        if active_ids.is_empty() {
+            "none".to_string()
+        } else {
+            active_ids.join(", ")
+        },
+        report.open_work_items,
+        report.open_blocking_findings,
+        report.pending_decisions,
+        report.next.action,
+        report.next.reason
+    );
+    Ok(CommandOutput::new(
+        human,
+        json!({
+            "command": "status",
+            "status": report,
+        }),
+    ))
+}
+
+fn cmd_next(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("next", 1, &["goal"], &[], false)?;
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    let next = engine.next(args.opt("goal"))?;
+    let goal_label = next.goal_id.as_deref().unwrap_or("none");
+    let subject_label = next.subject_id.as_deref().unwrap_or("none");
+    let human = format!(
+        "Next action: {} | goal={} | subject={} | human_required={} | {}",
+        next.action, goal_label, subject_label, next.human_authorization_required, next.reason
+    );
+    Ok(CommandOutput::new(
+        human,
+        json!({
+            "command": "next",
+            "next": next,
+        }),
+    ))
+}
+
+fn cmd_area(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("add") => {
+            args.validate("area add", 2, &["id", "name", "description"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let name = args.req_opt("name")?;
+            let desc = args.opt("description").unwrap_or("");
+            let rec = engine.area_add(id, name, desc)?;
+            Ok(CommandOutput::new(
+                format!("Area {} ({}) status={:?}", rec.id, rec.name, rec.status).to_lowercase(),
+                json!({ "command": "area.add", "area": rec }),
+            ))
+        }
+        Some("confirm") => {
+            args.validate(
+                "area confirm",
+                2,
+                &["id", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
+            let id = args.req_opt("id")?;
+            let actor = args.opt("actor").unwrap_or("agent");
+            let home = args.resolve_home()?;
+            let submission = parse_approval_submission(args)?;
+            let (rec, receipt) = engine.area_confirm(id, actor, &home, submission)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Area {} ({}) confirmed by {} (receipt={})",
+                    rec.id, rec.name, receipt.approver_id, receipt.receipt_id
+                ),
+                json!({ "command": "area.confirm", "area": rec, "receipt": receipt }),
+            ))
+        }
+        Some("list") | None => {
+            args.validate("area list", 2, &[], &[], false)?;
+            let items = engine.area_list()?;
+            let human = if items.is_empty() {
+                "Areas: none".to_string()
+            } else {
+                items
+                    .iter()
+                    .map(|a| format!("{} [{}] {}", a.id, format!("{:?}", a.status).to_lowercase(), a.name))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            Ok(CommandOutput::new(
+                human,
+                json!({ "command": "area.list", "areas": items }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized area subcommand {other:?}; expected add, list, confirm"
+        ))),
+    }
+}
+
+fn cmd_outcome(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("add") => {
+            args.validate("outcome add", 2, &["id", "statement", "area", "metric"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let statement = args.req_opt("statement")?;
+            let area = args.opt("area").map(str::to_string);
+            let metrics = args.opt_all("metric");
+            let rec = engine.outcome_add(id, statement, area, metrics)?;
+            Ok(CommandOutput::new(
+                format!("Outcome {} proposed: {}", rec.id, rec.statement),
+                json!({ "command": "outcome.add", "outcome": rec }),
+            ))
+        }
+        Some("confirm") => {
+            args.validate(
+                "outcome confirm",
+                2,
+                &["id", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
+            let id = args.req_opt("id")?;
+            let actor = args.opt("actor").unwrap_or("agent");
+            let home = args.resolve_home()?;
+            let submission = parse_approval_submission(args)?;
+            let (rec, receipt) = engine.outcome_confirm(id, actor, &home, submission)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Outcome {} confirmed by {} (receipt={}): {}",
+                    rec.id, receipt.approver_id, receipt.receipt_id, rec.statement
+                ),
+                json!({ "command": "outcome.confirm", "outcome": rec, "receipt": receipt }),
+            ))
+        }
+        Some("list") | None => {
+            args.validate("outcome list", 2, &[], &[], false)?;
+            let items = engine.outcome_list()?;
+            let human = if items.is_empty() {
+                "Outcomes: none".to_string()
+            } else {
+                items
+                    .iter()
+                    .map(|o| {
+                        format!(
+                            "{} [{}] {}",
+                            o.id,
+                            format!("{:?}", o.status).to_lowercase(),
+                            o.statement
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            Ok(CommandOutput::new(
+                human,
+                json!({ "command": "outcome.list", "outcomes": items }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized outcome subcommand {other:?}; expected add, list, confirm"
+        ))),
+    }
+}
+
+fn cmd_idea(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("capture") | Some("add") => {
+            args.validate("idea capture", 2, &["id", "title", "description", "tag"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let title = args.req_opt("title")?;
+            let desc = args.opt("description").unwrap_or("");
+            let tags = args.opt_all("tag");
+            let rec = engine.idea_capture(id, title, desc, tags)?;
+            Ok(CommandOutput::new(
+                format!("Idea {} active: {}", rec.id, rec.title),
+                json!({ "command": "idea.capture", "idea": rec }),
+            ))
+        }
+        Some("park") => {
+            args.validate("idea park", 2, &["id"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let rec = engine.idea_set_status(id, IdeaStatus::Parked)?;
+            Ok(CommandOutput::new(
+                format!("Idea {} parked: {}", rec.id, rec.title),
+                json!({ "command": "idea.park", "idea": rec }),
+            ))
+        }
+        Some("discard") => {
+            args.validate("idea discard", 2, &["id"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let rec = engine.idea_set_status(id, IdeaStatus::Discarded)?;
+            Ok(CommandOutput::new(
+                format!("Idea {} discarded: {}", rec.id, rec.title),
+                json!({ "command": "idea.discard", "idea": rec }),
+            ))
+        }
+        Some("promote") => {
+            args.validate("idea promote", 2, &["id"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let rec = engine.idea_set_status(id, IdeaStatus::Promoted)?;
+            Ok(CommandOutput::new(
+                format!("Idea {} promoted: {}", rec.id, rec.title),
+                json!({ "command": "idea.promote", "idea": rec }),
+            ))
+        }
+        Some("status") => {
+            args.validate("idea status", 2, &["id", "status"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let st = IdeaStatus::parse(args.req_opt("status")?)?;
+            let rec = engine.idea_set_status(id, st)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Idea {} {}: {}",
+                    rec.id,
+                    format!("{:?}", rec.status).to_lowercase(),
+                    rec.title
+                ),
+                json!({ "command": "idea.status", "idea": rec }),
+            ))
+        }
+        Some("list") | None => {
+            args.validate("idea list", 2, &[], &[], false)?;
+            let items = engine.idea_list()?;
+            let human = if items.is_empty() {
+                "Ideas: none".to_string()
+            } else {
+                items
+                    .iter()
+                    .map(|i| {
+                        format!(
+                            "{} [{}] {}",
+                            i.id,
+                            format!("{:?}", i.status).to_lowercase(),
+                            i.title
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            Ok(CommandOutput::new(
+                human,
+                json!({ "command": "idea.list", "ideas": items }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized idea subcommand {other:?}; expected capture, list, park, discard, promote, status"
+        ))),
+    }
+}
+
+fn cmd_plan(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("create") | Some("add") => {
+            args.validate("plan create", 2, &["id", "title", "idea", "summary"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let title = args.req_opt("title")?;
+            let idea_id = args.opt("idea").map(str::to_string);
+            let summary = args.opt("summary").unwrap_or("");
+            let rec = engine.plan_create(id, title, idea_id, summary)?;
+            Ok(CommandOutput::new(
+                format!("Plan {} draft: {}", rec.id, rec.title),
+                json!({ "command": "plan.create", "plan": rec }),
+            ))
+        }
+        Some("approve") => {
+            args.validate(
+                "plan approve",
+                2,
+                &["id", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
+            let id = args.req_opt("id")?;
+            let actor = args.opt("actor").unwrap_or("agent");
+            let home = args.resolve_home()?;
+            let submission = parse_approval_submission(args)?;
+            let (rec, receipt) = engine.plan_approve(id, actor, &home, submission)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Plan {} approved by {} (receipt={}): {}",
+                    rec.id, receipt.approver_id, receipt.receipt_id, rec.title
+                ),
+                json!({ "command": "plan.approve", "plan": rec, "receipt": receipt }),
+            ))
+        }
+        Some("close") => {
+            args.validate("plan close", 2, &["id"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let rec = engine.plan_close(id)?;
+            Ok(CommandOutput::new(
+                format!("Plan {} closed: {}", rec.id, rec.title),
+                json!({ "command": "plan.close", "plan": rec }),
+            ))
+        }
+        Some("list") | None => {
+            args.validate("plan list", 2, &[], &[], false)?;
+            let items = engine.plan_list()?;
+            let human = if items.is_empty() {
+                "Plans: none".to_string()
+            } else {
+                items
+                    .iter()
+                    .map(|p| {
+                        format!(
+                            "{} [{}] {}",
+                            p.id,
+                            format!("{:?}", p.status).to_lowercase(),
+                            p.title
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            Ok(CommandOutput::new(
+                human,
+                json!({ "command": "plan.list", "plans": items }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized plan subcommand {other:?}; expected create, list, approve, close"
+        ))),
+    }
+}
+
+fn cmd_goal(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("create") | Some("start") => {
+            args.validate(
+                "goal create",
+                2,
+                &[
+                    "id",
+                    "title",
+                    "outcome",
+                    "provenance",
+                    "owner",
+                    "deliverable",
+                    "tracker",
+                    "break-glass-reason",
+                    "reconciliation-ref",
+                    "handoff",
+                    "actor",
+                    "criterion",
+                    "constraint",
+                ],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("id")?;
+            let title = args.req_opt("title")?;
+            let outcome_id = args.req_opt("outcome")?;
+            let prov_raw = args.req_opt("provenance")?;
+            let kind = parse_provenance_kind(prov_raw)?;
+            let owner = args.req_opt("owner")?;
+            let provenance = GoalProvenance {
+                kind,
+                deliverable_ref: args.opt("deliverable").map(str::to_string),
+                tracker_ref: args.opt("tracker").map(str::to_string),
+                accountable_owner: owner.to_string(),
+                break_glass_reason: args.opt("break-glass-reason").map(str::to_string),
+                reconciliation_ref: args.opt("reconciliation-ref").map(str::to_string),
+            };
+            let handoff = match args.opt("handoff") {
+                Some(path_str) => {
+                    let raw = fs::read_to_string(path_str).map_err(|e| {
+                        CliError::io(format!("failed to read handoff file {path_str:?}: {e}"))
+                    })?;
+                    Some(parse_handoff_json(&raw)?)
+                }
+                None => None,
+            };
+            let actor = args.opt("actor").unwrap_or("cli").to_string();
+            let view = engine.goal_create(CreateGoalInput {
+                goal_id: goal_id.to_string(),
+                title: title.to_string(),
+                outcome_id: outcome_id.to_string(),
+                provenance,
+                handoff,
+                criteria: args.opt_all("criterion"),
+                constraints: args.opt_all("constraint"),
+                actor,
+            })?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Goal {} active: {} (provenance={})",
+                    view.goal.goal_id,
+                    view.goal.title,
+                    kind.as_str()
+                ),
+                json!({ "command": "goal.create", "goal": view.goal, "detail": view.detail }),
+            ))
+        }
+        Some("list") | None => {
+            args.validate("goal list", 2, &[], &[], false)?;
+            let goals = engine.goal_list()?;
+            let human = if goals.is_empty() {
+                "Goals: none".to_string()
+            } else {
+                goals
+                    .iter()
+                    .map(|g| {
+                        format!(
+                            "{} [{}] {}",
+                            g.goal_id,
+                            format!("{:?}", g.status).to_lowercase(),
+                            g.title
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            Ok(CommandOutput::new(
+                human,
+                json!({ "command": "goal.list", "goals": goals }),
+            ))
+        }
+        Some("show") => {
+            let max_pos = if args.opt("goal").is_some() || args.opt("id").is_some() {
+                2
+            } else {
+                3
+            };
+            args.validate("goal show", max_pos, &["goal", "id"], &[], false)?;
+            let goal_id = args
+                .opt("goal")
+                .or_else(|| args.opt("id"))
+                .or_else(|| args.subcommand(2))
+                .ok_or_else(|| CliError::invalid_argument("missing required option --goal"))?;
+            let view = engine.goal_get(goal_id)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Goal {} [{}]: {} (work={}, findings={}, decisions={})",
+                    view.goal.goal_id,
+                    format!("{:?}", view.goal.status).to_lowercase(),
+                    view.goal.title,
+                    view.detail.work_items.len(),
+                    view.detail.findings.len(),
+                    view.detail.decisions.len()
+                ),
+                json!({ "command": "goal.show", "goal": view.goal, "detail": view.detail }),
+            ))
+        }
+        Some("events") => {
+            args.validate("goal events", 2, &["goal"], &[], false)?;
+            let goal_id = args.req_opt("goal")?;
+            let events = engine.goal_events(goal_id)?;
+            let human = if events.is_empty() {
+                format!("Goal {goal_id} events: none")
+            } else {
+                events
+                    .iter()
+                    .map(|e| format!("{} {} {}", e.event_id, e.event_type, e.timestamp))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            Ok(CommandOutput::new(
+                human,
+                json!({ "command": "goal.events", "goal_id": goal_id, "events": events }),
+            ))
+        }
+        Some("close") => {
+            args.validate("goal close", 2, &["goal", "id", "actor"], &[], false)?;
+            close_goal_impl(&engine, args)
+        }
+        Some("accept") => {
+            args.validate(
+                "goal accept",
+                2,
+                &["goal", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let actor = args.opt("actor").unwrap_or("agent");
+            let home = args.resolve_home()?;
+            let submission = parse_approval_submission(args)?;
+            let (view, receipt) = engine.goal_accept(goal_id, actor, &home, submission)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Goal {} accepted by {} (receipt={})",
+                    view.goal.goal_id, receipt.approver_id, receipt.receipt_id
+                ),
+                json!({
+                    "command": "goal.accept",
+                    "goal": view.goal,
+                    "receipt": receipt,
+                }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized goal subcommand {other:?}; expected create, list, show, events, close, accept"
+        ))),
+    }
+}
+
+fn cmd_close(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("close", 1, &["goal", "id", "actor"], &[], false)?;
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    close_goal_impl(&engine, args)
+}
+
+fn close_goal_impl(engine: &RoEngine<'_>, args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let goal_id = args
+        .opt("goal")
+        .or_else(|| args.opt("id"))
+        .ok_or_else(|| CliError::invalid_argument("missing required option --goal"))?;
+    let actor = args.opt("actor").unwrap_or("cli");
+    let view = engine.goal_close(goal_id, actor)?;
+    Ok(CommandOutput::new(
+        format!("Goal {} closed -> satisfied", view.goal.goal_id),
+        json!({ "command": "close", "goal": view.goal }),
+    ))
+}
+
+fn cmd_work(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("add") => {
+            args.validate(
+                "work add",
+                2,
+                &["goal", "title", "kind", "capability", "path", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let title = args.req_opt("title")?;
+            let kind = args.opt("kind").unwrap_or("engineering");
+            let cap = args.opt("capability").unwrap_or("implement");
+            let paths = args.opt_all("path");
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.work_add(goal_id, title, kind, cap, paths, actor)?;
+            Ok(CommandOutput::new(
+                format!("Work {} ready: {}", rec.id, rec.title),
+                json!({ "command": "work.add", "work": rec }),
+            ))
+        }
+        Some("start") => {
+            args.validate("work start", 2, &["goal", "node", "id", "actor"], &[], false)?;
+            let goal_id = args.req_opt("goal")?;
+            let work_id = args.opt("node").or_else(|| args.opt("id")).ok_or_else(|| {
+                CliError::invalid_argument("missing required option --node (or --id)")
+            })?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.work_start(goal_id, work_id, actor)?;
+            Ok(CommandOutput::new(
+                format!("Work {} active: {}", rec.id, rec.title),
+                json!({ "command": "work.start", "work": rec }),
+            ))
+        }
+        Some("done") => {
+            args.validate(
+                "work done",
+                2,
+                &["goal", "node", "id", "changed", "claim", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let work_id = args.opt("node").or_else(|| args.opt("id")).ok_or_else(|| {
+                CliError::invalid_argument("missing required option --node (or --id)")
+            })?;
+            let changed = args.opt_all("changed");
+            let claim = args.opt("claim").unwrap_or("completed");
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.work_done(goal_id, work_id, changed, claim, actor)?;
+            Ok(CommandOutput::new(
+                format!("Work {} done: {}", rec.id, rec.title),
+                json!({ "command": "work.done", "work": rec }),
+            ))
+        }
+        Some("list") | None => {
+            args.validate("work list", 2, &["goal"], &[], false)?;
+            let goal_id = args.req_opt("goal")?;
+            let view = engine.goal_get(goal_id)?;
+            let human = if view.detail.work_items.is_empty() {
+                format!("Goal {goal_id} work items: none")
+            } else {
+                view.detail
+                    .work_items
+                    .iter()
+                    .map(|w| {
+                        format!(
+                            "{} [{}] {}",
+                            w.id,
+                            format!("{:?}", w.status).to_lowercase(),
+                            w.title
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            Ok(CommandOutput::new(
+                human,
+                json!({ "command": "work.list", "goal_id": goal_id, "work_items": view.detail.work_items }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized work subcommand {other:?}; expected add, start, done, list"
+        ))),
+    }
+}
+
+fn cmd_behavior(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("add") => {
+            args.validate(
+                "behavior add",
+                2,
+                &["id", "outcome", "statement", "applies-to"],
+                &[],
+                false,
+            )?;
+            let id = args.req_opt("id")?;
+            let outcome_id = args.req_opt("outcome")?;
+            let statement = args.req_opt("statement")?;
+            let applies_to = args.opt_all("applies-to");
+            let rec = engine.behavior_add(id, outcome_id, statement, applies_to)?;
+            Ok(CommandOutput::new(
+                format!("Behavior {} active: {}", rec.behavior_id, rec.statement),
+                json!({ "command": "behavior.add", "behavior": rec }),
+            ))
+        }
+        Some("retire") => {
+            args.validate("behavior retire", 2, &["id"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let rec = engine.behavior_retire(id)?;
+            Ok(CommandOutput::new(
+                format!("Behavior {} retired", rec.behavior_id),
+                json!({ "command": "behavior.retire", "behavior": rec }),
+            ))
+        }
+        Some("list") | None => {
+            args.validate(
+                "behavior list",
+                2,
+                &["applies-to", "outcome", "status"],
+                &[],
+                false,
+            )?;
+            let applies_to = args.opt("applies-to");
+            let outcome_id = args.opt("outcome");
+            let status = match args.opt("status") {
+                Some("active") => Some(BehaviorStatus::Active),
+                Some("retired") => Some(BehaviorStatus::Retired),
+                Some(other) => {
+                    return Err(CliError::invalid_argument(format!(
+                        "unrecognized behavior status {other:?}; expected active or retired"
+                    )));
+                }
+                None => None,
+            };
+            let items = engine.behavior_list(applies_to, outcome_id, status)?;
+            let human = if items.is_empty() {
+                "Behaviors: none".to_string()
+            } else {
+                items
+                    .iter()
+                    .map(|b| {
+                        format!(
+                            "{} [{}] ({}) {}",
+                            b.behavior_id,
+                            format!("{:?}", b.status).to_lowercase(),
+                            b.outcome_id,
+                            b.statement
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            Ok(CommandOutput::new(
+                human,
+                json!({ "command": "behavior.list", "behaviors": items }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized behavior subcommand {other:?}; expected add, list, retire"
+        ))),
+    }
+}
+
+fn cmd_decide(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("request") => {
+            args.validate(
+                "decide request",
+                2,
+                &["goal", "question", "option", "human", "actor"],
+                &["no-human"],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let question = args.req_opt("question")?;
+            let options = args.opt_all("option");
+            let requires_human = if args.has_flag("no-human") {
+                false
+            } else if let Some(raw) = args.opt("human") {
+                match raw {
+                    "true" => true,
+                    "false" => false,
+                    _ => {
+                        return Err(CliError::invalid_argument(format!(
+                            "invalid boolean for --human: {raw:?}"
+                        )));
+                    }
+                }
+            } else {
+                true
+            };
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.decide_request(goal_id, question, options, requires_human, actor)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Decision {} pending (human={}): {}",
+                    rec.id, rec.requires_human, rec.question
+                ),
+                json!({ "command": "decide.request", "decision": rec }),
+            ))
+        }
+        Some("resolve") => {
+            args.validate(
+                "decide resolve",
+                2,
+                &[
+                    "goal",
+                    "id",
+                    "option",
+                    "rationale",
+                    "actor",
+                    "approver",
+                    "proof",
+                    "proof-json",
+                ],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let dec_id = args.req_opt("id")?;
+            let option = args.req_opt("option")?;
+            let rationale = args.opt("rationale").unwrap_or("");
+            let actor = args.opt("actor").unwrap_or("agent");
+            let home = args.resolve_home().ok();
+            let approval = Some(parse_approval_submission(args)?);
+            let rec = engine.decide_resolve(
+                goal_id,
+                dec_id,
+                option,
+                rationale,
+                actor,
+                home.as_deref(),
+                approval,
+            )?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Decision {} resolved -> {}",
+                    rec.id,
+                    rec.selected_option.as_deref().unwrap_or("")
+                ),
+                json!({ "command": "decide.resolve", "decision": rec }),
+            ))
+        }
+        Some("list") | None => {
+            args.validate("decide list", 2, &["goal"], &[], false)?;
+            let goal_id = args.req_opt("goal")?;
+            let view = engine.goal_get(goal_id)?;
+            let human = if view.detail.decisions.is_empty() {
+                format!("Goal {goal_id} decisions: none")
+            } else {
+                view.detail
+                    .decisions
+                    .iter()
+                    .map(|d| {
+                        format!(
+                            "{} [{}] {}",
+                            d.id,
+                            format!("{:?}", d.status).to_lowercase(),
+                            d.question
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            Ok(CommandOutput::new(
+                human,
+                json!({ "command": "decide.list", "goal_id": goal_id, "decisions": view.detail.decisions }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized decide subcommand {other:?}; expected request, resolve, list"
+        ))),
+    }
+}
+
+fn cmd_config(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("digest") => {
+            args.validate("config digest", 2, &["kind", "path"], &[], false)?;
+            let kind = ConfigKind::parse(args.req_opt("kind")?)?;
+            let rel_path = args.req_opt("path")?;
+            let bytes = read_rel_path_within_workspace(engine.workspace_root(), rel_path)?;
+            let sha256 = compute_sha256_digest(&bytes);
+            let action_digest =
+                compute_action_digest("config.pin", kind.as_str(), sha256.as_bytes());
+            Ok(CommandOutput::new(
+                format!(
+                    "Config {} ({rel_path}) sha256={sha256} action_digest={action_digest}",
+                    kind.as_str()
+                ),
+                json!({
+                    "command": "config.digest",
+                    "kind": kind.as_str(),
+                    "path": rel_path,
+                    "sha256": sha256,
+                    "action_digest": action_digest,
+                }),
+            ))
+        }
+        Some("pin") => {
+            args.validate(
+                "config pin",
+                2,
+                &["kind", "path", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
+            let kind = ConfigKind::parse(args.req_opt("kind")?)?;
+            let rel_path = args.req_opt("path")?;
+            let actor = args.opt("actor").unwrap_or("agent");
+            let home = args.resolve_home()?;
+            let submission = parse_approval_submission(args)?;
+            let (record, receipt) =
+                engine.config_pin(kind, rel_path, actor, &home, submission)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Config {} pinned at {} ({}) receipt={}",
+                    record.kind.as_str(),
+                    record.path,
+                    record.sha256,
+                    receipt.receipt_id
+                ),
+                json!({
+                    "command": "config.pin",
+                    "pin": record,
+                    "receipt": receipt,
+                }),
+            ))
+        }
+        Some("verify") => {
+            args.validate("config verify", 2, &["kind", "path"], &[], false)?;
+            let kind = ConfigKind::parse(args.req_opt("kind")?)?;
+            let rel_path = args.req_opt("path")?;
+            let verified = engine.config_verify(kind, rel_path)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Config {} ({rel_path}) verified sha256={}",
+                    verified.kind.as_str(),
+                    verified.sha256
+                ),
+                json!({
+                    "command": "config.verify",
+                    "kind": verified.kind.as_str(),
+                    "path": rel_path,
+                    "sha256": verified.sha256,
+                    "verified": true,
+                }),
+            ))
+        }
+        Some("list") | None => {
+            args.validate("config list", 2, &[], &[], false)?;
+            let pin_path = engine.store().ro_dir().join("config-pins.json");
+            let pins = if pin_path.is_file() {
+                ConfigPinStore::load_from_file(&pin_path)?
+            } else {
+                ConfigPinStore::new()
+            };
+            let human = if pins.pins.is_empty() {
+                "Config pins: none".to_string()
+            } else {
+                pins.pins
+                    .values()
+                    .map(|p| format!("{} {} {}", p.kind.as_str(), p.path, p.sha256))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            Ok(CommandOutput::new(
+                human,
+                json!({ "command": "config.list", "pins": pins }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized config subcommand {other:?}; expected digest, pin, verify, list"
+        ))),
+    }
+}
+
+fn cmd_authority(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    let repo = engine.repo_config()?;
+    let home = args.resolve_home()?;
+    match args.subcommand(1) {
+        Some("status") | None => {
+            args.validate("authority status", 2, &[], &[], false)?;
+            let verifier =
+                AuthorityVerifier::from_home_dir(engine.store(), &repo.repo_id, &home, &clock)?;
+            let host_policy = read_host_trust_root(verifier.trust_root_path())?;
+            let history = read_authority_history(engine.store().ro_dir())?;
+            let mode = host_policy
+                .as_ref()
+                .map(|p| format!("{:?}", p.sod_mode).to_lowercase())
+                .unwrap_or_else(|| "solo".to_string());
+            Ok(CommandOutput::new(
+                format!(
+                    "Authority status for {} mode={} history_entries={}",
+                    repo.repo_id,
+                    mode,
+                    history.len()
+                ),
+                json!({
+                    "command": "authority.status",
+                    "repo_id": repo.repo_id,
+                    "mode": mode,
+                    "trust_root_path": verifier.trust_root_path().to_string_lossy(),
+                    "history_entries": history.len(),
+                }),
+            ))
+        }
+        Some("keygen") => {
+            args.validate(
+                "authority keygen",
+                2,
+                &["key-id", "passphrase", "passphrase-env", "keystore-dir"],
+                &[],
+                false,
+            )?;
+            let key_id = args.req_opt("key-id")?;
+            let passphrase = resolve_passphrase(args)?;
+            let ks_dir = resolve_keystore_dir(args, &home);
+            let ks = EncryptedFileKeyStore::new(&ks_dir, passphrase);
+            let pub_hex = ks.generate_key(key_id)?;
+            Ok(CommandOutput::new(
+                format!("Generated Ed25519 key {key_id} public_key={pub_hex}"),
+                json!({
+                    "command": "authority.keygen",
+                    "key_id": key_id,
+                    "public_key_hex": pub_hex,
+                    "keystore_dir": ks_dir.to_string_lossy(),
+                }),
+            ))
+        }
+        Some("enable-regulated") => {
+            args.validate(
+                "authority enable-regulated",
+                2,
+                &[
+                    "policy",
+                    "approver-id",
+                    "role",
+                    "key-id",
+                    "passphrase",
+                    "passphrase-env",
+                    "keystore-dir",
+                ],
+                &["no-mirror"],
+                false,
+            )?;
+            let verifier =
+                AuthorityVerifier::from_home_dir(engine.store(), &repo.repo_id, &home, &clock)?;
+            let write_mirror = !args.has_flag("no-mirror");
+            let policy: AuthorityPolicy = if let Some(policy_path) = args.opt("policy") {
+                let bytes = fs::read(policy_path).map_err(|e| {
+                    CliError::io(format!("failed to read policy file {policy_path:?}: {e}"))
+                })?;
+                serde_json::from_slice(&bytes).map_err(|e| {
+                    CliError::invalid_argument(format!("invalid authority policy JSON: {e}"))
+                })?
+            } else {
+                let approver_id = args.req_opt("approver-id")?;
+                let role = args.opt("role").unwrap_or("lead");
+                let key_id = args.opt("key-id").unwrap_or(approver_id);
+                let passphrase = resolve_passphrase(args)?;
+                let ks = EncryptedFileKeyStore::new(resolve_keystore_dir(args, &home), passphrase);
+                let pub_hex = ks.public_key_hex(key_id)?;
+                let mut approvers = BTreeMap::new();
+                approvers.insert(approver_id.to_string(), pub_hex);
+                let mut roles = BTreeMap::new();
+                roles.insert(approver_id.to_string(), role.to_string());
+                let mut policy = AuthorityPolicy {
+                    schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+                    repo_id: repo.repo_id.clone(),
+                    sod_mode: SoDMode::Regulated,
+                    trusted_approver_keys: approvers,
+                    trusted_suite_issuer_keys: BTreeMap::new(),
+                    four_eyes_roles: roles,
+                    policy_signature_hex: String::new(),
+                };
+                sign_authority_policy(&ks, key_id, &mut policy)?;
+                policy
+            };
+            verifier.enable_regulated(&policy, write_mirror)?;
+            Ok(CommandOutput::new(
+                format!("Authority mode for {} enabled -> regulated", repo.repo_id),
+                json!({
+                    "command": "authority.enable_regulated",
+                    "repo_id": repo.repo_id,
+                    "mode": "regulated",
+                    "mirror_written": write_mirror,
+                }),
+            ))
+        }
+        Some("sign-action") => {
+            args.validate(
+                "authority sign-action",
+                2,
+                &[
+                    "action",
+                    "subject",
+                    "payload",
+                    "key-id",
+                    "approver",
+                    "role",
+                    "ttl",
+                    "passphrase",
+                    "passphrase-env",
+                    "keystore-dir",
+                ],
+                &[],
+                false,
+            )?;
+            let action = args.req_opt("action")?;
+            let subject = args.req_opt("subject")?;
+            let payload = args.req_opt("payload")?;
+            let key_id = args.req_opt("key-id")?;
+            let approver_id = args.opt("approver").unwrap_or(key_id);
+            let role = args.opt("role").unwrap_or("lead");
+            let ttl_secs: u64 = args
+                .opt("ttl")
+                .map(|s| {
+                    s.parse::<u64>()
+                        .map_err(|_| CliError::invalid_argument(format!("invalid --ttl: {s:?}")))
+                })
+                .transpose()?
+                .unwrap_or(300);
+            let passphrase = resolve_passphrase(args)?;
+            let ks = EncryptedFileKeyStore::new(resolve_keystore_dir(args, &home), passphrase);
+            let now = clock.now_unix_secs();
+            let action_digest = compute_action_digest(action, subject, payload.as_bytes());
+            let nonce = generate_nonce();
+            let token = sign_person_token(
+                &ks,
+                key_id,
+                approver_id,
+                role,
+                action_digest.clone(),
+                now,
+                now.saturating_add(ttl_secs),
+                nonce,
+            )?;
+            let proof = ApprovalProof::PersonSigned(token);
+            Ok(CommandOutput::new(
+                format!("Signed CON-01 proof for {action}:{subject} ({action_digest})"),
+                json!({
+                    "command": "authority.sign_action",
+                    "action_digest": action_digest,
+                    "proof": proof,
+                }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized authority subcommand {other:?}; expected status, keygen, enable-regulated, sign-action"
+        ))),
+    }
+}
+
+fn cmd_evidence(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("record") => {
+            args.validate(
+                "evidence record",
+                2,
+                &["goal", "subject", "kind", "verdict", "summary", "actor", "commit"],
+                &["dirty"],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let subject = args.req_opt("subject")?;
+            let kind = EvidenceKind::parse(args.req_opt("kind")?)?;
+            let verdict = EvidenceVerdict::parse(args.req_opt("verdict")?)?;
+            let summary = args.req_opt("summary")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let commit_sha = args.opt("commit").map(str::to_string);
+            let dirty = args.has_flag("dirty");
+            let rec = engine.evidence_record(
+                goal_id, subject, kind, verdict, summary, actor, commit_sha, dirty,
+            )?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Evidence {} recorded for {} ({:?})",
+                    rec.id, rec.subject_id, rec.verdict
+                ),
+                json!({ "command": "evidence.record", "evidence": rec }),
+            ))
+        }
+        Some("list") | None => {
+            args.validate("evidence list", 2, &["goal"], &[], false)?;
+            let goal_id = args.req_opt("goal")?;
+            let view = engine.goal_get(goal_id)?;
+            let human = if view.detail.evidence.is_empty() {
+                format!("Goal {goal_id} evidence: none")
+            } else {
+                view.detail
+                    .evidence
+                    .iter()
+                    .map(|e| format!("{} [{}] {} - {}", e.id, format!("{:?}", e.verdict).to_lowercase(), e.subject_id, e.summary))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            Ok(CommandOutput::new(
+                human,
+                json!({ "command": "evidence.list", "goal_id": goal_id, "evidence": view.detail.evidence }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized evidence subcommand {other:?}; expected record, list"
+        ))),
+    }
+}
+
+fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("add") => {
+            args.validate(
+                "finding add",
+                2,
+                &["goal", "title", "severity", "why", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let title = args.req_opt("title")?;
+            let severity = FindingSeverity::parse(args.opt("severity").unwrap_or("blocking"))?;
+            let why = args.req_opt("why")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.finding_add(goal_id, title, severity, why, actor)?;
+            Ok(CommandOutput::new(
+                format!("Finding {} open ({:?}): {}", rec.id, rec.severity, rec.title),
+                json!({ "command": "finding.add", "finding": rec }),
+            ))
+        }
+        Some("resolve") => {
+            args.validate(
+                "finding resolve",
+                2,
+                &["goal", "id", "resolution", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let id = args.req_opt("id")?;
+            let resolution = args.req_opt("resolution")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.finding_resolve(goal_id, id, resolution, actor)?;
+            Ok(CommandOutput::new(
+                format!("Finding {} resolved: {}", rec.id, rec.title),
+                json!({ "command": "finding.resolve", "finding": rec }),
+            ))
+        }
+        Some("ignore") => {
+            args.validate("finding ignore", 2, &["goal", "id", "why", "actor"], &[], false)?;
+            let goal_id = args.req_opt("goal")?;
+            let id = args.req_opt("id")?;
+            let why = args.req_opt("why")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.finding_ignore(goal_id, id, why, actor)?;
+            Ok(CommandOutput::new(
+                format!("Finding {} ignored: {}", rec.id, rec.title),
+                json!({ "command": "finding.ignore", "finding": rec }),
+            ))
+        }
+        Some("list") | None => {
+            args.validate("finding list", 2, &["goal"], &[], false)?;
+            let goal_id = args.req_opt("goal")?;
+            let view = engine.goal_get(goal_id)?;
+            let human = if view.detail.findings.is_empty() {
+                format!("Goal {goal_id} findings: none")
+            } else {
+                view.detail
+                    .findings
+                    .iter()
+                    .map(|f| {
+                        format!(
+                            "{} [{:?}/{:?}] {}",
+                            f.id, f.severity, f.status, f.title
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            Ok(CommandOutput::new(
+                human,
+                json!({ "command": "finding.list", "goal_id": goal_id, "findings": view.detail.findings }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized finding subcommand {other:?}; expected add, resolve, ignore, list"
+        ))),
+    }
+}
+
+fn cmd_test(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("register") => {
+            args.validate(
+                "test register",
+                2,
+                &["goal", "pattern", "covers", "actor"],
+                &[],
+                true,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let pattern = args.req_opt("pattern")?;
+            let covers = args.opt_all("covers");
+            let actor = args.opt("actor").unwrap_or("cli");
+            let entry = engine.test_register(
+                goal_id,
+                pattern,
+                args.passthrough.clone(),
+                covers,
+                actor,
+            )?;
+            Ok(CommandOutput::new(
+                format!("Registered test {} for pattern {}", entry.id, entry.pattern),
+                json!({ "command": "test.register", "entry": entry }),
+            ))
+        }
+        Some("list") | None => {
+            args.validate("test list", 2, &["goal"], &[], false)?;
+            let goal_id = args.req_opt("goal")?;
+            let view = engine.goal_get(goal_id)?;
+            let human = if view.detail.test_registry.is_empty() {
+                format!("Goal {goal_id} test registry: none")
+            } else {
+                view.detail
+                    .test_registry
+                    .iter()
+                    .map(|t| format!("{} pattern={} cmd={}", t.id, t.pattern, t.command.join(" ")))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            Ok(CommandOutput::new(
+                human,
+                json!({
+                    "command": "test.list",
+                    "goal_id": goal_id,
+                    "test_registry": view.detail.test_registry,
+                    "test_runs": view.detail.test_runs,
+                }),
+            ))
+        }
+        Some("run") => {
+            args.validate(
+                "test run",
+                2,
+                &["goal", "actor", "commit", "config"],
+                &["dirty"],
+                true,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let dirty = args.has_flag("dirty");
+            let commit_sha = args.opt("commit").map(str::to_string);
+
+            if !args.passthrough.is_empty() {
+                return Err(CliError::Core(ro_core::error::CoreError::Exec(
+                    ro_exec::error::ExecError::ConfigUnapproved {
+                        detail: "unpinned passthrough arguments after `--` are forbidden on `ro test run`; run from a digest-pinned tests config".to_string(),
+                    },
+                )));
+            }
+            let cfg_path = args.opt("config").unwrap_or(".ro/tests.json");
+            let cfg = load_pinned_command_config(&engine, ConfigKind::Tests, cfg_path)?;
+            let (argv, api_key_env) = (cfg.command, cfg.api_key_env);
+
+            let out = run_zero_shell(
+                engine.workspace_root(),
+                &argv,
+                api_key_env.as_deref(),
+                &[("RO_GOAL_ID", goal_id.to_string())],
+            )?;
+            let summary = format!(
+                "exit={:?} stdout={}",
+                out.exit_code,
+                out.stdout.trim()
+            );
+            let run_rec = engine.test_record_run(
+                goal_id,
+                out.success,
+                dirty,
+                commit_sha,
+                summary,
+                actor,
+            )?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Test run {} for {} passed={} dirty={}",
+                    run_rec.run_id, goal_id, run_rec.passed, run_rec.dirty
+                ),
+                json!({
+                    "command": "test.run",
+                    "run": run_rec,
+                    "exit_code": out.exit_code,
+                    "stdout": out.stdout,
+                    "stderr": out.stderr,
+                }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized test subcommand {other:?}; expected register, list, run"
+        ))),
+    }
+}
+
+fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("record") => {
+            args.validate(
+                "certify record",
+                2,
+                &[
+                    "goal",
+                    "verdict",
+                    "summary",
+                    "commit",
+                    "actor",
+                    "approver",
+                    "proof",
+                    "proof-json",
+                ],
+                &["dirty"],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let verdict = EvidenceVerdict::parse(args.req_opt("verdict")?)?;
+            let summary = args.req_opt("summary")?;
+            let dirty = args.has_flag("dirty");
+            let commit_sha = args.opt("commit").map(str::to_string);
+            let actor = args.opt("actor").unwrap_or("certifier");
+            let home = args.resolve_home()?;
+            let approval = parse_approval_submission(args)?;
+            let (rec, receipt) = engine.certify_record_verified(
+                goal_id,
+                verdict,
+                dirty,
+                commit_sha,
+                summary,
+                actor,
+                &home,
+                approval,
+            )?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Certification {} for {} verdict={:?} receipt={}",
+                    rec.cert_id, goal_id, rec.verdict, receipt.receipt_id
+                ),
+                json!({
+                    "command": "certify.record",
+                    "certification": rec,
+                    "receipt": receipt,
+                }),
+            ))
+        }
+        Some("run") | None => {
+            args.validate(
+                "certify run",
+                2,
+                &["goal", "commit", "actor", "config"],
+                &["dirty"],
+                true,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let dirty = args.has_flag("dirty");
+            let commit_sha = args.opt("commit").map(str::to_string);
+            let actor = args.opt("actor").unwrap_or("certifier");
+
+            if !args.passthrough.is_empty() {
+                return Err(CliError::Core(ro_core::error::CoreError::Exec(
+                    ro_exec::error::ExecError::ConfigUnapproved {
+                        detail: "unpinned passthrough arguments after `--` are forbidden on `ro certify run`; run from a digest-pinned certification config".to_string(),
+                    },
+                )));
+            }
+            let cfg_path = args.opt("config").unwrap_or(".ro/certification.json");
+            let cfg = load_pinned_command_config(&engine, ConfigKind::Certification, cfg_path)?;
+            let (argv, api_key_env) = (cfg.command, cfg.api_key_env);
+
+            let out = run_zero_shell(
+                engine.workspace_root(),
+                &argv,
+                api_key_env.as_deref(),
+                &[("RO_GOAL_ID", goal_id.to_string())],
+            )?;
+            let verdict = if out.success {
+                EvidenceVerdict::Pass
+            } else {
+                EvidenceVerdict::Fail
+            };
+            let rec = engine.certify_record(
+                goal_id,
+                verdict,
+                dirty,
+                commit_sha,
+                format!("exit={:?} stdout={}", out.exit_code, out.stdout.trim()),
+                actor,
+            )?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Certification {} for {} verdict={:?}",
+                    rec.cert_id, goal_id, rec.verdict
+                ),
+                json!({
+                    "command": "certify.run",
+                    "certification": rec,
+                    "exit_code": out.exit_code,
+                    "stdout": out.stdout,
+                    "stderr": out.stderr,
+                }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized certify subcommand {other:?}; expected run, record"
+        ))),
+    }
+}
+
+fn cmd_audit(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("audit", 1, &["goal"], &[], false)?;
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    let goal_id = args.req_opt("goal")?;
+    let report = engine.audit(goal_id)?;
+    if !report.ok {
+        return Err(CliError::Core(ro_core::error::CoreError::AuditFailed {
+            detail: format!(
+                "audit failed for goal {goal_id}: {} issue(s)",
+                report.issues.len()
+            ),
+            reasons: report.issues,
+        }));
+    }
+    Ok(CommandOutput::new(
+        format!(
+            "Audit for {} pass (checked_paths={}, governed={}, verified={})",
+            report.goal_id,
+            report.checked_paths.len(),
+            report.governed_behaviors.len(),
+            report.verified_behaviors.len()
+        ),
+        json!({ "command": "audit", "report": report }),
+    ))
+}
+
+fn cmd_models(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    match args.subcommand(1) {
+        Some("probe") => {
+            args.validate("models probe", 2, &["endpoint", "timeout", "max-bytes"], &[], false)?;
+            let endpoint = args.req_opt("endpoint")?;
+            let timeout = args
+                .opt("timeout")
+                .map(|s| {
+                    s.parse::<u64>()
+                        .map_err(|_| CliError::invalid_argument(format!("invalid --timeout: {s:?}")))
+                })
+                .transpose()?;
+            let max_bytes = args
+                .opt("max-bytes")
+                .map(|s| {
+                    s.parse::<usize>()
+                        .map_err(|_| CliError::invalid_argument(format!("invalid --max-bytes: {s:?}")))
+                })
+                .transpose()?;
+            let res = probe_endpoint(endpoint, timeout, max_bytes)?;
+            Ok(CommandOutput::new(
+                format!("Model endpoint {endpoint} validated"),
+                json!({ "command": "models.probe", "probe": res }),
+            ))
+        }
+        Some("check") => {
+            args.validate("models check", 2, &["config"], &[], false)?;
+            let engine = open_engine(args, &clock)?;
+            let cfg_path = args.opt("config").unwrap_or(".ro/models.json");
+            let (cfg, sha256) = load_and_validate_models_config(&engine, cfg_path)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Models config {cfg_path} verified ({sha256}, rungs={})",
+                    cfg.rungs.len()
+                ),
+                json!({
+                    "command": "models.check",
+                    "path": cfg_path,
+                    "sha256": sha256,
+                    "rung_count": cfg.rungs.len(),
+                }),
+            ))
+        }
+        Some("list") | None => {
+            args.validate("models list", 2, &["config"], &[], false)?;
+            let engine = open_engine(args, &clock)?;
+            let cfg_path = args.opt("config").unwrap_or(".ro/models.json");
+            let (cfg, sha256) = load_and_validate_models_config(&engine, cfg_path)?;
+            let human = if cfg.rungs.is_empty() {
+                format!("Models ({cfg_path}): none")
+            } else {
+                cfg.rungs
+                    .iter()
+                    .map(|r| {
+                        format!(
+                            "{} [{}] endpoint={}",
+                            r.role,
+                            r.harness,
+                            r.endpoint.as_deref().unwrap_or("local")
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            Ok(CommandOutput::new(
+                human,
+                json!({
+                    "command": "models.list",
+                    "path": cfg_path,
+                    "sha256": sha256,
+                    "rungs": cfg.rungs,
+                }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized models subcommand {other:?}; expected list, check, probe"
+        ))),
+    }
+}
+
+fn cmd_run(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate(
+        "run",
+        1,
+        &[
+            "role",
+            "harness",
+            "brief",
+            "brief-file",
+            "goal",
+            "node",
+            "config",
+            "endpoint",
+            "api-key-env",
+            "check-readonly-tool",
+            "check-readonly-cmd",
+        ],
+        &["dry-run"],
+        true,
+    )?;
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    let role = AgentRole::parse(args.opt("role").unwrap_or("coder"))?;
+    let harness = AgentHarness::parse(args.opt("harness").unwrap_or("acp"))?;
+    let brief = if let Some(b) = args.opt("brief") {
+        b.to_string()
+    } else if let Some(bf) = args.opt("brief-file") {
+        fs::read_to_string(bf)
+            .map_err(|e| CliError::io(format!("failed to read --brief-file {bf:?}: {e}")))?
+    } else {
+        String::new()
+    };
+
+    let params = AcpRunParams {
+        role,
+        harness,
+        goal_id: args.opt("goal"),
+        work_id: args.opt("node"),
+        brief: &brief,
+        config_path: args.opt("config"),
+        endpoint: args.opt("endpoint"),
+        api_key_env: args.opt("api-key-env"),
+        explicit_argv: &args.passthrough,
+        check_readonly_tool: args.opt("check-readonly-tool"),
+        check_readonly_cmd: args.opt("check-readonly-cmd"),
+        dry_run: args.has_flag("dry-run"),
+    };
+
+    let mut payload = execute_acp_run(&engine, &params)?;
+    let status = payload
+        .get("success")
+        .and_then(Value::as_bool)
+        .map(|ok| if ok { "ok" } else { "failed" })
+        .unwrap_or("dry-run")
+        .to_string();
+    let brief_status = payload
+        .get("brief_status")
+        .and_then(Value::as_str)
+        .unwrap_or("within_target")
+        .to_string();
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("command".to_string(), json!("run"));
+    }
+    Ok(CommandOutput::new(
+        format!(
+            "Run role={} harness={} status={} brief={}",
+            role.as_str(),
+            harness.as_str(),
+            status,
+            brief_status
+        ),
+        payload,
+    ))
+}
+
+fn cmd_surfaces(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("check") | None => {
+            args.validate("surfaces check", 2, &[], &[], false)?;
+            let report = engine.surfaces_check()?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Surfaces check: drift={} missing={} ok={}",
+                    report.drift.len(),
+                    report.missing.len(),
+                    report.ok
+                ),
+                json!({
+                    "command": "surfaces.check",
+                    "clean": report.ok,
+                    "manifest_present": report.manifest_present,
+                    "checked": report.checked,
+                    "drift": report.drift,
+                    "missing": report.missing,
+                    "unowned": report.unowned,
+                }),
+            ))
+        }
+        Some("sync") => {
+            args.validate("surfaces sync", 2, &[], &[], false)?;
+            let report = engine.surfaces_sync()?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Surfaces sync: created={} updated={} unchanged={}",
+                    report.created.len(),
+                    report.updated.len(),
+                    report.unchanged.len()
+                ),
+                json!({
+                    "command": "surfaces.sync",
+                    "created": report.created,
+                    "updated": report.updated,
+                    "unchanged": report.unchanged,
+                    "manifest_path": report.manifest_path,
+                }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized surfaces subcommand {other:?}; expected check, sync"
+        ))),
+    }
+}
+
+fn cmd_migrate_from_gdd(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("migrate-from-gdd", 1, &["source"], &[], false)?;
+    let ws = args.resolve_workspace()?;
+    let source = args.opt("source").map(Path::new);
+    let clock = SystemClock;
+    let report = RoEngine::migrate_from_gdd(&ws, source, &clock)?;
+    Ok(CommandOutput::new(
+        format!(
+            "Migrated {} -> {} (areas={}, outcomes={}, behaviors={}, ideas={}, plans={}, goals={}, skipped_deferred={})",
+            report.source_dir,
+            report.target_dir,
+            report.areas_imported,
+            report.outcomes_imported,
+            report.behaviors_imported,
+            report.ideas_imported,
+            report.plans_imported,
+            report.goals_imported,
+            report.skipped_deferred.len()
+        ),
+        json!({
+            "command": "migrate-from-gdd",
+            "report": report,
+        }),
+    ))
+}
+
+fn parse_provenance_kind(raw: &str) -> Result<GoalProvenanceKind, CliError> {
+    match raw {
+        "planned" => Ok(GoalProvenanceKind::Planned),
+        "tracked-unplanned" => Ok(GoalProvenanceKind::TrackedUnplanned),
+        "emergency-hotfix" => Ok(GoalProvenanceKind::EmergencyHotfix),
+        "unlinked" => Ok(GoalProvenanceKind::Unlinked),
+        _ => Err(CliError::invalid_argument(format!(
+            "unrecognized provenance kind {raw:?}; expected planned, tracked-unplanned, emergency-hotfix, or unlinked"
+        ))),
+    }
+}
+
+fn parse_optional_approval_submission(
+    args: &ParsedArgs,
+) -> Result<Option<ApprovalSubmission>, CliError> {
+    if let Some(raw_json) = args.opt("proof-json") {
+        let proof: ApprovalProof = serde_json::from_str(raw_json).map_err(|e| {
+            CliError::invalid_argument(format!("invalid --proof-json ApprovalProof: {e}"))
+        })?;
+        return Ok(Some(ApprovalSubmission::Proof(proof)));
+    }
+    if let Some(path) = args.opt("proof") {
+        let bytes = fs::read(path)
+            .map_err(|e| CliError::io(format!("failed to read --proof file {path:?}: {e}")))?;
+        let proof: ApprovalProof = serde_json::from_slice(&bytes).map_err(|e| {
+            CliError::invalid_argument(format!("invalid ApprovalProof JSON in {path:?}: {e}"))
+        })?;
+        return Ok(Some(ApprovalSubmission::Proof(proof)));
+    }
+    Ok(None)
+}
+
+fn resolve_interactive_approver_id(args: &ParsedArgs) -> String {
+    if let Some(approver) = args.opt("approver").filter(|s| !s.trim().is_empty()) {
+        return approver.trim().to_string();
+    }
+    if let Some(actor) = args.opt("actor").filter(|s| !s.trim().is_empty()) {
+        return actor.trim().to_string();
+    }
+    for env_key in ["USER", "USERNAME", "LOGNAME"] {
+        if let Ok(val) = std::env::var(env_key) {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                return trimmed.to_string();
+            }
+        }
+    }
+    "solo-operator".to_string()
+}
+
+fn parse_approval_submission(args: &ParsedArgs) -> Result<ApprovalSubmission, CliError> {
+    if let Some(proof) = parse_optional_approval_submission(args)? {
+        return Ok(proof);
+    }
+    Ok(ApprovalSubmission::InteractiveTty {
+        approver_id: resolve_interactive_approver_id(args),
+    })
+}
+
+fn resolve_keystore_dir(args: &ParsedArgs, home: &Path) -> PathBuf {
+    match args.opt("keystore-dir") {
+        Some(dir) => PathBuf::from(dir),
+        None => home.join(".ro").join("keys"),
+    }
+}
+
+fn resolve_passphrase(args: &ParsedArgs) -> Result<String, CliError> {
+    if let Some(env_name) = args.opt("passphrase-env") {
+        return std::env::var(env_name).map_err(|_| {
+            CliError::invalid_argument(format!(
+                "passphrase environment variable {env_name:?} is not set"
+            ))
+        });
+    }
+    if let Some(p) = args.opt("passphrase") {
+        return Ok(p.to_string());
+    }
+    Err(CliError::invalid_argument(
+        "missing keystore passphrase; pass --passphrase-env <ENV_VAR> (recommended) or --passphrase <value>",
+    ))
+}
