@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
-  "revision": 10,
-  "digest": "ac64118c45e72c9cfdf99196388a3b962a4130a7cfd9366415f589724060c7ad",
+  "revision": 11,
+  "digest": "d099a74d7b2a1296a61b544db2073f2bc8ae5da7f35ba8be9733d61b184f3530",
   "created_at": "2026-12-02T07:58:08.297Z",
-  "updated_at": "2026-12-02T08:29:26.123Z",
+  "updated_at": "2026-12-02T08:49:57.174Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T07:58:08.297Z",
@@ -33,7 +33,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "0f7ccd73dbd1a843ae9d7b2fbf3588821f3ed88e0844d99c6efcb98dcf648e12",
@@ -218,6 +218,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T08:49:57.174Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-run tests after certifier F-0001 backslash/dollar escape fix",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]

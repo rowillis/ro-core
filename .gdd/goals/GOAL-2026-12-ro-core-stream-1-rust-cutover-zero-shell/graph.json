@@ -991,6 +991,402 @@
       },
       "created_at": "2026-12-02T08:37:15.330Z",
       "updated_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "140aec80-d541-4ee0-9b4c-55bc1da3cc79",
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "SC-0005",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "O-b63b768f"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "edd4b0c33357babeae820e6594091a10df7206af",
+        "contract_fingerprint": "93fad3b4ab572d9d833d7f078995d3b0285654598efea413011676bb92fa510e",
+        "code_fingerprint": "d69c2562b5111bc7088e2bb85d11ef146b1995b08ecbeb8c662596c9aebd8dc5",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:48a478751c8c0b88948d7527029f7c72f9c840aed89263dd0e1116a7fe4e5148",
+        "transcript_fingerprint": "sha256:72b7ca3330cfb4cd619fbf0f9348ba21d5716d73577ed04b1d16aa16e274754c",
+        "report_path": ".gdd/reviews/GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell/140aec80-d541-4ee0-9b4c-55bc1da3cc79.report.json",
+        "rung": {
+          "provider": "gemini",
+          "model": "gemini-4-neon-high",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "CommandSpec::from_template, validate_no_shell_wrapper, validate_env_invocation, and ZeroShellRunner::run in crates/ro-exec/src/runner.rs execute discrete Command::new(exe).args(argv) without shells, refuse direct shell wrappers, .cmd/.bat scripts, and env -S/--split-string/-P/nested env bypasses with shell_invocation_forbidden, and pass shell metacharacters literally. Covered by crates/ro-exec/tests/con03_exec.rs and verified passing in controller gate EVD-0013 (Gates at HEAD) and independent review EVD-0015.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/runner.rs:84-318",
+                "input_origin": "repository source at HEAD",
+                "expected": "Discrete Command::new(exe).args(argv) with structured placeholder binding and shell-wrapper/env-indirection refusal returning shell_invocation_forbidden",
+                "observed": "CommandSpec::from_template binds Literal/Placeholder/PlaceholderList discretely; validate_no_shell_wrapper and validate_env_invocation refuse FORBIDDEN_SHELLS, .cmd/.bat, env -S/--split-string, unknown env flags, and nested env shell targets; ZeroShellRunner::run invokes Command::new(&spec.executable).args(&spec.args)"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary",
+                "expected": "Required registry test entry T-98331bde covering crates/ro-exec/**/*.rs passes",
+                "observed": "T-98331bde (12 files including crates/ro-exec/tests/con03_exec.rs) is PASS (exit-only, registry revision 10, backed by EVD-0013)"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0015",
+                "input_origin": "controller evidence graph",
+                "expected": "Independent review pass recorded for SC-0001",
+                "observed": "EVD-0015 records independent_review pass for SC-0001 referencing EVD-0013"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "EnvAllowlist::resolve_from_map and ZeroShellRunner::run enforce Command::env_clear() with only PATH, isolated HOME, the single rung's api_key_env, and explicit RO_* variables, refusing unallowlisted variables with env_var_not_allowlisted. ScratchDir creates tempfile directories with 0700 and secret files with 0600 on POSIX. Covered by crates/ro-exec/tests/con03_exec.rs and controller gate EVD-0013 (Gates at HEAD) and EVD-0016.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/env.rs:62-164",
+                "input_origin": "repository source at HEAD",
+                "expected": "Closed env allowlist (PATH, isolated HOME, api_key_env, RO_*) refusing unallowlisted vars with env_var_not_allowlisted",
+                "observed": "resolve_from_map validates requested_vars and ro_vars against the closed allowlist and ZeroShellRunner::run calls cmd.env_clear().envs(&resolved_env) at crates/ro-exec/src/runner.rs:301-302"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/scratch.rs:17-101",
+                "input_origin": "repository source at HEAD",
+                "expected": "tempfile scratch dirs use 0700 and secret files use 0600 on POSIX",
+                "observed": "ScratchDir::new and create_subdir enforce 0o700 and create_secret_file enforces 0o600 via tempfile::Builder and Permissions::from_mode on Unix"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary",
+                "expected": "Required registry test entry T-98331bde passes",
+                "observed": "T-98331bde is PASS (exit-only, registry revision 10, backed by EVD-0013)"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "validate_windows_path_env rejects relative Windows PATH entries (including .) platform-neutrally with relative_path_entry_rejected, resolve_windows_shim and resolve_executable_in_windows_path unwrap deterministic .cmd/.bat fixtures without cmd.exe and fail closed on shell targets/operators/unrecognized batch syntax (with UTF-8-safe slicing), and ValidatedHttpsUrl::parse + build_url_launch_command refuse non-https:// schemes and malformed authorities with unsafe_url_scheme while building shell-free OS-native commands. Covered by crates/ro-exec/tests/con03_exec.rs and controller gate EVD-0013 (Gates at HEAD) and EVD-0017.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/windows_path.rs:22-370",
+                "input_origin": "repository source at HEAD",
+                "expected": "Platform-neutral Windows relative-PATH rejection returning relative_path_entry_rejected and shell-free .cmd/.bat fixture shim resolution",
+                "observed": "validate_windows_path_env requires drive-rooted or UNC paths without . or .. segments; resolve_windows_shim unwraps closed npm/direct wrapper forms without cmd.exe, uses UTF-8-safe .get() slicing, and validates targets via validate_no_shell_wrapper"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/url.rs:30-146",
+                "input_origin": "repository source at HEAD",
+                "expected": "Strict https:// URL validation returning unsafe_url_scheme on non-https or malformed targets and OS-native shell-free launcher argv",
+                "observed": "ValidatedHttpsUrl::parse enforces https://, rejects whitespace/control chars/@/invalid ports/trailing junk, and build_url_launch_command emits /usr/bin/open, xdg-open, or explorer.exe argv"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary",
+                "expected": "Required registry test entry T-98331bde passes",
+                "observed": "T-98331bde is PASS (exit-only, registry revision 10, backed by EVD-0013)"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ConfigPinStore, load_pinned_config, and verify_config_bytes enforce SHA-256 pinning for tests, models, and certification configs (config_unapproved, config_digest_mismatch). ValidatedEndpointUrl enforces HTTPS for non-loopback endpoints (insecure_cleartext_endpoint) while allowing 127.0.0.1, [::1], and localhost HTTP probes, and read_bounded_response/probe_loopback_http enforce the 1 MiB default cap and configured max_response_bytes (endpoint_probe_size_exceeded). Covered by crates/ro-exec/tests/con04_pinning_and_endpoints.rs and controller gate EVD-0013 (Gates at HEAD) and EVD-0018.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/config_pin.rs:15-284",
+                "input_origin": "repository source at HEAD",
+                "expected": "SHA-256 config pinning for tests, models, and certification returning config_unapproved or config_digest_mismatch",
+                "observed": "ConfigKind covers Tests/Models/Certification with closed parse; load_pinned_config fails closed before reading unpinned files and verifies SHA-256 in constant time"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/endpoint.rs:40-313",
+                "input_origin": "repository source at HEAD",
+                "expected": "HTTPS enforcement for non-loopback endpoints (insecure_cleartext_endpoint), loopback exemption (127.0.0.1/[::1]/localhost), and response-size cap enforcement (endpoint_probe_size_exceeded)",
+                "observed": "ValidatedEndpointUrl::parse rejects non-loopback http:// with insecure_cleartext_endpoint and allows explicit loopback; read_bounded_response and probe_loopback_http enforce 10s default timeout and 1 MiB default cap returning endpoint_probe_size_exceeded"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary",
+                "expected": "Required registry test entry T-98331bde passes",
+                "observed": "T-98331bde covering crates/ro-exec/tests/con04_pinning_and_endpoints.rs is PASS (exit-only, registry revision 10, backed by EVD-0013)"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0005",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001"
+            ],
+            "rationale": "ReadOnlyGate::authorize in crates/ro-exec/src/readonly.rs uses tokenize_single_command, which does not reject unquoted backslashes (\\) and allows bare/double-quoted $ parameter expansion. Unquoted \\ before ' or \" desynchronizes quote parsing from POSIX shells so chained/redirected/piped/command-substitution commands (e.g. git status \\'; touch /tmp/pwn # ', git diff \\'> /tmp/pwn # ') pass ReadOnlyGate::authorize with Ok across all four harnesses, and backslash-escaped git write/exec flags (e.g. git diff \\--output=/tmp/pwn, git diff \\--ext-diff, git log \\--output=/tmp/pwn) bypass starts_with('-') flag validation.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/readonly.rs:130-185",
+                "input_origin": "repository source at HEAD",
+                "expected": "tokenize_single_command rejects unquoted backslashes, double-quoted backslash/dollar escapes, and shell parameter expansion so no chained/redirected command or write flag can bypass ReadOnlyGate",
+                "observed": "Match arm at lines 164-173 omits '\\' and bare '$'; unquoted '\\' falls through to line 180 and causes following ' or \" to toggle in_single/in_double, hiding ';', '>', '|', and '$()' and letting '\\--output=/tmp/pwn' bypass starts_with('-') in validate_git_flags (line 436) and validate_git_log_flags (line 532)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Bootstrap isolation is preserved: goal Changed paths touch only Cargo.lock and crates/ro-exec/** (none of the protected repo-root GDD surfaces), no templates are rendered into the workspace root, and all ro-exec filesystem tests execute inside ScratchDir/tempfile::TempDir. Verified via brief Changed paths/Diff, test sources, and EVD-0020.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/tests/con03_exec.rs:25,157,240,272,337",
+                "input_origin": "repository source at HEAD",
+                "expected": "All integration tests use tempfile::TempDir/ScratchDir and never overwrite repo-root GDD surfaces",
+                "observed": "Every filesystem test in con03_exec.rs and con04_pinning_and_endpoints.rs uses ScratchDir or TempDir; Changed paths list only Cargo.lock and crates/ro-exec/**"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0020",
+                "input_origin": "controller evidence graph",
+                "expected": "Independent review pass recorded for CON-0001",
+                "observed": "EVD-0020 records independent_review pass for CON-0001"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro-exec is standalone offline Rust with pure-Rust dependencies (hex, serde, serde_json, sha2, tempfile, thiserror) and zero Node.js runtime dependency; workspace Cargo.toml preserves the suite-contracts seam and controller gate EVD-0013 passed cargo test --offline. Verified via crates/ro-exec/Cargo.toml, Cargo.toml, Gates at HEAD, and EVD-0021.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/Cargo.toml:1-13",
+                "input_origin": "repository source at HEAD",
+                "expected": "Standalone Rust crate with zero Node.js runtime dependency",
+                "observed": "Dependencies are solely hex, serde, serde_json, sha2, tempfile, and thiserror; tests run purely in Rust without Node.js"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0013",
+                "input_origin": "controller test run record",
+                "expected": "Offline cargo test passes",
+                "observed": "EVD-0013 ran cargo test --offline on dirty:false commit e2011680 and passed"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001"
+            ],
+            "rationale": "While zero-shell runner, env_clear() allowlist, scratch 0700/0600 permissions, Windows PATH/shim fixtures, and https:// URL launcher meet CON-03, the unified read-only rung allowlist in crates/ro-exec/src/readonly.rs fails CON-03 because tokenize_single_command omits unquoted '\\' (and bare/braced '$'), permitting quote-desynchronized shell chaining/redirections and backslash-escaped git diff/git log write flags across all harnesses.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/readonly.rs:130-185",
+                "input_origin": "repository source at HEAD",
+                "expected": "Uniform read-only rung allowlist bans chained/redirected commands and git diff/git log write escapes across all harnesses",
+                "observed": "tokenize_single_command accepts unquoted '\\' and '$', returning Ok on 'git status \\'; touch /tmp/pwn # '', 'git diff \\--output=/tmp/pwn', 'git diff \\--ext-diff', 'git log \\--output=/tmp/pwn', and 'git diff $RO_ARGS'"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "crates/ro-exec/src/config_pin.rs verifies SHA-256 digests and CON-01 approval receipt metadata before loading tests, models, or certification configs, and crates/ro-exec/src/endpoint.rs enforces HTTPS on non-loopback endpoints (127.0.0.1/[::1]/localhost exempt for probes) with 10s default timeout, 1 MiB response-size cap, and ensure_secret_transmission_allowed refusing cleartext or unapproved targets for api_key_env secrets. Covered by crates/ro-exec/tests/con04_pinning_and_endpoints.rs, controller gate EVD-0013 (Gates at HEAD), and EVD-0023.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/endpoint.rs:146-163",
+                "input_origin": "repository source at HEAD",
+                "expected": "api_key_env secrets are never transmitted to unapproved or cleartext targets",
+                "observed": "ensure_secret_transmission_allowed refuses any non-HTTPS scheme (even loopback) with insecure_cleartext_endpoint and any unapproved endpoint with config_unapproved"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/config_pin.rs:199-259",
+                "input_origin": "repository source at HEAD",
+                "expected": "Approved SHA-256 digest and CON-01 pin metadata verified before loading tests, models, or certification configs",
+                "observed": "load_pinned_config validates approval_receipt_id, approved_by, pinned_at, and sha256 pin before reading config bytes and compares digests in constant time"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary",
+                "expected": "Required registry test entry T-98331bde passes",
+                "observed": "T-98331bde covering crates/ro-exec/tests/con04_pinning_and_endpoints.rs is PASS (exit-only, registry revision 10, backed by EVD-0013)"
+              }
+            ]
+          },
+          {
+            "check_id": "O-b63b768f",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001"
+            ],
+            "rationale": "Outcome O-b63b768f promises that every subprocess, test runner, certifier, and agent rung runs with uniform read-only rung allowlists under CON-03. Because ReadOnlyGate::authorize in crates/ro-exec/src/readonly.rs accepts unquoted backslash quote-desynchronization chains/redirections and backslash-escaped git diff/log write flags across all four harnesses, read-only rungs (including certifiers) can bypass the read-only boundary.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/readonly.rs:73-201",
+                "input_origin": "repository source at HEAD",
+                "expected": "ReadOnlyGate enforces uniform read-only allowlists across Claude, Codex, Gemini, and Grok without shell chaining, redirection, or git write escapes",
+                "observed": "ReadOnlyGate::authorize(harness, ReadOnlyRole::Certifier, &ReadOnlyRequest::Command { raw }) returns Ok on backslash-desynchronized chains/redirections and backslash-escaped git diff/log write flags for all four harnesses"
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "F-0001": "FIND-0007"
+        }
+      },
+      "created_at": "2026-12-02T08:49:05.909Z",
+      "updated_at": "2026-12-02T08:49:05.909Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "ReadOnlyGate::tokenize_single_command in crates/ro-exec/src/readonly.rs:130-185 omits unquoted '\\' from rejected shell metacharacters and permits unquoted/double-quoted '$' parameter expansion, allowing (1) POSIX shell quote-desynchronization command chaining, redirection, piping, and subshell escapes ('git status \\'; touch /tmp/pwn # '', 'git status \\\"; touch /tmp/pwn # \"', 'git diff \\'> /tmp/pwn # '', 'git log -n 1 \\'| sh # '', 'git status \\'$(id) # '', 'cat Cargo.toml \\'> /tmp/pwn # ''), (2) backslash-escaped git write/exec flags bypassing starts_with('-') ('git diff \\--output=/tmp/pwn', 'git diff \\--ext-diff', 'git diff \\--textconv', 'git log \\--output=/tmp/pwn', 'git log \\--ext-diff', 'git show \\--output=/tmp/pwn', 'git cat-file \\--filters HEAD:Cargo.toml'), and (3) shell variable expansion ('git diff $RO_ARGS', 'cat \"$GEMINI_API_KEY\"', 'git diff \"${RO_ARGS}\"') across all four harnesses (Claude, Codex, Gemini, Grok).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "ReadOnlyGate::tokenize_single_command in crates/ro-exec/src/readonly.rs:130-185 omits unquoted '\\' from rejected shell metacharacters and permits unquoted/double-quoted '$' parameter expansion, allowing (1) POSIX shell quote-desynchronization command chaining, redirection, piping, and subshell escapes ('git status \\'; touch /tmp/pwn # '', 'git status \\\"; touch /tmp/pwn # \"', 'git diff \\'> /tmp/pwn # '', 'git log -n 1 \\'| sh # '', 'git status \\'$(id) # '', 'cat Cargo.toml \\'> /tmp/pwn # ''), (2) backslash-escaped git write/exec flags bypassing starts_with('-') ('git diff \\--output=/tmp/pwn', 'git diff \\--ext-diff', 'git diff \\--textconv', 'git log \\--output=/tmp/pwn', 'git log \\--ext-diff', 'git show \\--output=/tmp/pwn', 'git cat-file \\--filters HEAD:Cargo.toml'), and (3) shell variable expansion ('git diff $RO_ARGS', 'cat \"$GEMINI_API_KEY\"', 'git diff \"${RO_ARGS}\"') across all four harnesses (Claude, Codex, Gemini, Grok).",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-zero-shell",
+        "review_id": "REV-0001",
+        "report_key": "F-0001",
+        "check_ids": [
+          "SC-0005",
+          "CON-0003",
+          "O-b63b768f"
+        ],
+        "impact": {
+          "target_id": "O-b63b768f",
+          "explanation": "Realistic use: ReadOnlyGate::authorize(harness, role, &ReadOnlyRequest::Command { raw }) is the CON-03 ACP/harness mediation chokepoint for read-only Claude, Codex, Gemini, and Grok rungs whose command requests are shell command strings. Causal outcome impact: because unquoted '\\' is not rejected in tokenize_single_command (unlike parity oracle .gdd-controller/lib/acp-adapters.mjs:93-106,350), a read-only agent or certifier rung can pass ReadOnlyGate::authorize with Ok on arbitrary chained/redirected commands (via \\' or \\\" quote desynchronization) and on git diff/git log --output and --ext-diff write escapes (via \\--output=... / \\--ext-diff), directly violating SC-0005, CON-0003, and O-b63b768f."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-exec/src/readonly.rs:130-185",
+            "input_origin": "repository source at HEAD",
+            "expected": "tokenize_single_command rejects unquoted '\\' (except exact leading Windows '.\\gdd' if supported), double-quoted '\\' and '$', and unquoted '$' with readonly_harness_violation",
+            "observed": "Lines 164-173 only reject ';', '&', '|', '>', '<', '`', '(', ')', '{', '}', and '$('; unquoted '\\' falls into line 180 (current.push(c)), causing a following ' or \" to enter in_single/in_double (lines 156-163) and ignore all subsequent ';', '&', '|', '>', '<', '`', and '$()' until the matching quote, while '\\--output=/tmp/pwn' is emitted as token \"\\\\--output=/tmp/pwn\" which bypasses arg.starts_with('-') in validate_git_flags (line 436) and validate_git_log_flags (line 532); lines 138 and 169 also allow bare $VAR and double-quoted \"$VAR\" / \"${VAR}\""
+          },
+          {
+            "kind": "command",
+            "reference": "Add assertions to unified_readonly_allowlist_rejects_escapes_identically_across_all_harnesses in crates/ro-exec/tests/con03_exec.rs for raw strings [r\"git status \\'; touch /tmp/pwn # '\", r#\"git status \\\"; touch /tmp/pwn # \"\"#, r\"git diff \\'> /tmp/pwn # '\", r\"git log -n 1 \\'| sh # '\", r\"git status \\'$(id) # '\", r\"cat Cargo.toml \\'> /tmp/pwn # '\", r\"git diff \\--output=/tmp/pwn\", r\"git diff \\--ext-diff\", r\"git diff \\--textconv\", r\"git log \\--output=/tmp/pwn\", r\"git log \\--ext-diff\", r\"git show \\--output=/tmp/pwn\", r\"git cat-file \\--filters HEAD:Cargo.toml\", \"git diff $RO_ARGS\", \"cat \\\"$GEMINI_API_KEY\\\"\", \"git diff \\\"${RO_ARGS}\\\"\"] and run: cargo test --offline -p ro-exec --test con03_exec unified_readonly_allowlist_rejects_escapes_identically_across_all_harnesses",
+            "input_origin": "ReadOnlyRequest::Command { raw } strings within Input forms row 8 (read-only rung command/tool requests)",
+            "expected": "ReadOnlyGate::authorize returns Err(ExecErrorCode::ReadonlyHarnessViolation) ('readonly_harness_violation') for every listed escape string across Claude, Codex, Gemini, and Grok",
+            "observed": "Not executed (reviewer read-only rule); static trace of crates/ro-exec/src/readonly.rs:103-231,341-447,506-562 proves ReadOnlyGate::authorize returns Ok(...) for every one of these 16 inputs across all four harnesses"
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0005",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T08:49:05.909Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T08:49:05.909Z",
+      "updated_at": "2026-12-02T08:49:05.909Z"
     }
   ],
   "edges": [
@@ -1233,12 +1629,18 @@
       "target": "CON-0004",
       "relation": "verifies",
       "created_at": "2026-12-02T08:37:15.330Z"
+    },
+    {
+      "source": "FIND-0007",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T08:49:05.909Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
     "EVD": 24,
-    "FIND": 7,
+    "FIND": 8,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
@@ -1247,7 +1649,7 @@
     "SPEC": 1,
     "SRC": 3,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 6,
     "CON": 5
