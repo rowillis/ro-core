@@ -474,6 +474,46 @@
       },
       "created_at": "2026-12-02T22:31:00.683Z",
       "updated_at": "2026-12-02T22:31:00.683Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-acceptance-ux",
+        "fingerprint": "sha256:84206521131eca4af4e8e3d9a822824522f7357048129f3eb61b27d66eed06e7",
+        "commit": "9ab509a8908e1858fae07ff1e1d1fa144006e91d",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 494451,
+        "run_id": "RUN-20261202T223558Z-9ab509a8",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 3,
+        "registry_digest": "6d79c81c759245be247c8fb8d1b3670bd865d4b7213c0fffe4f706e387a64856",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T223558Z-9ab509a8.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "9d678c31fd2a108906f05f0c59a1728074b08eda613976d76a0cb4ab0bbdd1c6"
+      },
+      "created_at": "2026-12-02T22:35:58.540Z",
+      "updated_at": "2026-12-02T22:35:58.540Z"
     }
   ],
   "edges": [
@@ -626,11 +666,17 @@
       "target": "CON-0001",
       "relation": "verifies",
       "created_at": "2026-12-02T22:31:00.683Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "GOAL-2026-12-ro-core-acceptance-ux",
+      "relation": "verifies",
+      "created_at": "2026-12-02T22:35:58.540Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 6,
+    "EVD": 7,
     "FIND": 3,
     "DEC": 1,
     "RISK": 1,
