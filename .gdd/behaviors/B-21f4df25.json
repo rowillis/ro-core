@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "id": "B-21f4df25",
+  "statement": "RoEngine manages canonical .ro/ delivery state offline with SystemClock (FixedClock strictly #[cfg(test)]-gated), enforces SDEC-08 goal provenance (planned | tracked-unplanned | emergency-hotfix with emergency_hotfix.break_glass event | unlinked) and DEL-*@vN Handoff capability validation (handoff_capability_mismatch), scans workspace-confined code -> behavior -> outcome governs:/verifies: anchors, enforces CON-01 approvals on decisions/pins/acceptances/certify_record_verified, and completes close gates deterministically.",
+  "status": "active",
+  "applies_to": ["crates/ro-core/Cargo.toml","crates/ro-core/src/lib.rs","crates/ro-core/src/clock.rs","crates/ro-core/src/error.rs","crates/ro-core/src/types.rs","crates/ro-core/src/handoff.rs","crates/ro-core/src/traceability.rs","crates/ro-core/src/engine.rs"],
+  "creation": {
+    "at": "2026-12-02T15:29:29.406Z",
+    "head_commit": "83c1440258dfead18315e250b0a6decad528236e",
+    "dirty": false,
+    "declarations_digest": "sha256+lf:8ac9cd9676319a3a1abe2644c3d8cc8f43ca087d14d40cecb6837d9720f5643f",
+    "declarations": []
+  },
+  "supports": ["O-c4c044ec"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-core/Cargo.toml",
+      "why": "Crate manifest wiring ro-store, ro-authority, ro-exec, and ro-surfaces into ro-core"
+    },
+    {
+      "path": "crates/ro-core/src/lib.rs",
+      "why": "Public module exports for ro-core delivery engine"
+    },
+    {
+      "path": "crates/ro-core/src/clock.rs",
+      "why": "Clock trait, SystemClock production implementation, UTC formatter, and #[cfg(test)] FixedClock"
+    },
+    {
+      "path": "crates/ro-core/src/error.rs",
+      "why": "Closed CoreError taxonomy and JSON error envelopes"
+    },
+    {
+      "path": "crates/ro-core/src/types.rs",
+      "why": "Domain records and closed-form status/provenance parsers for .ro/ state"
+    },
+    {
+      "path": "crates/ro-core/src/handoff.rs",
+      "why": "SDEC-08 provenance and DEL-*@vN Handoff capability intake validation"
+    },
+    {
+      "path": "crates/ro-core/src/traceability.rs",
+      "why": "Workspace-confined governs:/verifies: anchor scanner and applies_to matcher"
+    },
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "RoEngine offline delivery lifecycle, CON-01/CON-04 gates, break-glass events, and audit/close"
+    },
+    {
+      "path": "crates/ro-core/tests/ro_core_engine.rs",
+      "why": "Integration tests covering lifecycle, SDEC-08 provenance, Handoff refusals, pinning, traceability, and migration"
+    }
+  ],
+  "created_at": "2026-12-02T15:29:29.406Z",
+  "updated_at": "2026-12-02T15:29:29.406Z"
+}

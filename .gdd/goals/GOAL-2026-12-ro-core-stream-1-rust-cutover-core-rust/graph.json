@@ -207,7 +207,7 @@
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify offline ro CLI lifecycle provenance traceability and migrate-from-gdd in TempDir",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -219,10 +219,17 @@
           "crates/ro-core/**",
           "crates/ro-cli/**"
         ],
-        "plan_row": 465
+        "plan_row": 465,
+        "criterion_claim": {
+          "criterion": "SC-0004",
+          "claim": "Independently verified offline ro CLI lifecycle, SDEC-08 provenance, traceability, execution hardening, and fail-closed deterministic migrate-from-gdd in TempDir without Node.js at HEAD 83c1440.",
+          "scope": "in",
+          "at": "2026-12-02T15:27:48.354Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T12:11:05.883Z",
-      "updated_at": "2026-12-02T15:19:03.483Z"
+      "updated_at": "2026-12-02T15:28:17.088Z"
     },
     {
       "id": "SRC-0001",
@@ -1164,6 +1171,35 @@
       },
       "created_at": "2026-12-02T15:18:15.337Z",
       "updated_at": "2026-12-02T15:18:15.337Z"
+    },
+    {
+      "id": "EVD-0025",
+      "type": "evidence",
+      "title": "test pass for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0003",
+        "fingerprint": "36dbd23007c5d7cbf106a4ea41006c3aed330b22cee19a67e623caed947dbdd3",
+        "summary": "Advisor review at 83c1440: gates T-82d6d2d9/T-1e9658ba PASS (rev 6, dirty=false, exit-only); surfaces check clean (0 drift). FIND-0002/0003/0004/0006/0007 repairs hold: ro run/test/certify refuse unpinned argv/overrides; certify record/config pin/decide/accept require CON-01; migrate-from-gdd reads goal.json outcomes[], fails closed, preserves .gdd/, and is deterministic. SC-0001..SC-0004 and CON-0001..CON-0008 verified with TempDir no-Node tests that fail without enforcement.",
+        "references": [
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/handoff.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/clock.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          ".gdd/test-runs/RUN-20261202T151059Z-0520f169.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T15:28:17.088Z",
+      "updated_at": "2026-12-02T15:28:17.088Z"
     }
   ],
   "edges": [
@@ -1424,11 +1460,23 @@
       "target": "CON-0008",
       "relation": "verifies",
       "created_at": "2026-12-02T15:18:15.337Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T15:27:48.354Z"
+    },
+    {
+      "source": "EVD-0025",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T15:28:17.088Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 25,
+    "EVD": 26,
     "FIND": 8,
     "DEC": 1,
     "RISK": 1,
