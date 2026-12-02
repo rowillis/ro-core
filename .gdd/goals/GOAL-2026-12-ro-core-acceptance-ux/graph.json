@@ -28,12 +28,12 @@
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "`ro goal acceptance-report --goal <ID>` succeeds across active through accepted goals, prints scannable Markdown tables deterministically ordered by stable IDs with zero wall-clock timestamps (never dense prose walls) covering outcomes, criteria, test/cert verification, non-blocking finding consequences (explicitly highlighting missing consequences), uncovered code paths, unlinked behaviors, and decisions with an identical SHA-256 digest of LF Markdown across repeated runs, writes/overwrites cleanly via `--output` only inside workspace non-metadata paths (refusing escapes, `.ro/`, `.gdd/`, and directories), and embeds `before_you_accept` in `ro status --goal <ID> --json` without altering `ro_status` MCP responses.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro goal acceptance-report --goal <ID>` succeeds across active through accepted goals, prints scannable Markdown tables deterministically ordered by stable IDs with zero wall-clock timestamps (never dense prose walls) covering outcomes, criteria, test/cert verification, non-blocking finding consequences (explicitly highlighting missing consequences), uncovered code paths, unlinked behaviors, and decisions with an identical SHA-256 digest of LF Markdown across repeated runs, writes/overwrites cleanly via `--output` only inside workspace non-metadata paths (refusing escapes, `.ro/`, `.gdd/`, and directories), and embeds `before_you_accept` in `ro status --goal <ID> --json` without altering `ro_status` MCP responses."
       },
       "created_at": "2026-12-02T20:35:18.443Z",
-      "updated_at": "2026-12-02T20:35:18.443Z"
+      "updated_at": "2026-12-02T22:48:16.114Z"
     },
     {
       "id": "SC-0003",
@@ -72,68 +72,68 @@
       "id": "CON-0002",
       "type": "constraint",
       "title": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0)."
       },
       "created_at": "2026-12-02T20:35:18.443Z",
-      "updated_at": "2026-12-02T20:35:18.443Z"
+      "updated_at": "2026-12-02T22:48:37.558Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0)."
       },
       "created_at": "2026-12-02T20:35:18.443Z",
-      "updated_at": "2026-12-02T20:35:18.443Z"
+      "updated_at": "2026-12-02T22:49:09.481Z"
     },
     {
       "id": "CON-0004",
       "type": "constraint",
       "title": "[CON-06] Manifest-owned surfaces and real Windows CI coverage (CMP-05, CMP-06, CON-06): SHA-256 manifest ownership tracking (never brittle comment-header matching) refusing silent overwrite of customized/unowned files; cross-platform CI matrix (ubuntu-latest, macos-latest, windows-latest) with ro-integration-tests windows_fs covering NTFS symlinks/junctions, O_NOFOLLOW/reparse-point safety, paths with spaces/#/% and case-insensitive collision/skip rules (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-06, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-06] Manifest-owned surfaces and real Windows CI coverage (CMP-05, CMP-06, CON-06): SHA-256 manifest ownership tracking (never brittle comment-header matching) refusing silent overwrite of customized/unowned files; cross-platform CI matrix (ubuntu-latest, macos-latest, windows-latest) with ro-integration-tests windows_fs covering NTFS symlinks/junctions, O_NOFOLLOW/reparse-point safety, paths with spaces/#/% and case-insensitive collision/skip rules (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-06, commit 5580228)."
       },
       "created_at": "2026-12-02T20:35:18.443Z",
-      "updated_at": "2026-12-02T20:35:18.443Z"
+      "updated_at": "2026-12-02T22:49:09.481Z"
     },
     {
       "id": "CON-0005",
       "type": "constraint",
       "title": "[CON-02] Capability-scoped MCP server and test-only clock injection (CMP-03, CON-02, SDEC-03): explicit static allowlist MCP tool registry with zero arbitrary shell execution and zero arbitrary --certification-config paths; canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks; mutating tools stage diff preview + CON-01 confirm token only; Clock trait with SystemClock in production and FixedClock strictly behind #[cfg(test)] or test-only integration crate, --now omitted from all compiled non-test ro binaries, and ro-mcp rejecting synthetic clock fields with test_clock_unavailable_in_release_build (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-02, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-02] Capability-scoped MCP server and test-only clock injection (CMP-03, CON-02, SDEC-03): explicit static allowlist MCP tool registry with zero arbitrary shell execution and zero arbitrary --certification-config paths; canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks; mutating tools stage diff preview + CON-01 confirm token only; Clock trait with SystemClock in production and FixedClock strictly behind #[cfg(test)] or test-only integration crate, --now omitted from all compiled non-test ro binaries, and ro-mcp rejecting synthetic clock fields with test_clock_unavailable_in_release_build (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-02, commit 5580228)."
       },
       "created_at": "2026-12-02T20:35:18.443Z",
-      "updated_at": "2026-12-02T20:35:18.443Z"
+      "updated_at": "2026-12-02T22:49:09.481Z"
     },
     {
       "id": "CON-0006",
       "type": "constraint",
       "title": "[SDEC-08-SCOPE] Stream 1 self-hosting MVP scope boundary (SDEC-08, handoff §4 #2): include init, status, next, repo/version, idea, plan, area, outcome, goal (with SDEC-08 provenance planned|tracked-unplanned|emergency-hotfix|unlinked and Deliverable Handoff intake), work, behavior (code -> behavior -> outcome traceability and source anchors), decide, config, authority (trust-root and key enrollment), evidence, finding, test registry+runner, certify, audit/close, models, run, surfaces, mcp, and migrate-from-gdd; explicitly defer release/SDEC-09 branch-and-flag governance, usage/prices cost ledger, and .gdd-app web UI parity (source: docs/ro-core-cutover-handoff.md §4 #2, commit 5e38dc0; ro-planning/architecture/decisions.md SDEC-08/SDEC-09, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[SDEC-08-SCOPE] Stream 1 self-hosting MVP scope boundary (SDEC-08, handoff §4 #2): include init, status, next, repo/version, idea, plan, area, outcome, goal (with SDEC-08 provenance planned|tracked-unplanned|emergency-hotfix|unlinked and Deliverable Handoff intake), work, behavior (code -> behavior -> outcome traceability and source anchors), decide, config, authority (trust-root and key enrollment), evidence, finding, test registry+runner, certify, audit/close, models, run, surfaces, mcp, and migrate-from-gdd; explicitly defer release/SDEC-09 branch-and-flag governance, usage/prices cost ledger, and .gdd-app web UI parity (source: docs/ro-core-cutover-handoff.md §4 #2, commit 5e38dc0; ro-planning/architecture/decisions.md SDEC-08/SDEC-09, commit 5580228)."
       },
       "created_at": "2026-12-02T20:35:18.443Z",
-      "updated_at": "2026-12-02T20:35:18.443Z"
+      "updated_at": "2026-12-02T22:49:09.481Z"
     },
     {
       "id": "CON-0007",
       "type": "constraint",
       "title": "Offline parity suite (`parity_32_1_3`) with compiled `acp_stub_agent` and vendored `gdd-v2` `32.1.3` snapshot validates deterministic `.gdd -> .ro` migration (including `migration_source_invalid`), enumerated `status`/`next`/`audit`/anchor/overlap/test/certify/`CON-01` close and accept gates, real `ro run` ACP v1 stdio lifecycle (`initialize` -> `session/new` -> `session/prompt` + `session/request_permission` plan/reject-all via `ReadOnlyGate`), brief caps (`run_brief_too_long`), release clock refusal + `FixedClock` `#[cfg(test)]` isolation, and native `CON-01`–`CON-04` invariants inside isolated tempdirs with Node absent from PATH.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Offline parity suite (`parity_32_1_3`) with compiled `acp_stub_agent` and vendored `gdd-v2` `32.1.3` snapshot validates deterministic `.gdd -> .ro` migration (including `migration_source_invalid`), enumerated `status`/`next`/`audit`/anchor/overlap/test/certify/`CON-01` close and accept gates, real `ro run` ACP v1 stdio lifecycle (`initialize` -> `session/new` -> `session/prompt` + `session/request_permission` plan/reject-all via `ReadOnlyGate`), brief caps (`run_brief_too_long`), release clock refusal + `FixedClock` `#[cfg(test)]` isolation, and native `CON-01`–`CON-04` invariants inside isolated tempdirs with Node absent from PATH.",
         "behavior_id": "B-06ae8a8c"
       },
       "created_at": "2026-12-02T20:35:18.443Z",
-      "updated_at": "2026-12-02T20:35:18.443Z"
+      "updated_at": "2026-12-02T22:49:09.481Z"
     },
     {
       "id": "WORK-0001",
@@ -514,6 +514,165 @@
       },
       "created_at": "2026-12-02T22:35:58.540Z",
       "updated_at": "2026-12-02T22:35:58.540Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "86acea063174cc308d7419cc276011ca64ba93e1209d40fb2e6149a3fa231ac3",
+        "summary": "Advisor review at 40177b3 (source 02d55cc): FIND-0001/0002 resolved. is_metadata_rel_path rejects .ro/.gdd case-insensitively with workspace confinement; Markdown tables are ID-sorted with zero wall-clock timestamps, LF SHA-256 digest, and Active/Satisfied/Accepted coverage; ro status --goal --json embeds before_you_accept while MCP ro_status stays unchanged. New tests fail without change. Gate: T-dc5926b0 RUN-20261202T223558Z-9ab509a8 exit-only pass + 3-OS CI 46986153459.",
+        "references": [
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T22:48:16.114Z",
+      "updated_at": "2026-12-02T22:48:16.114Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "7f6083ee7d2b1606c7cf1ccc05758bd6ed0570db99bd029761b0bc495d6cd04b",
+        "summary": "Advisor review at 40177b3 (source 02d55cc): Cargo.toml/Cargo.lock unchanged since Slice 1 (313c0f9); all Slice 2 features in ro-core/ro-cli/ro-mcp/ro-surfaces are standalone Rust with zero Node.js runtime dependency, native .ro/ state, and CLI/JSON parity. Verified by all_25_commands_offline_human_and_json_parity_without_node and parity_32_1_3 (Node absent from PATH) in T-dc5926b0 RUN-20261202T223558Z-9ab509a8 (exit-only pass, dirty=false) and 3-OS CI run 46986153459.",
+        "references": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T22:48:37.558Z",
+      "updated_at": "2026-12-02T22:48:37.558Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "1f6bde4c1ea06d8771f543117ffb4c66148267303464861fc4600e748fbd6907",
+        "summary": "Advisor review at 40177b3 (src 02d55cc): CON-0003 ro-authority untouched, MCP ro_finding_add CON-01 staged & PersonSigned goal_accept tested; CON-0004 manifest intact, 12 surface_manager + live 3-OS CI 46986153459 (ubuntu/macos/windows + windows_fs) on 2c40faa; CON-0005 MCP allowlist & no FixedClock/--now preserved; CON-0006 Stream 1 MVP scope only (no deferred release/usage/UI); CON-0007 parity_32_1_3 7/7 pass. Gate: T-dc5926b0 RUN-20261202T223558Z-9ab509a8.",
+        "references": [
+          "docs/reviews/GOAL-2026-12-ro-core-acceptance-ux/ci-run-evidence.json",
+          ".github/workflows/ci.yml",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-surfaces/tests/surface_manager.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T22:49:09.481Z",
+      "updated_at": "2026-12-02T22:49:09.481Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "089e7a1d1d12a49113962c75f0f18a209afe9a17bb38a11c0f7bcfa65ea00f8b",
+        "summary": "Advisor review at 40177b3 (src 02d55cc): CON-0003 ro-authority untouched, MCP ro_finding_add CON-01 staged & PersonSigned goal_accept tested; CON-0004 manifest intact, 12 surface_manager + live 3-OS CI 46986153459 (ubuntu/macos/windows + windows_fs) on 2c40faa; CON-0005 MCP allowlist & no FixedClock/--now preserved; CON-0006 Stream 1 MVP scope only (no deferred release/usage/UI); CON-0007 parity_32_1_3 7/7 pass. Gate: T-dc5926b0 RUN-20261202T223558Z-9ab509a8.",
+        "references": [
+          "docs/reviews/GOAL-2026-12-ro-core-acceptance-ux/ci-run-evidence.json",
+          ".github/workflows/ci.yml",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-surfaces/tests/surface_manager.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T22:49:09.481Z",
+      "updated_at": "2026-12-02T22:49:09.481Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "6b7aa2e7b54a2324fa5f1c0207753d0575791a3ff2766bfe9e93bdb9c60c5fd7",
+        "summary": "Advisor review at 40177b3 (src 02d55cc): CON-0003 ro-authority untouched, MCP ro_finding_add CON-01 staged & PersonSigned goal_accept tested; CON-0004 manifest intact, 12 surface_manager + live 3-OS CI 46986153459 (ubuntu/macos/windows + windows_fs) on 2c40faa; CON-0005 MCP allowlist & no FixedClock/--now preserved; CON-0006 Stream 1 MVP scope only (no deferred release/usage/UI); CON-0007 parity_32_1_3 7/7 pass. Gate: T-dc5926b0 RUN-20261202T223558Z-9ab509a8.",
+        "references": [
+          "docs/reviews/GOAL-2026-12-ro-core-acceptance-ux/ci-run-evidence.json",
+          ".github/workflows/ci.yml",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-surfaces/tests/surface_manager.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T22:49:09.481Z",
+      "updated_at": "2026-12-02T22:49:09.481Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "eb06feaf52e3bef4528b1c8bf75a76ffc33f16d541ebeb9e7e7834896422436b",
+        "summary": "Advisor review at 40177b3 (src 02d55cc): CON-0003 ro-authority untouched, MCP ro_finding_add CON-01 staged & PersonSigned goal_accept tested; CON-0004 manifest intact, 12 surface_manager + live 3-OS CI 46986153459 (ubuntu/macos/windows + windows_fs) on 2c40faa; CON-0005 MCP allowlist & no FixedClock/--now preserved; CON-0006 Stream 1 MVP scope only (no deferred release/usage/UI); CON-0007 parity_32_1_3 7/7 pass. Gate: T-dc5926b0 RUN-20261202T223558Z-9ab509a8.",
+        "references": [
+          "docs/reviews/GOAL-2026-12-ro-core-acceptance-ux/ci-run-evidence.json",
+          ".github/workflows/ci.yml",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-surfaces/tests/surface_manager.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T22:49:09.481Z",
+      "updated_at": "2026-12-02T22:49:09.481Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "cb565fa53965ed42dddb2df49ce40ae83e4391e6ee3039f3c80a0a54249bc429",
+        "summary": "Advisor review at 40177b3 (src 02d55cc): CON-0003 ro-authority untouched, MCP ro_finding_add CON-01 staged & PersonSigned goal_accept tested; CON-0004 manifest intact, 12 surface_manager + live 3-OS CI 46986153459 (ubuntu/macos/windows + windows_fs) on 2c40faa; CON-0005 MCP allowlist & no FixedClock/--now preserved; CON-0006 Stream 1 MVP scope only (no deferred release/usage/UI); CON-0007 parity_32_1_3 7/7 pass. Gate: T-dc5926b0 RUN-20261202T223558Z-9ab509a8.",
+        "references": [
+          "docs/reviews/GOAL-2026-12-ro-core-acceptance-ux/ci-run-evidence.json",
+          ".github/workflows/ci.yml",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-surfaces/tests/surface_manager.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:a28544b292630a0fa118d56bf82d2d7e83afd8325a05d045603f403dda85a71d"
+      },
+      "created_at": "2026-12-02T22:49:09.481Z",
+      "updated_at": "2026-12-02T22:49:09.481Z"
     }
   ],
   "edges": [
@@ -672,11 +831,53 @@
       "target": "GOAL-2026-12-ro-core-acceptance-ux",
       "relation": "verifies",
       "created_at": "2026-12-02T22:35:58.540Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T22:48:16.114Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T22:48:37.558Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T22:49:09.481Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T22:49:09.481Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-02T22:49:09.481Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-02T22:49:09.481Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-02T22:49:09.481Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 7,
+    "EVD": 14,
     "FIND": 3,
     "DEC": 1,
     "RISK": 1,
