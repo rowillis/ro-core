@@ -12,6 +12,7 @@ use thiserror::Error;
 pub enum CoreErrorCode {
     NotInitialized,
     AlreadyInitialized,
+    GoalAlreadyExists,
     NotFound,
     InvalidArgument,
     SchemaViolation,
@@ -32,6 +33,7 @@ impl CoreErrorCode {
         match self {
             Self::NotInitialized => "not_initialized",
             Self::AlreadyInitialized => "already_initialized",
+            Self::GoalAlreadyExists => "goal_already_exists",
             Self::NotFound => "not_found",
             Self::InvalidArgument => "invalid_argument",
             Self::SchemaViolation => "schema_violation",
@@ -56,6 +58,9 @@ pub enum CoreError {
 
     #[error("repository is already initialized: {detail}")]
     AlreadyInitialized { detail: String },
+
+    #[error("goal already exists: {detail}")]
+    GoalAlreadyExists { detail: String },
 
     #[error("record not found: {detail}")]
     NotFound { detail: String },
@@ -121,6 +126,7 @@ impl CoreError {
         match self {
             Self::NotInitialized { .. } => CoreErrorCode::NotInitialized.as_str(),
             Self::AlreadyInitialized { .. } => CoreErrorCode::AlreadyInitialized.as_str(),
+            Self::GoalAlreadyExists { .. } => CoreErrorCode::GoalAlreadyExists.as_str(),
             Self::NotFound { .. } => CoreErrorCode::NotFound.as_str(),
             Self::InvalidArgument { .. } => CoreErrorCode::InvalidArgument.as_str(),
             Self::SchemaViolation { .. } => CoreErrorCode::SchemaViolation.as_str(),

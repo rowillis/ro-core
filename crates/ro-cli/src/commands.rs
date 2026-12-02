@@ -265,7 +265,12 @@ fn cmd_area(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             let desc = args.opt("description").unwrap_or("");
             let rec = engine.area_add(id, name, desc)?;
             Ok(CommandOutput::new(
-                format!("Area {} ({}) status={:?}", rec.id, rec.name, rec.status).to_lowercase(),
+                format!(
+                    "Area {} ({}) status={}",
+                    rec.id,
+                    rec.name,
+                    format!("{:?}", rec.status).to_lowercase()
+                ),
                 json!({ "command": "area.add", "area": rec }),
             ))
         }
@@ -1538,19 +1543,22 @@ fn cmd_test(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 summary,
                 actor,
             )?;
-            Ok(CommandOutput::new(
-                format!(
-                    "Test run {} for {} passed={} dirty={}",
-                    run_rec.run_id, goal_id, run_rec.passed, run_rec.dirty
-                ),
-                json!({
-                    "command": "test.run",
-                    "run": run_rec,
-                    "exit_code": out.exit_code,
-                    "stdout": out.stdout,
-                    "stderr": out.stderr,
-                }),
-            ))
+            let human = format!(
+                "Test run {} for {} passed={} dirty={}",
+                run_rec.run_id, goal_id, run_rec.passed, run_rec.dirty
+            );
+            let payload = json!({
+                "command": "test.run",
+                "run": run_rec,
+                "exit_code": out.exit_code,
+                "stdout": out.stdout,
+                "stderr": out.stderr,
+            });
+            if out.success {
+                Ok(CommandOutput::new(human, payload))
+            } else {
+                Ok(CommandOutput::with_failure(human, payload, 1))
+            }
         }
         Some(other) => Err(CliError::invalid_argument(format!(
             "unrecognized test subcommand {other:?}; expected register, list, run"
@@ -1652,19 +1660,22 @@ fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 format!("exit={:?} stdout={}", out.exit_code, out.stdout.trim()),
                 actor,
             )?;
-            Ok(CommandOutput::new(
-                format!(
-                    "Certification {} for {} verdict={:?}",
-                    rec.cert_id, goal_id, rec.verdict
-                ),
-                json!({
-                    "command": "certify.run",
-                    "certification": rec,
-                    "exit_code": out.exit_code,
-                    "stdout": out.stdout,
-                    "stderr": out.stderr,
-                }),
-            ))
+            let human = format!(
+                "Certification {} for {} verdict={:?}",
+                rec.cert_id, goal_id, rec.verdict
+            );
+            let payload = json!({
+                "command": "certify.run",
+                "certification": rec,
+                "exit_code": out.exit_code,
+                "stdout": out.stdout,
+                "stderr": out.stderr,
+            });
+            if out.success {
+                Ok(CommandOutput::new(human, payload))
+            } else {
+                Ok(CommandOutput::with_failure(human, payload, 1))
+            }
         }
         Some(other) => Err(CliError::invalid_argument(format!(
             "unrecognized certify subcommand {other:?}; expected run, record"
@@ -1803,7 +1814,7 @@ fn cmd_run(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let clock = SystemClock;
     let engine = open_engine(args, &clock)?;
     let role = AgentRole::parse(args.opt("role").unwrap_or("coder"))?;
-    let harness = AgentHarness::parse(args.opt("harness").unwrap_or("acp"))?;
+    let harness = args.opt("harness").map(AgentHarness::parse).transpose()?;
     let brief = if let Some(b) = args.opt("brief") {
         b.to_string()
     } else if let Some(bf) = args.opt("brief-file") {
@@ -1840,6 +1851,11 @@ fn cmd_run(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         .and_then(Value::as_str)
         .unwrap_or("within_target")
         .to_string();
+    let resolved_harness = payload
+        .get("harness")
+        .and_then(Value::as_str)
+        .unwrap_or("unknown")
+        .to_string();
     if let Some(obj) = payload.as_object_mut() {
         obj.insert("command".to_string(), json!("run"));
     }
@@ -1847,7 +1863,7 @@ fn cmd_run(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         format!(
             "Run role={} harness={} status={} brief={}",
             role.as_str(),
-            harness.as_str(),
+            resolved_harness,
             status,
             brief_status
         ),
@@ -2045,7 +2061,8 @@ fn cmd_mcp(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             Ok(CommandOutput::new(
                 String::new(),
                 json!({ "command": "mcp", "served": true }),
-            ))
+            )
+            .silent())
         }
         Some(other) => Err(CliError::invalid_argument(format!(
             "unrecognized mcp subcommand {other:?}; expected `manifest` or `serve`"

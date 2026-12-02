@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "id": "B-0bf8e637",
-  "statement": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve) with human and --json parity, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, and executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME.",
+  "statement": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, and executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME.",
   "status": "active",
   "applies_to": ["Cargo.toml","Cargo.lock","crates/ro-cli/Cargo.toml","crates/ro-cli/src/main.rs","crates/ro-cli/src/lib.rs","crates/ro-cli/src/args.rs","crates/ro-cli/src/commands.rs","crates/ro-cli/src/acp.rs"],
   "creation": {
@@ -42,26 +42,27 @@
       "why": "Zero-dependency CLI parser rejecting --now with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden"
     },
     {
+      "path": "crates/ro-cli/src/acp.rs",
+      "why": "Single Rust module not splittable"
+    },
+    {
       "path": "crates/ro-cli/src/commands.rs",
-      "why": "All 26 Stream 1 CLI commands including ro mcp manifest|serve with --json parity, CON-01 proof checks, and pinned run/certify gates"
+      "why": "Single Rust module not splittable"
     },
     {
       "path": "crates/ro-cli/src/lib.rs",
-      "why": "CliError mapping including McpError forwarding, JSON error formatting, and run_cli dispatcher"
-    },
-    {
-      "path": "crates/ro-cli/src/acp.rs",
-      "why": "Closed RungProtocol (exec|acp-v1), ACP v1 stdio client (initialize/session/new/session/prompt/session/request_permission), ZeroShellRunner/env_clear, and brief caps"
+      "why": "Single Rust module not splittable"
     }
   ],
   "created_at": "2026-12-02T15:29:30.983Z",
-  "updated_at": "2026-12-02T17:49:30.256Z",
+  "updated_at": "2026-12-02T21:18:35.338Z",
   "amended_by": [
     "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
-    "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability"
+    "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+    "GOAL-2026-12-ro-core-hardening-and-acceptance-ux"
   ],
   "last_amended": {
-    "at": "2026-12-02T17:49:30.256Z",
-    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability"
+    "at": "2026-12-02T21:18:35.338Z",
+    "goal_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux"
   }
 }

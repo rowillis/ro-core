@@ -123,22 +123,75 @@ pub fn ensure_rel_path_within_workspace(workspace_root: &Path, rel_path: &str) -
 }
 
 /// Matches a normalized forward-slash relative path against a behavior `applies_to` pattern.
-/// Supports exact paths, directory prefixes (`dir/`), recursive globs (`dir/**`), and suffix globs (`*.rs`).
+/// Supports exact paths, directory prefixes (`dir/`), recursive globs (`dir/**`, `**/*.rs`,
+/// `src/**/*.rs`), single-segment `*` wildcards, and basename suffix globs (`*.rs`).
 pub fn path_matches_pattern(rel_path: &str, pattern: &str) -> bool {
     let norm_path = rel_path.replace('\\', "/");
+    let norm_path = norm_path.trim_start_matches("./");
     let norm_pat = pattern.replace('\\', "/");
+    let norm_pat = norm_pat.trim_start_matches("./");
 
+    if norm_path.is_empty() || norm_pat.is_empty() || norm_pat.contains("..") {
+        return false;
+    }
     if norm_path == norm_pat {
         return true;
-    }
-    if let Some(prefix) = norm_pat.strip_suffix("/**") {
-        return norm_path == prefix || norm_path.starts_with(&format!("{prefix}/"));
     }
     if let Some(prefix) = norm_pat.strip_suffix('/') {
         return norm_path == prefix || norm_path.starts_with(&format!("{prefix}/"));
     }
     if let Some(suffix) = norm_pat.strip_prefix("*.") {
-        return norm_path.ends_with(&format!(".{suffix}"));
+        return !suffix.contains('/') && norm_path.ends_with(&format!(".{suffix}"));
     }
-    false
+
+    let path_segs: Vec<&str> = norm_path.split('/').filter(|s| !s.is_empty()).collect();
+    let pat_segs: Vec<&str> = norm_pat.split('/').filter(|s| !s.is_empty()).collect();
+    if path_segs.is_empty() || pat_segs.is_empty() {
+        return false;
+    }
+    glob_segments_match(&path_segs, &pat_segs)
+}
+
+fn glob_segments_match(path_segs: &[&str], pat_segs: &[&str]) -> bool {
+    match (pat_segs.first(), path_segs.first()) {
+        (None, None) => true,
+        (Some(&"**"), _) => {
+            if glob_segments_match(path_segs, &pat_segs[1..]) {
+                return true;
+            }
+            !path_segs.is_empty() && glob_segments_match(&path_segs[1..], pat_segs)
+        }
+        (Some(pat), Some(seg)) => {
+            wildcard_segment_match(seg, pat) && glob_segments_match(&path_segs[1..], &pat_segs[1..])
+        }
+        _ => false,
+    }
+}
+
+fn wildcard_segment_match(seg: &str, pat: &str) -> bool {
+    let p: Vec<u8> = pat.bytes().collect();
+    let s: Vec<u8> = seg.bytes().collect();
+    let (mut pi, mut si) = (0usize, 0usize);
+    let (mut star_p, mut match_s) = (None::<usize>, 0usize);
+
+    while si < s.len() {
+        if pi < p.len() && p[pi] == s[si] {
+            pi += 1;
+            si += 1;
+        } else if pi < p.len() && p[pi] == b'*' {
+            star_p = Some(pi);
+            match_s = si;
+            pi += 1;
+        } else if let Some(sp) = star_p {
+            pi = sp + 1;
+            match_s += 1;
+            si = match_s;
+        } else {
+            return false;
+        }
+    }
+    while pi < p.len() && p[pi] == b'*' {
+        pi += 1;
+    }
+    pi == p.len()
 }

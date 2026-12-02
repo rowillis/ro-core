@@ -1,9 +1,9 @@
 //! `CON-04` HTTPS/loopback endpoint probe guard, response-size cap, and secret transmission guard.
 
 use std::collections::BTreeMap;
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpStream};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::error::ExecError;
 
@@ -204,6 +204,51 @@ pub fn read_bounded_response<R: Read>(
     Ok(buf)
 }
 
+fn remaining_probe_budget(deadline: Option<Instant>) -> Result<Option<Duration>, ExecError> {
+    let Some(deadline) = deadline else {
+        return Ok(None);
+    };
+    let now = Instant::now();
+    if now >= deadline {
+        return Err(ExecError::endpoint_probe_failed(
+            "endpoint probe exceeded wall-clock timeout",
+        ));
+    }
+    Ok(Some(deadline.saturating_duration_since(now)))
+}
+
+fn read_bounded_stream_with_deadline(
+    stream: &mut TcpStream,
+    max_bytes: usize,
+    deadline: Option<Instant>,
+) -> Result<Vec<u8>, ExecError> {
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 4096];
+    loop {
+        if let Some(remaining) = remaining_probe_budget(deadline)? {
+            stream.set_read_timeout(Some(remaining))?;
+        }
+        let n = match stream.read(&mut chunk) {
+            Ok(n) => n,
+            Err(err) if matches!(err.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock) => {
+                return Err(ExecError::endpoint_probe_failed(format!(
+                    "endpoint probe exceeded wall-clock timeout: {err}"
+                )));
+            }
+            Err(err) => return Err(ExecError::Io(err)),
+        };
+        if n == 0 {
+            break;
+        }
+        let new_len = buf.len().saturating_add(n);
+        if new_len > max_bytes {
+            return Err(ExecError::endpoint_probe_size_exceeded(max_bytes, new_len));
+        }
+        buf.extend_from_slice(&chunk[..n]);
+    }
+    Ok(buf)
+}
+
 /// Executes a bounded HTTP/1.1 GET probe against a validated loopback endpoint.
 pub fn probe_loopback_http(
     url: &ValidatedEndpointUrl,
@@ -222,12 +267,14 @@ pub fn probe_loopback_http(
         )));
     }
 
+    let deadline = Instant::now().checked_add(config.timeout);
     let addr = loopback_socket_addr(url)?;
-    let mut stream = TcpStream::connect_timeout(&addr, config.timeout).map_err(|err| {
+    let connect_timeout = remaining_probe_budget(deadline)?.unwrap_or(config.timeout);
+    let mut stream = TcpStream::connect_timeout(&addr, connect_timeout).map_err(|err| {
         ExecError::endpoint_probe_failed(format!("failed to connect to {addr}: {err}"))
     })?;
-    stream.set_read_timeout(Some(config.timeout))?;
-    stream.set_write_timeout(Some(config.timeout))?;
+    let write_timeout = remaining_probe_budget(deadline)?.unwrap_or(config.timeout);
+    stream.set_write_timeout(Some(write_timeout))?;
 
     let host_header = format!("{}:{}", url.host(), url.port());
     let request = format!(
@@ -238,13 +285,25 @@ pub fn probe_loopback_http(
     stream.write_all(request.as_bytes())?;
     stream.flush()?;
 
-    // Read headers incrementally up to MAX_PROBE_HEADER_BYTES, then enforce max_response_bytes on body.
+    // Read headers incrementally up to MAX_PROBE_HEADER_BYTES within the total wall-clock
+    // deadline, then enforce max_response_bytes + remaining deadline on the body.
     let mut raw = Vec::new();
     let mut header_end: Option<usize> = None;
     let mut chunk = [0u8; 1024];
 
     while header_end.is_none() {
-        let n = stream.read(&mut chunk)?;
+        if let Some(remaining) = remaining_probe_budget(deadline)? {
+            stream.set_read_timeout(Some(remaining))?;
+        }
+        let n = match stream.read(&mut chunk) {
+            Ok(n) => n,
+            Err(err) if matches!(err.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock) => {
+                return Err(ExecError::endpoint_probe_failed(format!(
+                    "endpoint probe exceeded wall-clock timeout reading headers: {err}"
+                )));
+            }
+            Err(err) => return Err(ExecError::Io(err)),
+        };
         if n == 0 {
             break;
         }
@@ -291,15 +350,18 @@ pub fn probe_loopback_http(
     }
 
     let remaining_cap = config.max_response_bytes - already_read_body.len();
-    let rest_body = read_bounded_response(&mut stream, remaining_cap).map_err(|err| match err {
-        ExecError::EndpointProbeSizeExceeded { observed_bytes, .. } => {
-            ExecError::endpoint_probe_size_exceeded(
-                config.max_response_bytes,
-                already_read_body.len().saturating_add(observed_bytes),
-            )
-        }
-        other => other,
-    })?;
+    let rest_body =
+        read_bounded_stream_with_deadline(&mut stream, remaining_cap, deadline).map_err(|err| {
+            match err {
+                ExecError::EndpointProbeSizeExceeded { observed_bytes, .. } => {
+                    ExecError::endpoint_probe_size_exceeded(
+                        config.max_response_bytes,
+                        already_read_body.len().saturating_add(observed_bytes),
+                    )
+                }
+                other => other,
+            }
+        })?;
 
     let mut body = Vec::with_capacity(already_read_body.len() + rest_body.len());
     body.extend_from_slice(already_read_body);

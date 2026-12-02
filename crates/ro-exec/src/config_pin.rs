@@ -1,11 +1,14 @@
 //! `CON-04` SHA-256 config pinning for test, model, and certification configs.
 
 use std::collections::BTreeMap;
+use std::fs;
+use std::io::Write;
 use std::path::Path;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use tempfile::NamedTempFile;
 
 use crate::error::ExecError;
 
@@ -136,10 +139,26 @@ impl ConfigPinStore {
             }
             validate_pin_record(record)?;
         }
-        let encoded = serde_json::to_vec_pretty(self).map_err(|err| {
+        let mut encoded = serde_json::to_vec_pretty(self).map_err(|err| {
             ExecError::invalid_command(format!("failed to serialize config pin manifest: {err}"))
         })?;
-        std::fs::write(path, encoded)?;
+        encoded.push(b'\n');
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        fs::create_dir_all(parent)?;
+        let mut tmp = NamedTempFile::new_in(parent)?;
+        tmp.write_all(&encoded)?;
+        tmp.flush()?;
+        tmp.as_file().sync_all()?;
+        tmp.persist(path).map_err(|err| ExecError::Io(err.error))?;
+        #[cfg(unix)]
+        {
+            if let Ok(dir) = fs::File::open(parent) {
+                let _ = dir.sync_all();
+            }
+        }
         Ok(())
     }
 }

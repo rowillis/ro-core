@@ -289,7 +289,7 @@ pub fn probe_endpoint(
 /// Parameters for executing an ACP/agent rung via `ro run`.
 pub struct AcpRunParams<'a> {
     pub role: AgentRole,
-    pub harness: AgentHarness,
+    pub harness: Option<AgentHarness>,
     pub goal_id: Option<&'a str>,
     pub work_id: Option<&'a str>,
     pub brief: &'a str,
@@ -300,6 +300,36 @@ pub struct AcpRunParams<'a> {
     pub check_readonly_tool: Option<&'a str>,
     pub check_readonly_cmd: Option<&'a str>,
     pub dry_run: bool,
+}
+
+fn check_readonly_gate(
+    role: AgentRole,
+    harness: AgentHarness,
+    check_readonly_tool: Option<&str>,
+    check_readonly_cmd: Option<&str>,
+) -> Result<(), CliError> {
+    if let Some(ro_role) = role.readonly_role() {
+        let ro_harness = harness.readonly_harness();
+        if let Some(tool) = check_readonly_tool {
+            ReadOnlyGate::authorize(
+                ro_harness,
+                ro_role,
+                &ReadOnlyRequest::Tool {
+                    name: tool.to_string(),
+                },
+            )?;
+        }
+        if let Some(cmd) = check_readonly_cmd {
+            ReadOnlyGate::authorize(
+                ro_harness,
+                ro_role,
+                &ReadOnlyRequest::Command {
+                    raw: cmd.to_string(),
+                },
+            )?;
+        }
+    }
+    Ok(())
 }
 
 /// Executes an ACP/agent rung enforcing `CON-03` zero-shell, `CON-04` config pin & endpoint
@@ -314,27 +344,13 @@ pub fn execute_acp_run(
         BriefSizeStatus::OverSoftTarget { bytes } => ("over_soft_target", bytes),
     };
 
-    // Unified read-only gate check if requested for a read-only role.
-    if let Some(ro_role) = params.role.readonly_role() {
-        let ro_harness = params.harness.readonly_harness();
-        if let Some(tool) = params.check_readonly_tool {
-            ReadOnlyGate::authorize(
-                ro_harness,
-                ro_role,
-                &ReadOnlyRequest::Tool {
-                    name: tool.to_string(),
-                },
-            )?;
-        }
-        if let Some(cmd) = params.check_readonly_cmd {
-            ReadOnlyGate::authorize(
-                ro_harness,
-                ro_role,
-                &ReadOnlyRequest::Command {
-                    raw: cmd.to_string(),
-                },
-            )?;
-        }
+    if let Some(explicit_harness) = params.harness {
+        check_readonly_gate(
+            params.role,
+            explicit_harness,
+            params.check_readonly_tool,
+            params.check_readonly_cmd,
+        )?;
     }
 
     if !params.explicit_argv.is_empty() {
@@ -361,19 +377,41 @@ pub fn execute_acp_run(
 
     let cfg_path = params.config_path.unwrap_or(".ro/models.json");
     let (models_cfg, _sha) = load_and_validate_models_config(engine, cfg_path)?;
-    let rung = models_cfg
-        .rungs
-        .iter()
-        .find(|r| r.role == params.role.as_str() && r.harness == params.harness.as_str())
-        .or_else(|| models_cfg.rungs.iter().find(|r| r.role == params.role.as_str()))
-        .ok_or_else(|| {
-            CliError::invalid_argument(format!(
-                "no rung found for role={} harness={} in pinned models config {}",
-                params.role.as_str(),
-                params.harness.as_str(),
-                cfg_path
-            ))
-        })?;
+    let rung = match params.harness {
+        Some(explicit) => models_cfg
+            .rungs
+            .iter()
+            .find(|r| r.role == params.role.as_str() && r.harness == explicit.as_str())
+            .ok_or_else(|| {
+                CliError::invalid_argument(format!(
+                    "no rung found for role={} harness={} in pinned models config {}",
+                    params.role.as_str(),
+                    explicit.as_str(),
+                    cfg_path
+                ))
+            })?,
+        None => models_cfg
+            .rungs
+            .iter()
+            .find(|r| r.role == params.role.as_str())
+            .ok_or_else(|| {
+                CliError::invalid_argument(format!(
+                    "no rung found for role={} in pinned models config {}",
+                    params.role.as_str(),
+                    cfg_path
+                ))
+            })?,
+    };
+
+    let resolved_harness = AgentHarness::parse(&rung.harness)?;
+    if params.harness.is_none() {
+        check_readonly_gate(
+            params.role,
+            resolved_harness,
+            params.check_readonly_tool,
+            params.check_readonly_cmd,
+        )?;
+    }
 
     let resolved_argv = rung.command.clone();
     let resolved_api_key_env = rung.api_key_env.clone();
@@ -383,7 +421,7 @@ pub fn execute_acp_run(
         return Err(CliError::invalid_argument(format!(
             "pinned rung for role={} harness={} in {} has an empty command",
             params.role.as_str(),
-            params.harness.as_str(),
+            resolved_harness.as_str(),
             cfg_path
         )));
     }
@@ -391,7 +429,7 @@ pub fn execute_acp_run(
     if params.dry_run {
         return Ok(json!({
             "role": params.role.as_str(),
-            "harness": params.harness.as_str(),
+            "harness": resolved_harness.as_str(),
             "protocol": protocol.as_str(),
             "goal_id": params.goal_id,
             "work_id": params.work_id,
@@ -405,7 +443,7 @@ pub fn execute_acp_run(
     let mut ro_vars = vec![
         ("RO_ACP_PROTOCOL", "1".to_string()),
         ("RO_ROLE", params.role.as_str().to_string()),
-        ("RO_HARNESS", params.harness.as_str().to_string()),
+        ("RO_HARNESS", resolved_harness.as_str().to_string()),
     ];
     if let Some(g) = params.goal_id {
         ro_vars.push(("RO_GOAL_ID", g.to_string()));
@@ -425,7 +463,7 @@ pub fn execute_acp_run(
 
             Ok(json!({
                 "role": params.role.as_str(),
-                "harness": params.harness.as_str(),
+                "harness": resolved_harness.as_str(),
                 "protocol": protocol.as_str(),
                 "goal_id": params.goal_id,
                 "work_id": params.work_id,
@@ -441,7 +479,7 @@ pub fn execute_acp_run(
             let acp_out = run_acp_v1_stdio(
                 engine.workspace_root(),
                 params.role,
-                params.harness,
+                resolved_harness,
                 &resolved_argv,
                 resolved_api_key_env.as_deref(),
                 &ro_vars,
@@ -449,7 +487,7 @@ pub fn execute_acp_run(
             )?;
             Ok(json!({
                 "role": params.role.as_str(),
-                "harness": params.harness.as_str(),
+                "harness": resolved_harness.as_str(),
                 "protocol": protocol.as_str(),
                 "goal_id": params.goal_id,
                 "work_id": params.work_id,

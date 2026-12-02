@@ -684,3 +684,37 @@ fn windows_live_cmd_shim_and_relative_path_rejection() {
     assert!(output.success, "hostname.exe failed: {}", output.stderr);
     assert!(!output.stdout.trim().is_empty());
 }
+
+#[test]
+fn env_allowlist_refuses_reserved_home_and_path_as_api_key_env() {
+    let scratch = ScratchDir::new("ro-exec-reserved-").expect("scratch dir");
+    let isolated_home = scratch.create_subdir("home").expect("isolated home");
+    let host_env = BTreeMap::from([
+        ("HOME".to_string(), "/Users/host".to_string()),
+        ("PATH".to_string(), "/usr/bin".to_string()),
+        ("USERPROFILE".to_string(), r"C:\Users\host".to_string()),
+        ("PATHEXT".to_string(), ".EXE;.CMD".to_string()),
+    ]);
+
+    for reserved in [
+        "HOME",
+        "PATH",
+        "home",
+        "path",
+        "Path",
+        "USERPROFILE",
+        "PATHEXT",
+    ] {
+        let allowlist = EnvAllowlist::new(&isolated_home)
+            .with_windows_path_validation(false)
+            .with_api_key_env(reserved);
+        let err = allowlist
+            .resolve_from_map(&host_env)
+            .expect_err("reserved env var as api_key_env must fail closed");
+        assert_eq!(
+            err.code(),
+            ExecErrorCode::EnvVarNotAllowlisted,
+            "expected EnvVarNotAllowlisted for reserved {reserved:?}"
+        );
+    }
+}

@@ -127,81 +127,77 @@ fn stage_binary_into(src: &Path, dst_dir: &Path, bin_stem: &str) -> PathBuf {
     dest
 }
 
-fn active_profile_bin_dir() -> PathBuf {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().and_then(Path::parent).map(Path::to_path_buf))
-        .unwrap_or_else(|| workspace_root().join("target").join("debug"))
-}
-
 fn compiled_bins() -> &'static BuiltBins {
     BUILT_BINS.get_or_init(|| {
-        let profile_dir = active_profile_bin_dir();
-        let candidate_ro = profile_dir.join(bin_filename("ro"));
-        let candidate_ro_mcp = profile_dir.join(bin_filename("ro-mcp"));
-
-        let (src_ro, src_ro_mcp) = if candidate_ro.is_file() && candidate_ro_mcp.is_file() {
-            (candidate_ro, candidate_ro_mcp)
-        } else {
-            let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
-            let mut cmd = Command::new(cargo);
-            cmd.current_dir(workspace_root())
-                .arg("build")
-                .arg("--offline")
-                .arg("--bin")
-                .arg("ro")
-                .arg("--bin")
-                .arg("ro-mcp")
-                .arg("--message-format=json");
-            let out = cmd.output().expect("build ro and ro-mcp binaries offline");
-            assert!(
-                out.status.success(),
-                "cargo build --offline --bin ro --bin ro-mcp failed:\nstdout: {}\nstderr: {}",
-                String::from_utf8_lossy(&out.stdout),
-                String::from_utf8_lossy(&out.stderr)
-            );
-            let mut ro_path: Option<PathBuf> = None;
-            let mut ro_mcp_path: Option<PathBuf> = None;
-            for line in String::from_utf8_lossy(&out.stdout).lines() {
-                let Ok(msg) = serde_json::from_str::<Value>(line) else {
-                    continue;
-                };
-                if msg.get("reason").and_then(Value::as_str) != Some("compiler-artifact") {
-                    continue;
-                }
-                let Some(exe) = msg.get("executable").and_then(Value::as_str) else {
-                    continue;
-                };
-                let target_name = msg
-                    .pointer("/target/name")
-                    .and_then(Value::as_str)
-                    .unwrap_or("");
-                match target_name {
-                    "ro" => ro_path = Some(PathBuf::from(exe)),
-                    "ro-mcp" => ro_mcp_path = Some(PathBuf::from(exe)),
-                    _ => {}
-                }
+        let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
+        let mut cmd = Command::new(cargo);
+        cmd.current_dir(workspace_root())
+            .arg("build")
+            .arg("--offline")
+            .arg("--locked")
+            .arg("--bin")
+            .arg("ro")
+            .arg("--bin")
+            .arg("ro-mcp")
+            .arg("--bin")
+            .arg("acp_stub_agent")
+            .arg("--message-format=json");
+        let out = cmd.output().expect("build ro, ro-mcp, and acp_stub_agent binaries offline");
+        assert!(
+            out.status.success(),
+            "cargo build --offline --locked --bin ro --bin ro-mcp --bin acp_stub_agent failed:\nstdout: {}\nstderr: {}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let mut ro_path: Option<PathBuf> = None;
+        let mut ro_mcp_path: Option<PathBuf> = None;
+        let mut stub_path: Option<PathBuf> = None;
+        for line in String::from_utf8_lossy(&out.stdout).lines() {
+            let Ok(msg) = serde_json::from_str::<Value>(line) else {
+                continue;
+            };
+            if msg.get("reason").and_then(Value::as_str) != Some("compiler-artifact") {
+                continue;
             }
-            let ro = ro_path.expect("cargo build JSON did not emit executable path for `ro`");
-            let ro_mcp =
-                ro_mcp_path.expect("cargo build JSON did not emit executable path for `ro-mcp`");
-            assert!(ro.is_file(), "expected compiled ro binary at {}", ro.display());
-            assert!(
-                ro_mcp.is_file(),
-                "expected compiled ro-mcp binary at {}",
-                ro_mcp.display()
-            );
-            (ro, ro_mcp)
-        };
+            let Some(exe) = msg.get("executable").and_then(Value::as_str) else {
+                continue;
+            };
+            let target_name = msg
+                .pointer("/target/name")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            match target_name {
+                "ro" => ro_path = Some(PathBuf::from(exe)),
+                "ro-mcp" => ro_mcp_path = Some(PathBuf::from(exe)),
+                "acp_stub_agent" => stub_path = Some(PathBuf::from(exe)),
+                _ => {}
+            }
+        }
+        let src_ro = ro_path.expect("cargo build JSON did not emit executable path for `ro`");
+        let src_ro_mcp =
+            ro_mcp_path.expect("cargo build JSON did not emit executable path for `ro-mcp`");
+        let src_stub = stub_path
+            .unwrap_or_else(|| PathBuf::from(env!("CARGO_BIN_EXE_acp_stub_agent")));
+        assert!(
+            src_ro.is_file(),
+            "expected compiled ro binary at {}",
+            src_ro.display()
+        );
+        assert!(
+            src_ro_mcp.is_file(),
+            "expected compiled ro-mcp binary at {}",
+            src_ro_mcp.display()
+        );
+        assert!(
+            src_stub.is_file(),
+            "expected compiled acp_stub_agent binary at {}",
+            src_stub.display()
+        );
 
         let staging_dir = TempDir::new().expect("temp binary staging dir");
         let ro = stage_binary_into(&src_ro, staging_dir.path(), "ro");
         let ro_mcp = stage_binary_into(&src_ro_mcp, staging_dir.path(), "ro-mcp");
-        let acp_stub_agent = stage_binary_into(
-            Path::new(env!("CARGO_BIN_EXE_acp_stub_agent")),
-            staging_dir.path(),
-            "acp_stub_agent",
-        );
+        let acp_stub_agent = stage_binary_into(&src_stub, staging_dir.path(), "acp_stub_agent");
         BuiltBins {
             _staging_dir: staging_dir,
             ro,
