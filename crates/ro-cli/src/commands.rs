@@ -33,16 +33,27 @@ use crate::{CliError, CommandOutput};
 
 pub fn dispatch(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     if args.version && args.positionals.is_empty() {
+        args.validate("version", 0, &[], &["version"], false)?;
         return cmd_version();
     }
-    if args.help || args.positionals.is_empty() {
+    if args.help {
+        return Ok(cmd_help());
+    }
+    if args.positionals.is_empty() {
+        args.validate("ro", 0, &[], &["version"], false)?;
         return Ok(cmd_help());
     }
 
     let cmd = args.subcommand(0).unwrap_or("");
     match cmd {
-        "version" => cmd_version(),
-        "help" => Ok(cmd_help()),
+        "version" => {
+            args.validate("version", 1, &[], &[], false)?;
+            cmd_version()
+        }
+        "help" => {
+            args.validate("help", 1, &[], &[], false)?;
+            Ok(cmd_help())
+        }
         "init" => cmd_init(args),
         "repo" => cmd_repo(args),
         "status" => cmd_status(args),
@@ -133,6 +144,7 @@ fn cmd_version() -> Result<CommandOutput, CliError> {
 }
 
 fn cmd_init(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("init", 1, &["name", "repo-id", "component", "contract"], &[], false)?;
     let ws = args.resolve_workspace()?;
     let default_name = ws
         .file_name()
@@ -164,6 +176,7 @@ fn cmd_init(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
 }
 
 fn cmd_repo(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("repo", 1, &[], &[], false)?;
     let clock = SystemClock;
     let engine = open_engine(args, &clock)?;
     let cfg = engine.repo_config()?;
@@ -184,6 +197,7 @@ fn cmd_repo(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
 }
 
 fn cmd_status(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("status", 1, &["goal"], &[], false)?;
     let clock = SystemClock;
     let engine = open_engine(args, &clock)?;
     let goal_id = args.opt("goal");
@@ -219,6 +233,7 @@ fn cmd_status(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
 }
 
 fn cmd_next(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("next", 1, &["goal"], &[], false)?;
     let clock = SystemClock;
     let engine = open_engine(args, &clock)?;
     let next = engine.next(args.opt("goal"))?;
@@ -242,6 +257,7 @@ fn cmd_area(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
         Some("add") => {
+            args.validate("area add", 2, &["id", "name", "description"], &[], false)?;
             let id = args.req_opt("id")?;
             let name = args.req_opt("name")?;
             let desc = args.opt("description").unwrap_or("");
@@ -252,6 +268,13 @@ fn cmd_area(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("confirm") => {
+            args.validate(
+                "area confirm",
+                2,
+                &["id", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
             let id = args.req_opt("id")?;
             let actor = args.opt("actor").unwrap_or("agent");
             let home = args.resolve_home()?;
@@ -266,6 +289,7 @@ fn cmd_area(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("list") | None => {
+            args.validate("area list", 2, &[], &[], false)?;
             let items = engine.area_list()?;
             let human = if items.is_empty() {
                 "Areas: none".to_string()
@@ -292,6 +316,7 @@ fn cmd_outcome(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
         Some("add") => {
+            args.validate("outcome add", 2, &["id", "statement", "area", "metric"], &[], false)?;
             let id = args.req_opt("id")?;
             let statement = args.req_opt("statement")?;
             let area = args.opt("area").map(str::to_string);
@@ -303,6 +328,13 @@ fn cmd_outcome(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("confirm") => {
+            args.validate(
+                "outcome confirm",
+                2,
+                &["id", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
             let id = args.req_opt("id")?;
             let actor = args.opt("actor").unwrap_or("agent");
             let home = args.resolve_home()?;
@@ -317,6 +349,7 @@ fn cmd_outcome(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("list") | None => {
+            args.validate("outcome list", 2, &[], &[], false)?;
             let items = engine.outcome_list()?;
             let human = if items.is_empty() {
                 "Outcomes: none".to_string()
@@ -350,6 +383,7 @@ fn cmd_idea(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
         Some("capture") | Some("add") => {
+            args.validate("idea capture", 2, &["id", "title", "description", "tag"], &[], false)?;
             let id = args.req_opt("id")?;
             let title = args.req_opt("title")?;
             let desc = args.opt("description").unwrap_or("");
@@ -361,6 +395,7 @@ fn cmd_idea(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("park") => {
+            args.validate("idea park", 2, &["id"], &[], false)?;
             let id = args.req_opt("id")?;
             let rec = engine.idea_set_status(id, IdeaStatus::Parked)?;
             Ok(CommandOutput::new(
@@ -369,6 +404,7 @@ fn cmd_idea(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("discard") => {
+            args.validate("idea discard", 2, &["id"], &[], false)?;
             let id = args.req_opt("id")?;
             let rec = engine.idea_set_status(id, IdeaStatus::Discarded)?;
             Ok(CommandOutput::new(
@@ -377,6 +413,7 @@ fn cmd_idea(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("promote") => {
+            args.validate("idea promote", 2, &["id"], &[], false)?;
             let id = args.req_opt("id")?;
             let rec = engine.idea_set_status(id, IdeaStatus::Promoted)?;
             Ok(CommandOutput::new(
@@ -385,6 +422,7 @@ fn cmd_idea(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("status") => {
+            args.validate("idea status", 2, &["id", "status"], &[], false)?;
             let id = args.req_opt("id")?;
             let st = IdeaStatus::parse(args.req_opt("status")?)?;
             let rec = engine.idea_set_status(id, st)?;
@@ -399,6 +437,7 @@ fn cmd_idea(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("list") | None => {
+            args.validate("idea list", 2, &[], &[], false)?;
             let items = engine.idea_list()?;
             let human = if items.is_empty() {
                 "Ideas: none".to_string()
@@ -432,6 +471,7 @@ fn cmd_plan(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
         Some("create") | Some("add") => {
+            args.validate("plan create", 2, &["id", "title", "idea", "summary"], &[], false)?;
             let id = args.req_opt("id")?;
             let title = args.req_opt("title")?;
             let idea_id = args.opt("idea").map(str::to_string);
@@ -443,6 +483,13 @@ fn cmd_plan(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("approve") => {
+            args.validate(
+                "plan approve",
+                2,
+                &["id", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
             let id = args.req_opt("id")?;
             let actor = args.opt("actor").unwrap_or("agent");
             let home = args.resolve_home()?;
@@ -457,6 +504,7 @@ fn cmd_plan(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("close") => {
+            args.validate("plan close", 2, &["id"], &[], false)?;
             let id = args.req_opt("id")?;
             let rec = engine.plan_close(id)?;
             Ok(CommandOutput::new(
@@ -465,6 +513,7 @@ fn cmd_plan(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("list") | None => {
+            args.validate("plan list", 2, &[], &[], false)?;
             let items = engine.plan_list()?;
             let human = if items.is_empty() {
                 "Plans: none".to_string()
@@ -498,6 +547,27 @@ fn cmd_goal(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
         Some("create") | Some("start") => {
+            args.validate(
+                "goal create",
+                2,
+                &[
+                    "id",
+                    "title",
+                    "outcome",
+                    "provenance",
+                    "owner",
+                    "deliverable",
+                    "tracker",
+                    "break-glass-reason",
+                    "reconciliation-ref",
+                    "handoff",
+                    "actor",
+                    "criterion",
+                    "constraint",
+                ],
+                &[],
+                false,
+            )?;
             let goal_id = args.req_opt("id")?;
             let title = args.req_opt("title")?;
             let outcome_id = args.req_opt("outcome")?;
@@ -543,6 +613,7 @@ fn cmd_goal(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("list") | None => {
+            args.validate("goal list", 2, &[], &[], false)?;
             let goals = engine.goal_list()?;
             let human = if goals.is_empty() {
                 "Goals: none".to_string()
@@ -566,6 +637,12 @@ fn cmd_goal(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("show") => {
+            let max_pos = if args.opt("goal").is_some() || args.opt("id").is_some() {
+                2
+            } else {
+                3
+            };
+            args.validate("goal show", max_pos, &["goal", "id"], &[], false)?;
             let goal_id = args
                 .opt("goal")
                 .or_else(|| args.opt("id"))
@@ -586,6 +663,7 @@ fn cmd_goal(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("events") => {
+            args.validate("goal events", 2, &["goal"], &[], false)?;
             let goal_id = args.req_opt("goal")?;
             let events = engine.goal_events(goal_id)?;
             let human = if events.is_empty() {
@@ -602,8 +680,18 @@ fn cmd_goal(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 json!({ "command": "goal.events", "goal_id": goal_id, "events": events }),
             ))
         }
-        Some("close") => close_goal_impl(&engine, args),
+        Some("close") => {
+            args.validate("goal close", 2, &["goal", "id", "actor"], &[], false)?;
+            close_goal_impl(&engine, args)
+        }
         Some("accept") => {
+            args.validate(
+                "goal accept",
+                2,
+                &["goal", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
             let goal_id = args.req_opt("goal")?;
             let actor = args.opt("actor").unwrap_or("agent");
             let home = args.resolve_home()?;
@@ -628,6 +716,7 @@ fn cmd_goal(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
 }
 
 fn cmd_close(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("close", 1, &["goal", "id", "actor"], &[], false)?;
     let clock = SystemClock;
     let engine = open_engine(args, &clock)?;
     close_goal_impl(&engine, args)
@@ -651,6 +740,13 @@ fn cmd_work(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
         Some("add") => {
+            args.validate(
+                "work add",
+                2,
+                &["goal", "title", "kind", "capability", "path", "actor"],
+                &[],
+                false,
+            )?;
             let goal_id = args.req_opt("goal")?;
             let title = args.req_opt("title")?;
             let kind = args.opt("kind").unwrap_or("engineering");
@@ -664,6 +760,7 @@ fn cmd_work(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("start") => {
+            args.validate("work start", 2, &["goal", "node", "id", "actor"], &[], false)?;
             let goal_id = args.req_opt("goal")?;
             let work_id = args.opt("node").or_else(|| args.opt("id")).ok_or_else(|| {
                 CliError::invalid_argument("missing required option --node (or --id)")
@@ -676,6 +773,13 @@ fn cmd_work(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("done") => {
+            args.validate(
+                "work done",
+                2,
+                &["goal", "node", "id", "changed", "claim", "actor"],
+                &[],
+                false,
+            )?;
             let goal_id = args.req_opt("goal")?;
             let work_id = args.opt("node").or_else(|| args.opt("id")).ok_or_else(|| {
                 CliError::invalid_argument("missing required option --node (or --id)")
@@ -690,6 +794,7 @@ fn cmd_work(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("list") | None => {
+            args.validate("work list", 2, &["goal"], &[], false)?;
             let goal_id = args.req_opt("goal")?;
             let view = engine.goal_get(goal_id)?;
             let human = if view.detail.work_items.is_empty() {
@@ -725,6 +830,13 @@ fn cmd_behavior(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
         Some("add") => {
+            args.validate(
+                "behavior add",
+                2,
+                &["id", "outcome", "statement", "applies-to"],
+                &[],
+                false,
+            )?;
             let id = args.req_opt("id")?;
             let outcome_id = args.req_opt("outcome")?;
             let statement = args.req_opt("statement")?;
@@ -736,6 +848,7 @@ fn cmd_behavior(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("retire") => {
+            args.validate("behavior retire", 2, &["id"], &[], false)?;
             let id = args.req_opt("id")?;
             let rec = engine.behavior_retire(id)?;
             Ok(CommandOutput::new(
@@ -744,6 +857,13 @@ fn cmd_behavior(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("list") | None => {
+            args.validate(
+                "behavior list",
+                2,
+                &["applies-to", "outcome", "status"],
+                &[],
+                false,
+            )?;
             let applies_to = args.opt("applies-to");
             let outcome_id = args.opt("outcome");
             let status = match args.opt("status") {
@@ -790,6 +910,13 @@ fn cmd_decide(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
         Some("request") => {
+            args.validate(
+                "decide request",
+                2,
+                &["goal", "question", "option", "human", "actor"],
+                &["no-human"],
+                false,
+            )?;
             let goal_id = args.req_opt("goal")?;
             let question = args.req_opt("question")?;
             let options = args.opt_all("option");
@@ -819,6 +946,22 @@ fn cmd_decide(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("resolve") => {
+            args.validate(
+                "decide resolve",
+                2,
+                &[
+                    "goal",
+                    "id",
+                    "option",
+                    "rationale",
+                    "actor",
+                    "approver",
+                    "proof",
+                    "proof-json",
+                ],
+                &[],
+                false,
+            )?;
             let goal_id = args.req_opt("goal")?;
             let dec_id = args.req_opt("id")?;
             let option = args.req_opt("option")?;
@@ -845,6 +988,7 @@ fn cmd_decide(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("list") | None => {
+            args.validate("decide list", 2, &["goal"], &[], false)?;
             let goal_id = args.req_opt("goal")?;
             let view = engine.goal_get(goal_id)?;
             let human = if view.detail.decisions.is_empty() {
@@ -880,6 +1024,7 @@ fn cmd_config(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
         Some("digest") => {
+            args.validate("config digest", 2, &["kind", "path"], &[], false)?;
             let kind = ConfigKind::parse(args.req_opt("kind")?)?;
             let rel_path = args.req_opt("path")?;
             ensure_rel_path_within_workspace(engine.workspace_root(), rel_path)?;
@@ -904,6 +1049,13 @@ fn cmd_config(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("pin") => {
+            args.validate(
+                "config pin",
+                2,
+                &["kind", "path", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
             let kind = ConfigKind::parse(args.req_opt("kind")?)?;
             let rel_path = args.req_opt("path")?;
             let actor = args.opt("actor").unwrap_or("agent");
@@ -927,6 +1079,7 @@ fn cmd_config(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("verify") => {
+            args.validate("config verify", 2, &["kind", "path"], &[], false)?;
             let kind = ConfigKind::parse(args.req_opt("kind")?)?;
             let rel_path = args.req_opt("path")?;
             let verified = engine.config_verify(kind, rel_path)?;
@@ -946,6 +1099,7 @@ fn cmd_config(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("list") | None => {
+            args.validate("config list", 2, &[], &[], false)?;
             let pin_path = engine.store().ro_dir().join("config-pins.json");
             let pins = if pin_path.is_file() {
                 ConfigPinStore::load_from_file(&pin_path)?
@@ -979,6 +1133,7 @@ fn cmd_authority(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let home = args.resolve_home()?;
     match args.subcommand(1) {
         Some("status") | None => {
+            args.validate("authority status", 2, &[], &[], false)?;
             let verifier =
                 AuthorityVerifier::from_home_dir(engine.store(), &repo.repo_id, &home, &clock)?;
             let host_policy = read_host_trust_root(verifier.trust_root_path())?;
@@ -1004,6 +1159,13 @@ fn cmd_authority(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("keygen") => {
+            args.validate(
+                "authority keygen",
+                2,
+                &["key-id", "passphrase", "passphrase-env", "keystore-dir"],
+                &[],
+                false,
+            )?;
             let key_id = args.req_opt("key-id")?;
             let passphrase = resolve_passphrase(args)?;
             let ks_dir = resolve_keystore_dir(args, &home);
@@ -1020,6 +1182,21 @@ fn cmd_authority(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("enable-regulated") => {
+            args.validate(
+                "authority enable-regulated",
+                2,
+                &[
+                    "policy",
+                    "approver-id",
+                    "role",
+                    "key-id",
+                    "passphrase",
+                    "passphrase-env",
+                    "keystore-dir",
+                ],
+                &["no-mirror"],
+                false,
+            )?;
             let verifier =
                 AuthorityVerifier::from_home_dir(engine.store(), &repo.repo_id, &home, &clock)?;
             let write_mirror = !args.has_flag("no-mirror");
@@ -1065,6 +1242,24 @@ fn cmd_authority(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("sign-action") => {
+            args.validate(
+                "authority sign-action",
+                2,
+                &[
+                    "action",
+                    "subject",
+                    "payload",
+                    "key-id",
+                    "approver",
+                    "role",
+                    "ttl",
+                    "passphrase",
+                    "passphrase-env",
+                    "keystore-dir",
+                ],
+                &[],
+                false,
+            )?;
             let action = args.req_opt("action")?;
             let subject = args.req_opt("subject")?;
             let payload = args.req_opt("payload")?;
@@ -1115,6 +1310,13 @@ fn cmd_evidence(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
         Some("record") => {
+            args.validate(
+                "evidence record",
+                2,
+                &["goal", "subject", "kind", "verdict", "summary", "actor", "commit"],
+                &["dirty"],
+                false,
+            )?;
             let goal_id = args.req_opt("goal")?;
             let subject = args.req_opt("subject")?;
             let kind = EvidenceKind::parse(args.req_opt("kind")?)?;
@@ -1135,6 +1337,7 @@ fn cmd_evidence(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("list") | None => {
+            args.validate("evidence list", 2, &["goal"], &[], false)?;
             let goal_id = args.req_opt("goal")?;
             let view = engine.goal_get(goal_id)?;
             let human = if view.detail.evidence.is_empty() {
@@ -1163,6 +1366,13 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
         Some("add") => {
+            args.validate(
+                "finding add",
+                2,
+                &["goal", "title", "severity", "why", "actor"],
+                &[],
+                false,
+            )?;
             let goal_id = args.req_opt("goal")?;
             let title = args.req_opt("title")?;
             let severity = FindingSeverity::parse(args.opt("severity").unwrap_or("blocking"))?;
@@ -1175,6 +1385,13 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("resolve") => {
+            args.validate(
+                "finding resolve",
+                2,
+                &["goal", "id", "resolution", "actor"],
+                &[],
+                false,
+            )?;
             let goal_id = args.req_opt("goal")?;
             let id = args.req_opt("id")?;
             let resolution = args.req_opt("resolution")?;
@@ -1186,6 +1403,7 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("ignore") => {
+            args.validate("finding ignore", 2, &["goal", "id", "why", "actor"], &[], false)?;
             let goal_id = args.req_opt("goal")?;
             let id = args.req_opt("id")?;
             let why = args.req_opt("why")?;
@@ -1197,6 +1415,7 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("list") | None => {
+            args.validate("finding list", 2, &["goal"], &[], false)?;
             let goal_id = args.req_opt("goal")?;
             let view = engine.goal_get(goal_id)?;
             let human = if view.detail.findings.is_empty() {
@@ -1230,6 +1449,13 @@ fn cmd_test(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
         Some("register") => {
+            args.validate(
+                "test register",
+                2,
+                &["goal", "pattern", "covers", "actor"],
+                &[],
+                true,
+            )?;
             let goal_id = args.req_opt("goal")?;
             let pattern = args.req_opt("pattern")?;
             let covers = args.opt_all("covers");
@@ -1247,6 +1473,7 @@ fn cmd_test(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("list") | None => {
+            args.validate("test list", 2, &["goal"], &[], false)?;
             let goal_id = args.req_opt("goal")?;
             let view = engine.goal_get(goal_id)?;
             let human = if view.detail.test_registry.is_empty() {
@@ -1270,6 +1497,13 @@ fn cmd_test(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("run") => {
+            args.validate(
+                "test run",
+                2,
+                &["goal", "actor", "commit", "config"],
+                &["dirty"],
+                true,
+            )?;
             let goal_id = args.req_opt("goal")?;
             let actor = args.opt("actor").unwrap_or("cli");
             let dirty = args.has_flag("dirty");
@@ -1330,6 +1564,22 @@ fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
         Some("record") => {
+            args.validate(
+                "certify record",
+                2,
+                &[
+                    "goal",
+                    "verdict",
+                    "summary",
+                    "commit",
+                    "actor",
+                    "approver",
+                    "proof",
+                    "proof-json",
+                ],
+                &["dirty"],
+                false,
+            )?;
             let goal_id = args.req_opt("goal")?;
             let verdict = EvidenceVerdict::parse(args.req_opt("verdict")?)?;
             let summary = args.req_opt("summary")?;
@@ -1361,6 +1611,13 @@ fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("run") | None => {
+            args.validate(
+                "certify run",
+                2,
+                &["goal", "commit", "actor", "config"],
+                &["dirty"],
+                true,
+            )?;
             let goal_id = args.req_opt("goal")?;
             let dirty = args.has_flag("dirty");
             let commit_sha = args.opt("commit").map(str::to_string);
@@ -1417,6 +1674,7 @@ fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
 }
 
 fn cmd_audit(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("audit", 1, &["goal"], &[], false)?;
     let clock = SystemClock;
     let engine = open_engine(args, &clock)?;
     let goal_id = args.req_opt("goal")?;
@@ -1446,6 +1704,7 @@ fn cmd_models(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let clock = SystemClock;
     match args.subcommand(1) {
         Some("probe") => {
+            args.validate("models probe", 2, &["endpoint", "timeout", "max-bytes"], &[], false)?;
             let endpoint = args.req_opt("endpoint")?;
             let timeout = args
                 .opt("timeout")
@@ -1468,6 +1727,7 @@ fn cmd_models(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("check") => {
+            args.validate("models check", 2, &["config"], &[], false)?;
             let engine = open_engine(args, &clock)?;
             let cfg_path = args.opt("config").unwrap_or(".ro/models.json");
             let (cfg, sha256) = load_and_validate_models_config(&engine, cfg_path)?;
@@ -1485,6 +1745,7 @@ fn cmd_models(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("list") | None => {
+            args.validate("models list", 2, &["config"], &[], false)?;
             let engine = open_engine(args, &clock)?;
             let cfg_path = args.opt("config").unwrap_or(".ro/models.json");
             let (cfg, sha256) = load_and_validate_models_config(&engine, cfg_path)?;
@@ -1521,6 +1782,25 @@ fn cmd_models(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
 }
 
 fn cmd_run(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate(
+        "run",
+        1,
+        &[
+            "role",
+            "harness",
+            "brief",
+            "brief-file",
+            "goal",
+            "node",
+            "config",
+            "endpoint",
+            "api-key-env",
+            "check-readonly-tool",
+            "check-readonly-cmd",
+        ],
+        &["dry-run"],
+        true,
+    )?;
     let clock = SystemClock;
     let engine = open_engine(args, &clock)?;
     let role = AgentRole::parse(args.opt("role").unwrap_or("coder"))?;
@@ -1581,6 +1861,7 @@ fn cmd_surfaces(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
         Some("check") | None => {
+            args.validate("surfaces check", 2, &[], &[], false)?;
             let report = engine.surfaces_check()?;
             Ok(CommandOutput::new(
                 format!(
@@ -1601,6 +1882,7 @@ fn cmd_surfaces(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("sync") => {
+            args.validate("surfaces sync", 2, &[], &[], false)?;
             let report = engine.surfaces_sync()?;
             Ok(CommandOutput::new(
                 format!(
@@ -1625,6 +1907,7 @@ fn cmd_surfaces(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
 }
 
 fn cmd_migrate_from_gdd(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("migrate-from-gdd", 1, &["source"], &[], false)?;
     let ws = args.resolve_workspace()?;
     let source = args.opt("source").map(Path::new);
     let clock = SystemClock;

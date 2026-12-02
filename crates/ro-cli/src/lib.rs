@@ -116,7 +116,7 @@ impl From<AuthorityError> for CliError {
 
 /// Runs the `ro` CLI with the given argument vector (excluding `argv[0]`).
 pub fn run_cli(args: &[String]) -> CliOutcome {
-    let wants_json = args.iter().take_while(|a| a.as_str() != "--").any(|a| a == "--json");
+    let wants_json = args::detect_wants_json(args);
     let parsed = match ParsedArgs::parse(args) {
         Ok(p) => p,
         Err(err) => return format_error(&err, wants_json),

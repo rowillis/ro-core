@@ -2338,3 +2338,578 @@ fn find0009_solo_mode_real_pty_confirmation_via_cli() {
     assert_eq!(confirmed["area"]["status"], "confirmed");
     assert_eq!(confirmed["receipt"]["proof_kind"], "tty_interactive_ack");
 }
+
+// verifies: B-0bf8e637
+#[test]
+fn find0012_strict_cli_arg_parsing_and_bool_flag_equals_values() {
+    let dir = TempDir::new().unwrap();
+    let ws = dir.path().join("ws");
+    let home = dir.path().join("home");
+    fs::create_dir_all(&ws).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    let ws = ws.as_path();
+    let h = home.as_path();
+
+    let sign_proof = |pass: &str, action: &str, subject: &str, payload: &str| -> String {
+        let out = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "authority",
+                    "sign-action",
+                    "--action",
+                    action,
+                    "--subject",
+                    subject,
+                    "--payload",
+                    payload,
+                    "--key-id",
+                    "rodney",
+                    "--approver",
+                    "rodney",
+                    "--passphrase",
+                    pass,
+                    "--json",
+                ],
+            ),
+            &format!("sign {action}:{subject}"),
+        );
+        serde_json::to_string(&out["proof"]).unwrap()
+    };
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "find0012-repo", "--json=true"]),
+        "init with --json=true",
+    );
+
+    // --json=false emits human output (not JSON)
+    let human_status = run_ro(ws, h, &["status", "--json=false"]);
+    assert!(
+        human_status.status.success(),
+        "status --json=false should succeed"
+    );
+    let human_stdout = String::from_utf8_lossy(&human_status.stdout);
+    assert!(
+        human_stdout.contains("Repository: find0012-repo"),
+        "expected human output for --json=false, got: {human_stdout}"
+    );
+
+    // Invalid boolean values for BOOL_FLAGS are refused
+    let bad_json_flag = run_ro(ws, h, &["status", "--json=maybe"]);
+    assert!(
+        !bad_json_flag.status.success(),
+        "invalid --json=maybe must fail"
+    );
+    let bad_json_stderr = String::from_utf8_lossy(&bad_json_flag.stderr);
+    assert!(
+        bad_json_stderr.contains("invalid_argument"),
+        "expected invalid_argument for --json=maybe, got: {bad_json_stderr}"
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--json", "--dirty=maybe"]),
+        "invalid_argument",
+        "invalid --dirty=maybe refused with JSON error",
+    );
+
+    // 1. Exact repro: unrecognized --flags refused with invalid_argument (and JSON error output)
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--bogus-flag", "value", "--json"]),
+        "invalid_argument",
+        "status --bogus-flag value refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--bogus-flag=value", "--json"]),
+        "invalid_argument",
+        "status --bogus-flag=value refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--bogus-flag", "--json"]),
+        "invalid_argument",
+        "status --bogus-flag --json refused with JSON error",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--title", "wrong-cmd", "--json"]),
+        "invalid_argument",
+        "status --title (valid on other cmd, invalid on status) refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--dirty=false", "--json"]),
+        "invalid_argument",
+        "status --dirty=false (flag invalid on status) refused",
+    );
+
+    // 2. Unknown short flags refused
+    assert_err_json(
+        &run_ro(ws, h, &["status", "-x", "--json"]),
+        "invalid_argument",
+        "unknown short flag -x refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "-v", "--json"]),
+        "invalid_argument",
+        "unknown short flag -v refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "-", "--json"]),
+        "invalid_argument",
+        "bare dash refused",
+    );
+
+    // 3. Extra positional arguments & unexpected passthrough refused
+    assert_err_json(
+        &run_ro(ws, h, &["status", "extra-pos", "--json"]),
+        "invalid_argument",
+        "extra positional on status refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["version", "extra-pos", "--json"]),
+        "invalid_argument",
+        "extra positional on version refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["goal", "list", "extra-pos", "--json"]),
+        "invalid_argument",
+        "extra positional on goal list refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--json", "--", "unexpected"]),
+        "invalid_argument",
+        "unexpected passthrough on status refused",
+    );
+
+    // Set up regulated authority (also testing --no-mirror=true and --no-mirror=false)
+    let pass = "find0012-pass";
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "authority",
+                "keygen",
+                "--key-id",
+                "rodney",
+                "--passphrase",
+                pass,
+                "--json",
+            ],
+        ),
+        "keygen",
+    );
+    let reg_no_mirror = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "authority",
+                "enable-regulated",
+                "--approver-id",
+                "rodney",
+                "--key-id",
+                "rodney",
+                "--passphrase",
+                pass,
+                "--no-mirror=true",
+                "--json",
+            ],
+        ),
+        "enable-regulated --no-mirror=true",
+    );
+    assert_eq!(
+        reg_no_mirror["mirror_written"], false,
+        "--no-mirror=true must suppress mirror write"
+    );
+
+    // Test --no-mirror=false on a fresh repo (already-regulated repo cannot re-run enable-regulated)
+    let ws2 = dir.path().join("ws2");
+    fs::create_dir_all(&ws2).unwrap();
+    assert_ok_json(
+        &run_ro(&ws2, h, &["init", "--name", "find0012-mirror", "--json"]),
+        "init ws2",
+    );
+    let reg_with_mirror = assert_ok_json(
+        &run_ro(
+            &ws2,
+            h,
+            &[
+                "authority",
+                "enable-regulated",
+                "--approver-id",
+                "rodney",
+                "--key-id",
+                "rodney",
+                "--passphrase",
+                pass,
+                "--no-mirror=false",
+                "--json",
+            ],
+        ),
+        "enable-regulated --no-mirror=false",
+    );
+    assert_eq!(
+        reg_with_mirror["mirror_written"], true,
+        "--no-mirror=false must allow mirror write"
+    );
+
+    // Create outcome + goal
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "add",
+                "--id",
+                "O-1",
+                "--statement",
+                "CLI parsing is strict",
+                "--json",
+            ],
+        ),
+        "outcome add",
+    );
+    let outcome_proof = sign_proof(pass, "outcome.confirm", "O-1", "O-1");
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "confirm",
+                "--id",
+                "O-1",
+                "--proof-json",
+                &outcome_proof,
+                "--json",
+            ],
+        ),
+        "outcome confirm",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-1",
+                "--title",
+                "Strict CLI",
+                "--outcome",
+                "O-1",
+                "--provenance",
+                "unlinked",
+                "--owner",
+                "rodney",
+                "--json",
+            ],
+        ),
+        "goal create",
+    );
+
+    // Extra positional on goal show refused when --goal is also supplied or when >1 positional
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &["goal", "show", "--goal", "GOAL-1", "extra", "--json"],
+        ),
+        "invalid_argument",
+        "goal show --goal GOAL-1 extra refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["goal", "show", "GOAL-1", "extra", "--json"]),
+        "invalid_argument",
+        "goal show GOAL-1 extra refused",
+    );
+
+    // --no-human=true and --no-human=false on decide request
+    let dec_no_human = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "decide",
+                "request",
+                "--goal",
+                "GOAL-1",
+                "--question",
+                "Auto decision?",
+                "--option",
+                "yes",
+                "--no-human=true",
+                "--json",
+            ],
+        ),
+        "decide request --no-human=true",
+    );
+    assert_eq!(
+        dec_no_human["decision"]["requires_human"], false,
+        "--no-human=true must set requires_human=false"
+    );
+
+    let dec_with_human = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "decide",
+                "request",
+                "--goal",
+                "GOAL-1",
+                "--question",
+                "Human decision?",
+                "--option",
+                "yes",
+                "--no-human=false",
+                "--json",
+            ],
+        ),
+        "decide request --no-human=false",
+    );
+    assert_eq!(
+        dec_with_human["decision"]["requires_human"], true,
+        "--no-human=false must keep requires_human=true"
+    );
+
+    // --dirty=true on evidence record
+    let ev_dirty = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "evidence",
+                "record",
+                "--goal",
+                "GOAL-1",
+                "--subject",
+                "GOAL-1",
+                "--kind",
+                "test",
+                "--verdict",
+                "pass",
+                "--summary",
+                "dirty check",
+                "--dirty=true",
+                "--json",
+            ],
+        ),
+        "evidence record --dirty=true",
+    );
+    assert_eq!(
+        ev_dirty["evidence"]["dirty"], true,
+        "--dirty=true must record dirty=true on evidence"
+    );
+
+    // Exact repros on Unix: `ro test run --dirty=true` and `ro run --dry-run=true`
+    #[cfg(unix)]
+    {
+        let tests_cfg = ws.join(".ro/tests.json");
+        write_json(
+            &tests_cfg,
+            &json!({
+                "schema_version": "1.0",
+                "command": ["/bin/echo", "ok"]
+            }),
+        );
+        let t_digest = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "config",
+                    "digest",
+                    "--kind",
+                    "tests",
+                    "--path",
+                    ".ro/tests.json",
+                    "--json",
+                ],
+            ),
+            "tests config digest",
+        );
+        let t_sha = t_digest["sha256"].as_str().unwrap();
+        let t_proof = sign_proof(pass, "config.pin", "tests", t_sha);
+        assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "config",
+                    "pin",
+                    "--kind",
+                    "tests",
+                    "--path",
+                    ".ro/tests.json",
+                    "--proof-json",
+                    &t_proof,
+                    "--json",
+                ],
+            ),
+            "pin tests.json",
+        );
+
+        let dirty_run = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "test",
+                    "run",
+                    "--goal",
+                    "GOAL-1",
+                    "--config",
+                    ".ro/tests.json",
+                    "--dirty=true",
+                    "--json",
+                ],
+            ),
+            "test run --dirty=true",
+        );
+        assert_eq!(
+            dirty_run["run"]["dirty"], true,
+            "FIND-0012 repro: --dirty=true must record dirty=true"
+        );
+
+        let clean_run = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "test",
+                    "run",
+                    "--goal",
+                    "GOAL-1",
+                    "--config",
+                    ".ro/tests.json",
+                    "--dirty=false",
+                    "--json",
+                ],
+            ),
+            "test run --dirty=false",
+        );
+        assert_eq!(
+            clean_run["run"]["dirty"], false,
+            "--dirty=false must record dirty=false"
+        );
+
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "test",
+                    "run",
+                    "--goal",
+                    "GOAL-1",
+                    "--config",
+                    ".ro/tests.json",
+                    "--dirty=yes",
+                    "--json",
+                ],
+            ),
+            "invalid_argument",
+            "--dirty=yes refused",
+        );
+
+        // Models config with a command that would fail if executed live (/usr/bin/false)
+        let models_cfg = ws.join(".ro/models.json");
+        write_json(
+            &models_cfg,
+            &json!({
+                "schema_version": "1.0",
+                "rungs": [
+                    {
+                        "role": "coder",
+                        "harness": "acp",
+                        "command": ["/usr/bin/false"]
+                    }
+                ]
+            }),
+        );
+        let m_digest = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "config",
+                    "digest",
+                    "--kind",
+                    "models",
+                    "--path",
+                    ".ro/models.json",
+                    "--json",
+                ],
+            ),
+            "models config digest",
+        );
+        let m_sha = m_digest["sha256"].as_str().unwrap();
+        let m_proof = sign_proof(pass, "config.pin", "models", m_sha);
+        assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "config",
+                    "pin",
+                    "--kind",
+                    "models",
+                    "--path",
+                    ".ro/models.json",
+                    "--proof-json",
+                    &m_proof,
+                    "--json",
+                ],
+            ),
+            "pin models.json",
+        );
+
+        let dry = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "coder",
+                    "--harness",
+                    "acp",
+                    "--config",
+                    ".ro/models.json",
+                    "--dry-run=true",
+                    "--json",
+                ],
+            ),
+            "run --dry-run=true",
+        );
+        assert_eq!(
+            dry["dry_run"], true,
+            "FIND-0012 repro: --dry-run=true must execute in dry-run mode, not live"
+        );
+        assert!(
+            dry.get("exit_code").is_none(),
+            "dry-run must not spawn live command"
+        );
+
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "coder",
+                    "--harness",
+                    "acp",
+                    "--config",
+                    ".ro/models.json",
+                    "--dry-run=1",
+                    "--json",
+                ],
+            ),
+            "invalid_argument",
+            "--dry-run=1 refused",
+        );
+    }
+}

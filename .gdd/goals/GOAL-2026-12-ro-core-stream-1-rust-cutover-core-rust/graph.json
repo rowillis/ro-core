@@ -1908,7 +1908,7 @@
       "id": "FIND-0012",
       "type": "finding",
       "title": "`ParsedArgs::parse` silently accepts unrecognized `--flags`, unknown short flags, and extra positional arguments across all 25 commands instead of returning a structured CLI parse refusal, and matches `--key=value` before `BOOL_FLAGS` so `--dirty=true`, `--dry-run=true`, `--json=true`, `--no-human=true`, and `--no-mirror=true` are silently treated as `false` (`crates/ro-cli/src/args.rs:84-142`; `crates/ro-cli/src/commands.rs:778, 1107, 1257, 1318, 1347, 1531`). Repro: `ro status --bogus-flag value --json` exits 0 instead of `invalid_argument`; `ro test run --goal GOAL-1 --config .ro/tests.json --dirty=true --json` records `dirty: false` (clean); `ro run --role coder --harness acp --config .ro/models.json --dry-run=true --json` executes live.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1951,10 +1951,20 @@
           "producer": null,
           "at": "2026-12-02T15:40:52.736Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Fixed ParsedArgs::parse (crates/ro-cli/src/args.rs) to parse --<bool>=true|false against BOOL_FLAGS before value options, refuse unrecognized options/short flags/invalid bools, and added ParsedArgs::validate across all 25 commands in crates/ro-cli/src/commands.rs to reject extra positionals, invalid flags/options, and unexpected passthrough. Updated run_cli (lib.rs) via detect_wants_json. Verified by args unit tests and find0012_strict_cli_arg_parsing_and_bool_flag_equals_values.",
+          "evidence": [
+            "EVD-0030"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T16:24:02.743Z"
+        },
+        "resolution": "Fixed ParsedArgs::parse (crates/ro-cli/src/args.rs) to parse --<bool>=true|false against BOOL_FLAGS before value options, refuse unrecognized options/short flags/invalid bools, and added ParsedArgs::validate across all 25 commands in crates/ro-cli/src/commands.rs to reject extra positionals, invalid flags/options, and unexpected passthrough. Updated run_cli (lib.rs) via detect_wants_json. Verified by args unit tests and find0012_strict_cli_arg_parsing_and_bool_flag_equals_values."
       },
       "created_at": "2026-12-02T15:40:52.736Z",
-      "updated_at": "2026-12-02T15:40:52.736Z"
+      "updated_at": "2026-12-02T16:24:02.743Z"
     },
     {
       "id": "FIND-0013",
@@ -2084,6 +2094,23 @@
       },
       "created_at": "2026-12-02T16:11:27.189Z",
       "updated_at": "2026-12-02T16:11:27.189Z"
+    },
+    {
+      "id": "EVD-0030",
+      "type": "evidence",
+      "title": "test pass for FIND-0012",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0012",
+        "fingerprint": "df61aae64359c7f737282e701fea6b8117d75ccc66ccfba79cb68f03f16d16ee",
+        "summary": "cargo test -p ro-cli passed (4 unit tests including args::tests::bool_flags_support_equals_true_and_false_and_refuse_unrecognized_values, parse_refuses_unknown_long_and_short_flags_and_empty_key, detect_wants_json_handles_equals_and_passthrough_boundary; 6 e2e tests including find0012_strict_cli_arg_parsing_and_bool_flag_equals_values which failed before the fix and passed after).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T16:23:29.053Z",
+      "updated_at": "2026-12-02T16:23:29.053Z"
     }
   ],
   "edges": [
@@ -2416,11 +2443,17 @@
       "target": "FIND-0011",
       "relation": "verifies",
       "created_at": "2026-12-02T16:11:27.189Z"
+    },
+    {
+      "source": "EVD-0030",
+      "target": "FIND-0012",
+      "relation": "verifies",
+      "created_at": "2026-12-02T16:23:29.053Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 30,
+    "EVD": 31,
     "FIND": 14,
     "DEC": 1,
     "RISK": 1,
