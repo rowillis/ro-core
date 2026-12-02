@@ -123,7 +123,7 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify ro-authority out-of-band proofs trust-root fail-closed nonce replay and ApprovalReceipt persistence",
-      "status": "ready",
+      "status": "failed",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -137,7 +137,7 @@
         "plan_row": 453
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T06:39:22.262Z"
     },
     {
       "id": "SRC-0001",
@@ -220,6 +220,190 @@
       },
       "created_at": "2026-12-02T06:32:24.085Z",
       "updated_at": "2026-12-02T06:32:24.085Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "test fail for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0002",
+        "fingerprint": "b9127808f058140bc5e41e58ea492ab80b4fcc6d19c08c6ab5764ce817d6bd95",
+        "summary": "Advisor verification at commit aa24a9fd5a257252f2c0c8a2f3e0a8e0ec140de9 (gate EVD-0002 exit-only T-7d669ed9 at b271859e) failed: enable_regulated overwrites existing Regulated host trust roots; update_policy mutates .ro/ before trust-root write and allows key-rotation lockout; Regulated SoD/self-approval has whitespace and unbound-role gaps; con01_authority.rs lacks required SC-0001 and SC-0003 refusal tests.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T06:39:22.262Z",
+      "updated_at": "2026-12-02T06:39:22.262Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "test failure for WORK-0002",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor verification at commit aa24a9fd5a257252f2c0c8a2f3e0a8e0ec140de9 (gate EVD-0002 exit-only T-7d669ed9 at b271859e) failed: enable_regulated overwrites existing Regulated host trust roots; update_policy mutates .ro/ before trust-root write and allows key-rotation lockout; Regulated SoD/self-approval has whitespace and unbound-role gaps; con01_authority.rs lacks required SC-0001 and SC-0003 refusal tests.",
+        "subject_id": "WORK-0002",
+        "evidence_id": "EVD-0003",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T06:39:22.262Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T06:39:22.262Z",
+      "updated_at": "2026-12-02T06:39:22.262Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "enable_regulated overwrites existing Regulated host trust root without CON-01 proof and is_regulated_lock_active trusts unvalidated in-repo downgrade records",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "enable_regulated overwrites existing Regulated host trust root without CON-01 proof and is_regulated_lock_active trusts unvalidated in-repo downgrade records",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Violates SC-0003 and CON-0003 tamper-resistant host trust root and Regulated downgrade protection: crates/ro-authority/src/verifier.rs enable_regulated checks only in-repo .ro/authority-history.jsonl and never checks read_host_trust_root, allowing a self-signed policy to overwrite an existing Regulated host trust root; is_regulated_lock_active also clears the Regulated lock for any DowngradedToSolo entry with receipt_id.is_some() (including empty strings) without verifying repo_id, schema_version, or a matching Regulated ApprovalReceipt.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T06:39:45.383Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T06:39:45.383Z",
+      "updated_at": "2026-12-02T06:39:45.383Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "update_policy mutates .ro/ nonces and receipts before write_host_trust_root and allows key-rotation or mirror transitions that brick load_effective_policy",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "update_policy mutates .ro/ nonces and receipts before write_host_trust_root and allows key-rotation or mirror transitions that brick load_effective_policy",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003",
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "Violates SC-0004 (leaving canonical state untouched on every refusal/failure) and SC-0003: crates/ro-authority/src/verifier.rs update_policy calls persist_verified_approval before write_host_trust_root, mutating .ro/approval-nonces.jsonl and .ro/approval-receipts.jsonl even if writing the trust root fails; update_policy also accepts new_policy signed only by current_policy (failing subsequent load_effective_policy_locked verify_policy_signature checks after key rotation or Regulated-to-Solo downgrade with mirror), and leaves a stale .ro/authority-policy.json mirror on disk when write_in_repo_mirror is false.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T06:40:07.430Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T06:40:07.430Z",
+      "updated_at": "2026-12-02T06:40:07.430Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "Regulated self-approval and Four-Eyes SoD allow untrimmed actor whitespace bypass and unbound approver role self-assertion",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "Regulated self-approval and Four-Eyes SoD allow untrimmed actor whitespace bypass and unbound approver role self-assertion",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Violates SC-0003 and CON-0003 (approved_by != actor and Four-Eyes role separation in Regulated mode): crates/ro-authority/src/verifier.rs verify_submission_against_policy accepts untrimmed request.actor while comparing verified.approver_id == request.actor and looking up policy.four_eyes_roles.get(&request.actor) without trimming or rejecting untrimmed actors, so actor with trailing/leading whitespace bypasses approval_self_forbidden; enforce_four_eyes_sod also allows any approver absent from a non-empty policy.four_eyes_roles map to self-assert any role in their token.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T06:40:38.208Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T06:40:38.208Z",
+      "updated_at": "2026-12-02T06:40:38.208Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "con01_authority.rs lacks required failure-path tests for SC-0001 action_digest and SuiteSessionToken checks and SC-0003 unreadable trust root and invalid update_policy proofs",
+      "status": "pending",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "con01_authority.rs lacks required failure-path tests for SC-0001 action_digest and SuiteSessionToken checks and SC-0003 unreadable trust root and invalid update_policy proofs",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0001",
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Fails verify admissibility for SC-0001 and SC-0003: crates/ro-authority/tests/con01_authority.rs never tests mismatched action_digest on PersonSignedToken or SuiteSessionToken, never tests forged signature, unknown issuer, or expired SuiteSessionToken, never tests an unreadable host trust root returning approval_trust_root_missing, and only tests update_policy with proof=None rather than invalid, forged, TTY, self-approved, wrong-digest, or non-enrolled-key proofs; deleting those checks would leave all 4 tests passing.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T06:41:04.117Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T06:41:04.117Z",
+      "updated_at": "2026-12-02T06:41:04.117Z"
     }
   ],
   "edges": [
@@ -300,12 +484,96 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
       "relation": "verifies",
       "created_at": "2026-12-02T06:32:24.085Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:39:22.262Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:39:22.262Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:39:45.383Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:39:45.383Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:39:45.383Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:40:07.430Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:40:07.430Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:40:07.430Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:40:38.208Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:40:38.208Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:40:38.208Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0005",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:41:04.117Z"
+    },
+    {
+      "source": "SC-0001",
+      "target": "FIND-0005",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:41:04.117Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0005",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T06:41:04.117Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 3,
-    "FIND": 1,
+    "EVD": 4,
+    "FIND": 6,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
