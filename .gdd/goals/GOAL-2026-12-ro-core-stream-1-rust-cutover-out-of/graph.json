@@ -17,84 +17,84 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "`cargo test -p ro-authority` verifies Ed25519 key generation/loading via `KeyStore`, `PersonSignedToken` and `SuiteSessionToken` canonical claim signing/verification bound to `action_digest`, `expires_at`, and single-use `nonce`, refusing forged signatures/unknown keys or tampered `.ro/authority-policy.json` mirrors with `approval_token_invalid`, expired tokens with `approval_token_expired`, and reused nonces with `approval_token_replayed`.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-authority` verifies Ed25519 key generation/loading via `KeyStore`, `PersonSignedToken` and `SuiteSessionToken` canonical claim signing/verification bound to `action_digest`, `expires_at`, and single-use `nonce`, refusing forged signatures/unknown keys or tampered `.ro/authority-policy.json` mirrors with `approval_token_invalid`, expired tokens with `approval_token_expired`, and reused nonces with `approval_token_replayed`."
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T07:23:18.743Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "`cargo test -p ro-authority` verifies `Solo` mode accepts an interactive confirmation bound to `action_digest` on a live POSIX PTY fixture (and via the trait-abstracted `CONIN$` confirmation reader for `windows-latest` live testing in Slice 4) and refuses non-TTY/piped input without a valid cryptographic token using `approval_out_of_band_required`.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-authority` verifies `Solo` mode accepts an interactive confirmation bound to `action_digest` on a live POSIX PTY fixture (and via the trait-abstracted `CONIN$` confirmation reader for `windows-latest` live testing in Slice 4) and refuses non-TTY/piped input without a valid cryptographic token using `approval_out_of_band_required`."
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T07:23:18.743Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "`cargo test -p ro-authority` verifies `Regulated` mode strictly rejects TTY-only confirmations (`approval_out_of_band_required`), fails closed if the host trust root (`$HOME/.config/ro/authority/<repo-id>.json`) is missing or unreadable once `Regulated` is recorded in `.ro/authority-history.jsonl` (`approval_trust_root_missing`), enforces `approved_by != actor` (`approval_self_forbidden`), enforces Four-Eyes persona/role separation (`sod_four_eyes_violation`), and refuses any downgrade from `Regulated` to `Solo` or public-key modification without a valid existing `Regulated` `CON-01` proof.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-authority` verifies `Regulated` mode strictly rejects TTY-only confirmations (`approval_out_of_band_required`), fails closed if the host trust root (`$HOME/.config/ro/authority/<repo-id>.json`) is missing or unreadable once `Regulated` is recorded in `.ro/authority-history.jsonl` (`approval_trust_root_missing`), enforces `approved_by != actor` (`approval_self_forbidden`), enforces Four-Eyes persona/role separation (`sod_four_eyes_violation`), and refuses any downgrade from `Regulated` to `Solo` or public-key modification without a valid existing `Regulated` `CON-01` proof."
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T07:23:18.743Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "`cargo test -p ro-authority` verifies every accepted confirmation records its consumed nonce in `.ro/approval-nonces.jsonl` and persists an immutable `ApprovalReceipt` record in `.ro/` via `ro-store`, leaving canonical state untouched on every refusal.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-authority` verifies every accepted confirmation records its consumed nonce in `.ro/approval-nonces.jsonl` and persists an immutable `ApprovalReceipt` record in `.ro/` via `ro-store`, leaving canonical state untouched on every refusal."
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T07:23:18.743Z"
     },
     {
       "id": "CON-0001",
       "type": "constraint",
       "title": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0)."
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T07:23:18.743Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0)."
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T07:23:18.743Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0)."
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T07:23:18.743Z"
     },
     {
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement CON-01 Ed25519 KeyStore SuiteSessionToken host trust root nonce replay guard Solo TTY and Regulated SoD verifier in ro-authority",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -107,30 +107,839 @@
           "Cargo.lock",
           "crates/ro-authority/**"
         ],
-        "plan_row": 452
+        "plan_row": 452,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented CON-01 Ed25519 KeyStore, PersonSignedToken and SuiteSessionToken verification, host trust root with fail-closed Regulated lock, single-use nonce replay rejection, Solo POSIX PTY and trait-abstracted CONIN$ confirmation, Regulated approved_by != actor and Four-Eyes SoD, and immutable ApprovalReceipt persistence via ro-store (covering SC-0001 through SC-0004).",
+          "scope": "in",
+          "at": "2026-12-02T06:31:37.413Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T06:31:49.336Z"
     },
     {
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify ro-authority out-of-band proofs trust-root fail-closed nonce replay and ApprovalReceipt persistence",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
         "priority": 50,
         "capability": "verify",
-        "retry_count": 0,
+        "retry_count": 3,
         "retry_limit": 3,
         "paths": [
           "crates/ro-authority/**"
         ],
-        "plan_row": 453
+        "plan_row": 453,
+        "criterion_claim": {
+          "criterion": "SC-0003",
+          "claim": "Verified at a0261a7 that con01_authority.rs Regulated tests fail closed with approval_trust_root_missing even after replayed DowngradedToSolo or PolicyUpdated rollback entries; SC-0001/0002/0004 checks unchanged and holding.",
+          "scope": "in",
+          "at": "2026-12-02T07:18:58.435Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T07:19:00.607Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "12 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/ro-authority/Cargo.toml",
+          "crates/ro-authority/src/clock.rs",
+          "crates/ro-authority/src/digest.rs",
+          "crates/ro-authority/src/error.rs",
+          "crates/ro-authority/src/keystore.rs",
+          "crates/ro-authority/src/lib.rs",
+          "crates/ro-authority/src/trust_root.rs",
+          "crates/ro-authority/src/tty.rs",
+          "crates/ro-authority/src/verifier.rs",
+          "crates/ro-authority/tests/con01_authority.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-02T06:31:37.413Z",
+      "updated_at": "2026-12-02T06:31:37.413Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "9e42cb2e505c2628636f929f8635ec54bd317f7b0a944abb72ccda5c62336a23",
+        "summary": "TDD red-green verified: all 4 integration tests in crates/ro-authority/tests/con01_authority.rs initially failed against stubs, then passed (4 passed; 0 failed in 0.63s) under cargo test --offline -p ro-authority covering SC-0001..SC-0004; cargo clippy --offline -p ro-authority --all-targets --no-deps -- -D warnings exited 0; ./gdd surfaces check --json returned drift=[], orphans=[], nested=[].",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T06:31:49.336Z",
+      "updated_at": "2026-12-02T06:31:49.336Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+        "fingerprint": "sha256:f9da8eda7e6a521b32e501ccbd27919dfddd8d4d2180311fc667f50cfc8c9d83",
+        "commit": "b271859e72841d1e0045b58aefade3f8202eeb6b",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 3070,
+        "run_id": "RUN-20261202T063224Z-b271859e",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "f8499abf8d094451b7f88544a362a9bfdd28947a0fa47d4d547b67578d8d9a55",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T063224Z-b271859e.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "dd28be40e65e99b0cb9a758c2d5ce54e1bb36144bbe143ad1f0eed2fd10282bf"
+      },
+      "created_at": "2026-12-02T06:32:24.085Z",
+      "updated_at": "2026-12-02T06:32:24.085Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "test fail for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0002",
+        "fingerprint": "b9127808f058140bc5e41e58ea492ab80b4fcc6d19c08c6ab5764ce817d6bd95",
+        "summary": "Advisor verification at commit aa24a9fd5a257252f2c0c8a2f3e0a8e0ec140de9 (gate EVD-0002 exit-only T-7d669ed9 at b271859e) failed: enable_regulated overwrites existing Regulated host trust roots; update_policy mutates .ro/ before trust-root write and allows key-rotation lockout; Regulated SoD/self-approval has whitespace and unbound-role gaps; con01_authority.rs lacks required SC-0001 and SC-0003 refusal tests.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T06:39:22.262Z",
+      "updated_at": "2026-12-02T06:39:22.262Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "test failure for WORK-0002",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor verification at commit aa24a9fd5a257252f2c0c8a2f3e0a8e0ec140de9 (gate EVD-0002 exit-only T-7d669ed9 at b271859e) failed: enable_regulated overwrites existing Regulated host trust roots; update_policy mutates .ro/ before trust-root write and allows key-rotation lockout; Regulated SoD/self-approval has whitespace and unbound-role gaps; con01_authority.rs lacks required SC-0001 and SC-0003 refusal tests.",
+        "subject_id": "WORK-0002",
+        "evidence_id": "EVD-0003",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T06:39:22.262Z",
+          "by": "controller"
+        },
+        "resolution": "Fixed all underlying advisor verification defects (FIND-0002, FIND-0003, FIND-0004, FIND-0005) in crates/ro-authority/src/verifier.rs and added 5 regression and failure-path tests in crates/ro-authority/tests/con01_authority.rs; all 9 tests and clippy -D warnings pass."
+      },
+      "created_at": "2026-12-02T06:39:22.262Z",
+      "updated_at": "2026-12-02T06:48:55.719Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "enable_regulated overwrites existing Regulated host trust root without CON-01 proof and is_regulated_lock_active trusts unvalidated in-repo downgrade records",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "enable_regulated overwrites existing Regulated host trust root without CON-01 proof and is_regulated_lock_active trusts unvalidated in-repo downgrade records",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Violates SC-0003 and CON-0003 tamper-resistant host trust root and Regulated downgrade protection: crates/ro-authority/src/verifier.rs enable_regulated checks only in-repo .ro/authority-history.jsonl and never checks read_host_trust_root, allowing a self-signed policy to overwrite an existing Regulated host trust root; is_regulated_lock_active also clears the Regulated lock for any DowngradedToSolo entry with receipt_id.is_some() (including empty strings) without verifying repo_id, schema_version, or a matching Regulated ApprovalReceipt.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T06:39:45.383Z",
+          "by": "controller"
+        },
+        "resolution": "enable_regulated now checks read_host_trust_root and refuses overwriting an existing Regulated host trust root without a CON-01 proof; is_regulated_lock_active now requires matching schema_version, repo_id, SoDMode::Solo, non-empty receipt_id, and a matching validated Regulated cryptographic ApprovalReceipt before clearing the lock; proven by sc0003_enable_regulated_refuses_overwrite_and_rejects_unvalidated_downgrade_history."
+      },
+      "created_at": "2026-12-02T06:39:45.383Z",
+      "updated_at": "2026-12-02T06:49:06.529Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "update_policy mutates .ro/ nonces and receipts before write_host_trust_root and allows key-rotation or mirror transitions that brick load_effective_policy",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "update_policy mutates .ro/ nonces and receipts before write_host_trust_root and allows key-rotation or mirror transitions that brick load_effective_policy",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003",
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "Violates SC-0004 (leaving canonical state untouched on every refusal/failure) and SC-0003: crates/ro-authority/src/verifier.rs update_policy calls persist_verified_approval before write_host_trust_root, mutating .ro/approval-nonces.jsonl and .ro/approval-receipts.jsonl even if writing the trust root fails; update_policy also accepts new_policy signed only by current_policy (failing subsequent load_effective_policy_locked verify_policy_signature checks after key rotation or Regulated-to-Solo downgrade with mirror), and leaves a stale .ro/authority-policy.json mirror on disk when write_in_repo_mirror is false.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T06:40:07.430Z",
+          "by": "controller"
+        },
+        "resolution": "update_policy now verifies new_policy self-signature strictly against new_policy, writes the host trust root before mutating .ro/ nonces/receipts/history, and removes any stale .ro/authority-policy.json mirror when write_in_repo_mirror is false; proven by sc0003_sc0004_update_policy_atomic_trust_root_ordering_key_rotation_and_mirror_cleanup."
+      },
+      "created_at": "2026-12-02T06:40:07.430Z",
+      "updated_at": "2026-12-02T06:49:17.711Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "Regulated self-approval and Four-Eyes SoD allow untrimmed actor whitespace bypass and unbound approver role self-assertion",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "Regulated self-approval and Four-Eyes SoD allow untrimmed actor whitespace bypass and unbound approver role self-assertion",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Violates SC-0003 and CON-0003 (approved_by != actor and Four-Eyes role separation in Regulated mode): crates/ro-authority/src/verifier.rs verify_submission_against_policy accepts untrimmed request.actor while comparing verified.approver_id == request.actor and looking up policy.four_eyes_roles.get(&request.actor) without trimming or rejecting untrimmed actors, so actor with trailing/leading whitespace bypasses approval_self_forbidden; enforce_four_eyes_sod also allows any approver absent from a non-empty policy.four_eyes_roles map to self-assert any role in their token.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T06:40:38.208Z",
+          "by": "controller"
+        },
+        "resolution": "verify_submission_against_policy now trims actor/approver for self-approval and Four-Eyes role lookups, rejects untrimmed actor/action_digest with ApprovalTokenInvalid, and enforce_four_eyes_sod rejects any approver absent from a non-empty policy.four_eyes_roles map with SodFourEyesViolation; proven by sc0003_regulated_untrimmed_actor_and_unbound_approver_role_rejected."
+      },
+      "created_at": "2026-12-02T06:40:38.208Z",
+      "updated_at": "2026-12-02T06:49:29.577Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "con01_authority.rs lacks required failure-path tests for SC-0001 action_digest and SuiteSessionToken checks and SC-0003 unreadable trust root and invalid update_policy proofs",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "con01_authority.rs lacks required failure-path tests for SC-0001 action_digest and SuiteSessionToken checks and SC-0003 unreadable trust root and invalid update_policy proofs",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0001",
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Fails verify admissibility for SC-0001 and SC-0003: crates/ro-authority/tests/con01_authority.rs never tests mismatched action_digest on PersonSignedToken or SuiteSessionToken, never tests forged signature, unknown issuer, or expired SuiteSessionToken, never tests an unreadable host trust root returning approval_trust_root_missing, and only tests update_policy with proof=None rather than invalid, forged, TTY, self-approved, wrong-digest, or non-enrolled-key proofs; deleting those checks would leave all 4 tests passing.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T06:41:04.117Z",
+          "by": "controller"
+        },
+        "resolution": "Added failure-path tests in crates/ro-authority/tests/con01_authority.rs covering mismatched action_digest on PersonSignedToken and SuiteSessionToken, forged/unknown-issuer/expired SuiteSessionToken, unreadable host trust root returning approval_trust_root_missing, and invalid update_policy proofs (forged, TTY, self-approved, wrong-digest, non-enrolled key, and same-role Four-Eyes violation)."
+      },
+      "created_at": "2026-12-02T06:41:04.117Z",
+      "updated_at": "2026-12-02T06:49:37.079Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "test pass for FIND-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0001",
+        "fingerprint": "d4f945d2e1587ac79eb86c32278fa0bbe0525ed2405063c92c5c99f639012ab0",
+        "summary": "cargo test -p ro-authority (9 passed, 0 failed) and cargo clippy -p ro-authority --all-targets --no-deps -- -D warnings (0 warnings); 3 new defect-reproduction tests failed before the verifier.rs fix and all 9 tests pass after.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T06:48:44.445Z",
+      "updated_at": "2026-12-02T06:48:44.445Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+        "fingerprint": "sha256:f9da8eda7e6a521b32e501ccbd27919dfddd8d4d2180311fc667f50cfc8c9d83",
+        "commit": "e38122038a549457bb0b54331f47fc8ce3f20efd",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 5110,
+        "run_id": "RUN-20261202T065110Z-e3812203",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 4,
+        "registry_digest": "34e80e6ffc12f20e88baf8b957986cdb5044308111ca8be0d8aa8ac6d0072c02",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T065110Z-e3812203.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "dd28be40e65e99b0cb9a758c2d5ce54e1bb36144bbe143ad1f0eed2fd10282bf"
+      },
+      "created_at": "2026-12-02T06:51:10.073Z",
+      "updated_at": "2026-12-02T06:51:10.073Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test fail for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0002",
+        "fingerprint": "956d9d6adb9c6ae64b4acabd0aa1b1d08d818346a350d68ca956791c97f9ee4b",
+        "summary": "Advisor review at 66929cf (gate EVD-0005, T-7d669ed9 exit-only pass): SC-0001/0002/0004 hold. SC-0003 fails: is_regulated_lock_active in verifier.rs accepts any structurally valid unsigned receipt in .ro/approval-receipts.jsonl, so a forged receipt plus DowngradedToSolo entry clears the lock and a missing trust root yields Solo, not approval_trust_root_missing. Static review; probe file write blocked.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T06:54:11.875Z",
+      "updated_at": "2026-12-02T06:54:11.875Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "test failure for WORK-0002",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor review at 66929cf (gate EVD-0005, T-7d669ed9 exit-only pass): SC-0001/0002/0004 hold. SC-0003 fails: is_regulated_lock_active in verifier.rs accepts any structurally valid unsigned receipt in .ro/approval-receipts.jsonl, so a forged receipt plus DowngradedToSolo entry clears the lock and a missing trust root yields Solo, not approval_trust_root_missing. Static review; probe file write blocked.",
+        "subject_id": "WORK-0002",
+        "evidence_id": "EVD-0006",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T06:54:11.875Z",
+          "by": "controller"
+        },
+        "resolution": "Fixed underlying defect FIND-0007 in crates/ro-authority/src/trust_root.rs and verifier.rs so DowngradedToSolo and Regulated PolicyUpdated history entries require cryptographically re-verified Ed25519 transition proofs against the active Regulated policy; added regression test sc0003_forged_receipt_and_downgrade_cannot_clear_regulated_lock; all 10 ro-authority tests and clippy -D warnings pass."
+      },
+      "created_at": "2026-12-02T06:54:11.875Z",
+      "updated_at": "2026-12-02T07:00:23.763Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "Forged unsigned ApprovalReceipt plus DowngradedToSolo history entry in .ro/ clears the Regulated lock, so a missing host trust root falls back to Solo and accepts TTY-only approval instead of refusing with approval_trust_root_missing",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "Forged unsigned ApprovalReceipt plus DowngradedToSolo history entry in .ro/ clears the Regulated lock, so a missing host trust root falls back to Solo and accepts TTY-only approval instead of refusing with approval_trust_root_missing",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0003 requires failing closed once Regulated is recorded in authority-history. The FIND-0002 fix only checks receipt shape; receipts carry no signature and the downgrade's proof is never re-verified, so anyone who can write two JSON lines into .ro/ defeats the lock. The regression test covers only empty, missing, wrong-schema and wrong-repo receipts, not a well-formed forged one. Fix: bind the downgrade record to re-verifiable signed proof (or an out-of-repo marker) and add a forged-receipt test.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000038",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T06:54:16.439Z",
+          "by": "controller"
+        },
+        "resolution": "Bound AuthorityHistoryEntry records in trust_root.rs and verifier.rs to policy_snapshot and authorization_proof; is_regulated_lock_active now cryptographically re-verifies Ed25519 transition proofs against the active Regulated policy (action_digest, trusted keys, expiration, receipt match, actor != approver, Four-Eyes SoD) and ignores duplicate RegulatedEnabled entries. Proven by sc0003_forged_receipt_and_downgrade_cannot_clear_regulated_lock."
+      },
+      "created_at": "2026-12-02T06:54:16.439Z",
+      "updated_at": "2026-12-02T07:00:13.709Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "test pass for FIND-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0006",
+        "fingerprint": "9656c3124f22e62ab495867684adf60d56b288c11f3218d21850fc21f9ec816a",
+        "summary": "cargo test --offline -p ro-authority (10 passed, 0 failed in 0.73s) and cargo clippy --offline -p ro-authority --all-targets --no-deps -- -D warnings (0 warnings); new forged-receipt regression test sc0003_forged_receipt_and_downgrade_cannot_clear_regulated_lock failed before the fix and passes after.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T06:59:56.600Z",
+      "updated_at": "2026-12-02T06:59:56.600Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+        "fingerprint": "sha256:f9da8eda7e6a521b32e501ccbd27919dfddd8d4d2180311fc667f50cfc8c9d83",
+        "commit": "8ee5ae3f11371f7446bf05e4af7079f0f4d0327c",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 12125,
+        "run_id": "RUN-20261202T070214Z-8ee5ae3f",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 6,
+        "registry_digest": "3cd7f91bd34de012724a23dae5bf4006021c4cfa542dac922841571698f4ec0b",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T070214Z-8ee5ae3f.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "dd28be40e65e99b0cb9a758c2d5ce54e1bb36144bbe143ad1f0eed2fd10282bf"
+      },
+      "created_at": "2026-12-02T07:02:14.440Z",
+      "updated_at": "2026-12-02T07:02:14.440Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "test fail for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0002",
+        "fingerprint": "4b6949e376c9ba23507c243b4a8286b82a48da8f4244d083618509eb894b5727",
+        "summary": "Advisor review at da9512b8 (gate EVD-0008, T-7d669ed9 exit-only pass at 8ee5ae3f): SC-0001/0002/0004 hold. SC-0003/CON-0003 fail: is_regulated_lock_active in verifier.rs does not track consumed transition nonces/receipt_ids or monotonic recorded_at across .ro/authority-history.jsonl, so replaying an earlier DowngradedToSolo or PolicyUpdated entry defeats the Regulated lock and key revocation.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:09:00.591Z",
+      "updated_at": "2026-12-02T07:09:00.591Z"
+    },
+    {
+      "id": "FIND-0008",
+      "type": "finding",
+      "title": "test failure for WORK-0002",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor review at da9512b8 (gate EVD-0008, T-7d669ed9 exit-only pass at 8ee5ae3f): SC-0001/0002/0004 hold. SC-0003/CON-0003 fail: is_regulated_lock_active in verifier.rs does not track consumed transition nonces/receipt_ids or monotonic recorded_at across .ro/authority-history.jsonl, so replaying an earlier DowngradedToSolo or PolicyUpdated entry defeats the Regulated lock and key revocation.",
+        "subject_id": "WORK-0002",
+        "evidence_id": "EVD-0009",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T07:09:00.591Z",
+          "by": "controller"
+        },
+        "resolution": "Fixed underlying defect FIND-0009 in crates/ro-authority/src/verifier.rs by tracking consumed transition nonces, receipt_ids, and monotonic recorded_at (>=) in is_regulated_lock_active and verify_history_transition_proof; added regression test sc0003_replayed_downgrade_and_policy_rollback_cannot_clear_regulated_lock; all 11 ro-authority tests and clippy -D warnings pass."
+      },
+      "created_at": "2026-12-02T07:09:00.591Z",
+      "updated_at": "2026-12-02T07:15:11.301Z"
+    },
+    {
+      "id": "FIND-0009",
+      "type": "finding",
+      "title": "Replaying an earlier DowngradedToSolo or PolicyUpdated entry in .ro/authority-history.jsonl clears the Regulated lock or rolls back key revocation without a fresh CON-01 proof",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "Replaying an earlier DowngradedToSolo or PolicyUpdated entry in .ro/authority-history.jsonl clears the Regulated lock or rolls back key revocation without a fresh CON-01 proof",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Violates SC-0003 and CON-0003 (fail-closed Regulated lock and single-use nonce replay rejection): crates/ro-authority/src/verifier.rs is_regulated_lock_active and verify_history_transition_proof do not track consumed transition nonces/receipt_ids or monotonic recorded_at across history entries. (1) After Regulated -> legitimate DowngradedToSolo (nonce N1) -> re-enabled Regulated, appending a copy of the prior DowngradedToSolo entry (or reusing its signed authorization_proof with a forged receipt) re-passes verification with no private key and clears the Regulated lock so a missing trust root falls back to Solo. (2) After PolicyUpdated enrolling key C then PolicyUpdated revoking C, replaying the first PolicyUpdated rolls active_regulated_policy back to re-enroll C, allowing C's revoked key to clear the lock. Fix: track used transition nonces and receipt_ids plus monotonic recorded_at (>=) in is_regulated_lock_active and add regression tests for both replay scenarios.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000055",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T07:09:39.523Z",
+          "by": "controller"
+        },
+        "resolution": "Added HistoryReplayState in crates/ro-authority/src/verifier.rs to track consumed transition nonces, receipt_ids, and monotonic recorded_at (>=) across .ro/authority-history.jsonl in is_regulated_lock_active and verify_history_transition_proof; added regression test sc0003_replayed_downgrade_and_policy_rollback_cannot_clear_regulated_lock covering DowngradedToSolo replay (exact, reused proof with forged receipt, backdated recorded_at) and PolicyUpdated key-revocation rollback replay."
+      },
+      "created_at": "2026-12-02T07:09:39.523Z",
+      "updated_at": "2026-12-02T07:15:01.776Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "test pass for FIND-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0008",
+        "fingerprint": "f0b6f324c45b8cacd2fd0a8c6f88ae5def4f27149488089227f7fcd573555e31",
+        "summary": "cargo test --offline -p ro-authority (11 passed, 0 failed in 0.97s) and cargo clippy --offline -p ro-authority --all-targets --no-deps -- -D warnings (0 warnings); new replay/rollback regression test sc0003_replayed_downgrade_and_policy_rollback_cannot_clear_regulated_lock failed before the verifier.rs fix and passes after.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:14:52.941Z",
+      "updated_at": "2026-12-02T07:14:52.941Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+        "fingerprint": "sha256:f9da8eda7e6a521b32e501ccbd27919dfddd8d4d2180311fc667f50cfc8c9d83",
+        "commit": "3fceeb2416b74af28e60c2b9bbff2c712bca95c1",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 7174,
+        "run_id": "RUN-20261202T071615Z-3fceeb24",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 8,
+        "registry_digest": "d151c9097d7979e01c3db5ec9208dffc8b48bc192af3df7fccd61ad701c7934e",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T071615Z-3fceeb24.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "dd28be40e65e99b0cb9a758c2d5ce54e1bb36144bbe143ad1f0eed2fd10282bf"
+      },
+      "created_at": "2026-12-02T07:16:15.163Z",
+      "updated_at": "2026-12-02T07:16:15.163Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "test pass for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0002",
+        "fingerprint": "527c1b8bcc4592bf8c68a6565984e869e827525798254ac90dc39072f678b459",
+        "summary": "Advisor review at a0261a7 (gate EVD-0011, T-7d669ed9 exit-only pass): SC-0001..0004, CON-0001..0003 hold. Replay fix tracks used transition nonces, receipt_ids, monotonic recorded_at; sc0003_replayed_downgrade_and_policy_rollback_cannot_clear_regulated_lock fails on pre-fix verifier (static). Non-blocking residual: attacker-chosen recorded_at lets an unconsumed expired downgrade token clear the lock if trust root deleted.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:19:00.607Z",
+      "updated_at": "2026-12-02T07:19:00.607Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "194938b0afdd5806225a68642129f0a94442d8c16cef7770f44b2ba735e43000",
+        "summary": "Independent advisor review at HEAD b90c706c (gate EVD-0011, T-7d669ed9 exit-only pass at clean 3fceeb24): SC-0001..SC-0004 and CON-0001..CON-0003 hold. All 11 tests in crates/ro-authority/tests/con01_authority.rs fail without their guards across KeyStore/tokens/mirror (SC-0001), Solo PTY/CONIN$/non-TTY (SC-0002), Regulated TTY/trust-root/SoD/downgrade/replay (SC-0003), and nonce/receipt atomicity (SC-0004). Surfaces check clean, TempDir-isolated, offline pinned suite-contracts a4f0e0ba.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T071615Z-3fceeb24.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:23:18.743Z",
+      "updated_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "c03b7e2cf53b566e1d80c68637b2a6391430c2fef235f6f4a3c110c6cd5c3717",
+        "summary": "Independent advisor review at HEAD b90c706c (gate EVD-0011, T-7d669ed9 exit-only pass at clean 3fceeb24): SC-0001..SC-0004 and CON-0001..CON-0003 hold. All 11 tests in crates/ro-authority/tests/con01_authority.rs fail without their guards across KeyStore/tokens/mirror (SC-0001), Solo PTY/CONIN$/non-TTY (SC-0002), Regulated TTY/trust-root/SoD/downgrade/replay (SC-0003), and nonce/receipt atomicity (SC-0004). Surfaces check clean, TempDir-isolated, offline pinned suite-contracts a4f0e0ba.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T071615Z-3fceeb24.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:23:18.743Z",
+      "updated_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "b25af6687178cb758870cb9814b0b957a9a61d67afe710989780f27df2d578a5",
+        "summary": "Independent advisor review at HEAD b90c706c (gate EVD-0011, T-7d669ed9 exit-only pass at clean 3fceeb24): SC-0001..SC-0004 and CON-0001..CON-0003 hold. All 11 tests in crates/ro-authority/tests/con01_authority.rs fail without their guards across KeyStore/tokens/mirror (SC-0001), Solo PTY/CONIN$/non-TTY (SC-0002), Regulated TTY/trust-root/SoD/downgrade/replay (SC-0003), and nonce/receipt atomicity (SC-0004). Surfaces check clean, TempDir-isolated, offline pinned suite-contracts a4f0e0ba.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T071615Z-3fceeb24.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:23:18.743Z",
+      "updated_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "dac80812a3d902e365b004346a0b8549990878d2659e585ac699cbcddb1ec74d",
+        "summary": "Independent advisor review at HEAD b90c706c (gate EVD-0011, T-7d669ed9 exit-only pass at clean 3fceeb24): SC-0001..SC-0004 and CON-0001..CON-0003 hold. All 11 tests in crates/ro-authority/tests/con01_authority.rs fail without their guards across KeyStore/tokens/mirror (SC-0001), Solo PTY/CONIN$/non-TTY (SC-0002), Regulated TTY/trust-root/SoD/downgrade/replay (SC-0003), and nonce/receipt atomicity (SC-0004). Surfaces check clean, TempDir-isolated, offline pinned suite-contracts a4f0e0ba.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T071615Z-3fceeb24.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:23:18.743Z",
+      "updated_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "1a59debd25a34d8d5178a272610678c08c070f7f0da1c573148e0cfb93b65619",
+        "summary": "Independent advisor review at HEAD b90c706c (gate EVD-0011, T-7d669ed9 exit-only pass at clean 3fceeb24): SC-0001..SC-0004 and CON-0001..CON-0003 hold. All 11 tests in crates/ro-authority/tests/con01_authority.rs fail without their guards across KeyStore/tokens/mirror (SC-0001), Solo PTY/CONIN$/non-TTY (SC-0002), Regulated TTY/trust-root/SoD/downgrade/replay (SC-0003), and nonce/receipt atomicity (SC-0004). Surfaces check clean, TempDir-isolated, offline pinned suite-contracts a4f0e0ba.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T071615Z-3fceeb24.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:23:18.743Z",
+      "updated_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "7f6083ee7d2b1606c7cf1ccc05758bd6ed0570db99bd029761b0bc495d6cd04b",
+        "summary": "Independent advisor review at HEAD b90c706c (gate EVD-0011, T-7d669ed9 exit-only pass at clean 3fceeb24): SC-0001..SC-0004 and CON-0001..CON-0003 hold. All 11 tests in crates/ro-authority/tests/con01_authority.rs fail without their guards across KeyStore/tokens/mirror (SC-0001), Solo PTY/CONIN$/non-TTY (SC-0002), Regulated TTY/trust-root/SoD/downgrade/replay (SC-0003), and nonce/receipt atomicity (SC-0004). Surfaces check clean, TempDir-isolated, offline pinned suite-contracts a4f0e0ba.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T071615Z-3fceeb24.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:23:18.743Z",
+      "updated_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "1f6bde4c1ea06d8771f543117ffb4c66148267303464861fc4600e748fbd6907",
+        "summary": "Independent advisor review at HEAD b90c706c (gate EVD-0011, T-7d669ed9 exit-only pass at clean 3fceeb24): SC-0001..SC-0004 and CON-0001..CON-0003 hold. All 11 tests in crates/ro-authority/tests/con01_authority.rs fail without their guards across KeyStore/tokens/mirror (SC-0001), Solo PTY/CONIN$/non-TTY (SC-0002), Regulated TTY/trust-root/SoD/downgrade/replay (SC-0003), and nonce/receipt atomicity (SC-0004). Surfaces check clean, TempDir-isolated, offline pinned suite-contracts a4f0e0ba.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T071615Z-3fceeb24.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:23:18.743Z",
+      "updated_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+        "fingerprint": "dd28be40e65e99b0cb9a758c2d5ce54e1bb36144bbe143ad1f0eed2fd10282bf",
+        "summary": "Slice 2 ro-authority certified PASS round 1 at HEAD 35d806861ddfb40d243116ecc7c43c4b2364df94 verifying SC-0001..SC-0004, CON-0001..CON-0003, O-44c2d0e7, and CON-01 behaviors B-25f0e11d/B-50a547a2/B-557b9ed2/B-acf1cf27 with T-7d669ed9 (11 integration tests) passing.",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini-4-neon-medium / claude-opus-5-5",
+        "certifier": "gemini/gemini-4-neon-high",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:61cc1a427b0190b80061669d15ad094e2dc57ca465fa4e6fecb57e24e698ee8d",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:61cc1a427b0190b80061669d15ad094e2dc57ca465fa4e6fecb57e24e698ee8d",
+          "brief_fingerprint": "sha256:576e7d3aaacca23c341d6283170889400d15f3259e84e9b1cf2ca9338f8c4563",
+          "assessment_fingerprint": "54fb305ccda956aed83627ce15cc839041728e1397469d79beb8b87d50768d76",
+          "result": "certified",
+          "code_fingerprint": "028f5fd8d559272f54798dbb81723d5540529b5ca2ca54f233bfb648b4a4d9ca",
+          "contract_fingerprint": "d2dc465e10b16939ea9a688e3c5a48375124cd5ca4f5e5dc4fbf584a080cbe45",
+          "receipt_event_id": "EVT-000087",
+          "receipt_fingerprint": "42a34c17dc4622ffe4df2ac9541b72be4a97ee4ba7660f8832f79fc4e8ea0b92"
+        },
+        "notes": [
+          "[keystore.rs](file:///Users/rodneywillis/development/ro-core-wt-s2/crates/ro-authority/src/keystore.rs#L371-L387): `is_valid_nonce` documents \"UUID v4 string\" while accepting any canonical `8-4-4-4-12` hex UUID string without checking the version (`4`) or variant (`8`/`9`/`a`/`b`) nibbles; `generate_nonce()` produces 128-bit random lowercase hex and replay uniqueness is unaffected.",
+          "[verifier.rs](file:///Users/rodneywillis/development/ro-core-wt-s2/crates/ro-authority/src/verifier.rs#L478-L506): `verify_submission_against_policy` trims `approver_id` and `role` for Regulated self-approval and Four-Eyes checks and rejects untrimmed `request.actor` / `request.action_digest`, but does not reject leading/trailing whitespace on `verified.approver_id` or `verified.role` (e.g., from `InteractiveTty` or a padded `SuiteSessionToken`), so padded values would be stored verbatim in receipts/nonces without bypassing SoD.",
+          "[verifier.rs](file:///Users/rodneywillis/development/ro-core-wt-s2/crates/ro-authority/src/verifier.rs#L767-L794): As previously noted in `EVD-0012`, offline history replay validates `entry.recorded_at <= token.expires_at` against the entry timestamp rather than current wall-clock time (necessary for legitimate past downgrades to remain valid), leaving the inherent residual that an unused expired downgrade token signed by an active Regulated approver after `RegulatedEnabled` could clear the in-repo lock if `.ro/` is writable and the host trust root is deleted.",
+          "[digest.rs](file:///Users/rodneywillis/development/ro-core-wt-s2/crates/ro-authority/src/digest.rs#L34-L52) and [keystore.rs](file:///Users/rodneywillis/development/ro-core-wt-s2/crates/ro-authority/src/keystore.rs#L43-L61): `validate_repo_id` and `validate_key_id` duplicate the same ASCII identifier character check (mapping to different `AuthorityError` variants)."
+        ]
+      },
+      "created_at": "2026-12-02T07:36:16.172Z",
+      "updated_at": "2026-12-02T07:36:16.172Z"
     }
   ],
   "edges": [
@@ -187,19 +996,157 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
       "relation": "derived_from",
       "created_at": "2026-12-02T05:09:44.376Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T06:31:37.413Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-02T06:31:37.413Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:31:49.336Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:32:24.085Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:39:22.262Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "FIND-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:48:44.445Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:51:10.073Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:54:11.875Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "FIND-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:59:56.600Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:02:14.440Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:09:00.591Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "FIND-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:14:52.941Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:16:15.163Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0003",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T07:18:58.435Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:19:00.607Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:23:18.743Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:36:16.172Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 1,
-    "FIND": 1,
+    "EVD": 21,
+    "FIND": 10,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 2,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,
