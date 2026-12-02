@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
-  "revision": 3,
-  "digest": "6785d8595e03407c42224a80ab5400cdada5f79b353139a5d7906a5e7c6a8a40",
+  "revision": 4,
+  "digest": "092a4c1940fcc474da7d3765eea868f8ab6f3078cbc4d88c44813cc3d5611346",
   "created_at": "2026-12-02T20:49:30.771Z",
-  "updated_at": "2026-12-02T20:53:55.381Z",
+  "updated_at": "2026-12-02T20:59:25.574Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T20:49:30.771Z",
@@ -69,7 +69,7 @@
       "status": "FAIL",
       "selection_source": "agent",
       "verifies": [],
-      "test_digest": "da93e81c6f2a30ae926b3eff82bfc40022f36eed4a44a2a8254575007a34871e",
+      "test_digest": "a4583499cb7d6581151307118098b8da479ef1d49b594cab4abe71c300d275e0",
       "history": [
         {
           "at": "2026-12-02T20:49:30.771Z",
@@ -119,6 +119,27 @@
             "commit": "d7d2b37cc7f84f64c69a7f4e7ca2cae86263bd23",
             "dirty": false,
             "inputs_digest": "7d21e6418716109a03b123d88528f22db89dd404613bcaf1ec653dc8177dcc03"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T20:59:25.574Z",
+          "from": "FAIL",
+          "to": "FAIL",
+          "cause": "run_fail",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T205925Z-66fe6f2d",
+            "evidence_id": "EVD-0003",
+            "invocation_id": "RUN-20261202T205925Z-66fe6f2d:inv-7",
+            "commit": "66fe6f2dfbf3095add1cba1fae12cb22b000e5ee",
+            "dirty": false,
+            "inputs_digest": "9eae43ef769d45cba65dd388bb5cadd13ea2971d0fce9c1906f3dd6937ffe780"
           },
           "detail": {
             "reason": null,

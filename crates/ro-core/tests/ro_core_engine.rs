@@ -2049,39 +2049,41 @@ fn concurrent_work_add_mutations_serialize_without_lost_updates() {
 
     let ws_path = dir.path().to_path_buf();
     let _home_path = home.path().to_path_buf();
+    let rounds = 2usize;
     let worker_count = 3usize;
-    let items_per_worker = 2usize;
 
-    let handles: Vec<_> = (0..worker_count)
-        .map(|worker_idx| {
-            let ws = ws_path.clone();
-            std::thread::spawn(move || {
-                let c = TestClock(1_733_000_100 + worker_idx as u64);
-                let eng = RoEngine::open(&ws, &c).expect("open concurrent engine");
-                for item_idx in 0..items_per_worker {
+    for round in 0..rounds {
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(worker_count));
+        let handles: Vec<_> = (0..worker_count)
+            .map(|worker_idx| {
+                let ws = ws_path.clone();
+                let bar = std::sync::Arc::clone(&barrier);
+                std::thread::spawn(move || {
+                    let c = TestClock(1_733_000_100 + (round * worker_count + worker_idx) as u64);
+                    let eng = RoEngine::open(&ws, &c).expect("open concurrent engine");
+                    bar.wait();
                     eng.work_add(
                         "GOAL-CONC",
-                        format!("W-{worker_idx}-{item_idx}"),
+                        format!("W-{worker_idx}-{round}"),
                         "engineering",
                         "implement",
                         vec![],
                         &format!("worker-{worker_idx}"),
                     )
                     .expect("concurrent work_add");
-                    std::thread::yield_now();
-                }
+                })
             })
-        })
-        .collect();
+            .collect();
 
-    for h in handles {
-        h.join().expect("join worker");
+        for h in handles {
+            h.join().expect("join worker");
+        }
     }
 
     let final_view = init_engine.goal_get("GOAL-CONC").expect("get goal");
     assert_eq!(
         final_view.detail.work_items.len(),
-        worker_count * items_per_worker,
+        rounds * worker_count,
         "every concurrent work_add must be preserved without lost updates"
     );
     let titles: std::collections::BTreeSet<String> = final_view
@@ -2090,7 +2092,7 @@ fn concurrent_work_add_mutations_serialize_without_lost_updates() {
         .iter()
         .map(|w| w.title.clone())
         .collect();
-    assert_eq!(titles.len(), worker_count * items_per_worker);
+    assert_eq!(titles.len(), rounds * worker_count);
 }
 
 #[test]
