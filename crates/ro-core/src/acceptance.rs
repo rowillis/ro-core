@@ -96,7 +96,7 @@ pub fn is_metadata_rel_path(raw: &str) -> bool {
         norm = stripped.to_string();
     }
     let first = norm.trim_start_matches('/').split('/').next().unwrap_or("");
-    matches!(first, ".ro" | ".gdd")
+    first.eq_ignore_ascii_case(".ro") || first.eq_ignore_ascii_case(".gdd")
 }
 
 fn lifecycle_status_str(status: LifecycleStatus) -> &'static str {

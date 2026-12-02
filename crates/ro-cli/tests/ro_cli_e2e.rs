@@ -3770,7 +3770,9 @@ fn slice2_acceptance_report_consequences_status_embedding_and_output_confinement
     fs::create_dir_all(ws.join("existing-dir")).unwrap();
     for (bad_path, expected_code) in [
         (".ro/accept.md", "invalid_argument"),
+        (".RO/accept.md", "invalid_argument"),
         (".gdd/accept.md", "invalid_argument"),
+        (".Gdd/accept.md", "invalid_argument"),
         ("existing-dir", "invalid_argument"),
         ("../outside.md", "path_outside_workspace"),
     ] {
@@ -3792,6 +3794,8 @@ fn slice2_acceptance_report_consequences_status_embedding_and_output_confinement
             &format!("--output refused {bad_path}"),
         );
     }
+    assert!(!ws.join(".ro/accept.md").exists());
+    assert!(!ws.join(".gdd/accept.md").exists());
 
     #[cfg(unix)]
     {

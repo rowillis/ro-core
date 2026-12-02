@@ -3226,4 +3226,38 @@ fn before_you_accept_report_consequences_uncovered_paths_and_unlinked_behaviors(
             _ => unreachable!(),
         }
     );
+
+    // 6. Metadata directory path check must be case-insensitive across Windows NTFS and macOS APFS.
+    assert!(ro_core::acceptance::is_metadata_rel_path(".ro/accept.md"));
+    assert!(ro_core::acceptance::is_metadata_rel_path(".RO/goals/GOAL-ACCEPT/goal.json"));
+    assert!(ro_core::acceptance::is_metadata_rel_path(".Gdd/cache.json"));
+    assert!(ro_core::acceptance::is_metadata_rel_path("./.Ro/out.md"));
+    assert!(!ro_core::acceptance::is_metadata_rel_path("reports/accept.md"));
+
+    // 7. Accept the goal via CON-01 proof and verify before_you_accept succeeds deterministically on Accepted.
+    let accept_tok = sign_person_token(
+        &ks,
+        "rodney",
+        "rodney",
+        "lead",
+        compute_action_digest("goal.accept", "GOAL-ACCEPT", b"GOAL-ACCEPT"),
+        1_733_010_000,
+        1_733_010_300,
+        "c1c2c3d4e5f60718293a4b5c6d7e8f04",
+    )
+    .unwrap();
+    eng.goal_accept(
+        "GOAL-ACCEPT",
+        "agent",
+        home.path(),
+        ApprovalSubmission::Proof(ApprovalProof::PersonSigned(accept_tok)),
+    )
+    .expect("goal_accept succeeds");
+
+    let report_accepted_1 = eng.before_you_accept("GOAL-ACCEPT").expect("report accepted 1");
+    let report_accepted_2 = eng.before_you_accept("GOAL-ACCEPT").expect("report accepted 2");
+    assert_eq!(report_accepted_1.status, GoalStatus::Accepted);
+    assert!(report_accepted_1.uncovered_code_paths.is_empty());
+    assert!(report_accepted_1.unlinked_behaviors.is_empty());
+    assert_eq!(report_accepted_1.digest, report_accepted_2.digest);
 }
