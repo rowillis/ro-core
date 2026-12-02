@@ -123,7 +123,7 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify ro-authority out-of-band proofs trust-root fail-closed nonce replay and ApprovalReceipt persistence",
-      "status": "ready",
+      "status": "failed",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -137,7 +137,7 @@
         "plan_row": 453
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T07:02:39.847Z"
+      "updated_at": "2026-12-02T07:09:00.591Z"
     },
     {
       "id": "SRC-0001",
@@ -604,6 +604,85 @@
       },
       "created_at": "2026-12-02T07:02:14.440Z",
       "updated_at": "2026-12-02T07:02:14.440Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "test fail for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0002",
+        "fingerprint": "4b6949e376c9ba23507c243b4a8286b82a48da8f4244d083618509eb894b5727",
+        "summary": "Advisor review at da9512b8 (gate EVD-0008, T-7d669ed9 exit-only pass at 8ee5ae3f): SC-0001/0002/0004 hold. SC-0003/CON-0003 fail: is_regulated_lock_active in verifier.rs does not track consumed transition nonces/receipt_ids or monotonic recorded_at across .ro/authority-history.jsonl, so replaying an earlier DowngradedToSolo or PolicyUpdated entry defeats the Regulated lock and key revocation.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:09:00.591Z",
+      "updated_at": "2026-12-02T07:09:00.591Z"
+    },
+    {
+      "id": "FIND-0008",
+      "type": "finding",
+      "title": "test failure for WORK-0002",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor review at da9512b8 (gate EVD-0008, T-7d669ed9 exit-only pass at 8ee5ae3f): SC-0001/0002/0004 hold. SC-0003/CON-0003 fail: is_regulated_lock_active in verifier.rs does not track consumed transition nonces/receipt_ids or monotonic recorded_at across .ro/authority-history.jsonl, so replaying an earlier DowngradedToSolo or PolicyUpdated entry defeats the Regulated lock and key revocation.",
+        "subject_id": "WORK-0002",
+        "evidence_id": "EVD-0009",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T07:09:00.591Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T07:09:00.591Z",
+      "updated_at": "2026-12-02T07:09:00.591Z"
+    },
+    {
+      "id": "FIND-0009",
+      "type": "finding",
+      "title": "Replaying an earlier DowngradedToSolo or PolicyUpdated entry in .ro/authority-history.jsonl clears the Regulated lock or rolls back key revocation without a fresh CON-01 proof",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "Replaying an earlier DowngradedToSolo or PolicyUpdated entry in .ro/authority-history.jsonl clears the Regulated lock or rolls back key revocation without a fresh CON-01 proof",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003",
+          "CON-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Violates SC-0003 and CON-0003 (fail-closed Regulated lock and single-use nonce replay rejection): crates/ro-authority/src/verifier.rs is_regulated_lock_active and verify_history_transition_proof do not track consumed transition nonces/receipt_ids or monotonic recorded_at across history entries. (1) After Regulated -> legitimate DowngradedToSolo (nonce N1) -> re-enabled Regulated, appending a copy of the prior DowngradedToSolo entry (or reusing its signed authorization_proof with a forged receipt) re-passes verification with no private key and clears the Regulated lock so a missing trust root falls back to Solo. (2) After PolicyUpdated enrolling key C then PolicyUpdated revoking C, replaying the first PolicyUpdated rolls active_regulated_policy back to re-enroll C, allowing C's revoked key to clear the lock. Fix: track used transition nonces and receipt_ids plus monotonic recorded_at (>=) in is_regulated_lock_active and add regression tests for both replay scenarios.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000055",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T07:09:39.523Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T07:09:39.523Z",
+      "updated_at": "2026-12-02T07:09:39.523Z"
     }
   ],
   "edges": [
@@ -720,12 +799,42 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
       "relation": "verifies",
       "created_at": "2026-12-02T07:02:14.440Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:09:00.591Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0008",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T07:09:00.591Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0009",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T07:09:39.523Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0009",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T07:09:39.523Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "FIND-0009",
+      "relation": "blocked_by",
+      "created_at": "2026-12-02T07:09:39.523Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 9,
-    "FIND": 8,
+    "EVD": 10,
+    "FIND": 10,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
