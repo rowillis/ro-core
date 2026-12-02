@@ -11,7 +11,7 @@
         "outcome": "`ro mcp` provides a capability-scoped, workspace-jailed MCP server with staged `CON-01` mutations, and an automated parity suite verifies `gdd-v2` `32.1.3` gate invariants, carried security invariants, and `.gdd -> .ro` migration round-trips."
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:35:34.524Z"
     },
     {
       "id": "SC-0001",
@@ -38,13 +38,13 @@
     {
       "id": "SC-0003",
       "type": "success_criterion",
-      "title": "Compiled non-test `ro` CLI binaries reject `--now` with an unrecognized-flag parse refusal and non-test `ro mcp` binaries reject any synthetic `now`/clock field with `test_clock_unavailable_in_release_build`, while production crates compile `Clock`/`SystemClock` only and `FixedClock` exists strictly in `#[cfg(test)]` modules and `crates/ro-integration-tests`.",
+      "title": "Compiled non-test `ro` CLI binaries reject `--now`/`--now=...` with `test_clock_unavailable_in_release_build` and non-test `ro mcp` binaries reject `--now`/`--now=...` and any synthetic `now`/clock field with `test_clock_unavailable_in_release_build`, while production crates compile `Clock`/`SystemClock` only and `FixedClock` exists strictly in `#[cfg(test)]` modules and `crates/ro-integration-tests` (verified by `fixed_clock_strictly_gated_to_cfg_test_and_integration_tests`).",
       "status": "pending",
       "attributes": {
-        "statement": "Compiled non-test `ro` CLI binaries reject `--now` with an unrecognized-flag parse refusal and non-test `ro mcp` binaries reject any synthetic `now`/clock field with `test_clock_unavailable_in_release_build`, while production crates compile `Clock`/`SystemClock` only and `FixedClock` exists strictly in `#[cfg(test)]` modules and `crates/ro-integration-tests`."
+        "statement": "Compiled non-test `ro` CLI binaries reject `--now`/`--now=...` with `test_clock_unavailable_in_release_build` and non-test `ro mcp` binaries reject `--now`/`--now=...` and any synthetic `now`/clock field with `test_clock_unavailable_in_release_build`, while production crates compile `Clock`/`SystemClock` only and `FixedClock` exists strictly in `#[cfg(test)]` modules and `crates/ro-integration-tests` (verified by `fixed_clock_strictly_gated_to_cfg_test_and_integration_tests`)."
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:35:34.524Z"
     },
     {
       "id": "SC-0004",
@@ -465,7 +465,7 @@
       "id": "DEC-0001",
       "type": "decision",
       "title": "Align SC-0003 exact CLI --now refusal error code wording with shipped test_clock_unavailable_in_release_build (FIND-0002)",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "question": "Align SC-0003 exact CLI --now refusal error code wording with shipped test_clock_unavailable_in_release_build (FIND-0002)",
         "trigger": "high_consequence_unresolved_ambiguity",
@@ -475,10 +475,367 @@
         ],
         "routing": "assessment",
         "recommendation": null,
-        "choice": null
+        "choice": "Amend SC-0003 to name test_clock_unavailable_in_release_build for both ro and ro mcp (with fixed_clock_strictly_gated_to_cfg_test_and_integration_tests)",
+        "agent_resolution": {
+          "by": "agent",
+          "actor": "controller",
+          "proposal_id": "PROP-0001",
+          "revision": 1,
+          "digest": "4d1b696bf47f0c5f10f348077bdb236c5a8bf54e3a762dfbd9b5fd1ae6e98f95",
+          "selected": "Amend SC-0003 to name test_clock_unavailable_in_release_build for both ro and ro mcp (with fixed_clock_strictly_gated_to_cfg_test_and_integration_tests)",
+          "rejected": [
+            {
+              "option": "Change shipped ro CLI Args::parse to return generic unrecognized-flag refusal instead of test_clock_unavailable_in_release_build",
+              "reason": "Active governing behavior B-0bf8e637 (ratified in GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust) explicitly specifies that compiled ro refuses --now/--now=... with test_clock_unavailable_in_release_build, verified by crates/ro-cli/tests/ro_cli_e2e.rs and crates/ro-integration-tests/tests/parity_32_1_3.rs. Replacing CliError::TestClockUnavailable with generic invalid_argument would break B-0bf8e637 and weaken machine-readable CON-02 refusal specificity without adding any security guarantee."
+            }
+          ],
+          "rationale": "Aligning SC-0003 wording with shipped ro CLI and ro-mcp behavior preserves both delivered outcomes (O-3d12e5f4, O-c4c044ec) and every mandatory constraint (CON-0001 through CON-0008). Compiled non-test ro binaries reject --now/--now=... before parsing with the dedicated CON-02 error code test_clock_unavailable_in_release_build (matching active governing behavior B-0bf8e637), non-test ro mcp binaries reject --now/--now=... and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build, and parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests enforces that FixedClock never appears outside #[cfg(test)] in any production crate.",
+          "assessment": "EVD-0005",
+          "nonce": "68c018692b5009b733580b7df3de0f5f",
+          "reviewed_fingerprint": "57bce997e006d687fcd65912ce6a95002589b513530508aad1951512a42b258a",
+          "outcome_ids": [
+            "O-3d12e5f4",
+            "O-c4c044ec"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008"
+          ],
+          "evidence_refs": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "Compiled non-test ro CLI binaries reject --now before parsing (currently described in SC-0003 as an unrecognized-flag parse refusal, shipped as test_clock_unavailable_in_release_build per B-0bf8e637), non-test ro mcp binaries reject synthetic now/clock fields with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only with FixedClock strictly in #[cfg(test)] and crates/ro-integration-tests.",
+            "remaining_checks": [
+              "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+              "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+              "parity_32_1_3 verifies compiled ro and ro-mcp synthetic clock refusals end-to-end"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Baseline SC-0003 coverage prior to amendment; no checks removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Compiled non-test ro CLI binaries reject --now/--now=... with test_clock_unavailable_in_release_build (matching active behavior B-0bf8e637), non-test ro mcp binaries reject --now/--now=... and any synthetic now/clock field with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only while FixedClock exists strictly in #[cfg(test)] modules and crates/ro-integration-tests as enforced by fixed_clock_strictly_gated_to_cfg_test_and_integration_tests.",
+            "remaining_checks": [
+              "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+              "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+              "parity_32_1_3 verifies compiled ro and ro-mcp --now and synthetic now/clock refusals with test_clock_unavailable_in_release_build",
+              "parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests verifies FixedClock never appears outside #[cfg(test)] in production crate sources"
+            ],
+            "removed_checks": [
+              "Generic unrecognized-flag error code wording on compiled non-test ro CLI --now refusal"
+            ],
+            "removal_reason": "Replacing the generic unrecognized-flag wording with the dedicated test_clock_unavailable_in_release_build error code removes no outcome or CON-02 security obligation: --now remains unconditionally refused before CLI argument parsing, matches ratified active behavior B-0bf8e637, and adds explicit automated test enforcement (fixed_clock_strictly_gated_to_cfg_test_and_integration_tests) for FixedClock placement."
+          },
+          "amendment_digest": "550c259a51bbe3ea4cba7d16389b38599dfe130f4f634396977ff5b6a9305543",
+          "at": "2026-12-02T17:35:33.923Z"
+        },
+        "route": "agent",
+        "outcome_touched": "false",
+        "proposal_application": {
+          "decision_id": "DEC-0001",
+          "proposal_id": "PROP-0001",
+          "proposal_digest": "4d1b696bf47f0c5f10f348077bdb236c5a8bf54e3a762dfbd9b5fd1ae6e98f95",
+          "amendment_digest": "550c259a51bbe3ea4cba7d16389b38599dfe130f4f634396977ff5b6a9305543",
+          "resolution": {
+            "by": "agent",
+            "actor": "controller",
+            "proposal_id": "PROP-0001",
+            "revision": 1,
+            "digest": "4d1b696bf47f0c5f10f348077bdb236c5a8bf54e3a762dfbd9b5fd1ae6e98f95",
+            "selected": "Amend SC-0003 to name test_clock_unavailable_in_release_build for both ro and ro mcp (with fixed_clock_strictly_gated_to_cfg_test_and_integration_tests)",
+            "rejected": [
+              {
+                "option": "Change shipped ro CLI Args::parse to return generic unrecognized-flag refusal instead of test_clock_unavailable_in_release_build",
+                "reason": "Active governing behavior B-0bf8e637 (ratified in GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust) explicitly specifies that compiled ro refuses --now/--now=... with test_clock_unavailable_in_release_build, verified by crates/ro-cli/tests/ro_cli_e2e.rs and crates/ro-integration-tests/tests/parity_32_1_3.rs. Replacing CliError::TestClockUnavailable with generic invalid_argument would break B-0bf8e637 and weaken machine-readable CON-02 refusal specificity without adding any security guarantee."
+              }
+            ],
+            "rationale": "Aligning SC-0003 wording with shipped ro CLI and ro-mcp behavior preserves both delivered outcomes (O-3d12e5f4, O-c4c044ec) and every mandatory constraint (CON-0001 through CON-0008). Compiled non-test ro binaries reject --now/--now=... before parsing with the dedicated CON-02 error code test_clock_unavailable_in_release_build (matching active governing behavior B-0bf8e637), non-test ro mcp binaries reject --now/--now=... and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build, and parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests enforces that FixedClock never appears outside #[cfg(test)] in any production crate.",
+            "assessment": "EVD-0005",
+            "nonce": "68c018692b5009b733580b7df3de0f5f",
+            "reviewed_fingerprint": "57bce997e006d687fcd65912ce6a95002589b513530508aad1951512a42b258a",
+            "outcome_ids": [
+              "O-3d12e5f4",
+              "O-c4c044ec"
+            ],
+            "constraint_ids": [
+              "CON-0001",
+              "CON-0002",
+              "CON-0003",
+              "CON-0004",
+              "CON-0005",
+              "CON-0006",
+              "CON-0007",
+              "CON-0008"
+            ],
+            "evidence_refs": [
+              "EVD-0001",
+              "EVD-0002",
+              "EVD-0003",
+              "EVD-0004"
+            ],
+            "coverage_before": {
+              "delivered_behavior": "Compiled non-test ro CLI binaries reject --now before parsing (currently described in SC-0003 as an unrecognized-flag parse refusal, shipped as test_clock_unavailable_in_release_build per B-0bf8e637), non-test ro mcp binaries reject synthetic now/clock fields with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only with FixedClock strictly in #[cfg(test)] and crates/ro-integration-tests.",
+              "remaining_checks": [
+                "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+                "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+                "parity_32_1_3 verifies compiled ro and ro-mcp synthetic clock refusals end-to-end"
+              ],
+              "removed_checks": [],
+              "removal_reason": "Baseline SC-0003 coverage prior to amendment; no checks removed."
+            },
+            "coverage_after": {
+              "delivered_behavior": "Compiled non-test ro CLI binaries reject --now/--now=... with test_clock_unavailable_in_release_build (matching active behavior B-0bf8e637), non-test ro mcp binaries reject --now/--now=... and any synthetic now/clock field with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only while FixedClock exists strictly in #[cfg(test)] modules and crates/ro-integration-tests as enforced by fixed_clock_strictly_gated_to_cfg_test_and_integration_tests.",
+              "remaining_checks": [
+                "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+                "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+                "parity_32_1_3 verifies compiled ro and ro-mcp --now and synthetic now/clock refusals with test_clock_unavailable_in_release_build",
+                "parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests verifies FixedClock never appears outside #[cfg(test)] in production crate sources"
+              ],
+              "removed_checks": [
+                "Generic unrecognized-flag error code wording on compiled non-test ro CLI --now refusal"
+              ],
+              "removal_reason": "Replacing the generic unrecognized-flag wording with the dedicated test_clock_unavailable_in_release_build error code removes no outcome or CON-02 security obligation: --now remains unconditionally refused before CLI argument parsing, matches ratified active behavior B-0bf8e637, and adds explicit automated test enforcement (fixed_clock_strictly_gated_to_cfg_test_and_integration_tests) for FixedClock placement."
+            },
+            "amendment_digest": "550c259a51bbe3ea4cba7d16389b38599dfe130f4f634396977ff5b6a9305543",
+            "at": "2026-12-02T17:35:33.923Z"
+          },
+          "assessment": "EVD-0005",
+          "reviewed_fingerprint": "57bce997e006d687fcd65912ce6a95002589b513530508aad1951512a42b258a",
+          "mappings": {},
+          "coverage_before": {
+            "delivered_behavior": "Compiled non-test ro CLI binaries reject --now before parsing (currently described in SC-0003 as an unrecognized-flag parse refusal, shipped as test_clock_unavailable_in_release_build per B-0bf8e637), non-test ro mcp binaries reject synthetic now/clock fields with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only with FixedClock strictly in #[cfg(test)] and crates/ro-integration-tests.",
+            "remaining_checks": [
+              "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+              "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+              "parity_32_1_3 verifies compiled ro and ro-mcp synthetic clock refusals end-to-end"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Baseline SC-0003 coverage prior to amendment; no checks removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Compiled non-test ro CLI binaries reject --now/--now=... with test_clock_unavailable_in_release_build (matching active behavior B-0bf8e637), non-test ro mcp binaries reject --now/--now=... and any synthetic now/clock field with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only while FixedClock exists strictly in #[cfg(test)] modules and crates/ro-integration-tests as enforced by fixed_clock_strictly_gated_to_cfg_test_and_integration_tests.",
+            "remaining_checks": [
+              "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+              "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+              "parity_32_1_3 verifies compiled ro and ro-mcp --now and synthetic now/clock refusals with test_clock_unavailable_in_release_build",
+              "parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests verifies FixedClock never appears outside #[cfg(test)] in production crate sources"
+            ],
+            "removed_checks": [
+              "Generic unrecognized-flag error code wording on compiled non-test ro CLI --now refusal"
+            ],
+            "removal_reason": "Replacing the generic unrecognized-flag wording with the dedicated test_clock_unavailable_in_release_build error code removes no outcome or CON-02 security obligation: --now remains unconditionally refused before CLI argument parsing, matches ratified active behavior B-0bf8e637, and adds explicit automated test enforcement (fixed_clock_strictly_gated_to_cfg_test_and_integration_tests) for FixedClock placement."
+          },
+          "operation_id": "op-f3be59b12fa4de26f2e2773a",
+          "at": "2026-12-02T17:35:34.524Z"
+        }
       },
       "created_at": "2026-12-02T17:28:13.080Z",
-      "updated_at": "2026-12-02T17:28:13.080Z"
+      "updated_at": "2026-12-02T17:35:33.923Z"
+    },
+    {
+      "id": "PROP-0001",
+      "type": "specification",
+      "title": "Proposal for DEC-0001",
+      "status": "proposed",
+      "attributes": {
+        "protocol": "gdd-bound-proposal/1",
+        "decision_id": "DEC-0001",
+        "revision": 1,
+        "digest": "4d1b696bf47f0c5f10f348077bdb236c5a8bf54e3a762dfbd9b5fd1ae6e98f95",
+        "payload": {
+          "protocol": "gdd-decision-proposal/1",
+          "selected": "Amend SC-0003 to name test_clock_unavailable_in_release_build for both ro and ro mcp (with fixed_clock_strictly_gated_to_cfg_test_and_integration_tests)",
+          "rejected": [
+            {
+              "option": "Change shipped ro CLI Args::parse to return generic unrecognized-flag refusal instead of test_clock_unavailable_in_release_build",
+              "reason": "Active governing behavior B-0bf8e637 (ratified in GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust) explicitly specifies that compiled ro refuses --now/--now=... with test_clock_unavailable_in_release_build, verified by crates/ro-cli/tests/ro_cli_e2e.rs and crates/ro-integration-tests/tests/parity_32_1_3.rs. Replacing CliError::TestClockUnavailable with generic invalid_argument would break B-0bf8e637 and weaken machine-readable CON-02 refusal specificity without adding any security guarantee."
+            }
+          ],
+          "rationale": "Aligning SC-0003 wording with shipped ro CLI and ro-mcp behavior preserves both delivered outcomes (O-3d12e5f4, O-c4c044ec) and every mandatory constraint (CON-0001 through CON-0008). Compiled non-test ro binaries reject --now/--now=... before parsing with the dedicated CON-02 error code test_clock_unavailable_in_release_build (matching active governing behavior B-0bf8e637), non-test ro mcp binaries reject --now/--now=... and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build, and parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests enforces that FixedClock never appears outside #[cfg(test)] in any production crate.",
+          "outcome_ids": [
+            "O-3d12e5f4",
+            "O-c4c044ec"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008"
+          ],
+          "evidence_refs": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "Compiled non-test ro CLI binaries reject --now before parsing (currently described in SC-0003 as an unrecognized-flag parse refusal, shipped as test_clock_unavailable_in_release_build per B-0bf8e637), non-test ro mcp binaries reject synthetic now/clock fields with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only with FixedClock strictly in #[cfg(test)] and crates/ro-integration-tests.",
+            "remaining_checks": [
+              "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+              "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+              "parity_32_1_3 verifies compiled ro and ro-mcp synthetic clock refusals end-to-end"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Baseline SC-0003 coverage prior to amendment; no checks removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Compiled non-test ro CLI binaries reject --now/--now=... with test_clock_unavailable_in_release_build (matching active behavior B-0bf8e637), non-test ro mcp binaries reject --now/--now=... and any synthetic now/clock field with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only while FixedClock exists strictly in #[cfg(test)] modules and crates/ro-integration-tests as enforced by fixed_clock_strictly_gated_to_cfg_test_and_integration_tests.",
+            "remaining_checks": [
+              "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+              "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+              "parity_32_1_3 verifies compiled ro and ro-mcp --now and synthetic now/clock refusals with test_clock_unavailable_in_release_build",
+              "parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests verifies FixedClock never appears outside #[cfg(test)] in production crate sources"
+            ],
+            "removed_checks": [
+              "Generic unrecognized-flag error code wording on compiled non-test ro CLI --now refusal"
+            ],
+            "removal_reason": "Replacing the generic unrecognized-flag wording with the dedicated test_clock_unavailable_in_release_build error code removes no outcome or CON-02 security obligation: --now remains unconditionally refused before CLI argument parsing, matches ratified active behavior B-0bf8e637, and adds explicit automated test enforcement (fixed_clock_strictly_gated_to_cfg_test_and_integration_tests) for FixedClock placement."
+          },
+          "effects": {
+            "outcome_scope": {
+              "verdict": "absent",
+              "rationale": "No delivered outcome (O-3d12e5f4, O-c4c044ec) or goal scope changes; compiled non-test ro and ro mcp binaries both unconditionally refuse synthetic clock injection and production crates remain SystemClock-only.",
+              "evidence_refs": [
+                "EVD-0001",
+                "EVD-0002",
+                "EVD-0004"
+              ]
+            },
+            "destructive_irreversible": {
+              "verdict": "absent",
+              "rationale": "Amending SC-0003 criterion text is a reversible goal metadata update with no destructive or irreversible filesystem, state, or external side effects.",
+              "evidence_refs": [
+                "EVD-0001",
+                "EVD-0002"
+              ]
+            },
+            "trust_regulated_data": {
+              "verdict": "absent",
+              "rationale": "No trust boundary, approval policy, credential handling, or regulated data flow is weakened; CON-02 synthetic-clock rejection remains enforced at binary entry before parsing.",
+              "evidence_refs": [
+                "EVD-0001",
+                "EVD-0002",
+                "EVD-0003"
+              ]
+            },
+            "breaking": {
+              "verdict": "absent",
+              "rationale": "Aligning SC-0003 with shipped CliError::TestClockUnavailable (test_clock_unavailable_in_release_build) preserves active governing behavior B-0bf8e637 and existing CLI/MCP/parity tests without breaking any contract.",
+              "evidence_refs": [
+                "EVD-0001",
+                "EVD-0002",
+                "EVD-0004"
+              ]
+            },
+            "planned_break_authorization": null
+          },
+          "amendment": [
+            {
+              "operation": "amend_success",
+              "target": "SC-0003",
+              "before": "Compiled non-test `ro` CLI binaries reject `--now` with an unrecognized-flag parse refusal and non-test `ro mcp` binaries reject any synthetic `now`/clock field with `test_clock_unavailable_in_release_build`, while production crates compile `Clock`/`SystemClock` only and `FixedClock` exists strictly in `#[cfg(test)]` modules and `crates/ro-integration-tests`.",
+              "after": "Compiled non-test `ro` CLI binaries reject `--now`/`--now=...` with `test_clock_unavailable_in_release_build` and non-test `ro mcp` binaries reject `--now`/`--now=...` and any synthetic `now`/clock field with `test_clock_unavailable_in_release_build`, while production crates compile `Clock`/`SystemClock` only and `FixedClock` exists strictly in `#[cfg(test)]` modules and `crates/ro-integration-tests` (verified by `fixed_clock_strictly_gated_to_cfg_test_and_integration_tests`)."
+            }
+          ]
+        },
+        "producer": {
+          "run_id": "EVT-000032",
+          "role": "planner",
+          "rung": {
+            "provider": "gemini",
+            "model": "gemini-4-neon-high",
+            "reasoning": "high"
+          }
+        },
+        "reviewed_fingerprint": "57bce997e006d687fcd65912ce6a95002589b513530508aad1951512a42b258a"
+      },
+      "created_at": "2026-12-02T17:33:44.171Z",
+      "updated_at": "2026-12-02T17:33:44.171Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "Independent proposal support for PROP-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "proposal_assessment",
+        "subject_id": "DEC-0001",
+        "proposal_id": "PROP-0001",
+        "proposal_digest": "4d1b696bf47f0c5f10f348077bdb236c5a8bf54e3a762dfbd9b5fd1ae6e98f95",
+        "reviewed_fingerprint": "57bce997e006d687fcd65912ce6a95002589b513530508aad1951512a42b258a",
+        "provenance": {
+          "producer": {
+            "run_id": "EVT-000032",
+            "role": "planner",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "reviewer": {
+            "run_id": "RUN-e20ada42-ea1a-4718-8844-be654ebfdbd3",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            },
+            "role": "advisor"
+          },
+          "diversity": "different_family_or_vendor",
+          "tried": [
+            {
+              "rung": {
+                "provider": "gemini",
+                "model": "gemini-4-neon-high",
+                "reasoning": "high"
+              },
+              "outcome": "unreachable: producer family; a diverse advisor is reachable"
+            },
+            {
+              "rung": {
+                "provider": "claude",
+                "model": "claude-opus-5-5",
+                "reasoning": "high"
+              },
+              "outcome": "exited 0"
+            }
+          ],
+          "rotation": {
+            "round": null,
+            "rotate": [
+              0,
+              1
+            ],
+            "start_index": 0,
+            "order": [
+              0,
+              1,
+              2
+            ]
+          }
+        },
+        "request_id": "REQ-760cb9f6-e565-4857-8fad-e189d5094764",
+        "report_fingerprint": "3ad2d43048c4d0df17d96540c39a3c24e18d7e00e15ce7157ec0c66048669356",
+        "stdout_fingerprint": "93f5c8f97845788c6e872a977bc73258c3cd0fe0049d27381e2d192c922a8b03",
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:34:19.219Z",
+      "updated_at": "2026-12-02T17:34:19.219Z"
     }
   ],
   "edges": [
@@ -641,7 +998,7 @@
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 5,
+    "EVD": 6,
     "FIND": 4,
     "DEC": 2,
     "RISK": 1,
@@ -654,6 +1011,7 @@
     "REV": 1,
     "PAU": 1,
     "SC": 5,
-    "CON": 9
+    "CON": 9,
+    "PROP": 2
   }
 }
