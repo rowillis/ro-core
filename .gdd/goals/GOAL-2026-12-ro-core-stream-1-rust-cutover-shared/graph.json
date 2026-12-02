@@ -1175,7 +1175,7 @@
       "id": "FIND-0006",
       "type": "finding",
       "title": "Canonical .ro/ JSON/JSONL read, write, and index-rebuild paths in crates/ro-store/src/store.rs:104-205 and crates/ro-store/src/index.rs:338-385 silently accept out-of-scope records instead of failing closed with schema_violation: (1) schema_version is never checked against STORE_SCHEMA_VERSION (\"1.0\") on GoalRecord, BehaviorRecord, or EventRecord; (2) RoStore::read_goal (store.rs:160-164) and RoIndex::rebuild_from_canonical (index.rs:353-355) never invoke GoalProvenance::validate(), even though write_goal (store.rs:148-152) does, so hand-edited invalid SDEC-08 provenance in .ro/goals/<id>/goal.json is silently accepted and indexed; and (3) validate_safe_id (store.rs:104-116) permits \".\", so write_goal writes .ro/goals/goal.json outside any goal subdirectory and rebuild_index silently drops it (RebuildStats.goals == 0). Root cause: reliance on structural serde_json deserialization without a shared semantic validator across read, write, and rebuild paths, plus missing \".\" check in validate_safe_id. Reproducing command (offline temp probe against crates/ro-store): sh -c 'T=$(mktemp -d) && cp Cargo.lock \"$T/Cargo.lock\" && cat >\"$T/Cargo.toml\" <<\"EOF\"\n[package]\nname=\"repro\"\nversion=\"0.1.0\"\nedition=\"2021\"\n[dependencies]\nro-store={path=\"/Users/rodneywillis/development/ro-core-wt-s1/crates/ro-store\"}\ntempfile=\"3\"\nEOF\nmkdir -p \"$T/src\" && cat >\"$T/src/main.rs\" <<\"EOF\"\nuse std::fs;\nuse ro_store::store::RoStore;\nfn main() {\n  let d = tempfile::TempDir::new().unwrap();\n  let s = RoStore::open(d.path()).unwrap();\n  let gdir = d.path().join(\".ro/goals/GOAL-1\");\n  fs::create_dir_all(&gdir).unwrap();\n  fs::write(gdir.join(\"goal.json\"), r#\"{\"schema_version\":\"99.0\",\"goal_id\":\"GOAL-1\",\"title\":\"t\",\"status\":\"active\",\"outcome_id\":\"O-1\",\"provenance\":{\"kind\":\"planned\",\"deliverable_ref\":null,\"tracker_ref\":null,\"accountable_owner\":\"\",\"break_glass_reason\":null,\"reconciliation_ref\":null},\"created_at\":\"2026-12-02T00:00:00Z\",\"updated_at\":\"2026-12-02T00:00:00Z\"}\"#).unwrap();\n  assert!(s.read_goal(\"GOAL-1\").is_err(), \"expected schema_violation on invalid schema_version/provenance\");\n  assert!(s.rebuild_index().is_err(), \"expected schema_violation on rebuild_index\");\n}\nEOF\ncargo run --offline --manifest-path \"$T/Cargo.toml\"'",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1220,10 +1220,20 @@
           "producer": null,
           "at": "2026-12-02T05:53:03.559Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Added shared semantic validate() methods on GoalRecord, BehaviorRecord, and EventRecord checking schema_version == STORE_SCHEMA_VERSION, safe IDs (rejecting '.', '..', whitespace-only, slashes, and NUL), and GoalProvenance::validate(), and enforced them plus path-vs-record ID consistency across RoStore read/write and RoIndex upsert/query/rebuild_from_canonical paths with failing-first tests in crates/ro-store/tests/ro_store_contracts.rs.",
+          "evidence": [
+            "EVD-0017"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T05:58:06.976Z"
+        },
+        "resolution": "Added shared semantic validate() methods on GoalRecord, BehaviorRecord, and EventRecord checking schema_version == STORE_SCHEMA_VERSION, safe IDs (rejecting '.', '..', whitespace-only, slashes, and NUL), and GoalProvenance::validate(), and enforced them plus path-vs-record ID consistency across RoStore read/write and RoIndex upsert/query/rebuild_from_canonical paths with failing-first tests in crates/ro-store/tests/ro_store_contracts.rs."
       },
       "created_at": "2026-12-02T05:53:03.559Z",
-      "updated_at": "2026-12-02T05:53:03.559Z"
+      "updated_at": "2026-12-02T05:58:06.976Z"
     },
     {
       "id": "FIND-0007",
@@ -1434,6 +1444,23 @@
       },
       "created_at": "2026-12-02T05:53:03.559Z",
       "updated_at": "2026-12-02T05:53:03.559Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "test pass for FIND-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0006",
+        "fingerprint": "618653855bc906c5db8425291d65152c7abebb983261f2953b421782ee481529",
+        "summary": "Observed 3 new tests fail before fix (cargo test --offline -p ro-store sc0003_rejects_: 0 passed, 3 failed), then verified cargo test --offline -p ro-store passes after fix (1 unit + 15 integration tests passed, 0 failed) covering schema_version, GoalProvenance::validate, safe/dot IDs, and path-vs-record ID consistency across read, write, query, and rebuild.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:57:37.877Z",
+      "updated_at": "2026-12-02T05:57:37.877Z"
     }
   ],
   "edges": [
@@ -1670,11 +1697,17 @@
       "target": "REV-0001",
       "relation": "derived_from",
       "created_at": "2026-12-02T05:53:03.559Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "FIND-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:57:37.877Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 17,
+    "EVD": 18,
     "FIND": 11,
     "DEC": 1,
     "RISK": 1,
