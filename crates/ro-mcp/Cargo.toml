@@ -1,0 +1,25 @@
+[package]
+name = "ro-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ro-mcp"
+path = "src/main.rs"
+
+[dependencies]
+suite-contracts.workspace = true
+ro-store.workspace = true
+ro-authority.workspace = true
+ro-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+ed25519-dalek.workspace = true
+rand.workspace = true

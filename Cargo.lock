@@ -669,6 +669,7 @@ dependencies = [
  "ro-authority",
  "ro-core",
  "ro-exec",
+ "ro-mcp",
  "ro-store",
  "serde",
  "serde_json",
@@ -709,13 +710,34 @@ dependencies = [
 name = "ro-integration-tests"
 version = "0.1.0"
 dependencies = [
+ "ro-authority",
+ "ro-core",
  "ro-exec",
+ "ro-mcp",
  "ro-store",
  "ro-surfaces",
  "serde_json",
  "suite-contracts",
  "tempfile",
  "zip",
+]
+
+[[package]]
+name = "ro-mcp"
+version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "hex",
+ "rand",
+ "ro-authority",
+ "ro-core",
+ "ro-store",
+ "serde",
+ "serde_json",
+ "sha2",
+ "suite-contracts",
+ "tempfile",
+ "thiserror",
 ]
 
 [[package]]

@@ -5,11 +5,16 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
-[dev-dependencies]
-ro-store.workspace = true
-ro-surfaces = { path = "../ro-surfaces" }
-ro-exec = { path = "../ro-exec" }
-suite-contracts.workspace = true
+[dependencies]
+ro-core.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+ro-authority.workspace = true
+ro-mcp.workspace = true
+ro-store.workspace = true
+ro-surfaces.workspace = true
+ro-exec.workspace = true
+suite-contracts.workspace = true
 tempfile.workspace = true
 zip.workspace = true

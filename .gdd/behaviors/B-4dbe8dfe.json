@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "id": "B-4dbe8dfe",
+  "statement": "ro-mcp and `ro mcp [manifest|serve]` expose a static 15-tool allowlist (9 ReadOnly, 6 StagedMutation) over stdio JSON-RPC, reject unlisted or shell-like tools (`tool_not_allowlisted`), arbitrary `--certification-config` overrides (`unpinned_config_path_forbidden`), traversal/symlink escapes outside the workspace (`path_outside_workspace`), and synthetic `now`/`clock` fields or `--now` flags (`test_clock_unavailable_in_release_build`), return workspace JSON directly on read tools, and stage mutating tools into canonical diffs requiring CON-01 verification (`approved_by != actor`) before committing to `.ro/`.",
+  "status": "active",
+  "applies_to": ["crates/ro-mcp/Cargo.toml","crates/ro-mcp/src/lib.rs","crates/ro-mcp/src/main.rs","crates/ro-mcp/src/error.rs","crates/ro-mcp/src/jail.rs","crates/ro-mcp/src/registry.rs","crates/ro-mcp/src/staging.rs","crates/ro-mcp/src/server.rs","crates/ro-mcp/tests/ro_mcp_con02.rs"],
+  "creation": {
+    "at": "2026-12-02T17:49:29.162Z",
+    "head_commit": "565fa7a2a4f43151e9e055cf26ec21003b2e64e8",
+    "dirty": false,
+    "declarations_digest": "sha256+lf:4e0c13191538badc7a93404b449221fa3f1a94778f2b1b1932945796f8ad0a31",
+    "declarations": []
+  },
+  "supports": ["O-3d12e5f4"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-mcp/Cargo.toml",
+      "why": "Crate manifest and standalone ro-mcp binary dependencies under CON-02"
+    },
+    {
+      "path": "crates/ro-mcp/src/lib.rs",
+      "why": "Public McpServer, McpError, capability_manifest, jail, and staging exports"
+    },
+    {
+      "path": "crates/ro-mcp/src/main.rs",
+      "why": "Standalone compiled ro-mcp CLI binary rejecting --now and --certification-config before serving stdio JSON-RPC"
+    },
+    {
+      "path": "crates/ro-mcp/src/error.rs",
+      "why": "Typed CON-02 MCP refusal codes (tool_not_allowlisted, unpinned_config_path_forbidden, path_outside_workspace, test_clock_unavailable_in_release_build)"
+    },
+    {
+      "path": "crates/ro-mcp/src/jail.rs",
+      "why": "Canonicalized workspace path jail rejecting traversal and out-of-workspace symlinks"
+    },
+    {
+      "path": "crates/ro-mcp/src/registry.rs",
+      "why": "Static 15-tool allowlist (9 ReadOnly, 6 StagedMutation) with zero shell execution"
+    },
+    {
+      "path": "crates/ro-mcp/src/staging.rs",
+      "why": "Two-phase diff preview and CON-01 confirmed commit staging with non-self-approval checks"
+    },
+    {
+      "path": "crates/ro-mcp/src/server.rs",
+      "why": "Stdio JSON-RPC 2.0 server dispatching allowlisted reads/staged mutations and blocking synthetic clock fields"
+    },
+    {
+      "path": "crates/ro-mcp/tests/ro_mcp_con02.rs",
+      "why": "CON-02 integration tests covering allowlist, path jail, staged diff confirmation, and compiled ro-mcp --now/clock refusal"
+    }
+  ],
+  "created_at": "2026-12-02T17:49:29.162Z",
+  "updated_at": "2026-12-02T17:49:29.162Z"
+}

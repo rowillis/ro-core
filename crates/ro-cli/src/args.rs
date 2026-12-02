@@ -144,6 +144,13 @@ impl ParsedArgs {
             if arg == "--now" || arg.starts_with("--now=") {
                 return Err(CliError::TestClockUnavailable);
             }
+            if arg == "--certification-config" || arg.starts_with("--certification-config=") {
+                return Err(CliError::Mcp(
+                    ro_mcp::McpError::UnpinnedConfigPathForbidden {
+                        arg: arg.clone(),
+                    },
+                ));
+            }
         }
 
         let mut json = false;
