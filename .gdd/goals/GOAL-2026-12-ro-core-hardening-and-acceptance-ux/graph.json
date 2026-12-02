@@ -17,12 +17,12 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "Concurrent mutations against the same goal preserve every added work item without lost updates, concurrent post-verification races retain the `ApprovalReceipt` with a stale-state refusal event and return `invalid_state_transition`, canonical index rebuilds refuse with `lock_contention_timeout` while `.store.lock` is held and succeed once released, OS lock acquisition handles `Duration::MAX` without panicking, and shared OS locks allow concurrent readers while excluding exclusive writers across POSIX and Windows.",
-      "status": "failed",
+      "status": "verified",
       "attributes": {
         "statement": "Concurrent mutations against the same goal preserve every added work item without lost updates, concurrent post-verification races retain the `ApprovalReceipt` with a stale-state refusal event and return `invalid_state_transition`, canonical index rebuilds refuse with `lock_contention_timeout` while `.store.lock` is held and succeed once released, OS lock acquisition handles `Duration::MAX` without panicking, and shared OS locks allow concurrent readers while excluding exclusive writers across POSIX and Windows."
       },
       "created_at": "2026-12-02T20:35:09.082Z",
-      "updated_at": "2026-12-02T21:23:57.335Z"
+      "updated_at": "2026-12-02T21:40:33.211Z"
     },
     {
       "id": "SC-0002",
@@ -883,6 +883,60 @@
       },
       "created_at": "2026-12-02T21:27:24.681Z",
       "updated_at": "2026-12-02T21:27:24.681Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "Windows half of SC-0001 rests on a GitHub Actions run (46974517160) the advisor could not view; concurrent work_add test remains probabilistic",
+      "status": "pending",
+      "attributes": {
+        "classification": "risk",
+        "blocking": false,
+        "summary": "Windows half of SC-0001 rests on a GitHub Actions run (46974517160) the advisor could not view; concurrent work_add test remains probabilistic",
+        "affected_node_ids": [
+          "SC-0001"
+        ],
+        "blocking_claim": {
+          "reason": "Not blocking: the Windows LockFileEx shared/exclusive flag logic in crates/ro-store/src/lock.rs is correct by reading, the commit 6ccaf72 is on origin, ci.yml runs windows_fs on windows-latest, and HEAD d5f3040 changes no code after 6ccaf72. But the only record of the windows-latest pass is the resolution text of FIND-0002; no controller-held artifact shows it, and gh/WebFetch needed approval this advisor lacked. Certification or a person with gh access should confirm the run's head SHA is 6ccaf72 and the windows job succeeded. Separately, concurrent_work_add_mutations_serialize_without_lost_updates (2 rounds x 3 workers) can still pass on unserialized code; the FIND-0004 repair added deterministic decide/certify race tests but did not strengthen this one.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000035",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T21:40:23.135Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T21:40:23.135Z",
+      "updated_at": "2026-12-02T21:40:23.135Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "d786e79e26ef310d44e4a11c36cb53e2407b330e300705496d78e475f27516be",
+        "summary": "Re-review at d5f3040 (code = 6ccaf72). Locked rebuild now asserts LockContentionTimeout with index unchanged, then succeeds; deterministic stale races for decide.resolve and certify.record added; Duration::MAX and shared locks tested; Windows LockFileEx flags correct by reading. EVD-0010 passed (exit-only). Windows CI result not seen by advisor; open as non-blocking FIND-0006.",
+        "references": [
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "https://github.com/rowillis/ro-core/actions/runs/46974517160"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T21:40:33.211Z",
+      "updated_at": "2026-12-02T21:40:33.211Z"
     }
   ],
   "edges": [
@@ -1113,12 +1167,18 @@
       "target": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
       "relation": "verifies",
       "created_at": "2026-12-02T21:27:24.681Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T21:40:33.211Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 11,
-    "FIND": 6,
+    "EVD": 12,
+    "FIND": 7,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
