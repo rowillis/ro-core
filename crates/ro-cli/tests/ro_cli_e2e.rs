@@ -22,8 +22,68 @@ use std::process::{Command, Output};
 use serde_json::{json, Value};
 use tempfile::TempDir;
 
-fn ro_bin() -> &'static str {
-    env!("CARGO_BIN_EXE_ro")
+fn staged_ro_bin(home: &Path) -> PathBuf {
+    let dest = home.join(if cfg!(windows) {
+        ".test-bin-ro.exe"
+    } else {
+        ".test-bin-ro"
+    });
+    if dest.exists() {
+        return dest;
+    }
+
+    let src = env!("CARGO_BIN_EXE_ro");
+    let mut bytes = Vec::new();
+    let mut last_err = None;
+    for _ in 0..60 {
+        match fs::read(src) {
+            Ok(data) if data.len() > 1024 => {
+                bytes = data;
+                break;
+            }
+            Ok(_) => {
+                last_err = Some(std::io::Error::new(
+                    std::io::ErrorKind::Other,
+                    "empty or truncated ro binary during read",
+                ));
+            }
+            Err(err)
+                if matches!(
+                    err.kind(),
+                    std::io::ErrorKind::NotFound
+                        | std::io::ErrorKind::PermissionDenied
+                        | std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::Interrupted
+                        | std::io::ErrorKind::Other
+                ) =>
+            {
+                last_err = Some(err);
+            }
+            Err(err) => panic!("read compiled ro binary {src}: {err}"),
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    if bytes.is_empty() {
+        panic!(
+            "read compiled ro binary {src} after retries: {:?}",
+            last_err
+        );
+    }
+
+    let tmp = home.join(if cfg!(windows) {
+        ".test-bin-ro.tmp.exe"
+    } else {
+        ".test-bin-ro.tmp"
+    });
+    fs::write(&tmp, &bytes).expect("write staged ro binary");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755))
+            .expect("chmod staged ro binary");
+    }
+    fs::rename(&tmp, &dest).expect("rename staged ro binary");
+    dest
 }
 
 /// Builds a `PATH` containing standard system directories that do NOT contain a `node` binary,
@@ -58,7 +118,7 @@ fn run_ro(cwd: &Path, home: &Path, args: &[&str]) -> Output {
 }
 
 fn run_ro_with_env(cwd: &Path, home: &Path, args: &[&str], extra_env: &[(&str, &str)]) -> Output {
-    let mut cmd = Command::new(ro_bin());
+    let mut cmd = Command::new(staged_ro_bin(home));
     cmd.current_dir(cwd)
         .env("PATH", path_without_node())
         .env("HOME", home)
