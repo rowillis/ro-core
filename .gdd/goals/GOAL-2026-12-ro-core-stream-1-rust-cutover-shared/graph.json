@@ -184,7 +184,7 @@
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify ro-store lock contention WAL indexing suite-contracts round-trips and zip rejection in TempDir",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -195,10 +195,17 @@
         "paths": [
           "crates/ro-store/**"
         ],
-        "plan_row": 448
+        "plan_row": 448,
+        "criterion_claim": {
+          "criterion": "SC-0004",
+          "claim": "Independent review at HEAD 6840163 confirmed crates/ro-store/tests/ro_store_contracts.rs rejects traversal, symlink, .git, exact/case-folded duplicate and digest-mismatch archives with the TempDir destination left empty (and likewise covers SC-0001..SC-0003); gate T-2c0f7071 passed; this review changed no source.",
+          "scope": "in",
+          "at": "2026-12-02T05:37:01.507Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T05:09:43.416Z",
-      "updated_at": "2026-12-02T05:35:21.284Z"
+      "updated_at": "2026-12-02T05:37:05.787Z"
     },
     {
       "id": "SRC-0001",
@@ -455,6 +462,93 @@
       },
       "created_at": "2026-12-02T05:34:44.740Z",
       "updated_at": "2026-12-02T05:34:44.740Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "Zip validation accepts an archive holding both a file 'a' and a file under 'a/' (e.g. 'a/b'); extract_zip_verified then fails part-way with an I/O error and leaves the already-written entry in the destination, so not every rejected archive leaves the destination untouched.",
+      "status": "pending",
+      "attributes": {
+        "classification": "risk",
+        "blocking": false,
+        "summary": "Zip validation accepts an archive holding both a file 'a' and a file under 'a/' (e.g. 'a/b'); extract_zip_verified then fails part-way with an I/O error and leaves the already-written entry in the destination, so not every rejected archive leaves the destination untouched.",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0004 lists five rejection classes and each is caught before extraction; a file/directory prefix conflict is not one of them, so the criterion is met, but partial extraction is a durability gap worth a validation rule and a test.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000039",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T05:36:24.663Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T05:36:24.663Z",
+      "updated_at": "2026-12-02T05:36:24.663Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "Collision check folds names with to_lowercase only; Unicode-normalization variants (NFC vs NFD spelling of the same name, e.g. 'café') pass validation yet map to one file on normalization-insensitive filesystems such as macOS APFS, so the second entry silently overwrites the first.",
+      "status": "pending",
+      "attributes": {
+        "classification": "risk",
+        "blocking": false,
+        "summary": "Collision check folds names with to_lowercase only; Unicode-normalization variants (NFC vs NFD spelling of the same name, e.g. 'café') pass validation yet map to one file on normalization-insensitive filesystems such as macOS APFS, so the second entry silently overwrites the first.",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "Exact and case-folded collisions named in SC-0004 are rejected and tested; normalization collisions fall outside the criterion's wording, so this does not block, but it weakens the collision guarantee on macOS.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000039",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T05:36:28.230Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T05:36:28.230Z",
+      "updated_at": "2026-12-02T05:36:28.230Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test pass for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0003",
+        "fingerprint": "824a9d446dedadb789b2ef1d1313e86d1fbae29cbe536588a3e1a74a33a107db",
+        "summary": "Review of crates/ro-store/** at HEAD 6840163 (code same as gate commit 414eab0). Gate T-2c0f7071 run_pass. tests/ro_store_contracts.rs has a TempDir test per criterion: SC-0001 round-trips+fail-closed; SC-0002 flock, lock_contention_timeout, killed child releases, no .pid; SC-0003 fsync atomic, torn-tail recovery (FIND-0001 fix), WAL, parked-file queries, rebuild; SC-0004 all five rejections, dest empty. surfaces check clean. Non-blocking: FIND-0002/0004/0005.",
+        "references": [
+          "crates/ro-store/tests/ro_store_contracts.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:37:05.787Z",
+      "updated_at": "2026-12-02T05:37:05.787Z"
     }
   ],
   "edges": [
@@ -589,12 +683,24 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
       "relation": "verifies",
       "created_at": "2026-12-02T05:34:44.740Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T05:37:01.507Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:37:05.787Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 6,
-    "FIND": 4,
+    "EVD": 7,
+    "FIND": 6,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
