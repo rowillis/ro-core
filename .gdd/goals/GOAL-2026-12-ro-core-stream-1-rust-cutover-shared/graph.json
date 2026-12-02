@@ -127,7 +127,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Scaffold Cargo workspace manifest (members = [\"crates/*\"]) and wire pinned suite-contracts Git dependency",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -139,10 +139,17 @@
           "Cargo.toml",
           "Cargo.lock"
         ],
-        "plan_row": 446
+        "plan_row": 446,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Scaffolded Cargo workspace manifest with members = [\"crates/*\"], wired pinned suite-contracts Git dependency (rev a4f0e0bab022f91f2a87603a899e007f0371e0de matching docs/suite-contracts-pin.md), added minimal crates/ro-store member so Cargo generates Cargo.lock offline, and verified offline resolution via cargo test --offline -p ro-store.",
+          "scope": "in",
+          "at": "2026-12-02T05:15:40.930Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T05:09:43.416Z",
-      "updated_at": "2026-12-02T05:09:43.416Z"
+      "updated_at": "2026-12-02T05:15:42.410Z"
     },
     {
       "id": "WORK-0002",
@@ -185,6 +192,43 @@
       },
       "created_at": "2026-12-02T05:09:43.416Z",
       "updated_at": "2026-12-02T05:09:43.416Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "4 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/ro-store/Cargo.toml",
+          "crates/ro-store/src/lib.rs"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "greenfield Cargo workspace manifest and minimal ro-store member crate required to lock suite-contracts offline"
+        }
+      },
+      "created_at": "2026-12-02T05:15:40.930Z",
+      "updated_at": "2026-12-02T05:15:40.930Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "903695fcf137781a2fff23e5d5a8481934a35d474a93577faa69a773e8dce434",
+        "summary": "cargo test --offline -p ro-store compiled with 0 warnings and passed 1/1 tests (suite_contracts_schema_version_is_pinned == 0.1.0), resolving suite-contracts v0.1.0 at git+file:///Users/rodneywillis/development/ro-suite?rev=a4f0e0bab022f91f2a87603a899e007f0371e0de offline; ./gdd surfaces check --json reported drift:[], orphans:[], nested:[].",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:15:42.410Z",
+      "updated_at": "2026-12-02T05:15:42.410Z"
     }
   ],
   "edges": [
@@ -265,11 +309,29 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
       "relation": "derived_from",
       "created_at": "2026-12-02T05:09:43.416Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T05:15:40.930Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-02T05:15:40.930Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:15:42.410Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 1,
+    "EVD": 2,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
@@ -277,7 +339,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 2,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,

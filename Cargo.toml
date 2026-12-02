@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+suite-contracts = { git = "file:///Users/rodneywillis/development/ro-suite", rev = "a4f0e0bab022f91f2a87603a899e007f0371e0de" }
