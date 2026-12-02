@@ -29,18 +29,24 @@ use suite_contracts::CONTRACT_SCHEMA_VERSION;
 use tempfile::TempDir;
 
 struct TestClock {
-    now: u64,
+    now: std::sync::atomic::AtomicU64,
 }
 
 impl TestClock {
     fn new(now: u64) -> Self {
-        Self { now }
+        Self {
+            now: std::sync::atomic::AtomicU64::new(now),
+        }
+    }
+
+    fn set(&self, now: u64) {
+        self.now.store(now, std::sync::atomic::Ordering::SeqCst);
     }
 }
 
 impl Clock for TestClock {
     fn now_unix_secs(&self) -> u64 {
-        self.now
+        self.now.load(std::sync::atomic::Ordering::SeqCst)
     }
 }
 
@@ -1892,4 +1898,311 @@ fn sc0003_forged_receipt_and_downgrade_cannot_clear_regulated_lock() {
         verifier.load_effective_policy().unwrap().sod_mode,
         SoDMode::Solo
     );
+}
+
+#[test]
+fn sc0003_replayed_downgrade_and_policy_rollback_cannot_clear_regulated_lock() {
+    // Scenario 1: Replaying an earlier DowngradedToSolo entry (exact copy, reused signed proof
+    // with forged receipt, or backdated recorded_at) after re-enabling Regulated must NOT clear
+    // the Regulated lock.
+    {
+        let fx = TestFixture::new();
+        let clock = TestClock::new(1_700_000_700);
+        let verifier = fx.verifier(&clock);
+
+        let policy = fx.build_regulated_policy(
+            "bob-key",
+            "bob",
+            "security_approver",
+            "suite-issuer-key",
+            "ro-suite-prod",
+        );
+        verifier.enable_regulated(&policy, false).unwrap();
+
+        // Legitimate Regulated -> Solo downgrade at t=710 (token valid until t=1500)
+        clock.set(1_700_000_710);
+        let mut solo_policy = policy.clone();
+        solo_policy.sod_mode = SoDMode::Solo;
+        sign_authority_policy(&fx.keystore, "bob-key", &mut solo_policy).unwrap();
+        let down_digest = AuthorityVerifier::policy_change_action_digest(&solo_policy).unwrap();
+        let down_nonce = generate_nonce();
+        let down_proof = sign_person_token(
+            &fx.keystore,
+            "bob-key",
+            "bob",
+            "security_approver",
+            &down_digest,
+            1_700_000_700,
+            1_700_001_500,
+            &down_nonce,
+        )
+        .unwrap();
+        let down_receipt = verifier
+            .update_policy(
+                &solo_policy,
+                "alice",
+                Some("engineer"),
+                Some("security_approver"),
+                Some(ApprovalProof::PersonSigned(down_proof.clone())),
+                false,
+            )
+            .unwrap()
+            .expect("legitimate downgrade must emit ApprovalReceipt");
+
+        let history_after_downgrade = read_authority_history(fx.store.ro_dir()).unwrap();
+        let prior_downgrade_entry = history_after_downgrade
+            .iter()
+            .find(|e| e.event == AuthorityHistoryEvent::DowngradedToSolo)
+            .cloned()
+            .expect("DowngradedToSolo entry must exist");
+
+        // Re-enable Regulated at t=720
+        clock.set(1_700_000_720);
+        verifier.enable_regulated(&policy, false).unwrap();
+
+        // Attack 1a: Replay exact copy of prior DowngradedToSolo entry
+        append_jsonl_event(
+            &authority_history_path(fx.store.ro_dir()),
+            &prior_downgrade_entry,
+        )
+        .unwrap();
+
+        // Attack 1b: Reuse signed authorization_proof (same nonce) with a forged receipt and
+        // monotonic recorded_at=730
+        let forged_replay_receipt_id = "RCPT-forgedreplay0001".to_string();
+        let mut forged_replay_receipt = down_receipt.clone();
+        forged_replay_receipt.receipt_id = forged_replay_receipt_id.clone();
+        forged_replay_receipt.verified_at = 1_700_000_730;
+        append_jsonl_event(
+            &approval_receipts_path(fx.store.ro_dir()),
+            &forged_replay_receipt,
+        )
+        .unwrap();
+
+        let mut replayed_with_forged_receipt = prior_downgrade_entry.clone();
+        replayed_with_forged_receipt.entry_id = "AUTH-HIST-replayed-forged-rcpt".to_string();
+        replayed_with_forged_receipt.recorded_at = 1_700_000_730;
+        replayed_with_forged_receipt.receipt_id = Some(forged_replay_receipt_id);
+        append_jsonl_event(
+            &authority_history_path(fx.store.ro_dir()),
+            &replayed_with_forged_receipt,
+        )
+        .unwrap();
+
+        // Attack 1c: Backdated recorded_at (715 < 720) with a fresh-nonce token that expired at 715
+        let expired_nonce = generate_nonce();
+        let expired_proof = sign_person_token(
+            &fx.keystore,
+            "bob-key",
+            "bob",
+            "security_approver",
+            &down_digest,
+            1_700_000_700,
+            1_700_000_715,
+            &expired_nonce,
+        )
+        .unwrap();
+        let backdated_rcpt_id = "RCPT-backdated000001".to_string();
+        append_jsonl_event(
+            &approval_receipts_path(fx.store.ro_dir()),
+            &ApprovalReceipt {
+                schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+                receipt_id: backdated_rcpt_id.clone(),
+                actor: "alice".to_string(),
+                approver_id: "bob".to_string(),
+                role: "security_approver".to_string(),
+                proof_kind: ApprovalProofKind::PersonSignedToken,
+                action_digest: down_digest,
+                issued_at: 1_700_000_700,
+                expires_at: 1_700_000_715,
+                verified_at: 1_700_000_715,
+                sod_mode: SoDMode::Regulated,
+                nonce: expired_nonce,
+            },
+        )
+        .unwrap();
+        let mut backdated_entry = prior_downgrade_entry;
+        backdated_entry.entry_id = "AUTH-HIST-backdated-downgrade".to_string();
+        backdated_entry.recorded_at = 1_700_000_715;
+        backdated_entry.receipt_id = Some(backdated_rcpt_id);
+        backdated_entry.authorization_proof = Some(ApprovalProof::PersonSigned(expired_proof));
+        append_jsonl_event(&authority_history_path(fx.store.ro_dir()), &backdated_entry).unwrap();
+
+        // Removing the host trust root must STILL fail closed with approval_trust_root_missing
+        let trust_root_file = host_trust_root_path(&fx.home_dir, &fx.repo_id).unwrap();
+        fs::remove_file(&trust_root_file).unwrap();
+        assert_eq!(
+            verifier.load_effective_policy().unwrap_err().code(),
+            Some(ApprovalErrorCode::ApprovalTrustRootMissing)
+        );
+    }
+
+    // Scenario 2: Replaying an earlier PolicyUpdated entry that enrolled key C after key C was
+    // revoked must NOT roll back active_regulated_policy to re-enroll C.
+    {
+        let fx = TestFixture::new();
+        let clock = TestClock::new(1_700_000_800);
+        let verifier = fx.verifier(&clock);
+
+        let policy_bob = fx.build_regulated_policy(
+            "bob-key",
+            "bob",
+            "security_approver",
+            "suite-issuer-key",
+            "ro-suite-prod",
+        );
+        verifier.enable_regulated(&policy_bob, false).unwrap();
+
+        // PolicyUpdated #1 at t=810: enroll Charlie's key C
+        clock.set(1_700_000_810);
+        let charlie_pk = fx.keystore.generate_key("charlie-key").unwrap();
+        let mut policy_with_charlie = policy_bob.clone();
+        policy_with_charlie
+            .trusted_approver_keys
+            .insert("charlie".to_string(), charlie_pk);
+        policy_with_charlie
+            .four_eyes_roles
+            .insert("charlie".to_string(), "security_approver".to_string());
+        sign_authority_policy(&fx.keystore, "bob-key", &mut policy_with_charlie).unwrap();
+
+        let enroll_digest =
+            AuthorityVerifier::policy_change_action_digest(&policy_with_charlie).unwrap();
+        let enroll_proof = sign_person_token(
+            &fx.keystore,
+            "bob-key",
+            "bob",
+            "security_approver",
+            &enroll_digest,
+            1_700_000_800,
+            1_700_001_500,
+            generate_nonce(),
+        )
+        .unwrap();
+        let enroll_receipt = verifier
+            .update_policy(
+                &policy_with_charlie,
+                "alice",
+                Some("engineer"),
+                Some("security_approver"),
+                Some(ApprovalProof::PersonSigned(enroll_proof)),
+                false,
+            )
+            .unwrap()
+            .expect("PolicyUpdated enrolling Charlie must emit ApprovalReceipt");
+
+        let enroll_entry = read_authority_history(fx.store.ro_dir())
+            .unwrap()
+            .into_iter()
+            .find(|e| e.event == AuthorityHistoryEvent::PolicyUpdated)
+            .expect("PolicyUpdated enrolling Charlie must exist");
+
+        // PolicyUpdated #2 at t=820: revoke Charlie's key C
+        clock.set(1_700_000_820);
+        let revoke_digest = AuthorityVerifier::policy_change_action_digest(&policy_bob).unwrap();
+        let revoke_proof = sign_person_token(
+            &fx.keystore,
+            "bob-key",
+            "bob",
+            "security_approver",
+            &revoke_digest,
+            1_700_000_800,
+            1_700_001_500,
+            generate_nonce(),
+        )
+        .unwrap();
+        verifier
+            .update_policy(
+                &policy_bob,
+                "alice",
+                Some("engineer"),
+                Some("security_approver"),
+                Some(ApprovalProof::PersonSigned(revoke_proof)),
+                false,
+            )
+            .unwrap()
+            .expect("PolicyUpdated revoking Charlie must emit ApprovalReceipt");
+
+        // Attack 2a: Replay exact PolicyUpdated #1 entry to roll back revocation of Charlie
+        append_jsonl_event(&authority_history_path(fx.store.ro_dir()), &enroll_entry).unwrap();
+
+        // Attack 2b: Replay PolicyUpdated #1 with forged receipt and monotonic recorded_at=830
+        let forged_rollback_rcpt_id = "RCPT-forgedrollback01".to_string();
+        let mut forged_rollback_rcpt = enroll_receipt;
+        forged_rollback_rcpt.receipt_id = forged_rollback_rcpt_id.clone();
+        forged_rollback_rcpt.verified_at = 1_700_000_830;
+        append_jsonl_event(
+            &approval_receipts_path(fx.store.ro_dir()),
+            &forged_rollback_rcpt,
+        )
+        .unwrap();
+
+        let mut rollback_entry = enroll_entry;
+        rollback_entry.entry_id = "AUTH-HIST-rollback-forged-rcpt".to_string();
+        rollback_entry.recorded_at = 1_700_000_830;
+        rollback_entry.receipt_id = Some(forged_rollback_rcpt_id);
+        append_jsonl_event(&authority_history_path(fx.store.ro_dir()), &rollback_entry).unwrap();
+
+        // Now revoked key Charlie signs a DowngradedToSolo entry at t=840
+        let mut solo_by_charlie = policy_with_charlie.clone();
+        solo_by_charlie.sod_mode = SoDMode::Solo;
+        let solo_digest = ro_authority::trust_root::canonical_policy_digest(&solo_by_charlie).unwrap();
+        let charlie_down_digest =
+            AuthorityVerifier::policy_change_action_digest(&solo_by_charlie).unwrap();
+        let charlie_nonce = generate_nonce();
+        let charlie_proof = sign_person_token(
+            &fx.keystore,
+            "charlie-key",
+            "charlie",
+            "security_approver",
+            &charlie_down_digest,
+            1_700_000_800,
+            1_700_001_500,
+            &charlie_nonce,
+        )
+        .unwrap();
+        let charlie_rcpt_id = "RCPT-charlierevoked01".to_string();
+        append_jsonl_event(
+            &approval_receipts_path(fx.store.ro_dir()),
+            &ApprovalReceipt {
+                schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+                receipt_id: charlie_rcpt_id.clone(),
+                actor: "alice".to_string(),
+                approver_id: "charlie".to_string(),
+                role: "security_approver".to_string(),
+                proof_kind: ApprovalProofKind::PersonSignedToken,
+                action_digest: charlie_down_digest,
+                issued_at: 1_700_000_800,
+                expires_at: 1_700_001_500,
+                verified_at: 1_700_000_840,
+                sod_mode: SoDMode::Regulated,
+                nonce: charlie_nonce,
+            },
+        )
+        .unwrap();
+        append_jsonl_event(
+            &authority_history_path(fx.store.ro_dir()),
+            &AuthorityHistoryEntry {
+                schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+                entry_id: "AUTH-HIST-charlie-revoked-down".to_string(),
+                repo_id: fx.repo_id.clone(),
+                event: AuthorityHistoryEvent::DowngradedToSolo,
+                sod_mode: SoDMode::Solo,
+                policy_digest: solo_digest,
+                recorded_at: 1_700_000_840,
+                receipt_id: Some(charlie_rcpt_id),
+                signature_hex: None,
+                policy_snapshot: Some(solo_by_charlie),
+                authorization_proof: Some(ApprovalProof::PersonSigned(charlie_proof)),
+            },
+        )
+        .unwrap();
+
+        // Removing the host trust root must STILL fail closed with approval_trust_root_missing
+        let trust_root_file = host_trust_root_path(&fx.home_dir, &fx.repo_id).unwrap();
+        fs::remove_file(&trust_root_file).unwrap();
+        assert_eq!(
+            verifier.load_effective_policy().unwrap_err().code(),
+            Some(ApprovalErrorCode::ApprovalTrustRootMissing)
+        );
+    }
 }

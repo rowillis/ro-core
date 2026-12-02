@@ -1,6 +1,6 @@
 //! `CON-01` AuthorityVerifier enforcing `Solo` and `Regulated` approval rules, nonce replay rejection, and `ApprovalReceipt` persistence.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -709,45 +709,55 @@ fn validated_regulated_snapshot<'a>(
     Some(snap)
 }
 
+#[derive(Default)]
+struct HistoryReplayState {
+    last_recorded_at: Option<u64>,
+    used_nonces: HashSet<String>,
+    used_receipt_ids: HashSet<String>,
+}
+
+struct VerifiedHistoryTransition {
+    nonce: String,
+    receipt_id: String,
+}
+
 fn verify_history_transition_proof(
     prev_policy: Option<&AuthorityPolicy>,
     entry: &AuthorityHistoryEntry,
     receipts: &[ApprovalReceipt],
     repo_id: &str,
     expected_target_mode: SoDMode,
-) -> bool {
-    let Some(prev) = prev_policy else {
-        return false;
-    };
+    replay_state: &HistoryReplayState,
+) -> Option<VerifiedHistoryTransition> {
+    let prev = prev_policy?;
+    if let Some(min_ts) = replay_state.last_recorded_at {
+        if entry.recorded_at < min_ts {
+            return None;
+        }
+    }
     if entry.schema_version != CONTRACT_SCHEMA_VERSION
         || entry.repo_id != repo_id
         || entry.sod_mode != expected_target_mode
     {
-        return false;
+        return None;
     }
-    let Some(new_policy) = entry.policy_snapshot.as_ref() else {
-        return false;
-    };
+    let new_policy = entry.policy_snapshot.as_ref()?;
     if new_policy.repo_id != repo_id
         || new_policy.sod_mode != expected_target_mode
         || new_policy.validate().is_err()
     {
-        return false;
+        return None;
     }
     if canonical_policy_digest(new_policy).ok().as_deref() != Some(entry.policy_digest.as_str()) {
-        return false;
+        return None;
     }
     if expected_target_mode == SoDMode::Regulated
         && verify_policy_signature(new_policy, new_policy).is_err()
     {
-        return false;
+        return None;
     }
-    let Ok(expected_digest) = AuthorityVerifier::policy_change_action_digest(new_policy) else {
-        return false;
-    };
-    let Some(proof) = entry.authorization_proof.as_ref() else {
-        return false;
-    };
+    let expected_digest = AuthorityVerifier::policy_change_action_digest(new_policy).ok()?;
+    let proof = entry.authorization_proof.as_ref()?;
 
     let (proof_kind, approver_id, role, nonce, issued_at, expires_at) = match proof {
         ApprovalProof::PersonSigned(token) => {
@@ -756,19 +766,15 @@ fn verify_history_transition_proof(
                 || !is_valid_nonce(&token.nonce)
                 || entry.recorded_at > token.expires_at
             {
-                return false;
+                return None;
             }
-            let Some(trusted_pk) = prev.trusted_approver_keys.get(&token.approver_id) else {
-                return false;
-            };
+            let trusted_pk = prev.trusted_approver_keys.get(&token.approver_id)?;
             if !trusted_pk.eq_ignore_ascii_case(&token.public_key_hex) {
-                return false;
+                return None;
             }
-            let Ok(payload) = token.canonical_signing_payload() else {
-                return false;
-            };
+            let payload = token.canonical_signing_payload().ok()?;
             if verify_ed25519_hex(trusted_pk, &payload, &token.signature_hex).is_err() {
-                return false;
+                return None;
             }
             (
                 ApprovalProofKind::PersonSignedToken,
@@ -786,16 +792,12 @@ fn verify_history_transition_proof(
                 || !is_valid_nonce(&claims.nonce)
                 || entry.recorded_at > claims.expires_at
             {
-                return false;
+                return None;
             }
-            let Some(issuer_pk) = prev.trusted_suite_issuer_keys.get(&claims.issuer_id) else {
-                return false;
-            };
-            let Ok(payload) = claims.canonical_signing_payload() else {
-                return false;
-            };
+            let issuer_pk = prev.trusted_suite_issuer_keys.get(&claims.issuer_id)?;
+            let payload = claims.canonical_signing_payload().ok()?;
             if verify_ed25519_hex(issuer_pk, &payload, &token.signature_hex).is_err() {
-                return false;
+                return None;
             }
             (
                 ApprovalProofKind::SuiteSessionToken,
@@ -806,18 +808,22 @@ fn verify_history_transition_proof(
                 claims.expires_at,
             )
         }
-        ApprovalProof::TtyInteractiveAck { .. } => return false,
+        ApprovalProof::TtyInteractiveAck { .. } => return None,
     };
 
-    let Some(rid) = entry
+    if replay_state.used_nonces.contains(nonce) {
+        return None;
+    }
+
+    let rid = entry
         .receipt_id
         .as_deref()
-        .filter(|rid| !rid.trim().is_empty())
-    else {
-        return false;
-    };
+        .filter(|rid| !rid.trim().is_empty())?;
+    if replay_state.used_receipt_ids.contains(rid) {
+        return None;
+    }
 
-    receipts.iter().any(|r| {
+    let receipt_ok = receipts.iter().any(|r| {
         if r.validate().is_err()
             || r.schema_version != CONTRACT_SCHEMA_VERSION
             || r.receipt_id != rid
@@ -851,7 +857,16 @@ fn verify_history_transition_proof(
             r.role.trim(),
         )
         .is_ok()
-    })
+    });
+
+    if receipt_ok {
+        Some(VerifiedHistoryTransition {
+            nonce: nonce.to_string(),
+            receipt_id: rid.to_string(),
+        })
+    } else {
+        None
+    }
 }
 
 fn is_regulated_lock_active(
@@ -861,6 +876,7 @@ fn is_regulated_lock_active(
 ) -> bool {
     let mut regulated = false;
     let mut active_regulated_policy: Option<&AuthorityPolicy> = None;
+    let mut replay_state = HistoryReplayState::default();
 
     for entry in history {
         match entry.event {
@@ -868,20 +884,29 @@ fn is_regulated_lock_active(
                 if !regulated {
                     regulated = true;
                     active_regulated_policy = validated_regulated_snapshot(entry, repo_id);
+                    replay_state.last_recorded_at = Some(
+                        replay_state
+                            .last_recorded_at
+                            .map_or(entry.recorded_at, |prev| prev.max(entry.recorded_at)),
+                    );
                 }
             }
             AuthorityHistoryEvent::DowngradedToSolo => {
-                if regulated
-                    && verify_history_transition_proof(
+                if regulated {
+                    if let Some(transition) = verify_history_transition_proof(
                         active_regulated_policy,
                         entry,
                         receipts,
                         repo_id,
                         SoDMode::Solo,
-                    )
-                {
-                    regulated = false;
-                    active_regulated_policy = None;
+                        &replay_state,
+                    ) {
+                        replay_state.used_nonces.insert(transition.nonce);
+                        replay_state.used_receipt_ids.insert(transition.receipt_id);
+                        replay_state.last_recorded_at = Some(entry.recorded_at);
+                        regulated = false;
+                        active_regulated_policy = None;
+                    }
                 }
             }
             AuthorityHistoryEvent::PolicyUpdated => {
@@ -889,13 +914,22 @@ fn is_regulated_lock_active(
                     if !regulated {
                         regulated = true;
                         active_regulated_policy = validated_regulated_snapshot(entry, repo_id);
-                    } else if verify_history_transition_proof(
+                        replay_state.last_recorded_at = Some(
+                            replay_state
+                                .last_recorded_at
+                                .map_or(entry.recorded_at, |prev| prev.max(entry.recorded_at)),
+                        );
+                    } else if let Some(transition) = verify_history_transition_proof(
                         active_regulated_policy,
                         entry,
                         receipts,
                         repo_id,
                         SoDMode::Regulated,
+                        &replay_state,
                     ) {
+                        replay_state.used_nonces.insert(transition.nonce);
+                        replay_state.used_receipt_ids.insert(transition.receipt_id);
+                        replay_state.last_recorded_at = Some(entry.recorded_at);
                         active_regulated_policy = entry.policy_snapshot.as_ref();
                     }
                 }
