@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0",
+  "id": "O-3d12e5f4",
+  "statement": "Agent surfaces use SHA-256 manifest ownership without overwriting user edits (CON-06), ro mcp enforces a static capability allowlist with workspace-jailed I/O and #[cfg(test)]-only clock injection (CON-02), and Linux, macOS, and real windows-latest CI verify cross-platform filesystem safety (CON-06).",
+  "area_id": "AREA-surfaces-mcp-ci",
+  "status": "proposed",
+  "kind": "delivered",
+  "source": {"goal_ids":[],"idea_ids":["IDEA-2026-12-del-02-ro-core-rust-cutover"],"plans":[".gdd/plans/2026-12-ro-core-stream-1-rust-cutover.md"]},
+  "proposed_by": {
+    "actor": "planner",
+    "goal_id": null,
+    "at": "2026-12-02T04:19:35.733Z"
+  },
+  "amended_by": [],
+  "approvals": [],
+  "history": [
+    {
+      "at": "2026-12-02T04:19:35.733Z",
+      "actor": "planner",
+      "action": "propose"
+    }
+  ],
+  "created_at": "2026-12-02T04:19:35.733Z",
+  "updated_at": "2026-12-02T04:19:35.733Z"
+}

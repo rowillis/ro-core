@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0",
+  "id": "O-b63b768f",
+  "statement": "Every subprocess, test runner, certifier, and agent rung runs with zero shell interpolation (CON-03 argv-only Command::new, env_clear() allowlists, Windows relative-PATH rejection, tempfile 0700/0600, uniform read-only rung allowlists) against digest-pinned configs and HTTPS/loopback-verified endpoints (CON-04).",
+  "area_id": "AREA-authority-and-execution",
+  "status": "proposed",
+  "kind": "delivered",
+  "source": {"goal_ids":[],"idea_ids":["IDEA-2026-12-del-02-ro-core-rust-cutover"],"plans":[".gdd/plans/2026-12-ro-core-stream-1-rust-cutover.md"]},
+  "proposed_by": {
+    "actor": "planner",
+    "goal_id": null,
+    "at": "2026-12-02T04:19:35.320Z"
+  },
+  "amended_by": [],
+  "approvals": [],
+  "history": [
+    {
+      "at": "2026-12-02T04:19:35.320Z",
+      "actor": "planner",
+      "action": "propose"
+    }
+  ],
+  "created_at": "2026-12-02T04:19:35.320Z",
+  "updated_at": "2026-12-02T04:19:35.320Z"
+}
