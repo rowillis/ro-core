@@ -1303,7 +1303,7 @@
       "id": "FIND-0008",
       "type": "finding",
       "title": "No test in crates/ro-store/tests/ro_store_contracts.rs exercises non-symlink special zip entries (FIFO 0o010644, character device 0o020600, block device 0o060600, or socket 0o140755) even though SC-0004 explicitly requires `cargo test -p ro-store` to verify rejection of `symlinks/special entries (archive_symlink_forbidden)`. sc0004_zip_rejects_symlinks_and_special_entries_before_extraction (crates/ro-store/tests/ro_store_contracts.rs:761-785) only creates a symlink via writer.add_symlink, leaving crates/ro-store/src/archive.rs:114-121 unexercised (superseding the non-blocking override on FIND-0002). Root cause: omitted special-mode test case in sc0004_zip_rejects_symlinks_and_special_entries_before_extraction. Reproducing command: grep -n -A 24 'fn sc0004_zip_rejects_symlinks_and_special_entries_before_extraction' crates/ro-store/tests/ro_store_contracts.rs",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1345,10 +1345,20 @@
           "producer": null,
           "at": "2026-12-02T05:53:03.559Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Added patch_zip_entry_unix_mode and non-symlink special zip entry test cases (FIFO 0o010644, char device 0o020600, block device 0o060600, socket 0o140755) to sc0004_zip_rejects_symlinks_and_special_entries_before_extraction in crates/ro-store/tests/ro_store_contracts.rs (commit 431d38e), confirming each fixture carries the non-symlink Unix mode and is rejected with archive_symlink_forbidden before extraction.",
+          "evidence": [
+            "EVD-0019"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T06:05:49.489Z"
+        },
+        "resolution": "Added patch_zip_entry_unix_mode and non-symlink special zip entry test cases (FIFO 0o010644, char device 0o020600, block device 0o060600, socket 0o140755) to sc0004_zip_rejects_symlinks_and_special_entries_before_extraction in crates/ro-store/tests/ro_store_contracts.rs (commit 431d38e), confirming each fixture carries the non-symlink Unix mode and is rejected with archive_symlink_forbidden before extraction."
       },
       "created_at": "2026-12-02T05:53:03.559Z",
-      "updated_at": "2026-12-02T05:53:03.559Z"
+      "updated_at": "2026-12-02T06:05:49.489Z"
     },
     {
       "id": "FIND-0009",
@@ -1488,6 +1498,23 @@
       },
       "created_at": "2026-12-02T06:02:11.352Z",
       "updated_at": "2026-12-02T06:02:11.352Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "test pass for FIND-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0008",
+        "fingerprint": "93cab2c730337bcf0680c852c7df7a77d57aa6f87e95effde210edba9e01f681",
+        "summary": "Ran cargo test --offline -p ro-store --test ro_store_contracts sc0004_ (6 passed, 0 failed), including sc0004_zip_rejects_symlinks_and_special_entries_before_extraction which now verifies symlink plus FIFO (0o010644), char device (0o020600), block device (0o060600), and socket (0o140755) entries are rejected with archive_symlink_forbidden before extraction.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T06:05:37.245Z",
+      "updated_at": "2026-12-02T06:05:37.245Z"
     }
   ],
   "edges": [
@@ -1736,11 +1763,17 @@
       "target": "FIND-0007",
       "relation": "verifies",
       "created_at": "2026-12-02T06:02:11.352Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "FIND-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:05:37.245Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 19,
+    "EVD": 20,
     "FIND": 11,
     "DEC": 1,
     "RISK": 1,
