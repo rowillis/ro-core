@@ -1,4 +1,4 @@
-//! Closed error types and machine-readable `CON-03` refusal codes for `ro-exec`.
+//! Closed error types and machine-readable `CON-03`/`CON-04` refusal codes for `ro-exec`.
 
 use std::fmt;
 use thiserror::Error;
@@ -13,6 +13,11 @@ pub enum ExecErrorCode {
     ReadonlyHarnessViolation,
     RunBriefTooLong,
     ShimResolutionFailed,
+    ConfigUnapproved,
+    ConfigDigestMismatch,
+    InsecureCleartextEndpoint,
+    EndpointProbeSizeExceeded,
+    EndpointProbeFailed,
     InvalidCommand,
     Io,
 }
@@ -27,6 +32,11 @@ impl ExecErrorCode {
             Self::ReadonlyHarnessViolation => "readonly_harness_violation",
             Self::RunBriefTooLong => "run_brief_too_long",
             Self::ShimResolutionFailed => "shim_resolution_failed",
+            Self::ConfigUnapproved => "config_unapproved",
+            Self::ConfigDigestMismatch => "config_digest_mismatch",
+            Self::InsecureCleartextEndpoint => "insecure_cleartext_endpoint",
+            Self::EndpointProbeSizeExceeded => "endpoint_probe_size_exceeded",
+            Self::EndpointProbeFailed => "endpoint_probe_failed",
             Self::InvalidCommand => "invalid_command",
             Self::Io => "io_error",
         }
@@ -66,6 +76,28 @@ pub enum ExecError {
     #[error("shim_resolution_failed: {detail}")]
     ShimResolutionFailed { detail: String },
 
+    #[error("config_unapproved: {detail}")]
+    ConfigUnapproved { detail: String },
+
+    #[error("config_digest_mismatch: {kind} config expected {expected}, got {actual}")]
+    ConfigDigestMismatch {
+        kind: String,
+        expected: String,
+        actual: String,
+    },
+
+    #[error("insecure_cleartext_endpoint: {detail}")]
+    InsecureCleartextEndpoint { detail: String },
+
+    #[error("endpoint_probe_size_exceeded: response exceeded cap of {max_bytes} bytes (observed >= {observed_bytes} bytes)")]
+    EndpointProbeSizeExceeded {
+        max_bytes: usize,
+        observed_bytes: usize,
+    },
+
+    #[error("endpoint_probe_failed: {detail}")]
+    EndpointProbeFailed { detail: String },
+
     #[error("invalid_command: {detail}")]
     InvalidCommand { detail: String },
 
@@ -83,6 +115,11 @@ impl ExecError {
             Self::ReadonlyHarnessViolation { .. } => ExecErrorCode::ReadonlyHarnessViolation,
             Self::RunBriefTooLong { .. } => ExecErrorCode::RunBriefTooLong,
             Self::ShimResolutionFailed { .. } => ExecErrorCode::ShimResolutionFailed,
+            Self::ConfigUnapproved { .. } => ExecErrorCode::ConfigUnapproved,
+            Self::ConfigDigestMismatch { .. } => ExecErrorCode::ConfigDigestMismatch,
+            Self::InsecureCleartextEndpoint { .. } => ExecErrorCode::InsecureCleartextEndpoint,
+            Self::EndpointProbeSizeExceeded { .. } => ExecErrorCode::EndpointProbeSizeExceeded,
+            Self::EndpointProbeFailed { .. } => ExecErrorCode::EndpointProbeFailed,
             Self::InvalidCommand { .. } => ExecErrorCode::InvalidCommand,
             Self::Io(_) => ExecErrorCode::Io,
         }
@@ -120,6 +157,43 @@ impl ExecError {
 
     pub fn shim_failed(detail: impl Into<String>) -> Self {
         Self::ShimResolutionFailed {
+            detail: detail.into(),
+        }
+    }
+
+    pub fn config_unapproved(detail: impl Into<String>) -> Self {
+        Self::ConfigUnapproved {
+            detail: detail.into(),
+        }
+    }
+
+    pub fn config_digest_mismatch(
+        kind: impl Into<String>,
+        expected: impl Into<String>,
+        actual: impl Into<String>,
+    ) -> Self {
+        Self::ConfigDigestMismatch {
+            kind: kind.into(),
+            expected: expected.into(),
+            actual: actual.into(),
+        }
+    }
+
+    pub fn insecure_cleartext_endpoint(detail: impl Into<String>) -> Self {
+        Self::InsecureCleartextEndpoint {
+            detail: detail.into(),
+        }
+    }
+
+    pub fn endpoint_probe_size_exceeded(max_bytes: usize, observed_bytes: usize) -> Self {
+        Self::EndpointProbeSizeExceeded {
+            max_bytes,
+            observed_bytes,
+        }
+    }
+
+    pub fn endpoint_probe_failed(detail: impl Into<String>) -> Self {
+        Self::EndpointProbeFailed {
             detail: detail.into(),
         }
     }

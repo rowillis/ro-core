@@ -145,7 +145,7 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Implement SHA-256 config pinning and HTTPS/loopback endpoint probe guard in ro-exec",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -156,10 +156,17 @@
         "paths": [
           "crates/ro-exec/**"
         ],
-        "plan_row": 456
+        "plan_row": 456,
+        "criterion_claim": {
+          "criterion": "SC-0004",
+          "claim": "Implemented CON-04 SHA-256 config pinning for tests, models, and certification configs (config_unapproved, config_digest_mismatch), HTTPS/loopback endpoint URL trust validation (insecure_cleartext_endpoint for non-loopback HTTP with 127.0.0.1/[::1]/localhost allowed), api_key_env secret-transmission guard, and bounded response-size cap enforcement (endpoint_probe_size_exceeded, 10s default timeout, 1 MiB default cap), verified by 6 passing CON-04 tests and 10 passing CON-03 tests in cargo test --offline -p ro-exec.",
+          "scope": "in",
+          "at": "2026-12-02T07:56:13.176Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T05:09:45.236Z",
-      "updated_at": "2026-12-02T05:09:45.236Z"
+      "updated_at": "2026-12-02T07:56:22.386Z"
     },
     {
       "id": "WORK-0003",
@@ -224,6 +231,46 @@
       },
       "created_at": "2026-12-02T07:49:07.092Z",
       "updated_at": "2026-12-02T07:49:07.092Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "7 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "crates/ro-exec/Cargo.toml",
+          "crates/ro-exec/src/config_pin.rs",
+          "crates/ro-exec/src/endpoint.rs",
+          "crates/ro-exec/src/error.rs",
+          "crates/ro-exec/src/lib.rs",
+          "crates/ro-exec/tests/con04_pinning_and_endpoints.rs"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "New CON-04 config pinning and endpoint probe modules in ro-exec; no pre-existing config-pinning or endpoint-probe helpers exist in ro-store or ro-authority (reused workspace sha2/hex/serde/serde_json dependencies)."
+        }
+      },
+      "created_at": "2026-12-02T07:56:13.176Z",
+      "updated_at": "2026-12-02T07:56:13.176Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "test pass for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0002",
+        "fingerprint": "56bb3e6342fa7b9f32a93b195da7aef3e7d3e97813aa0b579c42afd40df470f3",
+        "summary": "cargo test --offline -p ro-exec: 6 passed, 0 failed in tests/con04_pinning_and_endpoints.rs (observed 6/6 failing before implementation, then 6/6 passing after implementation) and 10 passed, 0 failed in tests/con03_exec.rs; cargo clippy --offline -p ro-exec --all-targets -- -D warnings: 0 warnings; ./gdd surfaces check --json: drift [], orphans [], nested [].",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T07:56:22.386Z",
+      "updated_at": "2026-12-02T07:56:22.386Z"
     }
   ],
   "edges": [
@@ -316,11 +363,29 @@
       "target": "WORK-0001",
       "relation": "verifies",
       "created_at": "2026-12-02T07:49:07.092Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T07:56:13.176Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-02T07:56:13.176Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T07:56:22.386Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 2,
+    "EVD": 3,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
@@ -328,7 +393,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 2,
+    "SRC": 3,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,
