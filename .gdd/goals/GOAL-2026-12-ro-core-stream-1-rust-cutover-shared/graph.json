@@ -184,13 +184,13 @@
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify ro-store lock contention WAL indexing suite-contracts round-trips and zip rejection in TempDir",
-      "status": "failed",
+      "status": "ready",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
         "priority": 50,
         "capability": "verify",
-        "retry_count": 0,
+        "retry_count": 1,
         "retry_limit": 3,
         "paths": [
           "crates/ro-store/**"
@@ -198,7 +198,7 @@
         "plan_row": 448
       },
       "created_at": "2026-12-02T05:09:43.416Z",
-      "updated_at": "2026-12-02T05:28:11.793Z"
+      "updated_at": "2026-12-02T05:35:21.284Z"
     },
     {
       "id": "SRC-0001",
@@ -375,7 +375,7 @@
       "id": "FIND-0003",
       "type": "finding",
       "title": "independent_review failure for WORK-0003",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "Static review of HEAD 94aa800 crates/ro-store/**; tests not run (cargo test -p ro-store and the test binary needed approval in this non-interactive run). SC-0001, SC-0002 and SC-0004 rejections each have a TempDir test. Fail: SC-0003 crash-safe JSONL append does not survive a torn tail (FIND-0001, blocking). Special-entry zip test gap: FIND-0002 (non-blocking).",
@@ -393,10 +393,11 @@
           "producer": null,
           "at": "2026-12-02T05:28:11.793Z",
           "by": "controller"
-        }
+        },
+        "resolution": "FIND-0001 crash-safe torn-tail JSONL append fixed at ded605d and controller test run RUN-20261202T053444Z-414eab06 passed"
       },
       "created_at": "2026-12-02T05:28:11.793Z",
-      "updated_at": "2026-12-02T05:28:11.793Z"
+      "updated_at": "2026-12-02T05:34:57.809Z"
     },
     {
       "id": "EVD-0004",
@@ -414,6 +415,46 @@
       },
       "created_at": "2026-12-02T05:32:38.886Z",
       "updated_at": "2026-12-02T05:32:38.886Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
+        "fingerprint": "sha256:0852850ab446ae7ea80cf6227da4142d5695fb139cda68a07a7b17406dc66879",
+        "commit": "414eab069150bd095f6b62a77d2cd32785f1d1ab",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 2586,
+        "run_id": "RUN-20261202T053444Z-414eab06",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "bcbaae786d78855593ecfc6ec0b737ec81e9fbf8e7d401d26324596f6234c62d",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T053444Z-414eab06.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "88ca91e0b13a3b44c673a09a29297fa227b62f96bb954c96b520d93e138ae7ef"
+      },
+      "created_at": "2026-12-02T05:34:44.740Z",
+      "updated_at": "2026-12-02T05:34:44.740Z"
     }
   ],
   "edges": [
@@ -538,21 +579,21 @@
       "created_at": "2026-12-02T05:28:11.793Z"
     },
     {
-      "source": "WORK-0003",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-02T05:28:11.793Z"
-    },
-    {
       "source": "EVD-0004",
       "target": "FIND-0001",
       "relation": "verifies",
       "created_at": "2026-12-02T05:32:38.886Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:34:44.740Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 5,
+    "EVD": 6,
     "FIND": 4,
     "DEC": 1,
     "RISK": 1,
