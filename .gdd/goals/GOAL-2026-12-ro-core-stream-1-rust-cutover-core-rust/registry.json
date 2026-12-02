@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
-  "revision": 4,
-  "digest": "24762523e660c01510d556a0fa36c5080e895c327e7937df6e665a063276530a",
+  "revision": 5,
+  "digest": "3aed53f4709eca454451006ff31ecca1b28c96a76300fbcf2c18346d773b6cc3",
   "created_at": "2026-12-02T14:36:09.926Z",
-  "updated_at": "2026-12-02T14:42:22.441Z",
+  "updated_at": "2026-12-02T14:56:40.100Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T14:36:09.926Z",
@@ -59,7 +59,7 @@
       "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
-      "test_digest": "217421b30bd14ebdf136d98211dea48bd78f1cd856881f9f19504c3c41a8badb",
+      "test_digest": "889fa53240d852acab5fc658c7edecb8c18c2afed4e579e0198d2fee82d719c2",
       "history": [
         {
           "at": "2026-12-02T14:36:09.926Z",
@@ -130,6 +130,77 @@
             "commit": "68ada45d3dab139c1e04ba2af011adfab4244576",
             "dirty": false,
             "inputs_digest": "93bec71efb949d784ce8bfa84ded4c099dd7a0134dd2a73f951673361ad4a94c"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T14:56:40.100Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "test_changed",
+          "by": "controller",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [
+              "crates/ro-cli/src/acp.rs",
+              "crates/ro-cli/src/args.rs",
+              "crates/ro-cli/src/commands.rs",
+              "crates/ro-cli/src/lib.rs",
+              "crates/ro-cli/src/main.rs",
+              "crates/ro-cli/tests/ro_cli_e2e.rs",
+              "crates/ro-core/src/clock.rs",
+              "crates/ro-core/src/engine.rs",
+              "crates/ro-core/src/error.rs",
+              "crates/ro-core/src/handoff.rs",
+              "crates/ro-core/src/lib.rs",
+              "crates/ro-core/src/migrate.rs",
+              "crates/ro-core/src/traceability.rs",
+              "crates/ro-core/src/types.rs",
+              "crates/ro-core/tests/ro_core_engine.rs",
+              "crates/ro-exec/src/config_pin.rs",
+              "crates/ro-exec/src/endpoint.rs",
+              "crates/ro-exec/src/env.rs",
+              "crates/ro-exec/src/error.rs",
+              "crates/ro-exec/src/lib.rs",
+              "crates/ro-exec/src/readonly.rs",
+              "crates/ro-exec/src/runner.rs",
+              "crates/ro-exec/src/scratch.rs",
+              "crates/ro-exec/src/url.rs",
+              "crates/ro-exec/src/windows_path.rs",
+              "crates/ro-exec/tests/con03_exec.rs",
+              "crates/ro-exec/tests/con04_pinning_and_endpoints.rs",
+              "crates/ro-integration-tests/src/lib.rs",
+              "crates/ro-integration-tests/tests/windows_fs.rs",
+              "crates/ro-surfaces/src/error.rs",
+              "crates/ro-surfaces/src/lib.rs",
+              "crates/ro-surfaces/src/manager.rs",
+              "crates/ro-surfaces/src/manifest.rs",
+              "crates/ro-surfaces/src/templates.rs",
+              "crates/ro-surfaces/tests/surface_manager.rs"
+            ],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T14:56:40.100Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T145640Z-96c46c62",
+            "evidence_id": "EVD-0008",
+            "invocation_id": "RUN-20261202T145640Z-96c46c62:inv-35",
+            "commit": "96c46c62309855035dfd3214ab63025c5546300c",
+            "dirty": false,
+            "inputs_digest": "4d8be6d220f5f55e386cc073cb740afd95ee33e4bb812a4da55c975a13969dcd"
           },
           "detail": {
             "reason": null,
