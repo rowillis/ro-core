@@ -5,6 +5,11 @@
       "pattern": "**/*.rs",
       "results": "exit",
       "command": "set -- {files}; cargo test"
+    },
+    {
+      "pattern": "crates/ro-store/**/*.rs",
+      "results": "exit",
+      "command": "set -- {files}; cargo test --offline -p ro-store"
     }
   ]
 }

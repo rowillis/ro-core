@@ -2,6 +2,14 @@
 
 pub use suite_contracts;
 
+pub mod archive;
+pub mod atomic;
+pub mod contracts;
+pub mod error;
+pub mod index;
+pub mod lock;
+pub mod store;
+
 #[cfg(test)]
 mod tests {
     #[test]

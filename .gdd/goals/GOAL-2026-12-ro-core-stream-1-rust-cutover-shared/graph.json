@@ -155,7 +155,7 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Implement OS FD locks fsync atomic writers SQLite WAL index suite-contracts validation and strict zip validator in ro-store",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -168,10 +168,17 @@
           "Cargo.lock",
           "crates/ro-store/**"
         ],
-        "plan_row": 447
+        "plan_row": 447,
+        "criterion_claim": {
+          "criterion": "SC-0002",
+          "claim": "Implemented CON-05 durable ro-store modules (platform-agnostic OS FD locks using Unix flock and Windows LockFileEx with lock_contention_timeout and zero .pid files, fsync atomic file/JSON writers and strict JSONL event logs, SQLite WAL ro-index with filtered goal/behavior/event queries and clean canonical rebuild, suite-contracts validation and round-trip helpers for approval/mcp/handoff/provenance, and hardened pre-extraction zip validator rejecting traversal, symlinks, .git paths, duplicate/case-folded collisions via central directory + archive scan, and digest mismatches) with TempDir integration tests written before implementation.",
+          "scope": "in",
+          "at": "2026-12-02T05:24:06.594Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T05:09:43.416Z",
-      "updated_at": "2026-12-02T05:09:43.416Z"
+      "updated_at": "2026-12-02T05:24:22.183Z"
     },
     {
       "id": "WORK-0003",
@@ -229,6 +236,51 @@
       },
       "created_at": "2026-12-02T05:15:42.410Z",
       "updated_at": "2026-12-02T05:15:42.410Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "12 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/ro-store/Cargo.toml",
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/src/contracts.rs",
+          "crates/ro-store/src/error.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/lib.rs",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/store.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "greenfield ro-store implementation crate reusing pinned suite-contracts schemas and pre-warmed workspace crates"
+        }
+      },
+      "created_at": "2026-12-02T05:24:06.594Z",
+      "updated_at": "2026-12-02T05:24:06.594Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "test pass for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0002",
+        "fingerprint": "7e93df64e004635e649ab57ccf92bfe4962a1c98dcd54bafff6f83d9e05fca5b",
+        "summary": "Observed 10/11 tests in crates/ro-store/tests/ro_store_contracts.rs fail against stubs before implementation; after implementation, cargo test --offline -p ro-store compiled with 0 warnings and passed 12/12 tests (1 unit + 11 integration covering SC-0001 suite-contracts, SC-0002 flock/timeout/child-exit/no-pid, SC-0003 fsync/JSONL/WAL-index/rebuild, SC-0004 zip traversal/symlink/.git/collision/digest); ./gdd surfaces check --json reported drift:[], orphans:[], nested:[].",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T05:24:22.183Z",
+      "updated_at": "2026-12-02T05:24:22.183Z"
     }
   ],
   "edges": [
@@ -327,11 +379,29 @@
       "target": "WORK-0001",
       "relation": "verifies",
       "created_at": "2026-12-02T05:15:42.410Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T05:24:06.594Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-02T05:24:06.594Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T05:24:22.183Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 2,
+    "EVD": 3,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
@@ -339,7 +409,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 2,
+    "SRC": 3,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,
