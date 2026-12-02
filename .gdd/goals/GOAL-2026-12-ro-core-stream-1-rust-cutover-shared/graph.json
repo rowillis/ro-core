@@ -1233,7 +1233,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-02T05:58:06.976Z"
         },
-        "resolution": "Added shared semantic validate() methods on GoalRecord, BehaviorRecord, and EventRecord checking schema_version == STORE_SCHEMA_VERSION, safe IDs (rejecting '.', '..', whitespace-only, slashes, and NUL), and GoalProvenance::validate(), and enforced them plus path-vs-record ID consistency across RoStore read/write and RoIndex upsert/query/rebuild_from_canonical paths with failing-first tests in crates/ro-store/tests/ro_store_contracts.rs."
+        "resolution": "Added shared semantic validate() methods on GoalRecord, BehaviorRecord, and EventRecord checking schema_version == STORE_SCHEMA_VERSION, safe IDs (rejecting '.', '..', whitespace-only, slashes, and NUL), and GoalProvenance::validate(), and enforced them plus path-vs-record ID consistency across RoStore read/write and RoIndex upsert/query/rebuild_from_canonical paths with failing-first tests in crates/ro-store/tests/ro_store_contracts.rs.",
+        "independent_assessment": {
+          "finding_id": "FIND-0006",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Hand-edited or schema-mismatched .ro/ JSON/JSONL files (unsupported schema_version, invalid SDEC-08 provenance, or unsafe '.' ID) are realistic local-repo inputs explicitly named in the .ro/ Input Form.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/store.rs:104-159",
+                "input_origin": "Input Form for .ro/ JSON/JSONL files and RoStore/RoIndex record parsing",
+                "expected": "Store operations reject invalid schema_version, invalid GoalProvenance, and unsafe '.' IDs",
+                "observed": "Prior implementation skipped semantic validation on read_goal/rebuild_from_canonical and allowed '.' in validate_safe_id"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-58b43fb9",
+            "rationale": "Silently indexing hand-edited records with invalid schema_version or SDEC-08 provenance, or writing .ro/goals/goal.json for goal_id '.', directly undermines canonical .ro/ durability and SQLite WAL ro-index fidelity promised by O-58b43fb9.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/index.rs:344-427",
+                "input_origin": "RoIndex::rebuild_from_canonical indexing canonical .ro/ files into SQLite",
+                "expected": "Canonical rebuild fails closed with schema_violation before committing invalid records to SQLite",
+                "observed": "Repair now validates every GoalRecord, BehaviorRecord, and EventRecord plus path-vs-record ID consistency before BEGIN IMMEDIATE"
+              }
+            ]
+          },
+          "rationale": "Coder adjudication (fixed) is confirmed. store.rs:104-274 now defines validate_schema_version, validate_safe_id (rejecting '.'), and GoalRecord/BehaviorRecord/EventRecord::validate() (including GoalProvenance::validate()), enforced across RoStore read/write and RoIndex upsert/query/rebuild_from_canonical (index.rs:124-427) together with path-vs-record ID consistency checks. Three new integration tests in ro_store_contracts.rs:736-1062 cover all three failure modes across read, write, and rebuild and passed in clean controller run EVD-0021.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-store/src/store.rs:104-274",
+              "input_origin": "repair verification at HEAD",
+              "expected": "Semantic validation and ID checks enforced on all canonical record read/write paths",
+              "observed": "validate_schema_version, validate_safe_id (checking id == \".\"), record validate() methods, and ID-match checks are wired across all RoStore methods"
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-store/tests/ro_store_contracts.rs:736-1062",
+              "input_origin": "regression tests added for FIND-0006",
+              "expected": "Tests cover unsupported schema_version, invalid GoalProvenance, '.', unsafe IDs, and path-vs-record ID mismatches",
+              "observed": "sc0003_rejects_unsupported_schema_version_across_read_write_and_rebuild, sc0003_rejects_invalid_goal_provenance_on_read_write_and_rebuild, and sc0003_rejects_dot_unsafe_and_mismatched_ids_across_store_operations assert StoreErrorCode::SchemaViolation across write, read, and rebuild"
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0021",
+              "input_origin": "controller test run RUN-20261202T061238Z-8f91981f",
+              "expected": "All three new SC-0003 validation tests pass",
+              "observed": "EVD-0021 passed all three tests with exit 0"
+            }
+          ],
+          "transcript_fingerprint": "sha256:46c37d11f6a685afbfbe7cdf6b93b8edb1385e037160c71d1e4e3e07fe75fe78"
+        }
       },
       "created_at": "2026-12-02T05:53:03.559Z",
       "updated_at": "2026-12-02T05:58:06.976Z"
@@ -1297,7 +1353,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-02T06:02:39.605Z"
         },
-        "resolution": "Commit 40fb8bf: added PathCollisionTracker in crates/ro-store/src/archive.rs and wired it into both check_central_directory_duplicates and validate_zip_bytes to track case-folded full entries, regular files, and ancestor directory prefixes, rejecting file-vs-directory prefix collisions in either order with StoreError::ArchiveCaseCollision before any extraction occurs. Added regression tests in crates/ro-store/tests/ro_store_contracts.rs."
+        "resolution": "Commit 40fb8bf: added PathCollisionTracker in crates/ro-store/src/archive.rs and wired it into both check_central_directory_duplicates and validate_zip_bytes to track case-folded full entries, regular files, and ancestor directory prefixes, rejecting file-vs-directory prefix collisions in either order with StoreError::ArchiveCaseCollision before any extraction occurs. Added regression tests in crates/ro-store/tests/ro_store_contracts.rs.",
+        "independent_assessment": {
+          "finding_id": "FIND-0007",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Untrusted or malformed zip bundles containing both a file 'a' (or 'A') and a nested path 'a/b' are realistic inputs under the Zip archives Input Form.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/archive.rs:140-187",
+                "input_origin": "zip archive with file and descendant path sharing a case-folded prefix",
+                "expected": "Pre-extraction collision check catches file-vs-directory prefix collisions before any writes",
+                "observed": "Prior code tracked only full-path keys, causing Pass 2 to write dest/a and fail mid-extraction with StoreError::Io"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-58b43fb9",
+            "rationale": "Partial extraction leaving dest/a on disk when extraction fails directly violates O-58b43fb9 and SC-0004's guarantee that invalid zip archives are rejected before extracting any payload.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/archive.rs:378-419",
+                "input_origin": "extract_zip_verified two-pass extraction invariant",
+                "expected": "Zero payload bytes written to dest_dir on any rejected archive",
+                "observed": "PathCollisionTracker now rejects file-vs-directory prefix collisions in Pass 1 before Pass 2 begins"
+              }
+            ]
+          },
+          "rationale": "Coder adjudication (fixed) is confirmed. archive.rs:140-187 introduces PathCollisionTracker tracking folded full entries, regular files, and ancestor_dirs across both check_central_directory_duplicates (archive.rs:244-270) and validate_zip_bytes (archive.rs:308-322), rejecting file-vs-directory prefix collisions in either order (exact, case-folded, nested, or file-vs-explicit-subdir) with StoreError::ArchiveCaseCollision while continuing to allow valid explicit parent directory entries. Regression test sc0004_zip_rejects_file_directory_prefix_collisions_before_extraction (ro_store_contracts.rs:1327-1409) passed in EVD-0021.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-store/src/archive.rs:140-187",
+              "input_origin": "repair verification of PathCollisionTracker at HEAD",
+              "expected": "Rejects file-vs-ancestor-dir collisions in either entry order with ArchiveCaseCollision",
+              "observed": "PathCollisionTracker::record checks ancestor prefixes against self.files and checks non-dir entries against self.ancestor_dirs, returning StoreError::ArchiveCaseCollision"
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-store/tests/ro_store_contracts.rs:1327-1409",
+              "input_origin": "FIND-0007 regression test",
+              "expected": "Covers file before descendant, descendant before file, case-folded, nested, file vs explicit subdir, and valid explicit dir",
+              "observed": "sc0004_zip_rejects_file_directory_prefix_collisions_before_extraction asserts ArchiveCaseCollision and assert_dir_empty(&dest) for all 6 collision cases and verifies valid explicit-dir extraction succeeds"
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0021",
+              "input_origin": "controller test run RUN-20261202T061238Z-8f91981f",
+              "expected": "sc0004_zip_rejects_file_directory_prefix_collisions_before_extraction passes",
+              "observed": "EVD-0021 passed the test with exit 0"
+            }
+          ],
+          "transcript_fingerprint": "sha256:46c37d11f6a685afbfbe7cdf6b93b8edb1385e037160c71d1e4e3e07fe75fe78"
+        }
       },
       "created_at": "2026-12-02T05:53:03.559Z",
       "updated_at": "2026-12-02T06:02:39.605Z"
@@ -1358,7 +1470,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-02T06:05:49.489Z"
         },
-        "resolution": "Added patch_zip_entry_unix_mode and non-symlink special zip entry test cases (FIFO 0o010644, char device 0o020600, block device 0o060600, socket 0o140755) to sc0004_zip_rejects_symlinks_and_special_entries_before_extraction in crates/ro-store/tests/ro_store_contracts.rs (commit 431d38e), confirming each fixture carries the non-symlink Unix mode and is rejected with archive_symlink_forbidden before extraction."
+        "resolution": "Added patch_zip_entry_unix_mode and non-symlink special zip entry test cases (FIFO 0o010644, char device 0o020600, block device 0o060600, socket 0o140755) to sc0004_zip_rejects_symlinks_and_special_entries_before_extraction in crates/ro-store/tests/ro_store_contracts.rs (commit 431d38e), confirming each fixture carries the non-symlink Unix mode and is rejected with archive_symlink_forbidden before extraction.",
+        "independent_assessment": {
+          "finding_id": "FIND-0008",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "SC-0004 explicitly requires cargo test -p ro-store to verify rejection of symlinks/special entries (archive_symlink_forbidden), and Unix zip archives can encode FIFO, device, or socket file-type bits in external_file_attributes.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/archive.rs:104-123",
+                "input_origin": "validate_entry_type branch checking non-symlink Unix special modes",
+                "expected": "Test suite exercises FIFO/device/socket Unix mode bits in addition to symlinks",
+                "observed": "Prior test only called writer.add_symlink, leaving lines 114-121 unexercised"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-58b43fb9",
+            "rationale": "Without a test exercising non-symlink special entry modes, a regression in validate_entry_type allowing FIFO/device/socket archive entries would pass CI and weaken O-58b43fb9's strict zip validation guarantee.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/tests/ro_store_contracts.rs:1090-1184",
+                "input_origin": "special-entry zip test fixtures",
+                "expected": "Tests craft verified non-symlink special Unix modes and assert archive_symlink_forbidden with empty dest_dir",
+                "observed": "sc0004_zip_rejects_symlinks_and_special_entries_before_extraction now patches and verifies FIFO (0o010644), char device (0o020600), block device (0o060600), and socket (0o140755) fixtures"
+              }
+            ]
+          },
+          "rationale": "Coder adjudication (fixed) is confirmed. ro_store_contracts.rs:1090-1184 adds patch_zip_entry_unix_mode and extends sc0004_zip_rejects_symlinks_and_special_entries_before_extraction to construct FIFO (0o010644), char device (0o020600), block device (0o060600), and socket (0o140755) entries, confirming each fixture has !entry.is_symlink() and the exact expected unix_mode(), and asserting ArchiveSymlinkForbidden with assert_dir_empty(&dest). Verified passing in EVD-0021.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-store/tests/ro_store_contracts.rs:1143-1183",
+              "input_origin": "FIND-0008 regression test at HEAD",
+              "expected": "All four special Unix file types verified as non-symlink and rejected before extraction",
+              "observed": "Loop tests fifo, char_device, block_device, and socket modes, asserts !entry.is_symlink() and entry.unix_mode() == Some(mode), and asserts StoreErrorCode::ArchiveSymlinkForbidden plus empty dest_dir"
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0021",
+              "input_origin": "controller test run RUN-20261202T061238Z-8f91981f",
+              "expected": "sc0004_zip_rejects_symlinks_and_special_entries_before_extraction passes",
+              "observed": "EVD-0021 passed the test with exit 0"
+            }
+          ],
+          "transcript_fingerprint": "sha256:46c37d11f6a685afbfbe7cdf6b93b8edb1385e037160c71d1e4e3e07fe75fe78"
+        }
       },
       "created_at": "2026-12-02T05:53:03.559Z",
       "updated_at": "2026-12-02T06:05:49.489Z"
@@ -1422,7 +1583,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-02T06:10:50.850Z"
         },
-        "resolution": "Added dependency-free Unicode NFD decomposition (crates/ro-store/src/unicode_nfd.rs) and updated PathCollisionTracker::record in crates/ro-store/src/archive.rs to fold paths via NFD + to_lowercase() + NFD (commit 6877a07). Added sc0004_zip_rejects_unicode_normalization_collisions_before_extraction; verified cargo test --offline -p ro-store (18 passed) and the FIND-0009 offline probe return archive_case_collision."
+        "resolution": "Added dependency-free Unicode NFD decomposition (crates/ro-store/src/unicode_nfd.rs) and updated PathCollisionTracker::record in crates/ro-store/src/archive.rs to fold paths via NFD + to_lowercase() + NFD (commit 6877a07). Added sc0004_zip_rejects_unicode_normalization_collisions_before_extraction; verified cargo test --offline -p ro-store (18 passed) and the FIND-0009 offline probe return archive_case_collision.",
+        "independent_assessment": {
+          "finding_id": "FIND-0009",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "macOS (ENV-os-macos) is in envelope and APFS/HFS+ normalize NFC and NFD filenames to the same directory entry, so archives containing NFC and NFD spellings of a filename are realistic collision inputs.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/archive.rs:125-135",
+                "input_origin": "zip archive with NFC caf\\u{00e9}.txt and NFD cafe\\u{0301}.txt on macOS",
+                "expected": "Collision folding canonicalizes NFC/NFD equivalents to the same key",
+                "observed": "Prior code used str::to_lowercase() alone without Unicode canonical decomposition"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-58b43fb9",
+            "rationale": "Accepting both NFC and NFD variants of a path causes extract_zip_verified to silently overwrite the first extracted payload on macOS APFS, breaking O-58b43fb9's strict zip collision integrity guarantee.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/unicode_nfd.rs:15-85",
+                "input_origin": "Unicode NFD canonical decomposition for archive collision folding",
+                "expected": "NFC/NFD equivalents, combining-mark permutations, Hangul syllables, and singleton decompositions fold identically",
+                "observed": "to_nfd implements UAX #15 canonical decomposition and CCC sorting without adding any external crate dependency"
+              }
+            ]
+          },
+          "rationale": "Coder adjudication (fixed) is confirmed. unicode_nfd.rs provides dependency-free UAX #15 canonical NFD decomposition (Hangul algorithmic + CANONICAL_DECOMPOSITIONS + CCC_RANGES reordering), archive.rs:128-135 folds non-ASCII paths via to_nfd -> to_lowercase -> to_nfd inside PathCollisionTracker::record, and B-d348840a.json includes crates/ro-store/src/unicode_nfd.rs. sc0004_zip_rejects_unicode_normalization_collisions_before_extraction (ro_store_contracts.rs:1242-1324) verifies 6 normalization collision cases (including NFC/NFD Latin, case+NFC/NFD, combining mark order, Hangul, Angstrom singleton, and NFC file vs NFD dir prefix) plus distinct non-equivalent Unicode extraction, and passed in EVD-0021.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-store/src/archive.rs:128-155",
+              "input_origin": "repair verification of fold_path_for_collision at HEAD",
+              "expected": "PathCollisionTracker folds paths with Unicode NFD + case folding + NFD",
+              "observed": "fold_path_for_collision runs to_nfd(path).to_lowercase() followed by to_nfd(&lowered) and feeds PathCollisionTracker in both central directory and ZipArchive scans"
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-store/tests/ro_store_contracts.rs:1242-1324",
+              "input_origin": "FIND-0009 regression test",
+              "expected": "Rejects NFC/NFD collisions with ArchiveCaseCollision and empty dest_dir while allowing distinct Unicode names",
+              "observed": "sc0004_zip_rejects_unicode_normalization_collisions_before_extraction tests all 6 collision classes and verifies distinct caf\\u{00e9}.txt + cafe.txt extract cleanly"
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0021",
+              "input_origin": "controller test run RUN-20261202T061238Z-8f91981f",
+              "expected": "sc0004_zip_rejects_unicode_normalization_collisions_before_extraction passes offline",
+              "observed": "EVD-0021 passed the test with exit 0"
+            }
+          ],
+          "transcript_fingerprint": "sha256:46c37d11f6a685afbfbe7cdf6b93b8edb1385e037160c71d1e4e3e07fe75fe78"
+        }
       },
       "created_at": "2026-12-02T05:53:03.559Z",
       "updated_at": "2026-12-02T06:10:50.850Z"
@@ -1483,7 +1700,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-02T06:13:03.122Z"
         },
-        "resolution": "Added ./gdd surfaces check --json assertion (drift:[], orphans:[], nested:[]) to .gdd/tests.json crates/ro-store/**/*.rs command and passed clean controller test run RUN-20261202T061238Z-8f91981f at 8f91981."
+        "resolution": "Added ./gdd surfaces check --json assertion (drift:[], orphans:[], nested:[]) to .gdd/tests.json crates/ro-store/**/*.rs command and passed clean controller test run RUN-20261202T061238Z-8f91981f at 8f91981.",
+        "independent_assessment": {
+          "finding_id": "FIND-0010",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Running ./gdd surfaces check --json inside the controller test gate is a real run of the configured tool required to verify SC-0005 without relying on producer assertions.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": ".gdd/tests.json:4-8",
+                "input_origin": "controller gate configuration for SC-0005",
+                "expected": "Controller-executed gate verifies ./gdd surfaces check --json reports empty drift, orphans, and nested",
+                "observed": "Prior .gdd/tests.json ran only cargo test --offline -p ro-store with no surfaces check gate"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-58b43fb9",
+            "rationale": "The goal's outcome explicitly promises zero repo-root drift (SC-0005 and CON-0001), which requires controller-produced gate evidence rather than unverified producer claims.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "EVD-0021",
+                "input_origin": "controller gate run RUN-20261202T061238Z-8f91981f",
+                "expected": "Controller gate captures ./gdd surfaces check --json passing with empty drift/orphans/nested",
+                "observed": "EVD-0021 (T-7f9e7107) executed ./gdd surfaces check --json at clean commit 8f91981f9866696e0bd3a99991e694219025478c and passed with exit 0"
+              }
+            ]
+          },
+          "rationale": "Coder adjudication (fixed) is confirmed. .gdd/tests.json:4-8 now appends ./gdd surfaces check --json and asserts \"drift\":[],\"orphans\":[],\"nested\":[] to the crates/ro-store/**/*.rs test group, registry.json replaced T-2c0f7071 with T-7f9e7107 (including unicode_nfd.rs), and clean controller test run RUN-20261202T061238Z-8f91981f (EVD-0021) passed with captured JSON showing rendered: 71, drift: [], orphans: [], nested: [] (remaining PASS in Gates at HEAD).",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": ".gdd/test-runs/RUN-20261202T061238Z-8f91981f.log:37-44",
+              "input_origin": "controller-captured surfaces check output in RUN-20261202T061238Z-8f91981f",
+              "expected": "JSON output with drift: [], orphans: [], nested: [] and exit 0",
+              "observed": "Log records {\"ok\": true, \"command\": \"surfaces check\", \"rendered\": 71, \"drift\": [], \"orphans\": [], \"nested\": []} and exit 0"
+            },
+            {
+              "kind": "record",
+              "reference": ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-shared/registry.json",
+              "input_origin": "goal test registry revision 5",
+              "expected": "T-7f9e7107 status PASS backed by clean controller run EVD-0021",
+              "observed": "T-7f9e7107 is PASS via run_pass (RUN-20261202T061238Z-8f91981f, EVD-0021, dirty: false)"
+            }
+          ],
+          "transcript_fingerprint": "sha256:46c37d11f6a685afbfbe7cdf6b93b8edb1385e037160c71d1e4e3e07fe75fe78"
+        }
       },
       "created_at": "2026-12-02T05:53:03.559Z",
       "updated_at": "2026-12-02T06:13:03.122Z"
@@ -1595,6 +1861,140 @@
       },
       "created_at": "2026-12-02T06:12:38.826Z",
       "updated_at": "2026-12-02T06:12:38.826Z"
+    },
+    {
+      "id": "FIND-0011",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-shared: [lock.rs](file:///Users/rodneywillis/development/ro-core-wt-s1/crates/ro-store/src/lock.rs#L93): `Instant::now() + options.timeout` panics on arithmetic overflow if a caller passes a huge timeout such as `Duration::MAX`; using `checked_add` avoids panicking. Reproducing command: `grep -n 'Instant::now() + options.timeout' crates/ro-store/src/lock.rs` (triggered by `OsLockHandle::acquire(&path, LockOptions::exclusive(Duration::MAX))`).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[lock.rs](file:///Users/rodneywillis/development/ro-core-wt-s1/crates/ro-store/src/lock.rs#L93): `Instant::now() + options.timeout` panics on arithmetic overflow if a caller passes a huge timeout such as `Duration::MAX`; using `checked_add` avoids panicking. Reproducing command: `grep -n 'Instant::now() + options.timeout' crates/ro-store/src/lock.rs` (triggered by `OsLockHandle::acquire(&path, LockOptions::exclusive(Duration::MAX))`).",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
+          "round": 1,
+          "transcript_fingerprint": "sha256:46c37d11f6a685afbfbe7cdf6b93b8edb1385e037160c71d1e4e3e07fe75fe78"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T06:19:18.271Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T06:19:18.271Z",
+      "updated_at": "2026-12-02T06:19:18.271Z"
+    },
+    {
+      "id": "FIND-0012",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-shared: [lock.rs](file:///Users/rodneywillis/development/ro-core-wt-s1/crates/ro-store/src/lock.rs#L125): `OsLockHandle::acquire_shared` (`LockMode::Shared` / `LOCK_SH`) has no test coverage in [ro_store_contracts.rs](file:///Users/rodneywillis/development/ro-core-wt-s1/crates/ro-store/tests/ro_store_contracts.rs). Reproducing command: `grep -n 'acquire_shared\\|LockMode::Shared' crates/ro-store/tests/ro_store_contracts.rs`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[lock.rs](file:///Users/rodneywillis/development/ro-core-wt-s1/crates/ro-store/src/lock.rs#L125): `OsLockHandle::acquire_shared` (`LockMode::Shared` / `LOCK_SH`) has no test coverage in [ro_store_contracts.rs](file:///Users/rodneywillis/development/ro-core-wt-s1/crates/ro-store/tests/ro_store_contracts.rs). Reproducing command: `grep -n 'acquire_shared\\|LockMode::Shared' crates/ro-store/tests/ro_store_contracts.rs`.",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
+          "round": 1,
+          "transcript_fingerprint": "sha256:46c37d11f6a685afbfbe7cdf6b93b8edb1385e037160c71d1e4e3e07fe75fe78"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T06:19:18.271Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T06:19:18.271Z",
+      "updated_at": "2026-12-02T06:19:18.271Z"
+    },
+    {
+      "id": "FIND-0013",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-shared: [index.rs](file:///Users/rodneywillis/development/ro-core-wt-s1/crates/ro-store/src/index.rs#L338-L360): `RoIndex::rebuild_from_canonical` is `pub` and truncates canonical `events.jsonl` via `repair_jsonl_tail` without holding `.store.lock` when called directly outside `RoStore::rebuild_index`. Reproducing command: `grep -n -A 25 'pub fn rebuild_from_canonical' crates/ro-store/src/index.rs`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[index.rs](file:///Users/rodneywillis/development/ro-core-wt-s1/crates/ro-store/src/index.rs#L338-L360): `RoIndex::rebuild_from_canonical` is `pub` and truncates canonical `events.jsonl` via `repair_jsonl_tail` without holding `.store.lock` when called directly outside `RoStore::rebuild_index`. Reproducing command: `grep -n -A 25 'pub fn rebuild_from_canonical' crates/ro-store/src/index.rs`.",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
+          "round": 1,
+          "transcript_fingerprint": "sha256:46c37d11f6a685afbfbe7cdf6b93b8edb1385e037160c71d1e4e3e07fe75fe78"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T06:19:18.271Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T06:19:18.271Z",
+      "updated_at": "2026-12-02T06:19:18.271Z"
+    },
+    {
+      "id": "EVD-0022",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
+        "fingerprint": "88ca91e0b13a3b44c673a09a29297fa227b62f96bb954c96b520d93e138ae7ef",
+        "summary": "Slice 1 ro-store certified PASS: all 18 tests and SC-0005 surfaces check verified cleanly on f6ef070 after FIND-0006..FIND-0010 fixes.",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini-4-neon-medium / claude-opus-5-5",
+        "certifier": "gemini/gemini-4-neon-high",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:46c37d11f6a685afbfbe7cdf6b93b8edb1385e037160c71d1e4e3e07fe75fe78",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:46c37d11f6a685afbfbe7cdf6b93b8edb1385e037160c71d1e4e3e07fe75fe78",
+          "brief_fingerprint": "sha256:e8e9f3de9f756859c40a1b979d730ac3fef6e316ce63d8f22dd2b93f6e4bf119",
+          "assessment_fingerprint": "256429b8664c2acaa0dd4495dfae70b91ec9fa8b3e3f6613deb57fd042232b8a",
+          "result": "certified",
+          "code_fingerprint": "e75368a0dfa83581927ac87e83e9fa238e8dab62319051762f51ecc25ff0cb28",
+          "contract_fingerprint": "4f075c74c697a4ceee48fa1d1ea4046bee7cb8f41518767437156b29b52665eb",
+          "receipt_event_id": "EVT-000089",
+          "receipt_fingerprint": "b0882ad6595a951400442991148f67776464fee24f46e09c93ea5cdacd6fdbaf"
+        },
+        "out_of_envelope": [
+          {
+            "entry_id": "ENV-os-windows-wsl",
+            "text": "ENV-os-windows-wsl: The `#[cfg(windows)]` `LockFileEx`/`UnlockFileEx` backend in [lock.rs](file:///Users/rodneywillis/development/ro-core-wt-s1/crates/ro-store/src/lock.rs#L175-L223) targets native Windows, which is out of envelope here and deferred to `windows-latest` in Slice 4 per `SC-0002`."
+          }
+        ],
+        "notes": [
+          "`extract_zip_verified` in [archive.rs](file:///Users/rodneywillis/development/ro-core-wt-s1/crates/ro-store/src/archive.rs#L324-L365) reads and decompresses every archive entry twice (Pass 1 validation and Pass 2 extraction) with unbounded in-memory `Vec<u8>` buffers; adding a decompressed-size cap would harden against zip bombs.",
+          "[archive.rs](file:///Users/rodneywillis/development/ro-core-wt-s1/crates/ro-store/src/archive.rs#L257-L295) accepts benign directory entries (`is_dir()`) and skips them during extraction; the Zip Input Form phrase \"regular files only\" is slightly narrower than standard `zip` archives that include directory headers, though skipping benign directory entries is safe.",
+          "Controller gate `T-7f9e7107` (`EVD-0021`, [RUN-20261202T061238Z-8f91981f.json](file:///Users/rodneywillis/development/ro-core-wt-s1/.gdd/test-runs/RUN-20261202T061238Z-8f91981f.json)) executes `cargo test --offline -p ro-store` plus `./gdd surfaces check --json` 10 times (once per matched `.rs` file in `crates/ro-store/**/*.rs`) and records `results: \"exit\"`; [RUN-20261202T061238Z-8f91981f.log](file:///Users/rodneywillis/development/ro-core-wt-s1/.gdd/test-runs/RUN-20261202T061238Z-8f91981f.log) confirms all 18 tests (1 unit + 17 integration) and the surfaces check (`rendered: 71, drift: [], orphans: [], nested: []`) passed in every invocation.",
+          "The three non-blocking minor findings (`lock.rs:93` `Duration::MAX` overflow, `lock.rs:125` `acquire_shared` test coverage, `index.rs:344` public `rebuild_from_canonical` locking), two archive notes, and one `ENV-os-windows-wsl` out-of-envelope observation from `REV-0001` remain accurate and are carried forward unchanged."
+        ]
+      },
+      "created_at": "2026-12-02T06:19:46.493Z",
+      "updated_at": "2026-12-02T06:19:46.493Z"
     }
   ],
   "edges": [
@@ -1861,12 +2261,18 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
       "relation": "verifies",
       "created_at": "2026-12-02T06:12:38.826Z"
+    },
+    {
+      "source": "EVD-0022",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-shared",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:19:46.493Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 22,
-    "FIND": 11,
+    "EVD": 23,
+    "FIND": 14,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
