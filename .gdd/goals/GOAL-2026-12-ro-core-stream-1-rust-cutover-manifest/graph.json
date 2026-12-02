@@ -17,23 +17,23 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "`cargo test -p ro-surfaces` verifies surface templates remain packaged inside `crates/ro-surfaces/templates/`, generates managed agent surfaces into `tempfile::TempDir` with `.ro/surfaces-manifest.json` SHA-256 entries, detects local drift (`surface_hash_drift`), and refuses to overwrite unowned pre-existing files (`surface_unowned_conflict`).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-surfaces` verifies surface templates remain packaged inside `crates/ro-surfaces/templates/`, generates managed agent surfaces into `tempfile::TempDir` with `.ro/surfaces-manifest.json` SHA-256 entries, detects local drift (`surface_hash_drift`), and refuses to overwrite unowned pre-existing files (`surface_unowned_conflict`)."
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T13:06:50.487Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "`./gdd surfaces check --json` at the repository root remains clean (`\"drift\": []`, `\"orphans\": []`, `\"nested\": []`) after `crates/ro-surfaces`, `Cargo.toml`, and `.github/workflows/ci.yml` land, confirming zero overwrite of root `.agents/`, `.claude/`, `.codex/`, `.pi/`, `.grok/`, `.github/prompts/`, `.github/agents/`, `.github/copilot-instructions.md`, or `.github/workflows/gdd.yml`.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`./gdd surfaces check --json` at the repository root remains clean (`\"drift\": []`, `\"orphans\": []`, `\"nested\": []`) after `crates/ro-surfaces`, `Cargo.toml`, and `.github/workflows/ci.yml` land, confirming zero overwrite of root `.agents/`, `.claude/`, `.codex/`, `.pi/`, `.grok/`, `.github/prompts/`, `.github/agents/`, `.github/copilot-instructions.md`, or `.github/workflows/gdd.yml`."
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T13:06:50.487Z"
     },
     {
       "id": "SC-0003",
@@ -61,34 +61,34 @@
       "id": "CON-0001",
       "type": "constraint",
       "title": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0)."
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T13:06:50.487Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0)."
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T13:06:50.487Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "[CON-03] Zero-shell subprocess execution, child env allowlist, safe temp dirs, and uniform read-only rungs (CMP-01, CON-03): Command::new(exe).args(argv) with structured per-arg placeholder binding (zero /bin/sh -c, cmd /c, shell: true, or string interpolation), env_clear() child env allowlist, Windows relative-PATH rejection and shell-free .cmd/.bat resolution, https://-only OS-native URL launcher, tempfile 0700/0600 temp dirs, and uniform read-only rung allowlist banning bare node, rg, git diff, and git log write escapes (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-03, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-03] Zero-shell subprocess execution, child env allowlist, safe temp dirs, and uniform read-only rungs (CMP-01, CON-03): Command::new(exe).args(argv) with structured per-arg placeholder binding (zero /bin/sh -c, cmd /c, shell: true, or string interpolation), env_clear() child env allowlist, Windows relative-PATH rejection and shell-free .cmd/.bat resolution, https://-only OS-native URL launcher, tempfile 0700/0600 temp dirs, and uniform read-only rung allowlist banning bare node, rg, git diff, and git log write escapes (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-03, commit 5580228)."
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T13:06:50.487Z"
     },
     {
       "id": "CON-0004",
@@ -646,6 +646,106 @@
       },
       "created_at": "2026-12-02T13:02:38.575Z",
       "updated_at": "2026-12-02T13:02:38.575Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "579c709de9354a6a3f94598f7080099f3b6bde9c7c285d46bf7353af6a34e0c1",
+        "summary": "Advisor review at c8f28be9 (no src diff vs 8e618015): SC-0001 ro-surfaces templates/, TempDir SHA-256 manifest, surface_hash_drift & surface_unowned_conflict verified via code review, gate EVD-0007 (exit-only pass) & 3-OS CI 46886648709; SC-0002/CON-0001 ./gdd surfaces check --json clean (rendered=71, drift/orphans/nested=[]), no root .ro/; CON-0002 offline Rust GitHub pin; CON-0003 zero-shell/shim %VAR% checks intact (local cargo EPERM).",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T125917Z-8e618015.json",
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:06:50.487Z",
+      "updated_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "b095690ae7687a9db010f227f33d8f275d282fa33be51a388feae9efa67c586f",
+        "summary": "Advisor review at c8f28be9 (no src diff vs 8e618015): SC-0001 ro-surfaces templates/, TempDir SHA-256 manifest, surface_hash_drift & surface_unowned_conflict verified via code review, gate EVD-0007 (exit-only pass) & 3-OS CI 46886648709; SC-0002/CON-0001 ./gdd surfaces check --json clean (rendered=71, drift/orphans/nested=[]), no root .ro/; CON-0002 offline Rust GitHub pin; CON-0003 zero-shell/shim %VAR% checks intact (local cargo EPERM).",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T125917Z-8e618015.json",
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:06:50.487Z",
+      "updated_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "1a59debd25a34d8d5178a272610678c08c070f7f0da1c573148e0cfb93b65619",
+        "summary": "Advisor review at c8f28be9 (no src diff vs 8e618015): SC-0001 ro-surfaces templates/, TempDir SHA-256 manifest, surface_hash_drift & surface_unowned_conflict verified via code review, gate EVD-0007 (exit-only pass) & 3-OS CI 46886648709; SC-0002/CON-0001 ./gdd surfaces check --json clean (rendered=71, drift/orphans/nested=[]), no root .ro/; CON-0002 offline Rust GitHub pin; CON-0003 zero-shell/shim %VAR% checks intact (local cargo EPERM).",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T125917Z-8e618015.json",
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:06:50.487Z",
+      "updated_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "7f6083ee7d2b1606c7cf1ccc05758bd6ed0570db99bd029761b0bc495d6cd04b",
+        "summary": "Advisor review at c8f28be9 (no src diff vs 8e618015): SC-0001 ro-surfaces templates/, TempDir SHA-256 manifest, surface_hash_drift & surface_unowned_conflict verified via code review, gate EVD-0007 (exit-only pass) & 3-OS CI 46886648709; SC-0002/CON-0001 ./gdd surfaces check --json clean (rendered=71, drift/orphans/nested=[]), no root .ro/; CON-0002 offline Rust GitHub pin; CON-0003 zero-shell/shim %VAR% checks intact (local cargo EPERM).",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T125917Z-8e618015.json",
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:06:50.487Z",
+      "updated_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "98768c499f419924b49a76c9b7b5d8ad5fc26d499498b4585f48a79ca1d8422d",
+        "summary": "Advisor review at c8f28be9 (no src diff vs 8e618015): SC-0001 ro-surfaces templates/, TempDir SHA-256 manifest, surface_hash_drift & surface_unowned_conflict verified via code review, gate EVD-0007 (exit-only pass) & 3-OS CI 46886648709; SC-0002/CON-0001 ./gdd surfaces check --json clean (rendered=71, drift/orphans/nested=[]), no root .ro/; CON-0002 offline Rust GitHub pin; CON-0003 zero-shell/shim %VAR% checks intact (local cargo EPERM).",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T125917Z-8e618015.json",
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:06:50.487Z",
+      "updated_at": "2026-12-02T13:06:50.487Z"
     }
   ],
   "edges": [
@@ -816,11 +916,41 @@
       "target": "WORK-0003",
       "relation": "verifies",
       "created_at": "2026-12-02T13:02:38.575Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:06:50.487Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 13,
+    "EVD": 18,
     "FIND": 5,
     "DEC": 1,
     "RISK": 1,
