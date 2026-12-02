@@ -1602,7 +1602,7 @@
       "id": "FIND-0004",
       "type": "finding",
       "title": "ro-mcp bypasses the workspace path jail in StagingStore::stage (crates/ro-mcp/src/staging.rs:100,279-282) and tool_stage_behavior_add (crates/ro-mcp/src/server.rs:445-482) by calling raw fs::read(&workspace_root.join(target_rel_path)) without resolve_jailed_path or O_NOFOLLOW, allowing (1) path traversal reads outside workspace_root via behavior_id in ro_behavior_add without returning path_outside_workspace and (2) out-of-workspace symlink following and SHA-256 exfiltration in before_digest for ro_behavior_add and sibling staged-mutation tools (ro_work_add, ro_work_done, ro_goal_propose_amend, ro_finding_add).",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1668,10 +1668,60 @@
           "producer": null,
           "at": "2026-12-02T18:01:04.987Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Replaced raw fs::read in crates/ro-mcp/src/staging.rs with jail::resolve_jailed_path and read_jailed_file (O_NOFOLLOW); validated behavior_id and goal detail target_rel before engine access across all staged mutation tools in crates/ro-mcp/src/server.rs; added regression tests in crates/ro-mcp/tests/ro_mcp_con02.rs (421fd4b, RUN-20261202T180306Z-421fd4bd).",
+          "evidence": [
+            "EVD-0021"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T18:07:43.482Z"
+        },
+        "resolution": "Replaced raw fs::read in crates/ro-mcp/src/staging.rs with jail::resolve_jailed_path and read_jailed_file (O_NOFOLLOW); validated behavior_id and goal detail target_rel before engine access across all staged mutation tools in crates/ro-mcp/src/server.rs; added regression tests in crates/ro-mcp/tests/ro_mcp_con02.rs (421fd4b, RUN-20261202T180306Z-421fd4bd)."
       },
       "created_at": "2026-12-02T18:01:04.987Z",
-      "updated_at": "2026-12-02T18:01:04.987Z"
+      "updated_at": "2026-12-02T18:07:43.482Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "fingerprint": "sha256:4fe3e1f360781d7aac53e5dc4d8f7b530e1a081e5fdc01877da694395dcd8c86",
+        "commit": "421fd4bd5881bcfa7e09e358c0e858bba4f39042",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 253112,
+        "run_id": "RUN-20261202T180306Z-421fd4bd",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 6,
+        "registry_digest": "a62fcb4aac9037b199949346ebd2558d4aab41df325e4bd0170127675fc3b92c",
+        "entries_pass": 2,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 2,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T180306Z-421fd4bd.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "168b1895aefac32b64e32f9db7517098f44a88e529c1b2065fe8eb62856866fa"
+      },
+      "created_at": "2026-12-02T18:03:06.364Z",
+      "updated_at": "2026-12-02T18:03:06.364Z"
     }
   ],
   "edges": [
@@ -1926,11 +1976,17 @@
       "target": "REV-0001",
       "relation": "derived_from",
       "created_at": "2026-12-02T18:01:04.987Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+      "relation": "verifies",
+      "created_at": "2026-12-02T18:03:06.364Z"
     }
   ],
   "next_sequences": {
     "WORK": 5,
-    "EVD": 21,
+    "EVD": 22,
     "FIND": 5,
     "DEC": 2,
     "RISK": 1,
