@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
-  "revision": 2,
-  "digest": "5f25bcca1ecd30665e7135c563f9ad28389d6095d726faa3a081dddd508c64c3",
+  "revision": 3,
+  "digest": "5b7abe05dac282966ffb43ac799e80d193b90c00ef21b88f92f845feff49926c",
   "created_at": "2026-12-02T17:15:30.045Z",
-  "updated_at": "2026-12-02T17:15:35.033Z",
+  "updated_at": "2026-12-02T17:35:48.674Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T17:15:30.045Z",
@@ -65,7 +65,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "25bc6020c8c7ea5cb7df49f2a46aa25a04e6ccc257697fe93154df28db59e6d5",
@@ -103,6 +103,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T17:35:48.674Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify after e1ba88c ACP v1 stdio client, acp_stub_agent, and FixedClock check changes",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]
