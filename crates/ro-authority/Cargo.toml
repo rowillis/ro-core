@@ -1,0 +1,22 @@
+[package]
+name = "ro-authority"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+suite-contracts.workspace = true
+ro-store.workspace = true
+ed25519-dalek.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

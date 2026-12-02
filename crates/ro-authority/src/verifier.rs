@@ -1,0 +1,693 @@
+//! `CON-01` AuthorityVerifier enforcing `Solo` and `Regulated` approval rules, nonce replay rejection, and `ApprovalReceipt` persistence.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use ro_store::atomic::{append_jsonl_event, atomic_write_json, sha256_hex};
+use ro_store::lock::DEFAULT_LOCK_TIMEOUT;
+use ro_store::store::RoStore;
+use suite_contracts::approval::{
+    ApprovalProof, ApprovalProofKind, ApprovalReceipt, AuthorityPolicy, PersonSignedToken,
+    SoDMode, SuiteSessionToken,
+};
+use suite_contracts::CONTRACT_SCHEMA_VERSION;
+
+use crate::clock::Clock;
+use crate::digest::{compute_action_digest, host_trust_root_path, validate_repo_id};
+use crate::error::AuthorityError;
+use crate::keystore::{generate_nonce, is_valid_nonce, verify_ed25519_hex};
+use crate::trust_root::{
+    approval_nonces_path, approval_receipts_path, authority_history_path,
+    authority_policy_mirror_path, canonical_policy_digest, read_authority_history,
+    read_consumed_nonces, read_host_trust_root, verify_policy_signature, write_host_trust_root,
+    AuthorityHistoryEntry, AuthorityHistoryEvent, ConsumedNonceRecord,
+};
+use crate::tty::{InteractiveConfirmationReader, NonInteractiveReader, TtyPromptRequest};
+
+/// Request metadata for a human-gated action requiring `CON-01` confirmation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ApprovalRequest {
+    pub actor: String,
+    pub actor_role: Option<String>,
+    pub required_approver_role: Option<String>,
+    pub action_digest: String,
+    pub summary: String,
+}
+
+/// Out-of-band proof submission for `verify_and_record`.
+#[derive(Debug, Clone)]
+pub enum ApprovalSubmission {
+    /// Cryptographic proof (`PersonSigned` or `SuiteSession`). Passing `TtyInteractiveAck` directly is refused.
+    Proof(ApprovalProof),
+    /// Request live interactive TTY confirmation (`Solo` mode only).
+    InteractiveTty { approver_id: String },
+}
+
+struct VerifiedApproval {
+    approver_id: String,
+    role: String,
+    proof_kind: ApprovalProofKind,
+    issued_at: u64,
+    expires_at: u64,
+    nonce: String,
+}
+
+/// `CON-01` authority verifier bound to a repository `.ro/` store and out-of-repo host trust root.
+pub struct AuthorityVerifier<'a> {
+    store: &'a RoStore,
+    repo_id: String,
+    trust_root_path: PathBuf,
+    clock: &'a dyn Clock,
+}
+
+impl<'a> AuthorityVerifier<'a> {
+    pub fn new(
+        store: &'a RoStore,
+        repo_id: impl Into<String>,
+        trust_root_path: impl Into<PathBuf>,
+        clock: &'a dyn Clock,
+    ) -> Result<Self, AuthorityError> {
+        let repo_id = repo_id.into();
+        validate_repo_id(&repo_id)?;
+        Ok(Self {
+            store,
+            repo_id,
+            trust_root_path: trust_root_path.into(),
+            clock,
+        })
+    }
+
+    pub fn from_home_dir(
+        store: &'a RoStore,
+        repo_id: impl Into<String>,
+        home_dir: &Path,
+        clock: &'a dyn Clock,
+    ) -> Result<Self, AuthorityError> {
+        let repo_id = repo_id.into();
+        let trust_root_path = host_trust_root_path(home_dir, &repo_id)?;
+        Self::new(store, repo_id, trust_root_path, clock)
+    }
+
+    pub fn trust_root_path(&self) -> &Path {
+        &self.trust_root_path
+    }
+
+    pub fn repo_id(&self) -> &str {
+        &self.repo_id
+    }
+
+    /// Computes the canonical `action_digest` for a policy change (used to sign `Regulated` policy updates/downgrades).
+    pub fn policy_change_action_digest(new_policy: &AuthorityPolicy) -> Result<String, AuthorityError> {
+        let payload = new_policy
+            .canonical_signing_payload()
+            .map_err(|err| AuthorityError::token_invalid(err.to_string()))?;
+        Ok(compute_action_digest(
+            "authority.policy_update",
+            &new_policy.repo_id,
+            &payload,
+        ))
+    }
+
+    /// Initializes an unsigned `Solo` baseline in `.ro/authority-history.jsonl` if history is empty.
+    pub fn init_solo_baseline(&self) -> Result<(), AuthorityError> {
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        let history = read_authority_history(self.store.ro_dir())?;
+        if !history.is_empty() {
+            return Ok(());
+        }
+        let now = self.clock.now_unix_secs();
+        let entry = AuthorityHistoryEntry {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            entry_id: format!("AUTH-HIST-{}", &sha256_hex(format!("{}:solo:{now}", self.repo_id).as_bytes())[..16]),
+            repo_id: self.repo_id.clone(),
+            event: AuthorityHistoryEvent::SoloBaselineInitialized,
+            sod_mode: SoDMode::Solo,
+            policy_digest: String::new(),
+            recorded_at: now,
+            receipt_id: None,
+            signature_hex: None,
+        };
+        append_jsonl_event(&authority_history_path(self.store.ro_dir()), &entry)?;
+        Ok(())
+    }
+
+    /// Enables `Regulated` mode from initial/`Solo` state by writing the host trust root,
+    /// optional signed in-repo mirror, and signed `RegulatedEnabled` history entry.
+    pub fn enable_regulated(
+        &self,
+        policy: &AuthorityPolicy,
+        write_in_repo_mirror: bool,
+    ) -> Result<(), AuthorityError> {
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        if policy.repo_id != self.repo_id {
+            return Err(AuthorityError::token_invalid(format!(
+                "policy repo_id {:?} does not match verifier repo_id {:?}",
+                policy.repo_id, self.repo_id
+            )));
+        }
+        if policy.sod_mode != SoDMode::Regulated {
+            return Err(AuthorityError::token_invalid(
+                "enable_regulated requires SoDMode::Regulated",
+            ));
+        }
+        policy
+            .validate()
+            .map_err(|err| AuthorityError::token_invalid(err.to_string()))?;
+        verify_policy_signature(policy, policy)?;
+
+        let history = read_authority_history(self.store.ro_dir())?;
+        if is_regulated_lock_active(&history) {
+            return Err(AuthorityError::out_of_band_required(
+                "repository is already in Regulated mode; use update_policy with a valid Regulated CON-01 proof",
+            ));
+        }
+
+        write_host_trust_root(&self.trust_root_path, policy)?;
+        if write_in_repo_mirror {
+            atomic_write_json(&authority_policy_mirror_path(self.store.ro_dir()), policy)?;
+        }
+
+        let now = self.clock.now_unix_secs();
+        let policy_digest = canonical_policy_digest(policy)?;
+        let entry = AuthorityHistoryEntry {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            entry_id: format!(
+                "AUTH-HIST-{}",
+                &sha256_hex(format!("{}:regulated:{policy_digest}:{now}", self.repo_id).as_bytes())[..16]
+            ),
+            repo_id: self.repo_id.clone(),
+            event: AuthorityHistoryEvent::RegulatedEnabled,
+            sod_mode: SoDMode::Regulated,
+            policy_digest,
+            recorded_at: now,
+            receipt_id: None,
+            signature_hex: Some(policy.policy_signature_hex.clone()),
+        };
+        append_jsonl_event(&authority_history_path(self.store.ro_dir()), &entry)?;
+        Ok(())
+    }
+
+    /// Updates an existing `AuthorityPolicy` (including any downgrade from `Regulated` to `Solo`
+    /// or public-key/role change). When currently in `Regulated` mode, requires a valid existing
+    /// `Regulated` `CON-01` cryptographic proof bound to `policy_change_action_digest(new_policy)`.
+    pub fn update_policy(
+        &self,
+        new_policy: &AuthorityPolicy,
+        actor: &str,
+        actor_role: Option<&str>,
+        required_approver_role: Option<&str>,
+        proof: Option<ApprovalProof>,
+        write_in_repo_mirror: bool,
+    ) -> Result<Option<ApprovalReceipt>, AuthorityError> {
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        if new_policy.repo_id != self.repo_id {
+            return Err(AuthorityError::token_invalid(format!(
+                "policy repo_id {:?} does not match verifier repo_id {:?}",
+                new_policy.repo_id, self.repo_id
+            )));
+        }
+        new_policy
+            .validate()
+            .map_err(|err| AuthorityError::token_invalid(err.to_string()))?;
+
+        let current_policy = self.load_effective_policy_locked()?;
+        let action_digest = Self::policy_change_action_digest(new_policy)?;
+
+        let receipt = if current_policy.sod_mode == SoDMode::Regulated {
+            let provided_proof = proof.ok_or_else(|| {
+                AuthorityError::out_of_band_required(
+                    "modifying trusted keys or downgrading from Regulated mode requires a valid Regulated CON-01 proof",
+                )
+            })?;
+            let req = ApprovalRequest {
+                actor: actor.to_string(),
+                actor_role: actor_role.map(ToString::to_string),
+                required_approver_role: required_approver_role.map(ToString::to_string),
+                action_digest,
+                summary: format!(
+                    "Update authority policy for {} (mode={})",
+                    self.repo_id, new_policy.sod_mode
+                ),
+            };
+            let verified = self.verify_submission_against_policy(
+                &current_policy,
+                &req,
+                ApprovalSubmission::Proof(provided_proof),
+                &NonInteractiveReader,
+            )?;
+            // If writing a mirror or staying Regulated, verify the new policy signature is valid
+            if write_in_repo_mirror || new_policy.sod_mode == SoDMode::Regulated {
+                verify_policy_signature(new_policy, new_policy)
+                    .or_else(|_| verify_policy_signature(new_policy, &current_policy))?;
+            }
+            Some(self.persist_verified_approval(&current_policy, &req, verified)?)
+        } else {
+            if write_in_repo_mirror || new_policy.sod_mode == SoDMode::Regulated {
+                verify_policy_signature(new_policy, new_policy)?;
+            }
+            None
+        };
+
+        write_host_trust_root(&self.trust_root_path, new_policy)?;
+        if write_in_repo_mirror {
+            atomic_write_json(&authority_policy_mirror_path(self.store.ro_dir()), new_policy)?;
+        }
+
+        let event = match (current_policy.sod_mode, new_policy.sod_mode) {
+            (SoDMode::Regulated, SoDMode::Solo) => AuthorityHistoryEvent::DowngradedToSolo,
+            (SoDMode::Solo, SoDMode::Regulated) => AuthorityHistoryEvent::RegulatedEnabled,
+            _ => AuthorityHistoryEvent::PolicyUpdated,
+        };
+        let now = self.clock.now_unix_secs();
+        let policy_digest = canonical_policy_digest(new_policy)?;
+        let entry = AuthorityHistoryEntry {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            entry_id: format!(
+                "AUTH-HIST-{}",
+                &sha256_hex(format!("{}:{policy_digest}:{now}", self.repo_id).as_bytes())[..16]
+            ),
+            repo_id: self.repo_id.clone(),
+            event,
+            sod_mode: new_policy.sod_mode,
+            policy_digest,
+            recorded_at: now,
+            receipt_id: receipt.as_ref().map(|r| r.receipt_id.clone()),
+            signature_hex: if new_policy.policy_signature_hex.is_empty() {
+                None
+            } else {
+                Some(new_policy.policy_signature_hex.clone())
+            },
+        };
+        append_jsonl_event(&authority_history_path(self.store.ro_dir()), &entry)?;
+        Ok(receipt)
+    }
+
+    /// Loads and verifies the effective `AuthorityPolicy` against `.ro/authority-history.jsonl`,
+    /// the host trust root, and any `.ro/authority-policy.json` mirror.
+    pub fn load_effective_policy(&self) -> Result<AuthorityPolicy, AuthorityError> {
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        self.load_effective_policy_locked()
+    }
+
+    /// Verifies an approval submission against the effective authority policy, enforces replay
+    /// protection and SoD, and atomically records the consumed nonce and immutable
+    /// `ApprovalReceipt` in `.ro/`. On any refusal, leaves canonical `.ro/` state untouched.
+    pub fn verify_and_record(
+        &self,
+        request: &ApprovalRequest,
+        submission: ApprovalSubmission,
+        tty_reader: &dyn InteractiveConfirmationReader,
+    ) -> Result<ApprovalReceipt, AuthorityError> {
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        let policy = self.load_effective_policy_locked()?;
+        let verified = self.verify_submission_against_policy(&policy, request, submission, tty_reader)?;
+        self.persist_verified_approval(&policy, request, verified)
+    }
+
+    fn load_effective_policy_locked(&self) -> Result<AuthorityPolicy, AuthorityError> {
+        let history = read_authority_history(self.store.ro_dir())?;
+        let regulated_locked = is_regulated_lock_active(&history);
+        let host_policy = read_host_trust_root(&self.trust_root_path)?;
+
+        let effective = match host_policy {
+            Some(policy) => {
+                if policy.repo_id != self.repo_id {
+                    return Err(AuthorityError::token_invalid(format!(
+                        "host trust root repo_id {:?} does not match {:?}",
+                        policy.repo_id, self.repo_id
+                    )));
+                }
+                if regulated_locked && policy.sod_mode != SoDMode::Regulated {
+                    return Err(AuthorityError::token_invalid(
+                        "host trust root downgraded to Solo without an authorized Regulated downgrade in .ro/authority-history.jsonl",
+                    ));
+                }
+                if policy.sod_mode == SoDMode::Regulated {
+                    verify_policy_signature(&policy, &policy)?;
+                }
+                policy
+            }
+            None => {
+                if regulated_locked {
+                    return Err(AuthorityError::trust_root_missing(format!(
+                        "Regulated mode is recorded in .ro/authority-history.jsonl, but host trust root {} is missing",
+                        self.trust_root_path.display()
+                    )));
+                }
+                AuthorityPolicy {
+                    schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+                    repo_id: self.repo_id.clone(),
+                    sod_mode: SoDMode::Solo,
+                    trusted_approver_keys: BTreeMap::new(),
+                    trusted_suite_issuer_keys: BTreeMap::new(),
+                    four_eyes_roles: BTreeMap::new(),
+                    policy_signature_hex: String::new(),
+                }
+            }
+        };
+
+        // If an optional in-repo mirror `.ro/authority-policy.json` exists, it must match the host trust root
+        // and carry a valid signature verifiable against the host trust root.
+        let mirror_path = authority_policy_mirror_path(self.store.ro_dir());
+        if mirror_path.exists() {
+            let bytes = fs::read(&mirror_path)?;
+            let mirror: AuthorityPolicy = serde_json::from_slice(&bytes).map_err(|err| {
+                AuthorityError::token_invalid(format!(
+                    "in-repo authority-policy.json mirror is malformed: {err}"
+                ))
+            })?;
+            mirror
+                .validate()
+                .map_err(|err| AuthorityError::token_invalid(err.to_string()))?;
+            let host_payload = effective
+                .canonical_signing_payload()
+                .map_err(|err| AuthorityError::token_invalid(err.to_string()))?;
+            let mirror_payload = mirror
+                .canonical_signing_payload()
+                .map_err(|err| AuthorityError::token_invalid(err.to_string()))?;
+            if host_payload != mirror_payload {
+                return Err(AuthorityError::token_invalid(
+                    "in-repo .ro/authority-policy.json mirror does not match host trust root",
+                ));
+            }
+            verify_policy_signature(&mirror, &effective)?;
+        }
+
+        Ok(effective)
+    }
+
+    fn verify_submission_against_policy(
+        &self,
+        policy: &AuthorityPolicy,
+        request: &ApprovalRequest,
+        submission: ApprovalSubmission,
+        tty_reader: &dyn InteractiveConfirmationReader,
+    ) -> Result<VerifiedApproval, AuthorityError> {
+        if request.actor.trim().is_empty() || request.action_digest.trim().is_empty() {
+            return Err(AuthorityError::token_invalid(
+                "approval request actor and action_digest must be non-empty",
+            ));
+        }
+
+        let now = self.clock.now_unix_secs();
+
+        let verified = match submission {
+            ApprovalSubmission::InteractiveTty { approver_id } => {
+                if policy.sod_mode == SoDMode::Regulated {
+                    return Err(AuthorityError::out_of_band_required(
+                        "Regulated mode strictly rejects TTY-only confirmations; provide a PersonSignedToken or SuiteSessionToken",
+                    ));
+                }
+                if approver_id.trim().is_empty() {
+                    return Err(AuthorityError::token_invalid(
+                        "interactive approver_id must be non-empty",
+                    ));
+                }
+                let tty_req = TtyPromptRequest {
+                    approver_id: &approver_id,
+                    action_digest: &request.action_digest,
+                    summary: &request.summary,
+                };
+                match tty_reader.confirm(&tty_req, now)? {
+                    ApprovalProof::TtyInteractiveAck { approver_id, ack_at } => VerifiedApproval {
+                        approver_id,
+                        role: "solo_operator".to_string(),
+                        proof_kind: ApprovalProofKind::TtyInteractiveAck,
+                        issued_at: ack_at,
+                        expires_at: ack_at,
+                        nonce: generate_nonce(),
+                    },
+                    _ => {
+                        return Err(AuthorityError::out_of_band_required(
+                            "interactive confirmation reader returned non-TTY proof",
+                        ));
+                    }
+                }
+            }
+            ApprovalSubmission::Proof(ApprovalProof::TtyInteractiveAck { .. }) => {
+                return Err(AuthorityError::out_of_band_required(
+                    "direct TtyInteractiveAck proofs are rejected; interactive confirmations must come from a live TTY reader in Solo mode",
+                ));
+            }
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(token)) => {
+                self.verify_person_signed_token(policy, request, &token, now)?
+            }
+            ApprovalSubmission::Proof(ApprovalProof::SuiteSession(token)) => {
+                self.verify_suite_session_token(policy, request, &token, now)?
+            }
+        };
+
+        // Enforce Regulated SoD rules (`approved_by != actor` and Four-Eyes role/persona separation)
+        if policy.sod_mode == SoDMode::Regulated {
+            if verified.approver_id == request.actor {
+                return Err(AuthorityError::self_forbidden(format!(
+                    "Regulated mode forbids self-approval by {:?}",
+                    request.actor
+                )));
+            }
+            enforce_four_eyes_sod(policy, request, &verified.approver_id, &verified.role)?;
+        }
+
+        Ok(verified)
+    }
+
+    fn verify_person_signed_token(
+        &self,
+        policy: &AuthorityPolicy,
+        request: &ApprovalRequest,
+        token: &PersonSignedToken,
+        now: u64,
+    ) -> Result<VerifiedApproval, AuthorityError> {
+        token
+            .validate()
+            .map_err(|err| AuthorityError::token_invalid(err.to_string()))?;
+
+        if token.action_digest != request.action_digest {
+            return Err(AuthorityError::token_invalid(
+                "PersonSignedToken action_digest does not match requested action_digest",
+            ));
+        }
+        if !is_valid_nonce(&token.nonce) {
+            return Err(AuthorityError::token_invalid(
+                "PersonSignedToken nonce must be >=128-bit hex or UUID v4",
+            ));
+        }
+
+        let trusted_pk = policy
+            .trusted_approver_keys
+            .get(&token.approver_id)
+            .ok_or_else(|| {
+                AuthorityError::token_invalid(format!(
+                    "approver {:?} is not enrolled in trusted_approver_keys",
+                    token.approver_id
+                ))
+            })?;
+        if !trusted_pk.eq_ignore_ascii_case(&token.public_key_hex) {
+            return Err(AuthorityError::token_invalid(format!(
+                "public_key_hex for approver {:?} does not match host trust root",
+                token.approver_id
+            )));
+        }
+
+        let payload = token
+            .canonical_signing_payload()
+            .map_err(|err| AuthorityError::token_invalid(err.to_string()))?;
+        verify_ed25519_hex(trusted_pk, &payload, &token.signature_hex)?;
+
+        if now > token.expires_at {
+            return Err(AuthorityError::token_expired(format!(
+                "PersonSignedToken expired at {} (now={now})",
+                token.expires_at
+            )));
+        }
+
+        self.check_nonce_unused(&token.nonce)?;
+
+        Ok(VerifiedApproval {
+            approver_id: token.approver_id.clone(),
+            role: token.role.clone(),
+            proof_kind: ApprovalProofKind::PersonSignedToken,
+            issued_at: token.issued_at,
+            expires_at: token.expires_at,
+            nonce: token.nonce.clone(),
+        })
+    }
+
+    fn verify_suite_session_token(
+        &self,
+        policy: &AuthorityPolicy,
+        request: &ApprovalRequest,
+        token: &SuiteSessionToken,
+        now: u64,
+    ) -> Result<VerifiedApproval, AuthorityError> {
+        token
+            .validate()
+            .map_err(|err| AuthorityError::token_invalid(err.to_string()))?;
+
+        let claims = &token.claims;
+        if claims.action_digest != request.action_digest {
+            return Err(AuthorityError::token_invalid(
+                "SuiteSessionToken action_digest does not match requested action_digest",
+            ));
+        }
+        if !is_valid_nonce(&claims.nonce) {
+            return Err(AuthorityError::token_invalid(
+                "SuiteSessionToken nonce must be >=128-bit hex or UUID v4",
+            ));
+        }
+
+        let issuer_pk = policy
+            .trusted_suite_issuer_keys
+            .get(&claims.issuer_id)
+            .ok_or_else(|| {
+                AuthorityError::token_invalid(format!(
+                    "issuer {:?} is not enrolled in trusted_suite_issuer_keys",
+                    claims.issuer_id
+                ))
+            })?;
+
+        let payload = claims
+            .canonical_signing_payload()
+            .map_err(|err| AuthorityError::token_invalid(err.to_string()))?;
+        verify_ed25519_hex(issuer_pk, &payload, &token.signature_hex)?;
+
+        if now > claims.expires_at {
+            return Err(AuthorityError::token_expired(format!(
+                "SuiteSessionToken expired at {} (now={now})",
+                claims.expires_at
+            )));
+        }
+
+        self.check_nonce_unused(&claims.nonce)?;
+
+        Ok(VerifiedApproval {
+            approver_id: claims.approver_id.clone(),
+            role: claims.role.clone(),
+            proof_kind: ApprovalProofKind::SuiteSessionToken,
+            issued_at: claims.issued_at,
+            expires_at: claims.expires_at,
+            nonce: claims.nonce.clone(),
+        })
+    }
+
+    fn check_nonce_unused(&self, nonce: &str) -> Result<(), AuthorityError> {
+        let consumed = read_consumed_nonces(self.store.ro_dir())?;
+        if consumed.iter().any(|rec| rec.nonce == nonce) {
+            return Err(AuthorityError::token_replayed(format!(
+                "approval token nonce {nonce:?} has already been consumed"
+            )));
+        }
+        Ok(())
+    }
+
+    fn persist_verified_approval(
+        &self,
+        policy: &AuthorityPolicy,
+        request: &ApprovalRequest,
+        verified: VerifiedApproval,
+    ) -> Result<ApprovalReceipt, AuthorityError> {
+        let now = self.clock.now_unix_secs();
+        let receipt_id = format!(
+            "RCPT-{}",
+            &sha256_hex(
+                format!(
+                    "{}:{}:{}:{}:{now}",
+                    self.repo_id, request.action_digest, verified.approver_id, verified.nonce
+                )
+                .as_bytes()
+            )[..16]
+        );
+
+        let receipt = ApprovalReceipt {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            receipt_id,
+            actor: request.actor.clone(),
+            approver_id: verified.approver_id.clone(),
+            role: verified.role,
+            proof_kind: verified.proof_kind,
+            action_digest: request.action_digest.clone(),
+            issued_at: verified.issued_at,
+            expires_at: verified.expires_at,
+            verified_at: now,
+            sod_mode: policy.sod_mode,
+            nonce: verified.nonce.clone(),
+        };
+        receipt
+            .validate()
+            .map_err(|err| AuthorityError::token_invalid(err.to_string()))?;
+
+        let nonce_record = ConsumedNonceRecord {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            approver_id: verified.approver_id,
+            nonce: verified.nonce,
+            action_digest: request.action_digest.clone(),
+            expires_at: verified.expires_at,
+            consumed_at: now,
+        };
+
+        append_jsonl_event(&approval_nonces_path(self.store.ro_dir()), &nonce_record)?;
+        append_jsonl_event(&approval_receipts_path(self.store.ro_dir()), &receipt)?;
+        Ok(receipt)
+    }
+}
+
+fn is_regulated_lock_active(history: &[AuthorityHistoryEntry]) -> bool {
+    let mut regulated = false;
+    for entry in history {
+        match entry.event {
+            AuthorityHistoryEvent::RegulatedEnabled => regulated = true,
+            AuthorityHistoryEvent::DowngradedToSolo => {
+                // Only honor a downgrade recorded with a receipt_id from a Regulated CON-01 proof.
+                if entry.receipt_id.is_some() {
+                    regulated = false;
+                }
+            }
+            AuthorityHistoryEvent::PolicyUpdated => {
+                if entry.sod_mode == SoDMode::Regulated {
+                    regulated = true;
+                }
+            }
+            AuthorityHistoryEvent::SoloBaselineInitialized => {}
+        }
+    }
+    regulated
+}
+
+fn enforce_four_eyes_sod(
+    policy: &AuthorityPolicy,
+    request: &ApprovalRequest,
+    approver_id: &str,
+    approver_role: &str,
+) -> Result<(), AuthorityError> {
+    if let Some(bound_role) = policy.four_eyes_roles.get(approver_id) {
+        if bound_role != approver_role {
+            return Err(AuthorityError::sod_four_eyes_violation(format!(
+                "approver {approver_id:?} presented role {approver_role:?}, expected bound role {bound_role:?}"
+            )));
+        }
+    }
+    if let Some(actor_role) = request.actor_role.as_deref() {
+        if actor_role == approver_role {
+            return Err(AuthorityError::sod_four_eyes_violation(format!(
+                "Four-Eyes SoD violation: approver role {approver_role:?} matches actor role {actor_role:?}"
+            )));
+        }
+    }
+    if let Some(policy_actor_role) = policy.four_eyes_roles.get(&request.actor) {
+        if policy_actor_role == approver_role {
+            return Err(AuthorityError::sod_four_eyes_violation(format!(
+                "Four-Eyes SoD violation: approver role {approver_role:?} matches actor {:?}'s policy role {policy_actor_role:?}",
+                request.actor
+            )));
+        }
+    }
+    if let Some(required_role) = request.required_approver_role.as_deref() {
+        if required_role != approver_role {
+            return Err(AuthorityError::sod_four_eyes_violation(format!(
+                "Four-Eyes SoD violation: approver role {approver_role:?} does not satisfy required role {required_role:?}"
+            )));
+        }
+    }
+    Ok(())
+}

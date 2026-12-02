@@ -94,7 +94,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement CON-01 Ed25519 KeyStore SuiteSessionToken host trust root nonce replay guard Solo TTY and Regulated SoD verifier in ro-authority",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -107,10 +107,17 @@
           "Cargo.lock",
           "crates/ro-authority/**"
         ],
-        "plan_row": 452
+        "plan_row": 452,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented CON-01 Ed25519 KeyStore, PersonSignedToken and SuiteSessionToken verification, host trust root with fail-closed Regulated lock, single-use nonce replay rejection, Solo POSIX PTY and trait-abstracted CONIN$ confirmation, Regulated approved_by != actor and Four-Eyes SoD, and immutable ApprovalReceipt persistence via ro-store (covering SC-0001 through SC-0004).",
+          "scope": "in",
+          "at": "2026-12-02T06:31:37.413Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T05:09:44.376Z",
-      "updated_at": "2026-12-02T05:09:44.376Z"
+      "updated_at": "2026-12-02T06:31:49.336Z"
     },
     {
       "id": "WORK-0002",
@@ -131,6 +138,48 @@
       },
       "created_at": "2026-12-02T05:09:44.376Z",
       "updated_at": "2026-12-02T05:09:44.376Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "12 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/ro-authority/Cargo.toml",
+          "crates/ro-authority/src/clock.rs",
+          "crates/ro-authority/src/digest.rs",
+          "crates/ro-authority/src/error.rs",
+          "crates/ro-authority/src/keystore.rs",
+          "crates/ro-authority/src/lib.rs",
+          "crates/ro-authority/src/trust_root.rs",
+          "crates/ro-authority/src/tty.rs",
+          "crates/ro-authority/src/verifier.rs",
+          "crates/ro-authority/tests/con01_authority.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-02T06:31:37.413Z",
+      "updated_at": "2026-12-02T06:31:37.413Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "9e42cb2e505c2628636f929f8635ec54bd317f7b0a944abb72ccda5c62336a23",
+        "summary": "TDD red-green verified: all 4 integration tests in crates/ro-authority/tests/con01_authority.rs initially failed against stubs, then passed (4 passed; 0 failed in 0.63s) under cargo test --offline -p ro-authority covering SC-0001..SC-0004; cargo clippy --offline -p ro-authority --all-targets --no-deps -- -D warnings exited 0; ./gdd surfaces check --json returned drift=[], orphans=[], nested=[].",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T06:31:49.336Z",
+      "updated_at": "2026-12-02T06:31:49.336Z"
     }
   ],
   "edges": [
@@ -187,11 +236,29 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
       "relation": "derived_from",
       "created_at": "2026-12-02T05:09:44.376Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T06:31:37.413Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-02T06:31:37.413Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T06:31:49.336Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 1,
+    "EVD": 2,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
@@ -199,7 +266,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 2,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,
