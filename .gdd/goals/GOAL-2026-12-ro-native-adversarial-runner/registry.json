@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-native-adversarial-runner",
-  "revision": 3,
-  "digest": "6fe3dec3e8340b267f5a7ea83c24a031b3926abc213ad63efeb3f2f47be0a472",
+  "revision": 4,
+  "digest": "9f16393dffb631c41d5ae84f9ec837e1169b0a54d88fb5dc16d788b47d1136e5",
   "created_at": "2026-12-03T01:03:15.671Z",
-  "updated_at": "2026-12-03T01:19:11.055Z",
+  "updated_at": "2026-12-03T01:30:16.905Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-03T01:03:15.671Z",
@@ -71,7 +71,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PENDING",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "af7f9d4eb4eff64a9041ed73aae10725387e8fc27bab0214380887f0c314d7de",
@@ -195,6 +195,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": "none"
+          }
+        },
+        {
+          "at": "2026-12-03T01:30:16.905Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261203T013016Z-fcd8a84c",
+            "evidence_id": "EVD-0003",
+            "invocation_id": "RUN-20261203T013016Z-fcd8a84c:inv-50",
+            "commit": "fcd8a84ce37bef2ba5e34c1657668ce57e8af8f1",
+            "dirty": false,
+            "inputs_digest": "25d92ec6370e10a24c9666c63c25b46f5f55c808a671275c5eb5a5375216fb74"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
           }
         }
       ]
