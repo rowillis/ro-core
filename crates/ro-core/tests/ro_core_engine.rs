@@ -5352,6 +5352,13 @@ fn migrate_from_gdd_preserves_multi_outcome_behaviors_and_custom_providers() {
         ("models.json", r#"{"schema_version":"1.0","providers":{"bad":{"command":"c","launch":["{model}","{prompt}"],"permissions":{"read_only":[],"workspace_write":[]},"reasoning":{"none":[],"minimal":[],"low":[],"medium":[],"high":[],"xhigh":[],"max":[]},"usage":"none"}},"roles":{"coder":[{"provider":"bad","model":"m","reasoning":"high"}]}}"#),
         ("models.json", r#"{"schema_version":"1.0","providers":{"bad":{"command":"c","launch":["{permissions}","{model}","{prompt}","{unknown}"],"permissions":{"read_only":[],"workspace_write":[]},"reasoning":{"none":[],"minimal":[],"low":[],"medium":[],"high":[],"xhigh":[],"max":[]},"usage":"none"}},"roles":{"coder":[{"provider":"bad","model":"m","reasoning":"high"}]}}"#),
         ("models.json", r#"{"schema_version":"1.0","providers":{"wo-only":{"protocol":"acp","command":"c","permissions":{"read_only":null,"workspace_write":"accept-edits"},"usage":"acp"}},"roles":{"advisor":[{"provider":"wo-only","model":"m","reasoning":"high"}]}}"#),
+        // FIND-0012: custom CLI provider with empty permissions.read_only cannot hold certifier
+        ("models.json", r#"{"schema_version":"1.0","providers":{"empty-ro":{"command":"c","launch":["{permissions}","{model}","{prompt}"],"permissions":{"read_only":[],"workspace_write":[]},"reasoning":{"none":[],"minimal":[],"low":[],"medium":[],"high":[],"xhigh":[],"max":[]},"usage":"none"}},"roles":{"certifier":[{"provider":"empty-ro","model":"m1","reasoning":"high"}]}}"#),
+        // FIND-0013: rung model names must satisfy models.schema.json pattern (roles + rungs forms)
+        ("models.json", r#"{"schema_version":"1.0","providers":{"my-cli":{"command":"c","launch":["{permissions}","{model}","{prompt}"],"permissions":{"read_only":[],"workspace_write":[]},"reasoning":{"none":[],"minimal":[],"low":[],"medium":[],"high":[],"xhigh":[],"max":[]},"usage":"none"}},"roles":{"coder":[{"provider":"my-cli","model":"m{prompt}","reasoning":"high"}]}}"#),
+        ("models.json", r#"{"schema_version":"1.0","roles":{"coder":[{"provider":"claude","model":"m{workspace}","reasoning":"high"}]}}"#),
+        ("models.json", r#"{"schema_version":"1.0","roles":{"coder":[{"provider":"claude","model":"","reasoning":"high"}]}}"#),
+        ("models.json", r#"{"schema_version":"1.0","rungs":[{"role":"coder","harness":"claude","protocol":"exec","model":"m{prompt}","reasoning":"high","brief_transport":"stdin","command":["claude"]}]}"#),
     ];
     for (rel, body) in neg_cases {
         let neg = TempDir::new().unwrap();
@@ -5367,4 +5374,100 @@ fn migrate_from_gdd_preserves_multi_outcome_behaviors_and_custom_providers() {
         );
         assert!(!neg.path().join(".ro").exists());
     }
+}
+
+// verifies: B-74ab0d91
+#[test]
+fn custom_cli_coder_empty_read_only_allowed_and_before_you_accept_includes_secondary_supports() {
+    let clock = TestClock(1_764_740_000);
+    let dir = TempDir::new().unwrap();
+    let gdd = dir.path().join(".gdd");
+    fs::create_dir_all(gdd.join("areas")).unwrap();
+    fs::create_dir_all(gdd.join("outcomes")).unwrap();
+    fs::create_dir_all(gdd.join("behaviors")).unwrap();
+    fs::create_dir_all(gdd.join("goals/GOAL-M1")).unwrap();
+    fs::create_dir_all(dir.path().join("src")).unwrap();
+
+    fs::write(
+        dir.path().join("src/mod.rs"),
+        "// governs: B-MULTI\npub fn f() {}\n",
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("areas/AREA-1.json"),
+        r#"{"id":"AREA-1","name":"Area One","status":"confirmed","statement":"Area statement"}"#,
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("outcomes/O-1.json"),
+        r#"{"id":"O-1","area_id":"AREA-1","statement":"Outcome One","status":"confirmed"}"#,
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("outcomes/O-2.json"),
+        r#"{"id":"O-2","area_id":"AREA-1","statement":"Outcome Two","status":"proposed"}"#,
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("behaviors/B-MULTI.json"),
+        r#"{"id":"B-MULTI","statement":"Multi outcome behavior","status":"active","supports":["O-1","O-2"],"applies_to":["src/mod.rs"]}"#,
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("goals/GOAL-M1/goal.json"),
+        r#"{"id":"GOAL-M1","title":"Goal Multi","status":"active","outcomes":["O-1"],"area_id":"AREA-1"}"#,
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("goals/GOAL-M1/graph.json"),
+        r#"{"schema_version":"1.0","goal_id":"GOAL-M1","nodes":[{"id":"GOAL-M1","type":"goal","title":"Goal Multi","status":"active","attributes":{"outcome_id":"O-1"}},{"id":"WORK-1","type":"work_item","title":"W1","status":"done","attributes":{"changed_paths":["src/mod.rs"],"satisfied":true}}],"edges":[]}"#,
+    )
+    .unwrap();
+    fs::write(gdd.join("goals/GOAL-M1/events.jsonl"), "").unwrap();
+
+    // Custom CLI provider with permissions.read_only: [] is allowed on coder (not certifier).
+    fs::write(
+        gdd.join("models.json"),
+        serde_json::to_string_pretty(&json!({
+            "schema_version": "1.0",
+            "providers": {
+                "empty-ro-coder": {
+                    "command": "custom-cli",
+                    "launch": ["{permissions}", "{model}", "{prompt}"],
+                    "permissions": { "read_only": [], "workspace_write": ["--write"] },
+                    "reasoning": {
+                        "none": [], "minimal": [], "low": [],
+                        "medium": [], "high": [], "xhigh": [], "max": []
+                    },
+                    "usage": "none"
+                }
+            },
+            "roles": {
+                "coder": [{ "provider": "empty-ro-coder", "model": "m@1+2:3/4_5-6", "reasoning": "high" }]
+            }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    let report = RoEngine::migrate_from_gdd(dir.path(), None, &clock)
+        .expect("coder empty read_only should succeed");
+    assert!(!report.imported_entries.is_empty());
+
+    let eng = RoEngine::open(dir.path(), &clock).unwrap();
+    let accept_report = eng.before_you_accept("GOAL-M1").unwrap();
+    let outcome_ids: Vec<&str> = accept_report.outcomes.iter().map(|o| o.id.as_str()).collect();
+    assert!(
+        outcome_ids.contains(&"O-1") && outcome_ids.contains(&"O-2"),
+        "expected both O-1 and O-2 in outcomes, got: {outcome_ids:?}"
+    );
+    assert!(
+        accept_report.unlinked_behaviors.iter().any(|row| {
+            row.behavior_id == "B-MULTI"
+                && row.outcome_id == "O-2"
+                && row.reason == "unconfirmed_outcome"
+        }),
+        "expected B-MULTI unconfirmed_outcome for O-2, got: {:?}",
+        accept_report.unlinked_behaviors
+    );
 }

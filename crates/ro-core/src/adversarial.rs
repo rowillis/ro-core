@@ -374,7 +374,10 @@ pub fn assemble_adversarial_brief(
         for b in gov_behaviors {
             out.push_str(&format!(
                 "- `{}` (outcome=`{}`): {}\n  - applies_to: {:?}\n",
-                b.behavior_id, b.outcome_id, b.statement, b.applies_to
+                b.behavior_id,
+                b.supported_outcome_ids().join(", "),
+                b.statement,
+                b.applies_to
             ));
         }
         out.push('\n');

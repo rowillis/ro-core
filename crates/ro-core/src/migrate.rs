@@ -1388,7 +1388,9 @@ fn convert_gdd_models_json(bytes: &[u8], path: &Path) -> Result<Vec<u8>, CoreErr
                 }
             }
             let _ = opt_str_strict(r_obj, "id", path)?;
-            let _ = opt_str_strict(r_obj, "model", path)?;
+            if let Some(ref model_str) = opt_str_strict(r_obj, "model", path)? {
+                validate_model_name(model_str, &path_label)?;
+            }
             let _ = opt_str_strict(r_obj, "reasoning", path)?;
             let ep_opt = opt_str_strict(r_obj, "endpoint", path)?;
             let env_opt = opt_str_strict(r_obj, "api_key_env", path)?;
@@ -1464,6 +1466,9 @@ fn convert_gdd_models_json(bytes: &[u8], path: &Path) -> Result<Vec<u8>, CoreErr
                         ),
                     })?;
                 let model = opt_str_strict(entry_obj, "model", path)?;
+                if let Some(ref model_str) = model {
+                    validate_model_name(model_str, &path_label)?;
+                }
                 let reasoning = opt_str_strict(entry_obj, "reasoning", path)?;
                 let mut endpoint: Option<String> = None;
                 let mut api_key_env: Option<String> = None;
@@ -2769,7 +2774,9 @@ pub fn validate_models_providers_map(
     Ok(out)
 }
 
-/// Enforces `permissions.read_only != null` when a custom provider is placed in a read-only role.
+/// Enforces `permissions.read_only != null` when a custom provider is placed in a read-only role,
+/// and for `certifier` CLI providers additionally refuses empty `permissions.read_only: []`
+/// (matching `.gdd-controller/lib/models.mjs` `providerPlacementErrors`).
 // governs: B-74ab0d91
 pub fn validate_provider_role_placement(
     role: &str,
@@ -2777,6 +2784,37 @@ pub fn validate_provider_role_placement(
     desc: &ValidatedProviderDesc,
     path_label: &str,
 ) -> Result<(), CoreError> {
+    if role == "certifier" {
+        match desc {
+            ValidatedProviderDesc::Cli(c) => match &c.read_only {
+                None => {
+                    return Err(CoreError::MigrationSourceInvalid {
+                        detail: format!(
+                            "provider {provider_name:?} has read_only=null and cannot be placed in certifier role in {path_label}"
+                        ),
+                    });
+                }
+                Some(words) if words.is_empty() => {
+                    return Err(CoreError::MigrationSourceInvalid {
+                        detail: format!(
+                            "provider {provider_name:?} has empty permissions.read_only words and cannot be placed in certifier role in {path_label}"
+                        ),
+                    });
+                }
+                Some(_) => {}
+            },
+            ValidatedProviderDesc::Acp(a) => {
+                if a.read_only.is_none() {
+                    return Err(CoreError::MigrationSourceInvalid {
+                        detail: format!(
+                            "provider {provider_name:?} has read_only=null and cannot be placed in certifier role in {path_label}"
+                        ),
+                    });
+                }
+            }
+        }
+        return Ok(());
+    }
     let is_readonly = role != "coder";
     if is_readonly {
         let allows_ro = match desc {
@@ -2790,6 +2828,27 @@ pub fn validate_provider_role_placement(
                 ),
             });
         }
+    }
+    Ok(())
+}
+
+/// Validates a rung `model` identifier against `.gdd-controller/schemas/models.schema.json`
+/// (`^[A-Za-z0-9@][A-Za-z0-9._:/+@-]*$`).
+// governs: B-74ab0d91
+pub fn validate_model_name(model: &str, path_label: &str) -> Result<(), CoreError> {
+    let mut chars = model.chars();
+    let valid = chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphanumeric() || c == '@')
+        && chars.all(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '/' | '+' | '@' | '-')
+        });
+    if !valid {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!(
+                "invalid rung model {model:?} in {path_label}: must match ^[A-Za-z0-9@][A-Za-z0-9._:/+@-]*$"
+            ),
+        });
     }
     Ok(())
 }
@@ -3211,14 +3270,24 @@ fn expand_cli_provider_rung_command(
     model: &str,
     reasoning: &str,
 ) -> Result<Vec<String>, CoreError> {
+    validate_model_name(model, "provider rung")?;
     let is_readonly = role != "coder";
     let perm_words = if is_readonly {
-        desc.read_only.as_ref().ok_or_else(|| CoreError::MigrationSourceInvalid {
+        let words = desc.read_only.as_ref().ok_or_else(|| CoreError::MigrationSourceInvalid {
             detail: format!(
                 "provider {:?} has read_only=null for read-only role {role:?}",
                 desc.command
             ),
-        })?
+        })?;
+        if role == "certifier" && words.is_empty() {
+            return Err(CoreError::MigrationSourceInvalid {
+                detail: format!(
+                    "provider {:?} has empty permissions.read_only words for certifier role",
+                    desc.command
+                ),
+            });
+        }
+        words
     } else {
         &desc.workspace_write
     };

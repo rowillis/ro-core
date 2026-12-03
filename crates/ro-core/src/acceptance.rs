@@ -146,6 +146,7 @@ fn md_cell(raw: &str) -> String {
         .to_string()
 }
 
+// governs: B-74ab0d91
 pub(crate) fn build_before_you_accept_report(
     goal: &GoalRecord,
     detail: &GoalDetail,
@@ -169,6 +170,11 @@ pub(crate) fn build_before_you_accept_report(
     let mut outcome_ids = BTreeSet::new();
     if !goal.outcome_id.trim().is_empty() {
         outcome_ids.insert(goal.outcome_id.clone());
+    }
+    for sec in &detail.secondary_outcomes {
+        if !sec.trim().is_empty() {
+            outcome_ids.insert(sec.clone());
+        }
     }
     for o in outcomes_list {
         if o.id == goal.outcome_id {
@@ -198,8 +204,10 @@ pub(crate) fn build_before_you_accept_report(
                 .any(|pat| path_matches_pattern(rel_path, pat))
             {
                 matched_any = true;
-                if outcome_map.contains_key(&b.outcome_id) {
-                    outcome_ids.insert(b.outcome_id.clone());
+                for oid in b.supported_outcome_ids() {
+                    if outcome_map.contains_key(oid) {
+                        outcome_ids.insert(oid.to_string());
+                    }
                 }
             }
         }
@@ -257,13 +265,23 @@ pub(crate) fn build_before_you_accept_report(
         .collect();
     ignored_blocking_findings.sort_by(|a, b| a.id.cmp(&b.id));
 
-    let mut unlinked_behaviors: Vec<UnlinkedBehaviorRow> = active_behaviors
-        .iter()
-        .filter_map(|b| {
-            let reason = if b.outcome_id.trim().is_empty() {
+    let mut unlinked_behaviors: Vec<UnlinkedBehaviorRow> = Vec::new();
+    for b in active_behaviors {
+        let supported = b.supported_outcome_ids();
+        if supported.is_empty() {
+            unlinked_behaviors.push(UnlinkedBehaviorRow {
+                behavior_id: b.behavior_id.clone(),
+                outcome_id: b.outcome_id.clone(),
+                statement: b.statement.clone(),
+                reason: "empty_outcome_id".to_string(),
+            });
+            continue;
+        }
+        for oid in supported {
+            let reason = if oid.trim().is_empty() {
                 Some("empty_outcome_id")
             } else {
-                match outcome_map.get(&b.outcome_id) {
+                match outcome_map.get(oid) {
                     None => Some("missing_outcome"),
                     Some(o) if o.status != LifecycleStatus::Confirmed => {
                         Some("unconfirmed_outcome")
@@ -271,15 +289,21 @@ pub(crate) fn build_before_you_accept_report(
                     Some(_) => None,
                 }
             };
-            reason.map(|r| UnlinkedBehaviorRow {
-                behavior_id: b.behavior_id.clone(),
-                outcome_id: b.outcome_id.clone(),
-                statement: b.statement.clone(),
-                reason: r.to_string(),
-            })
-        })
-        .collect();
-    unlinked_behaviors.sort_by(|a, b| a.behavior_id.cmp(&b.behavior_id));
+            if let Some(r) = reason {
+                unlinked_behaviors.push(UnlinkedBehaviorRow {
+                    behavior_id: b.behavior_id.clone(),
+                    outcome_id: oid.to_string(),
+                    statement: b.statement.clone(),
+                    reason: r.to_string(),
+                });
+            }
+        }
+    }
+    unlinked_behaviors.sort_by(|a, b| {
+        a.behavior_id
+            .cmp(&b.behavior_id)
+            .then_with(|| a.outcome_id.cmp(&b.outcome_id))
+    });
 
     let mut decisions: Vec<AcceptanceDecisionRow> = detail
         .decisions

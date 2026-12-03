@@ -1018,7 +1018,7 @@ fn cmd_behavior(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                             "{} [{}] ({}) {}",
                             b.behavior_id,
                             format!("{:?}", b.status).to_lowercase(),
-                            b.outcome_id,
+                            b.supported_outcome_ids().join(", "),
                             b.statement
                         )
                     })

@@ -13,8 +13,9 @@ use ro_core::adversarial::{
 };
 use ro_core::engine::RoEngine;
 use ro_core::migrate::{
-    substitute_tokens_one_pass, validate_models_providers_map, validate_provider_protocol_compat,
-    validate_provider_role_placement, ValidatedAcpProviderDesc, ValidatedProviderDesc,
+    substitute_tokens_one_pass, validate_model_name, validate_models_providers_map,
+    validate_provider_protocol_compat, validate_provider_role_placement, ValidatedAcpProviderDesc,
+    ValidatedProviderDesc,
 };
 use ro_core::types::EvidenceVerdict;
 use ro_exec::config_pin::ConfigKind;
@@ -400,6 +401,10 @@ pub fn validate_models_config_file(cfg: &ModelsConfigFile, rel_path: &str) -> Re
         AgentHarness::parse(&rung.harness)?;
         let protocol = RungProtocol::parse(rung.protocol.as_deref())?;
         BriefTransport::parse(rung.brief_transport.as_deref(), protocol)?;
+        if let Some(ref model_str) = rung.model {
+            validate_model_name(model_str, rel_path)
+                .map_err(|e| CliError::invalid_argument(e.to_string()))?;
+        }
         if let Some(ref p_name) = rung.provider {
             let desc = providers_map.get(p_name).ok_or_else(|| {
                 CliError::invalid_argument(format!(
@@ -3114,6 +3119,57 @@ mod tests {
                 .code_str(),
             "invalid_argument"
         );
+
+        // FIND-0012: custom CLI provider with empty permissions.read_only fails closed on certifier
+        let cert_empty_ro_cfg = ModelsConfigFile {
+            schema_version: Some("1.0".to_string()),
+            rungs: vec![ModelRungConfig {
+                id: Some("cert-custom".to_string()),
+                role: "certifier".to_string(),
+                harness: "acp".to_string(),
+                provider: Some("my-cli".to_string()),
+                protocol: Some("exec".to_string()),
+                model: Some("m1".to_string()),
+                reasoning: Some("high".to_string()),
+                brief_transport: Some("stdin".to_string()),
+                endpoint: None,
+                api_key_env: None,
+                command: vec!["custom-cli".to_string(), "m1".to_string(), "{prompt}".to_string()],
+            }],
+            rotate: BTreeMap::new(),
+            providers: BTreeMap::from([(
+                "my-cli".to_string(),
+                json!({
+                    "command": "custom-cli",
+                    "launch": ["{permissions}", "{model}", "{prompt}"],
+                    "permissions": { "read_only": [], "workspace_write": [] },
+                    "reasoning": {
+                        "none": [], "minimal": [], "low": [],
+                        "medium": [], "high": [], "xhigh": [], "max": []
+                    },
+                    "usage": "none"
+                }),
+            )]),
+        };
+        assert_eq!(
+            validate_models_config_file(&cert_empty_ro_cfg, ".ro/models.json")
+                .unwrap_err()
+                .code_str(),
+            "invalid_argument"
+        );
+
+        // FIND-0013: invalid rung model names (placeholder or whitespace) fail closed
+        for bad_model in ["m{prompt}", "m{workspace}", "bad model", ""] {
+            let mut bad_model_cfg = valid_cfg.clone();
+            bad_model_cfg.rungs[0].model = Some(bad_model.to_string());
+            assert_eq!(
+                validate_models_config_file(&bad_model_cfg, ".ro/models.json")
+                    .unwrap_err()
+                    .code_str(),
+                "invalid_argument",
+                "expected invalid_argument for model={bad_model:?}"
+            );
+        }
 
         // 3. handle_acp_deny_all_permission always denies with readonly_harness_violation.
         let deny_resp = handle_acp_deny_all_permission(&json!({
