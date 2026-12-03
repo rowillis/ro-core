@@ -1227,6 +1227,46 @@
       },
       "created_at": "2026-12-03T22:32:21.713Z",
       "updated_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "id": "EVD-0030",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "cceecbbeec06016b283282bc85df821c40fc17b667e61e68bce9f6c3bc6f0494",
+        "summary": "Clean-HEAD workspace test run RUN-20261203T220706Z-de039087 on de03908 verified acceptance report uncovered-paths, unlinked-behaviors, and ignored_blocking_findings contracts across ro_core_engine and ro_cli_e2e after FIND-0001..FIND-0003 test additions.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T220706Z-de039087.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:8370d7a9abfef9a8b7110a566fd8b20e94d2b3f55e664f7321d12219bb485a46"
+      },
+      "created_at": "2026-12-03T22:34:00.080Z",
+      "updated_at": "2026-12-03T22:34:00.080Z"
+    },
+    {
+      "id": "EVD-0031",
+      "type": "evidence",
+      "title": "test pass for CON-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0010",
+        "fingerprint": "b854e67626a98d25e5a47ad9cff0d4943c390fbc83894a4d9bc75b77218c0449",
+        "summary": "Clean-HEAD workspace test run RUN-20261203T220706Z-de039087 on de03908 verified acceptance report uncovered-paths, unlinked-behaviors, and ignored_blocking_findings contracts across ro_core_engine and ro_cli_e2e after FIND-0001..FIND-0003 test additions.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T220706Z-de039087.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:a38f281b653d26cce745e7eae3d82c50ccfb910e8dae30f197fbb34d5c97577a"
+      },
+      "created_at": "2026-12-03T22:34:00.080Z",
+      "updated_at": "2026-12-03T22:34:00.080Z"
     }
   ],
   "edges": [
@@ -1595,11 +1635,23 @@
       "target": "CON-0002",
       "relation": "verifies",
       "created_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "source": "EVD-0030",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:34:00.080Z"
+    },
+    {
+      "source": "EVD-0031",
+      "target": "CON-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:34:00.080Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 30,
+    "EVD": 32,
     "FIND": 4,
     "DEC": 1,
     "RISK": 1,
