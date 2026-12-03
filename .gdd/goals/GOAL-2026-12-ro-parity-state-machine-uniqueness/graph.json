@@ -525,6 +525,26 @@
       },
       "created_at": "2026-12-03T09:21:50.589Z",
       "updated_at": "2026-12-03T09:21:50.589Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "independent_review pass for GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+        "fingerprint": "f7767c6bd8fe6e280f3ebc6f9023316bf9d7a09596a825a32e8810dd908da503",
+        "summary": "Independent advisor review (gemini-4-neon-high, round 15) returned PASS with zero blocking findings across SC-0001..SC-0004, CON-0001..CON-0009, non-reentrant store locking, closed-form refusal, and B-7e012129 anchors.",
+        "references": [
+          ".gdd/runs/GOAL-2026-12-ro-parity-state-machine-uniqueness/20261203T093701Z-advisor/1-gemini.stdout",
+          ".gdd/test-runs/RUN-20261203T092150Z-5f8356d8.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T09:43:06.078Z",
+      "updated_at": "2026-12-03T09:43:06.078Z"
     }
   ],
   "edges": [
@@ -725,11 +745,17 @@
       "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
       "relation": "verifies",
       "created_at": "2026-12-03T09:21:50.589Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "verifies",
+      "created_at": "2026-12-03T09:43:06.078Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 15,
+    "EVD": 16,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
