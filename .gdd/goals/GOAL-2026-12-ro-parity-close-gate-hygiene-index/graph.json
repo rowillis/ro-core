@@ -1022,6 +1022,46 @@
       },
       "created_at": "2026-12-03T05:32:38.367Z",
       "updated_at": "2026-12-03T05:32:38.367Z"
+    },
+    {
+      "id": "EVD-0026",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "ef3df31e5f6419a1b79146ab83e04cb6e9cf84cdd0d299ebe839597082fbcf5a",
+        "summary": "Verified all preserved behaviors after FIND-0001..0004 commits (e69f15c) via 149-test workspace cargo test --offline and 3-OS CI run 47041167612.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47041167612"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:8f66e0dd7d7ba075099894bce8f6b4bedfd974a4681556c446eb35aa1f0fc327"
+      },
+      "created_at": "2026-12-03T05:33:41.041Z",
+      "updated_at": "2026-12-03T05:33:41.041Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "22819f2af1b60a7ccca8cf3b4a5cab2f4b10651727910fe22b371cba38c3eca2",
+        "summary": "Verified all preserved behaviors after FIND-0001..0004 commits (e69f15c) via 149-test workspace cargo test --offline and 3-OS CI run 47041167612.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47041167612"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:bed05b9fa1584665515911e29105a8fb9c5a278c3805e4eeeb8f29a08ac6f8b3"
+      },
+      "created_at": "2026-12-03T05:33:41.041Z",
+      "updated_at": "2026-12-03T05:33:41.041Z"
     }
   ],
   "edges": [
@@ -1300,11 +1340,23 @@
       "target": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
       "relation": "verifies",
       "created_at": "2026-12-03T05:32:38.367Z"
+    },
+    {
+      "source": "EVD-0026",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:33:41.041Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:33:41.041Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 26,
+    "EVD": 28,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,
