@@ -1,0 +1,173 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "kind": "plan",
+    "id": "2026-12-ro-parity-hardening-batch-2a"
+  },
+  "node_id": null,
+  "round": null,
+  "role": "advisor",
+  "provider": "gemini",
+  "model": "gemini-4-neon-high",
+  "reasoning": null,
+  "source": "read",
+  "attribution": "given",
+  "backfilled": false,
+  "started_at": "2026-12-03T20:41:33.000Z",
+  "ended_at": "2026-12-03T20:44:29.000Z",
+  "tokens": {
+    "input": 175795,
+    "cache_read": 1344385,
+    "output": 28629
+  },
+  "as_reported": {
+    "input_tokens": 175795,
+    "cache_read_tokens": 1344385,
+    "output_tokens": 28629
+  },
+  "turns": 12,
+  "turn_lines": [
+    {
+      "n": 1,
+      "tokens": {
+        "input": 43906,
+        "cache_read": 0,
+        "output": 902
+      },
+      "started_at": "2026-12-03T20:41:33.000Z",
+      "ended_at": "2026-12-03T20:41:33.000Z",
+      "duration_ms": 0
+    },
+    {
+      "n": 2,
+      "tokens": {
+        "input": 23582,
+        "cache_read": 43907,
+        "output": 901
+      },
+      "started_at": "2026-12-03T20:41:33.000Z",
+      "ended_at": "2026-12-03T20:41:43.000Z",
+      "duration_ms": 10000
+    },
+    {
+      "n": 3,
+      "tokens": {
+        "input": 21967,
+        "cache_read": 67490,
+        "output": 411
+      },
+      "started_at": "2026-12-03T20:41:43.000Z",
+      "ended_at": "2026-12-03T20:41:54.000Z",
+      "duration_ms": 11000
+    },
+    {
+      "n": 4,
+      "tokens": {
+        "input": 19880,
+        "cache_read": 89458,
+        "output": 655
+      },
+      "started_at": "2026-12-03T20:41:54.000Z",
+      "ended_at": "2026-12-03T20:42:01.000Z",
+      "duration_ms": 7000
+    },
+    {
+      "n": 5,
+      "tokens": {
+        "input": 10380,
+        "cache_read": 109339,
+        "output": 518
+      },
+      "started_at": "2026-12-03T20:42:01.000Z",
+      "ended_at": "2026-12-03T20:42:10.000Z",
+      "duration_ms": 9000
+    },
+    {
+      "n": 6,
+      "tokens": {
+        "input": 16112,
+        "cache_read": 119720,
+        "output": 980
+      },
+      "started_at": "2026-12-03T20:42:10.000Z",
+      "ended_at": "2026-12-03T20:42:20.000Z",
+      "duration_ms": 10000
+    },
+    {
+      "n": 7,
+      "tokens": {
+        "input": 6567,
+        "cache_read": 135833,
+        "output": 454
+      },
+      "started_at": "2026-12-03T20:42:20.000Z",
+      "ended_at": "2026-12-03T20:42:36.000Z",
+      "duration_ms": 16000
+    },
+    {
+      "n": 8,
+      "tokens": {
+        "input": 8349,
+        "cache_read": 142401,
+        "output": 669
+      },
+      "started_at": "2026-12-03T20:42:36.000Z",
+      "ended_at": "2026-12-03T20:42:43.000Z",
+      "duration_ms": 7000
+    },
+    {
+      "n": 9,
+      "tokens": {
+        "input": 10253,
+        "cache_read": 150751,
+        "output": 219
+      },
+      "started_at": "2026-12-03T20:42:43.000Z",
+      "ended_at": "2026-12-03T20:42:51.000Z",
+      "duration_ms": 8000
+    },
+    {
+      "n": 10,
+      "tokens": {
+        "input": 2742,
+        "cache_read": 158955,
+        "output": 271
+      },
+      "started_at": "2026-12-03T20:42:51.000Z",
+      "ended_at": "2026-12-03T20:42:57.000Z",
+      "duration_ms": 6000
+    },
+    {
+      "n": 11,
+      "tokens": {
+        "input": 3134,
+        "cache_read": 161698,
+        "output": 8822
+      },
+      "started_at": "2026-12-03T20:42:57.000Z",
+      "ended_at": "2026-12-03T20:43:02.000Z",
+      "duration_ms": 5000
+    },
+    {
+      "n": 12,
+      "tokens": {
+        "input": 8923,
+        "cache_read": 164833,
+        "output": 13827
+      },
+      "started_at": "2026-12-03T20:43:02.000Z",
+      "ended_at": "2026-12-03T20:44:29.000Z",
+      "duration_ms": 87000
+    }
+  ],
+  "tool_uses": 52,
+  "time_ms": {
+    "model": 176000
+  },
+  "worker": {
+    "session_id": "0fe8b472-12e0-4b7b-ae10-9af7ae72f3bd"
+  },
+  "transcript_sha256": "3eca317a54664f01a2214db8e7607cc287f6df6ef3693910e247af70df05e3aa",
+  "recorded_by": "controller",
+  "recorded_at": "2026-12-03T20:41:31.699Z"
+}
