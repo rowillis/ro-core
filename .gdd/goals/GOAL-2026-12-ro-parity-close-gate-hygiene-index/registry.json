@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
-  "revision": 1,
-  "digest": "f88d9784370a4d8d483e415d671122b7a389194f8e9d70ab21e18f0eb139367e",
+  "revision": 2,
+  "digest": "1d0382557afc323f274e851fa7bc0e77fb3912ecb6516477cdfc902bc2493e74",
   "created_at": "2026-12-03T04:19:51.198Z",
-  "updated_at": "2026-12-03T04:19:51.198Z",
+  "updated_at": "2026-12-03T04:20:00.988Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-03T04:19:51.198Z",
@@ -88,6 +88,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-03T04:20:00.988Z",
+          "from": "PENDING",
+          "to": "PENDING",
+          "cause": "run_inputs_unstable",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261203T042000Z-7422e923",
+            "evidence_id": "EVD-0001",
+            "invocation_id": "RUN-20261203T042000Z-7422e923:inv-50",
+            "commit": "7422e9237ed16461da6e09e39775bee02768cf31",
+            "dirty": false,
+            "inputs_digest": "d7dd1b7d7378c1a107fcad0dcd6503d86e9321790c82e11bc6a1742a42a956c9"
+          },
+          "detail": {
+            "reason": "the run's inputs changed while it ran, so it supplies no pass; the run result's unstable_inputs names them",
+            "behaviors": [],
+            "paths": [],
+            "attribution": "none"
           }
         }
       ]

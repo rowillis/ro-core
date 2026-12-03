@@ -17,175 +17,175 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "RoStore::open automatically rebuilds missing ro-index.sqlite from canonical JSON when canonical state exists.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoStore::open automatically rebuilds missing ro-index.sqlite from canonical JSON when canonical state exists."
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:33:54.810Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "ro test run, ro review run, ro certify run, and ro certify record probe real git status and HEAD inside git repos.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro test run, ro review run, ro certify run, and ro certify record probe real git status and HEAD inside git repos."
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:33:54.810Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "ro finding ignore requires CON-01 human approval on blocking findings and rejects empty notes, non-Open state, and terminal goals.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro finding ignore requires CON-01 human approval on blocking findings and rejects empty notes, non-Open state, and terminal goals."
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:33:54.810Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "ro-core::traceability scans comments only, parses multiple B-* IDs per marker, and matches dir/**.ext globs accurately.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-core::traceability scans comments only, parses multiple B-* IDs per marker, and matches dir/**.ext globs accurately."
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:33:54.810Z"
     },
     {
       "id": "SC-0005",
       "type": "success_criterion",
       "title": "audit(), goal_close(), and ro preflight verify confirmed outcomes, latest evidence, workspace test verifies anchors, and defect behaviors.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "audit(), goal_close(), and ro preflight verify confirmed outcomes, latest evidence, workspace test verifies anchors, and defect behaviors."
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:33:54.810Z"
     },
     {
       "id": "SC-0006",
       "type": "success_criterion",
       "title": "ro goal accept supports --reviewed <sha256>, ro certify run --mode ladder verifies pinned certification.json, and ro surfaces check exits 1 on drift.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro goal accept supports --reviewed <sha256>, ro certify run --mode ladder verifies pinned certification.json, and ro surfaces check exits 1 on drift."
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:33:54.810Z"
     },
     {
       "id": "CON-0001",
       "type": "constraint",
       "title": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
         "behavior_id": "B-0bf8e637"
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:33:54.810Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
         "behavior_id": "B-b36e6199"
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:33:54.810Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
         "behavior_id": "B-4c6f9b78"
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:33:54.810Z"
     },
     {
       "id": "CON-0004",
       "type": "constraint",
       "title": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
         "behavior_id": "B-1c3cce70"
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:33:54.810Z"
     },
     {
       "id": "CON-0005",
       "type": "constraint",
       "title": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
         "behavior_id": "B-bc9951a2"
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:33:54.810Z"
     },
     {
       "id": "CON-0006",
       "type": "constraint",
       "title": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
         "behavior_id": "B-e329adf1"
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:33:54.810Z"
     },
     {
       "id": "CON-0007",
       "type": "constraint",
       "title": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
         "behavior_id": "B-362d9391"
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:33:54.810Z"
     },
     {
       "id": "CON-0008",
       "type": "constraint",
       "title": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
         "behavior_id": "B-c9e94d51"
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:33:54.810Z"
     },
     {
       "id": "CON-0009",
       "type": "constraint",
       "title": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
         "behavior_id": "B-0d3e225c"
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:33:54.810Z"
     },
     {
       "id": "WORK-0001",
@@ -285,6 +285,340 @@
       },
       "created_at": "2026-12-03T04:19:15.383Z",
       "updated_at": "2026-12-03T04:19:15.383Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "Registry test run fail",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+        "fingerprint": "sha256:a304095484b948e228941a06e1a4f8774fc34322cbea416178714d0f6c791bb2",
+        "commit": "7422e9237ed16461da6e09e39775bee02768cf31",
+        "dirty": false,
+        "tests": 1,
+        "passed": 0,
+        "failed": 1,
+        "untraced_skipped": [],
+        "duration_ms": 734803,
+        "run_id": "RUN-20261203T042000Z-7422e923",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "1d0382557afc323f274e851fa7bc0e77fb3912ecb6516477cdfc902bc2493e74",
+        "entries_pass": 0,
+        "entries_pending": 1,
+        "entries_fail": 0,
+        "exit_only_entries": 0,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T042000Z-7422e923.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "2f8fe193b54bf9a1b21e18070fd6864963db9646df8884e191e1570509e414d9"
+      },
+      "created_at": "2026-12-03T04:20:00.988Z",
+      "updated_at": "2026-12-03T04:20:00.988Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "aaa21113bc3d11126c667fba873d28e1ef4e56a7e59163eba2f811b244e9f27f",
+        "summary": "All 147 workspace Rust unit/E2E/parity tests passed locally (cargo test --offline --locked --workspace) and on 3-OS GitHub Actions CI run 47034438640 (commit 7422e92).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47034438640"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T04:33:54.810Z",
+      "updated_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "d58a6301845fc4ad92fb93392d6a178d40c7edb5ebf7e652e7e8fb0fc8aaf821",
+        "summary": "All 147 workspace Rust unit/E2E/parity tests passed locally (cargo test --offline --locked --workspace) and on 3-OS GitHub Actions CI run 47034438640 (commit 7422e92).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47034438640"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T04:33:54.810Z",
+      "updated_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "d8e62355dfd82b0dea5840dc313a12c445ae9f5c424e62c6785f579b9fedc413",
+        "summary": "All 147 workspace Rust unit/E2E/parity tests passed locally (cargo test --offline --locked --workspace) and on 3-OS GitHub Actions CI run 47034438640 (commit 7422e92).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47034438640"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T04:33:54.810Z",
+      "updated_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "test pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "9214d904b151fcc62743d4e246137b1a7a2897d14d06bdf8d73d44be8c0ee09a",
+        "summary": "All 147 workspace Rust unit/E2E/parity tests passed locally (cargo test --offline --locked --workspace) and on 3-OS GitHub Actions CI run 47034438640 (commit 7422e92).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47034438640"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T04:33:54.810Z",
+      "updated_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test pass for SC-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0005",
+        "fingerprint": "63e8cf162f1a871b02285bd9846311e6ce9d0fc069aac7e44e992fa9254d23e2",
+        "summary": "All 147 workspace Rust unit/E2E/parity tests passed locally (cargo test --offline --locked --workspace) and on 3-OS GitHub Actions CI run 47034438640 (commit 7422e92).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47034438640"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T04:33:54.810Z",
+      "updated_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "test pass for SC-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0006",
+        "fingerprint": "f49a94c013d2ae9ad813277a74d82fb4a527b5eadc09e883a44ce992625af484",
+        "summary": "All 147 workspace Rust unit/E2E/parity tests passed locally (cargo test --offline --locked --workspace) and on 3-OS GitHub Actions CI run 47034438640 (commit 7422e92).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47034438640"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T04:33:54.810Z",
+      "updated_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "6727c294aa319ef7a3e5252f87d6c723c03fad3f934a1243066eef91fd77c21a",
+        "summary": "All 147 workspace Rust unit/E2E/parity tests passed locally (cargo test --offline --locked --workspace) and on 3-OS GitHub Actions CI run 47034438640 (commit 7422e92).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47034438640"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:ee9b52fb5774a2f06f226f08538925b246bedf7362103e0febc07d39a2000fbf"
+      },
+      "created_at": "2026-12-03T04:33:54.810Z",
+      "updated_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "b4067b33112a989513d0a7055a066d2a7b180b278874bf1701ae9aab612e6578",
+        "summary": "All 147 workspace Rust unit/E2E/parity tests passed locally (cargo test --offline --locked --workspace) and on 3-OS GitHub Actions CI run 47034438640 (commit 7422e92).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47034438640"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:13d3c1a000cde1023945721fdaa0cdd32b556c01fdb1fc1cc353a2c7a20dd53f"
+      },
+      "created_at": "2026-12-03T04:33:54.810Z",
+      "updated_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "test pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "c61b90553f35e60995dc1cae86e385b293bd54c0e4f01b70071cceccff03cd65",
+        "summary": "All 147 workspace Rust unit/E2E/parity tests passed locally (cargo test --offline --locked --workspace) and on 3-OS GitHub Actions CI run 47034438640 (commit 7422e92).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47034438640"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:0767eb1673cdd84eca3db890236a586aab5a30a1149730ed9413fc76449512fe"
+      },
+      "created_at": "2026-12-03T04:33:54.810Z",
+      "updated_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "ef3df31e5f6419a1b79146ab83e04cb6e9cf84cdd0d299ebe839597082fbcf5a",
+        "summary": "All 147 workspace Rust unit/E2E/parity tests passed locally (cargo test --offline --locked --workspace) and on 3-OS GitHub Actions CI run 47034438640 (commit 7422e92).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47034438640"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:008092127472004e5c37b87b14d7c0d26b1ddfcb1bd01c107f0ab281d62cc89a"
+      },
+      "created_at": "2026-12-03T04:33:54.810Z",
+      "updated_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "test pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "7f6ad18b491fe864f9e2ecbc2a02c56cdc04e4a7abb47a1b8d7c3508267770f7",
+        "summary": "All 147 workspace Rust unit/E2E/parity tests passed locally (cargo test --offline --locked --workspace) and on 3-OS GitHub Actions CI run 47034438640 (commit 7422e92).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47034438640"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:09084afc114ab875e64ac12cd1c0fe542a8b1228fefa81a0befbdab75965b2b1"
+      },
+      "created_at": "2026-12-03T04:33:54.810Z",
+      "updated_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "22819f2af1b60a7ccca8cf3b4a5cab2f4b10651727910fe22b371cba38c3eca2",
+        "summary": "All 147 workspace Rust unit/E2E/parity tests passed locally (cargo test --offline --locked --workspace) and on 3-OS GitHub Actions CI run 47034438640 (commit 7422e92).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47034438640"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:fdc576c806d8132c66bb9b4e15d19267c32eb344482cc3ece6c8ac967177dc6f"
+      },
+      "created_at": "2026-12-03T04:33:54.810Z",
+      "updated_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "0b1a50741683e047337c7b774aa45400714905295e26829b2ccf3049c7dcaac0",
+        "summary": "All 147 workspace Rust unit/E2E/parity tests passed locally (cargo test --offline --locked --workspace) and on 3-OS GitHub Actions CI run 47034438640 (commit 7422e92).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47034438640"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:5e08eb31fba1fe1d7cf2ab836b5321d2eef90033405438b2a4634e4b968ae1b6"
+      },
+      "created_at": "2026-12-03T04:33:54.810Z",
+      "updated_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "All 147 workspace Rust unit/E2E/parity tests passed locally (cargo test --offline --locked --workspace) and on 3-OS GitHub Actions CI run 47034438640 (commit 7422e92).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47034438640"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:8a0f2088cd808eb3a12a0eaa04d46e0f9bbfaa557fbc0011b2f405e93b2a9080"
+      },
+      "created_at": "2026-12-03T04:33:54.810Z",
+      "updated_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "ff13124d1b66c20a1999d9dfaf222cd90c0c1cc670772df880f9664b8b1d95a6",
+        "summary": "All 147 workspace Rust unit/E2E/parity tests passed locally (cargo test --offline --locked --workspace) and on 3-OS GitHub Actions CI run 47034438640 (commit 7422e92).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47034438640"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:13d3c1a000cde1023945721fdaa0cdd32b556c01fdb1fc1cc353a2c7a20dd53f"
+      },
+      "created_at": "2026-12-03T04:33:54.810Z",
+      "updated_at": "2026-12-03T04:33:54.810Z"
     }
   ],
   "edges": [
@@ -413,11 +747,107 @@
       "target": "SRC-0002",
       "relation": "implements",
       "created_at": "2026-12-03T04:19:15.383Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:20:00.988Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "SC-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "SC-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:33:54.810Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:33:54.810Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 1,
+    "EVD": 17,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
