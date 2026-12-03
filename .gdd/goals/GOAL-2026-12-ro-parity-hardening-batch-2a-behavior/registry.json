@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
-  "revision": 1,
-  "digest": "c11c47693c7fcbdf69a4a3a4f7d33a0df51158b4b68f07bda108c87f7e1bc103",
+  "revision": 2,
+  "digest": "6f700043ab51dcec6627fdcb21fab9042d0b89f269bd044be6afe24c259bd8e7",
   "created_at": "2026-12-03T21:13:49.370Z",
-  "updated_at": "2026-12-03T21:13:49.370Z",
+  "updated_at": "2026-12-03T21:13:54.948Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-03T21:13:49.370Z",
@@ -89,6 +89,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-03T21:13:54.948Z",
+          "from": "PENDING",
+          "to": "PENDING",
+          "cause": "run_inputs_unstable",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261203T211354Z-75298de4",
+            "evidence_id": "EVD-0001",
+            "invocation_id": "RUN-20261203T211354Z-75298de4:inv-51",
+            "commit": "75298de4b070525a5ee1b365848337ef24340a77",
+            "dirty": false,
+            "inputs_digest": "769ca39ee77c3a18bf42a9ef340a2510afcbdeec74f232c9ee2e42f7d41f1d91"
+          },
+          "detail": {
+            "reason": "the run's inputs changed while it ran, so it supplies no pass; the run result's unstable_inputs names them",
+            "behaviors": [],
+            "paths": [],
+            "attribution": "none"
           }
         }
       ]
