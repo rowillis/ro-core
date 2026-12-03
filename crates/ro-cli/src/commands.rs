@@ -960,9 +960,10 @@ fn cmd_behavior(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 Some("active") => Some(BehaviorStatus::Active),
                 Some("retired") => Some(BehaviorStatus::Retired),
                 Some("defect") => Some(BehaviorStatus::Defect),
+                Some("all") => None,
                 Some(other) => {
                     return Err(CliError::invalid_argument(format!(
-                        "unrecognized behavior status {other:?}; expected active, retired, or defect"
+                        "unrecognized behavior status {other:?}; expected active, retired, defect, or all"
                     )));
                 }
                 None => None,
@@ -1829,7 +1830,7 @@ fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             }
 
             let cfg_path = args.opt("config").unwrap_or(".ro/certification.json");
-            let cfg_exists = engine.workspace_root().join(cfg_path).exists();
+            let cfg_exists = fs::symlink_metadata(engine.workspace_root().join(cfg_path)).is_ok();
             let (mode, cfg_opt) = match explicit_mode {
                 Some(CertifyMode::Ladder) => {
                     let cfg_opt = if args.opt("config").is_some() || cfg_exists {

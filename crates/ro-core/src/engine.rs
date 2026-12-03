@@ -28,8 +28,9 @@ use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
 use crate::acceptance::{build_before_you_accept_report, BeforeYouAcceptReport};
 use crate::adversarial::{
     assemble_adversarial_brief as build_adversarial_brief, format_finding_why,
-    map_finding_severity, AdversarialBrief, AdversarialFindingSeverity, AdversarialRecordOutcome,
-    AdversarialRole, ValidatedAdversarialReport,
+    map_finding_severity, required_constraint_check_ids, AdversarialBrief,
+    AdversarialFindingSeverity, AdversarialRecordOutcome, AdversarialRole,
+    ValidatedAdversarialReport,
 };
 use crate::clock::{now_iso8601, Clock};
 use crate::error::CoreError;
@@ -1872,6 +1873,9 @@ impl<'a> RoEngine<'a> {
         for c in &detail.criteria {
             known_subjects.insert(c.id.clone());
         }
+        for (cid, _) in required_constraint_check_ids(&detail.constraints) {
+            known_subjects.insert(cid);
+        }
         for f in &detail.findings {
             known_subjects.insert(f.id.clone());
         }
@@ -2050,6 +2054,9 @@ impl<'a> RoEngine<'a> {
             }
             for rel in &surfaces.missing {
                 surfaces_issues.push(format!("client surface missing: {rel}"));
+            }
+            for rel in &surfaces.unowned {
+                surfaces_issues.push(format!("client surface unowned: {rel}"));
             }
             surfaces.ok
         } else {

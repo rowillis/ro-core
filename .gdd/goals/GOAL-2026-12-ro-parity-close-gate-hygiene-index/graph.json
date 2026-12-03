@@ -1062,6 +1062,1110 @@
       },
       "created_at": "2026-12-03T05:33:41.041Z",
       "updated_at": "2026-12-03T05:33:41.041Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "ab06683c-7c33-4f2b-81b0-0c034242196d",
+          "subject_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "SC-0005",
+            "SC-0006",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "O-9391f951"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-ro-parity-close-gate-hygiene-index/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "37a4d90ee2f284c4e581f927daa9c94aed7a78b0",
+        "contract_fingerprint": "9dd9d0860646755bf95b0c6f0aab64898d7d3bcaad2e342e3571598fa80e2b5b",
+        "code_fingerprint": "1cf65857f21e20a65e65d49849ac63b7a63086b9185f37171af4e055af916e39",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:9e6344f40435d4a17c49b65d7eb8f92f74f1c9bfee95427fcbff177e4803ba78",
+        "transcript_fingerprint": "sha256:7c0be3860863c29361e1faaae13b2d87a5024685ecf1c6dbeee30b639aae57b6",
+        "report_path": ".gdd/reviews/GOAL-2026-12-ro-parity-close-gate-hygiene-index/ab06683c-7c33-4f2b-81b0-0c034242196d.report.json",
+        "rung": {
+          "provider": "gemini",
+          "model": "gemini-4-neon-high",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "findings",
+            "finding_refs": [
+              "F-005"
+            ],
+            "rationale": "RoStore::open rebuilds a missing ro-index.sqlite on a single clean open when canonical goals, events, or behaviors exist (verified by ro_store_contracts.rs and EVD-0024). However, RoStore::open checks db_path.exists() and creates the empty ro-index.sqlite file via RoIndex::open before acquiring .store.lock and running rebuild_from_canonical_unlocked, so a failed rebuild or concurrent open leaves an empty ro-index.sqlite on disk that suppresses future auto-rebuilds.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/store.rs:170-185",
+                "input_origin": "code inspection at HEAD",
+                "expected": "Missing ro-index.sqlite is rebuilt atomically under .store.lock without leaving an empty unpopulated database on failure or exposing an empty database to concurrent openers.",
+                "observed": "db_existed is checked at line 175 and RoIndex::open creates an empty ro-index.sqlite at line 178 before acquiring .store.lock at line 181 and rebuilding at line 182."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at reviewed commit",
+                "expected": "Workspace tests covering basic missing-index rebuild pass.",
+                "observed": "T-c6bbd85e passed (EVD-0024), covering single-process clean missing-index rebuild in ro_store_contracts.rs:1586-1657."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "findings",
+            "finding_refs": [
+              "F-004"
+            ],
+            "rationale": "All four CLI commands (ro test run, ro review run, ro certify run, ro certify record) call detect_git_hygiene and have passing E2E tests at repository root (ro_cli_e2e.rs and adversarial_runner.rs under EVD-0024). However, detect_git_hygiene and detect_git_head_commit bail out unless workspace_root.join(\".git\").exists(), so workspaces located in a subdirectory of a git repository silently record dirty=false and commit_sha=null.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1218-1288",
+                "input_origin": "code inspection at HEAD",
+                "expected": "detect_git_hygiene and detect_git_head_commit probe real git status and HEAD inside any git repository workspace, including monorepo subdirectories.",
+                "observed": "Both functions return early with is_git_repo=false, dirty=false, head_commit=None whenever workspace_root.join(\".git\").exists() is false."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:1609-1611,1718-1720,1768-1770,1813-1815",
+                "input_origin": "code inspection at HEAD",
+                "expected": "All four named commands probe git hygiene consistently.",
+                "observed": "cmd_test, cmd_review, cmd_certify record, and cmd_certify run all invoke detect_git_hygiene(engine.workspace_root()) and inherit its subdirectory bypass."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro finding ignore routes through RoEngine::finding_ignore_verified, which enforces CON-01 human approval on Blocking findings (failing closed non-interactively with approval_out_of_band_required, prompting via TTY in Solo mode, and requiring signed proof in Regulated mode), allows non-blocking ignores without proof, and rejects empty/whitespace notes (invalid_argument), non-Open findings (invalid_state_transition), and terminal Accepted/Cancelled goals (invalid_state_transition), including re-validation under the exclusive goal lock. Covered by CLI and engine tests passing under EVD-0024.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1226-1351",
+                "input_origin": "code inspection at HEAD",
+                "expected": "finding_ignore_verified enforces CON-01 on Blocking findings and rejects empty notes, non-Open findings, and Accepted/Cancelled goals.",
+                "observed": "Empty/whitespace note returns invalid_argument (1237-1241), terminal goals return invalid_state_transition (1243-1250, 1292-1308), non-Open findings return invalid_state_transition (1259-1266, 1316-1332), and Blocking severity verifies CON-01 proof (1268-1287)."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:1496-1516",
+                "input_origin": "code inspection at HEAD",
+                "expected": "ro finding ignore accepts CON-01 approval options and calls finding_ignore_verified.",
+                "observed": "cmd_finding ignore validates approver/proof/proof-json options and invokes engine.finding_ignore_verified."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0024",
+                "input_origin": "controller test gate run at commit e69f15cc",
+                "expected": "CLI and engine tests for finding ignore pass.",
+                "observed": "T-c6bbd85e passed (EVD-0024), covering ro_cli_e2e.rs:3949-4130, 4650-4880 and ro_core_engine.rs:3368-3410, 3825-3945."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "findings",
+            "finding_refs": [
+              "F-001"
+            ],
+            "rationale": "Multiple B-* IDs per marker (with commas, whitespace, and connectors) and dir/**.ext globs work accurately. However, comment-only scanning in extract_comment_segments fails on ordinary single-quoted strings starting with an identifier (JS/TS/Python), Rust r# raw identifiers before double-quoted strings, and Python triple-single-quoted strings, leaking string-literal contents as real governs:/verifies: comment anchors.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:153-168,216-249",
+                "input_origin": "code inspection at HEAD",
+                "expected": "governs: and verifies: tokens inside string literals are never extracted as comment anchors.",
+                "observed": "match_single_quoted_literal_end returns None for single-quoted strings starting with an identifier (lines 223-234), consumes opening ''' as a char literal (lines 216-221), and line 153 treats Rust r#ident's # as a line comment into following double-quoted strings."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:252-307,389-428",
+                "input_origin": "code inspection at HEAD",
+                "expected": "Multiple B-* IDs per marker and dir/**.ext globs match accurately.",
+                "observed": "extract_anchor_ids parses multiple comma/whitespace/pipe/connector-separated B-* IDs and normalize_glob_segments expands dir/**.ext into [\"dir\", \"**\", \"*.ext\"]."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0005",
+            "result": "findings",
+            "finding_refs": [
+              "F-002",
+              "F-003"
+            ],
+            "rationale": "audit(), goal_close(), and ro preflight verify confirmed outcomes, failing latest evidence, on-disk workspace test verifies: anchors, and defect behaviors. However, audit() omits goal constraint IDs (CON-*) from known_subjects, permanently failing audit/preflight/goal_close whenever evidence is recorded against a constraint, and ro behavior list --status rejects the value \"all\" explicitly declared in Input forms (active|retired|defect|all).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1864-1893",
+                "input_origin": "code inspection at HEAD",
+                "expected": "Valid goal subjects including goal constraints (CON-*) are recognized by audit() evidence validation.",
+                "observed": "known_subjects inserts goal_id, outcome_id, work_items, criteria, findings, decisions, and behaviors, omitting required_constraint_check_ids(&detail.constraints)."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:959-969",
+                "input_origin": "code inspection at HEAD",
+                "expected": "ro behavior list --status accepts closed enum values active|retired|defect|all per Input forms.",
+                "observed": "cmd_behavior matches only active, retired, and defect, returning invalid_argument for --status all."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0006",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro goal accept accepts --reviewed <sha256>, rejects mismatches against before_you_accept(goal_id).digest before human approval, binds the digest into the CON-01 action_digest, and re-verifies it under lock; ro certify run --mode ladder verifies pinned certification.json whenever --config is supplied or .ro/certification.json exists; and ro surfaces check returns exit code 1 with ok=false when report.ok is false. All three behaviors are covered by E2E and engine tests passing in EVD-0024.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2135-2234",
+                "input_origin": "code inspection at HEAD",
+                "expected": "goal_accept_with_reviewed verifies --reviewed against before_you_accept digest and binds it into CON-01 approval.",
+                "observed": "Lines 2153-2167 compare trimmed reviewed_digest against pre_report.digest and compute action_digest over \"{goal_id}:{pre_report.digest}\", rechecking under lock at lines 2196-2211."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:1831-1842,2157-2180",
+                "input_origin": "code inspection at HEAD",
+                "expected": "certify run --mode ladder verifies pinned certification.json when present and surfaces check exits 1 on drift.",
+                "observed": "Lines 1834-1841 call load_pinned_certification_config when --config is passed or cfg_exists is true; lines 2175-2179 return CommandOutput::with_failure(..., 1) when !report.ok."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0024",
+                "input_origin": "controller test gate run at commit e69f15cc",
+                "expected": "CLI and engine tests for SC-0006 pass.",
+                "observed": "T-c6bbd85e passed (EVD-0024), covering ro_cli_e2e.rs:4435-4608, 4810-4860 and ro_core_engine.rs:3900-3926."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "All 26 Stream 1 commands, closed per-command flag/positional validation, --<bool>=true|false parsing, --now and --certification-config refusals, unpinned passthrough/override refusals, non-zero failed run exits, strict --harness matching, CON-01 confirmations, config pins, ACP v1 stdio sessions with isolated ScratchDir HOME, acceptance-report, finding --consequence, and status before_you_accept embedding remain intact and verified by passing workspace tests.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/args.rs:144-338",
+                "input_origin": "code inspection at HEAD",
+                "expected": "Closed flag/option parsing, bool=true|false parsing, and hard refusal of --now and --certification-config are preserved.",
+                "observed": "Only \"reviewed\" was added to KNOWN_OPTIONS (allowed solely in goal accept); all Stream 1 validation guards remain unchanged."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:57-96,214-253,739-800,1456-1477,2314-2353",
+                "input_origin": "code inspection at HEAD",
+                "expected": "All 26 Stream 1 commands and their contracts remain preserved alongside the new preflight command.",
+                "observed": "All 26 commands dispatch with closed validate() checks; status embeds before_you_accept, acceptance-report confines --output, finding add validates --consequence, and mcp serve returns silent output."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at reviewed commit",
+                "expected": "Full workspace CLI/parity/ACP/MCP test suite passes.",
+                "observed": "T-c6bbd85e passed (EVD-0024), executing ro_cli_e2e.rs, parity_32_1_3.rs, adversarial_runner.rs, and ro_mcp_con02.rs."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro test run and ro certify run persist their failure records before returning CommandOutput::with_failure(..., 1) with stdout ok=false payloads, verified by code inspection and passing E2E tests under EVD-0024.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:1635-1658,1895-1918",
+                "input_origin": "code inspection at HEAD",
+                "expected": "Failed test and certify runs persist records and exit 1 with ok=false JSON on stdout.",
+                "observed": "engine.test_record_run and engine.certify_record execute prior to returning CommandOutput::with_failure(human, payload, 1) when !out.success."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0024",
+                "input_origin": "controller test gate run at commit e69f15cc",
+                "expected": "E2E failure-exit tests pass.",
+                "observed": "T-c6bbd85e passed (EVD-0024), covering hardening_strict_harness_area_casing_failed_run_exits_and_mcp_cli in ro_cli_e2e.rs."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro area add prints exact caller-provided area ID and display name casing without case folding, untouched by this goal and verified by passing E2E tests under EVD-0024.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:279-294",
+                "input_origin": "code inspection at HEAD",
+                "expected": "area add prints exact caller-provided rec.id and rec.name casing.",
+                "observed": "Lines 286-291 format rec.id and rec.name verbatim without lowercasing."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0024",
+                "input_origin": "controller test gate run at commit e69f15cc",
+                "expected": "Area casing E2E test passes.",
+                "observed": "T-c6bbd85e passed (EVD-0024), covering hardening_strict_harness_area_casing_failed_run_exits_and_mcp_cli in ro_cli_e2e.rs."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "FindingRecord.consequence validation, CLI ro finding add --consequence, MCP ro_finding_add, legacy default decoding, and BeforeYouAcceptReport missing-consequence flagging remain unchanged and verified by engine, CLI, MCP, and parity tests in EVD-0024.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/types.rs:360-392",
+                "input_origin": "code inspection at HEAD",
+                "expected": "validate_optional_consequence trims valid text, rejects empty or ASCII control characters, and defaults legacy missing fields to None.",
+                "observed": "FindingRecord.consequence uses #[serde(default)] and validate_optional_consequence rejects empty/whitespace and < 0x20 / 0x7f characters."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/acceptance.rs:361-373",
+                "input_origin": "code inspection at HEAD",
+                "expected": "Unresolved non-blocking findings missing a consequence are flagged in BeforeYouAcceptReport.",
+                "observed": "to_finding_row sets consequence_missing and format_consequence_cell emits MISSING CONSEQUENCE when absent."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0024",
+                "input_origin": "controller test gate run at commit e69f15cc",
+                "expected": "Engine, CLI, MCP, and parity tests for finding consequences pass.",
+                "observed": "T-c6bbd85e passed (EVD-0024), covering ro_core_engine.rs, ro_cli_e2e.rs, ro_mcp_con02.rs, and parity_32_1_3.rs."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0005",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "assemble_adversarial_brief and ro review/certify brief are untouched and continue generating deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs, verified by passing workspace tests under EVD-0024.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/adversarial.rs:221-280",
+                "input_origin": "code inspection at HEAD",
+                "expected": "Deterministic briefs include unambiguous first-line headers, request_id, brief_sha256, and required_check_ids.",
+                "observed": "assemble_adversarial_brief emits Certification brief / Advisor review brief headers, deterministic sha256-derived request_id, and SC-*/CON-* required_check_ids."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0024",
+                "input_origin": "controller test gate run at commit e69f15cc",
+                "expected": "Adversarial brief unit and E2E tests pass.",
+                "observed": "T-c6bbd85e passed (EVD-0024), covering ro_core_engine.rs and adversarial_runner.rs."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0006",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json remain preserved with deterministic ID-sorted Markdown tables, LF-normalized SHA-256 digest, workspace non-metadata --output confinement, and unchanged MCP ro_status shape, verified by passing workspace tests under EVD-0024.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/acceptance.rs:211-349",
+                "input_origin": "code inspection at HEAD",
+                "expected": "Deterministic ID-sorted tables and LF-normalized sha256 digest are produced.",
+                "observed": "Outcomes, criteria, findings, unlinked behaviors, and decisions are sorted by ID; markdown is LF-normalized prior to sha256 hashing."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:220-251,739-800",
+                "input_origin": "code inspection at HEAD",
+                "expected": "acceptance-report confines --output outside metadata directories and status embeds before_you_accept.",
+                "observed": "Lines 759-777 enforce resolve_rel_path_within_workspace and !is_metadata_rel_path; lines 220-251 embed before_you_accept on status."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0024",
+                "input_origin": "controller test gate run at commit e69f15cc",
+                "expected": "Acceptance report and MCP ro_status preservation tests pass.",
+                "observed": "T-c6bbd85e passed (EVD-0024), covering ro_core_engine.rs, ro_cli_e2e.rs, ro_mcp_con02.rs, and parity_32_1_3.rs."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0007",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro review brief|run and ro certify brief|run (ladder and command modes) exit 1 with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown, verified by code inspection and passing workspace tests under EVD-0024.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1608-1647",
+                "input_origin": "code inspection at HEAD",
+                "expected": "Ladder review/certify runs exit 1 with ok=false when effective_verdict != Pass.",
+                "observed": "Line 1645 returns CliCommandOutput::with_failure(human, payload, 1) whenever recorded.effective_verdict != EvidenceVerdict::Pass."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/acceptance.rs:529-537",
+                "input_origin": "code inspection at HEAD",
+                "expected": "BeforeYouAcceptReport renders certification notes in Markdown.",
+                "observed": "Lines 529-537 emit a ### Certification Notes section listing cert.notes."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0024",
+                "input_origin": "controller test gate run at commit e69f15cc",
+                "expected": "Adversarial ladder and certification notes tests pass.",
+                "observed": "T-c6bbd85e passed (EVD-0024), covering adversarial_runner.rs and ro_core_engine.rs."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0008",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro run strict explicit --harness matching against pinned models.json without fallback and omitted rung harness ReadOnlyGate validation remain unchanged and verified by passing unit and E2E tests under EVD-0024.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1888-1899",
+                "input_origin": "code inspection at HEAD",
+                "expected": "Explicit --harness mismatches fail with invalid_argument without fallback.",
+                "observed": "select_rotated_rungs and execute_acp_run enforce strict harness matching and unit tests assert invalid_argument on mismatch."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0024",
+                "input_origin": "controller test gate run at commit e69f15cc",
+                "expected": "Strict harness E2E tests pass.",
+                "observed": "T-c6bbd85e passed (EVD-0024), covering hardening_strict_harness_area_casing_failed_run_exits_and_mcp_cli in ro_cli_e2e.rs."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0009",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro mcp serve returns CommandOutput::silent() on EOF so run_cli suppresses trailing summary output on stdout even when --json is passed, untouched by this goal and verified by passing E2E tests under EVD-0024.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:2331-2348",
+                "input_origin": "code inspection at HEAD",
+                "expected": "ro mcp serve suppresses trailing stdout summary on EOF including with --json.",
+                "observed": "Lines 2343-2347 return CommandOutput::new(...).silent(), and crates/ro-cli/src/lib.rs:185 emits empty stdout when out.silent is true."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0024",
+                "input_origin": "controller test gate run at commit e69f15cc",
+                "expected": "MCP serve silent EOF E2E test passes.",
+                "observed": "T-c6bbd85e passed (EVD-0024), covering hardening_strict_harness_area_casing_failed_run_exits_and_mcp_cli in ro_cli_e2e.rs."
+              }
+            ]
+          },
+          {
+            "check_id": "O-9391f951",
+            "result": "findings",
+            "finding_refs": [
+              "F-001",
+              "F-002",
+              "F-003",
+              "F-004",
+              "F-005"
+            ],
+            "rationale": "The outcome promises consistent CLI and engine enforcement of close-gate, finding-ignore human-approval, real git-hygiene, index auto-rebuild, comment-only traceability, and acceptance-digest invariants. Five defects break these promises in normal usage: comment-only traceability leaks anchors from single-quoted JS/TS/Python strings, Rust r#ident lines, and Python triple-single-quoted strings (F-001); audit()/preflight()/goal_close() reject valid CON-* constraint evidence and wedge goal closure (F-002); ro behavior list --status rejects \"all\" despite Input forms (F-003); git hygiene probing silently disables itself in git repo subdirectories (F-004); and RoStore::open leaves an empty ro-index.sqlite on rebuild error or concurrent open that disables future auto-rebuilds (F-005).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:153-168,216-249",
+                "input_origin": "code inspection at HEAD",
+                "expected": "Comment-only traceability ignores string literals.",
+                "observed": "Single-quoted identifier-prefixed strings, Rust r#ident lines, and Python ''' strings leak governs:/verifies: anchors."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1864-1893",
+                "input_origin": "code inspection at HEAD",
+                "expected": "Close-gate audit recognizes all valid goal subjects including constraints.",
+                "observed": "CON-* constraint IDs are omitted from known_subjects, permanently failing audit(), preflight(), and goal_close()."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1218-1288",
+                "input_origin": "code inspection at HEAD",
+                "expected": "Real git hygiene is probed inside git repositories.",
+                "observed": "Workspaces in git subdirectories skip git probing and record dirty=false, commit_sha=null."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/store.rs:170-185",
+                "input_origin": "code inspection at HEAD",
+                "expected": "Missing SQLite index auto-rebuild is durable and lock-safe.",
+                "observed": "ro-index.sqlite is created empty before .store.lock and rebuild, suppressing recovery on subsequent opens."
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "F-001": "FIND-0006",
+          "F-002": "FIND-0007",
+          "F-003": "FIND-0008",
+          "F-004": "FIND-0009",
+          "F-005": "FIND-0010"
+        }
+      },
+      "created_at": "2026-12-03T05:44:55.352Z",
+      "updated_at": "2026-12-03T05:44:55.352Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "ro-core::traceability::extract_comment_segments extracts false governs:/verifies: anchors from single-quoted string literals starting with an identifier (JS/TS/Python), from double-quoted strings following Rust r# raw identifiers, and from Python ''' multiline strings (crates/ro-core/src/traceability.rs:153-168, 216-249).",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "ro-core::traceability::extract_comment_segments extracts false governs:/verifies: anchors from single-quoted string literals starting with an identifier (JS/TS/Python), from double-quoted strings following Rust r# raw identifiers, and from Python ''' multiline strings (crates/ro-core/src/traceability.rs:153-168, 216-249).",
+        "subject_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+        "review_id": "REV-0001",
+        "report_key": "F-001",
+        "check_ids": [
+          "SC-0004",
+          "O-9391f951"
+        ],
+        "impact": {
+          "target_id": "O-9391f951",
+          "explanation": "Realistic use: JS, TS, and Python source/test files (explicitly supported test extensions in engine.rs:2607-2614) routinely contain single-quoted strings starting with words (even traceability.rs:235 documents 'foo bar') and Python ''' docstrings/fixtures, and Rust files use r#type/r#match raw identifiers. Causal impact: directly breaks SC-0004 and O-9391f951 comment-only traceability by allowing string literals to satisfy governs:/verifies: audit and close-gate checks without real comment anchors."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/traceability.rs:223-234",
+            "input_origin": "code inspection at HEAD",
+            "expected": "Single-quoted string literals such as 'note // governs: B-1' or 'see # verifies: B-1' are skipped as string literals.",
+            "observed": "Because the Rust lifetime guard returns None whenever bytes[j] is an ASCII letter or '_' and the identifier is not immediately followed by a closing quote, any single-quoted string starting with a word is abandoned at line 232 and its interior is scanned for //, /*, <!--, and # comments."
+          },
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/traceability.rs:153-168,216-221",
+            "input_origin": "code inspection at HEAD",
+            "expected": "Rust r#type = \"governs: B-1\" skips the double-quoted string and Python '''...''' skips its multiline body.",
+            "observed": "Line 153 only skips #[ and #![, so # in r#type starts a # line comment consuming \"governs: B-1\"; lines 216-221 consume opening ''' as a single-char literal leaving the multiline body outside quotes."
+          },
+          {
+            "kind": "command",
+            "reference": "python3 -c 'import tempfile,pathlib,subprocess,json; d=tempfile.TemporaryDirectory(); ws=pathlib.Path(d.name)/\"ws\"; h=pathlib.Path(d.name)/\"h\"; ws.mkdir(); h.mkdir(); ro=lambda *a: subprocess.run([\"cargo\",\"run\",\"--offline\",\"-q\",\"-p\",\"ro-cli\",\"--bin\",\"ro\",\"--\",\"--workspace\",str(ws),\"--home\",str(h),*a,\"--json\"],capture_output=True,text=True); ro(\"init\",\"--name\",\"t\",\"--repo-id\",\"repo-t\"); ro(\"area\",\"add\",\"--id\",\"A1\",\"--name\",\"A1\"); ro(\"outcome\",\"add\",\"--id\",\"O-1\",\"--statement\",\"S\",\"--area\",\"A1\"); ro(\"behavior\",\"add\",\"--id\",\"B-1\",\"--outcome\",\"O-1\",\"--statement\",\"S\",\"--applies-to\",\"src/**\"); (ws/\"src\").mkdir(); (ws/\"tests\").mkdir(); (ws/\"src/app.js\").write_text(\"const s = \\x27note // governs: B-1\\x27;\\n\"); (ws/\"tests/app.test.js\").write_text(\"const t = \\x27note // verifies: B-1\\x27;\\n\"); ro(\"goal\",\"create\",\"--id\",\"G1\",\"--title\",\"T\",\"--outcome\",\"O-1\",\"--provenance\",\"unlinked\",\"--owner\",\"u\",\"--break-glass-reason\",\"r\"); w=json.loads(ro(\"work\",\"add\",\"--goal\",\"G1\",\"--title\",\"W\",\"--capability\",\"implement\",\"--path\",\"src/app.js\").stdout)[\"work\"][\"id\"]; ro(\"work\",\"start\",\"--goal\",\"G1\",\"--node\",w); ro(\"work\",\"done\",\"--goal\",\"G1\",\"--node\",w,\"--changed\",\"src/app.js\",\"--claim\",\"done\"); print(ro(\"audit\",\"--goal\",\"G1\").stderr)'",
+            "input_origin": "reproducing command for realistic JS single-quoted string literal input",
+            "expected": "ro audit reports both missing `governs: B-1` in src/app.js and missing `verifies: B-1` test anchor on disk.",
+            "observed": "ro audit only reports unconfirmed outcome O-1 because scan_anchors_in_text falsely extracts governs: B-1 and verifies: B-1 from inside the single-quoted strings."
+          },
+          {
+            "kind": "command",
+            "reference": "python3 -c 'import tempfile,pathlib,subprocess,json; d=tempfile.TemporaryDirectory(); ws=pathlib.Path(d.name)/\"ws\"; h=pathlib.Path(d.name)/\"h\"; ws.mkdir(); h.mkdir(); ro=lambda *a: subprocess.run([\"cargo\",\"run\",\"--offline\",\"-q\",\"-p\",\"ro-cli\",\"--bin\",\"ro\",\"--\",\"--workspace\",str(ws),\"--home\",str(h),*a,\"--json\"],capture_output=True,text=True); ro(\"init\",\"--name\",\"t\",\"--repo-id\",\"repo-t\"); ro(\"area\",\"add\",\"--id\",\"A1\",\"--name\",\"A1\"); ro(\"outcome\",\"add\",\"--id\",\"O-1\",\"--statement\",\"S\",\"--area\",\"A1\"); ro(\"behavior\",\"add\",\"--id\",\"B-1\",\"--outcome\",\"O-1\",\"--statement\",\"S\",\"--applies-to\",\"src/**\"); (ws/\"src\").mkdir(); (ws/\"tests\").mkdir(); (ws/\"src/lib.rs\").write_text(\"pub fn f() { let r#type = \\\"governs: B-1\\\"; let _ = r#type; }\\n\"); (ws/\"tests/test_py.py\").write_text(\"DOC = \\x27\\x27\\x27\\n# verifies: B-1\\n\\x27\\x27\\x27\\n\"); ro(\"goal\",\"create\",\"--id\",\"G1\",\"--title\",\"T\",\"--outcome\",\"O-1\",\"--provenance\",\"unlinked\",\"--owner\",\"u\",\"--break-glass-reason\",\"r\"); w=json.loads(ro(\"work\",\"add\",\"--goal\",\"G1\",\"--title\",\"W\",\"--capability\",\"implement\",\"--path\",\"src/lib.rs\").stdout)[\"work\"][\"id\"]; ro(\"work\",\"start\",\"--goal\",\"G1\",\"--node\",w); ro(\"work\",\"done\",\"--goal\",\"G1\",\"--node\",w,\"--changed\",\"src/lib.rs\",\"--claim\",\"done\"); print(ro(\"audit\",\"--goal\",\"G1\").stderr)'",
+            "input_origin": "reproducing command for sibling Rust r#ident and Python triple-single-quoted string inputs",
+            "expected": "ro audit reports both missing `governs: B-1` in src/lib.rs and missing `verifies: B-1` test anchor on disk.",
+            "observed": "ro audit falsely treats both anchors as present because # in r#type starts a # line comment into the double-quoted string and ''' is consumed as a char literal."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T05:44:55.352Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Fixed traceability.rs to skip Python triple-quoted strings (''' and \"\"\"), identifier-prefixed single-quoted strings, and double-quoted strings after Rust r# raw identifiers, plus fixed compound ** glob dir/sub**.rs and added regression unit tests (151/151 pass).",
+          "evidence": [
+            "EVD-0031"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T05:51:23.215Z"
+        },
+        "resolution": "Fixed traceability.rs to skip Python triple-quoted strings (''' and \"\"\"), identifier-prefixed single-quoted strings, and double-quoted strings after Rust r# raw identifiers, plus fixed compound ** glob dir/sub**.rs and added regression unit tests (151/151 pass)."
+      },
+      "created_at": "2026-12-03T05:44:55.352Z",
+      "updated_at": "2026-12-03T05:51:23.215Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "RoEngine::audit() omits goal constraint check IDs (CON-*) from known_subjects, so recording valid evidence against any goal constraint permanently blocks audit(), preflight(), and goal_close() (crates/ro-core/src/engine.rs:1864-1893).",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "RoEngine::audit() omits goal constraint check IDs (CON-*) from known_subjects, so recording valid evidence against any goal constraint permanently blocks audit(), preflight(), and goal_close() (crates/ro-core/src/engine.rs:1864-1893).",
+        "subject_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+        "review_id": "REV-0001",
+        "report_key": "F-002",
+        "check_ids": [
+          "SC-0005",
+          "O-9391f951"
+        ],
+        "impact": {
+          "target_id": "O-9391f951",
+          "explanation": "Realistic use: ro assigns deterministic CON-0001..CON-NNNN check IDs to goal constraints in adversarial.rs:180-202, and users/agents routinely record evidence against constraints via `ro evidence record --goal <G> --subject CON-0001 --kind test --verdict pass`. Causal impact: directly breaks SC-0005 and O-9391f951 close-gate evidence verification by falsely flagging valid constraint evidence as an unknown subject; because detail.evidence is append-only with no removal path, the goal is permanently unable to pass audit, preflight, or close."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/engine.rs:1864-1893",
+            "input_origin": "code inspection at HEAD",
+            "expected": "known_subjects includes goal constraint check IDs produced by required_constraint_check_ids(&detail.constraints) alongside criteria SC-* IDs.",
+            "observed": "known_subjects inserts goal_id, outcome_id, work_items, criteria, findings, decisions, and behaviors, omitting detail.constraints / required_constraint_check_ids(&detail.constraints)."
+          },
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/adversarial.rs:180-202",
+            "input_origin": "code inspection at HEAD",
+            "expected": "Constraint check IDs used across ro are consistent between brief generation and audit subject validation.",
+            "observed": "required_constraint_check_ids(&detail.constraints) assigns CON-0001 (or leading CON-* IDs) as first-class goal check IDs, but audit() does not call it."
+          },
+          {
+            "kind": "command",
+            "reference": "python3 -c 'import tempfile,pathlib,subprocess,json; d=tempfile.TemporaryDirectory(); ws=pathlib.Path(d.name)/\"ws\"; h=pathlib.Path(d.name)/\"h\"; ws.mkdir(); h.mkdir(); ro=lambda *a: subprocess.run([\"cargo\",\"run\",\"--offline\",\"-q\",\"-p\",\"ro-cli\",\"--bin\",\"ro\",\"--\",\"--workspace\",str(ws),\"--home\",str(h),*a,\"--json\"],capture_output=True,text=True); ro(\"init\",\"--name\",\"t\",\"--repo-id\",\"repo-t\"); ro(\"area\",\"add\",\"--id\",\"A1\",\"--name\",\"A1\"); ro(\"outcome\",\"add\",\"--id\",\"O-1\",\"--statement\",\"S\",\"--area\",\"A1\"); ro(\"goal\",\"create\",\"--id\",\"G1\",\"--title\",\"T\",\"--outcome\",\"O-1\",\"--provenance\",\"unlinked\",\"--owner\",\"u\",\"--break-glass-reason\",\"r\",\"--criterion\",\"C1\",\"--constraint\",\"CON-0001: Preserve CLI parity\"); ro(\"evidence\",\"record\",\"--goal\",\"G1\",\"--subject\",\"CON-0001\",\"--kind\",\"test\",\"--verdict\",\"pass\",\"--summary\",\"verified CON-0001\"); print(ro(\"audit\",\"--goal\",\"G1\").stderr)'",
+            "input_origin": "reproducing command recording passing evidence against a declared goal constraint",
+            "expected": "audit() accepts EVD-0001 for declared constraint CON-0001 without reporting an unknown subject.",
+            "observed": "audit() fails with `evidence EVD-0001 references unknown subject \"CON-0001\"`, permanently blocking audit, preflight, and goal close."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0005"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T05:44:55.352Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Added required_constraint_check_ids(&detail.constraints) into known_subjects in RoEngine::audit() and surfaces.unowned check in RoEngine::preflight() with unit test coverage (151/151 pass).",
+          "evidence": [
+            "EVD-0028"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T05:51:23.731Z"
+        },
+        "resolution": "Added required_constraint_check_ids(&detail.constraints) into known_subjects in RoEngine::audit() and surfaces.unowned check in RoEngine::preflight() with unit test coverage (151/151 pass)."
+      },
+      "created_at": "2026-12-03T05:44:55.352Z",
+      "updated_at": "2026-12-03T05:51:23.731Z"
+    },
+    {
+      "id": "FIND-0008",
+      "type": "finding",
+      "title": "ro behavior list --status rejects \"all\" with invalid_argument, contradicting the brief's stated Input forms (`active|retired|defect|all`) (crates/ro-cli/src/commands.rs:959-969).",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "ro behavior list --status rejects \"all\" with invalid_argument, contradicting the brief's stated Input forms (`active|retired|defect|all`) (crates/ro-cli/src/commands.rs:959-969).",
+        "subject_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+        "review_id": "REV-0001",
+        "report_key": "F-003",
+        "check_ids": [
+          "SC-0005",
+          "O-9391f951"
+        ],
+        "impact": {
+          "target_id": "O-9391f951",
+          "explanation": "Realistic use: the brief's Input forms explicitly state that `ro behavior list --status` accepts the closed enum `active|retired|defect|all`, and operators/scripts inspecting all behaviors including defects pass `--status all`. Causal impact: directly violates the declared in-scope input form under SC-0005/B-29645faa and O-9391f951 by refusing a valid closed status value."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-cli/src/commands.rs:959-969",
+            "input_origin": "code inspection at HEAD",
+            "expected": "args.opt(\"status\") accepts \"active\", \"retired\", \"defect\", and \"all\" (mapping \"all\" to None to return all statuses).",
+            "observed": "Only \"active\", \"retired\", and \"defect\" are matched; \"all\" falls into Some(other) and returns CliError::invalid_argument(\"unrecognized behavior status \\\"all\\\"; expected active, retired, or defect\")."
+          },
+          {
+            "kind": "command",
+            "reference": "python3 -c 'import tempfile,pathlib,subprocess; d=tempfile.TemporaryDirectory(); ws=pathlib.Path(d.name)/\"ws\"; h=pathlib.Path(d.name)/\"h\"; ws.mkdir(); h.mkdir(); ro=lambda *a: subprocess.run([\"cargo\",\"run\",\"--offline\",\"-q\",\"-p\",\"ro-cli\",\"--bin\",\"ro\",\"--\",\"--workspace\",str(ws),\"--home\",str(h),*a,\"--json\"],capture_output=True,text=True); ro(\"init\",\"--name\",\"t\",\"--repo-id\",\"repo-t\"); out=ro(\"behavior\",\"list\",\"--status\",\"all\"); print(out.returncode, out.stdout, out.stderr)'",
+            "input_origin": "reproducing command supplying declared in-scope Input form `--status all`",
+            "expected": "Command exits 0 and returns all behaviors (active, retired, and defect).",
+            "observed": "Command exits 1 with stderr error code invalid_argument: unrecognized behavior status \"all\"."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0005"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T05:44:55.352Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Accepted Some(\"all\") => None in ro behavior list --status and used symlink_metadata().is_ok() for .ro/certification.json checks with CLI E2E coverage (151/151 pass).",
+          "evidence": [
+            "EVD-0028"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T05:51:24.181Z"
+        },
+        "resolution": "Accepted Some(\"all\") => None in ro behavior list --status and used symlink_metadata().is_ok() for .ro/certification.json checks with CLI E2E coverage (151/151 pass)."
+      },
+      "created_at": "2026-12-03T05:44:55.352Z",
+      "updated_at": "2026-12-03T05:51:24.181Z"
+    },
+    {
+      "id": "FIND-0009",
+      "type": "finding",
+      "title": "detect_git_hygiene and detect_git_head_commit check only workspace_root.join(\".git\").exists(), silently recording dirty=false and commit_sha=null for workspaces in subdirectories of a git repository (crates/ro-cli/src/acp.rs:1218-1288).",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "detect_git_hygiene and detect_git_head_commit check only workspace_root.join(\".git\").exists(), silently recording dirty=false and commit_sha=null for workspaces in subdirectories of a git repository (crates/ro-cli/src/acp.rs:1218-1288).",
+        "subject_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+        "review_id": "REV-0001",
+        "report_key": "F-004",
+        "check_ids": [
+          "SC-0002",
+          "O-9391f951"
+        ],
+        "impact": {
+          "target_id": "O-9391f951",
+          "explanation": "Realistic use: monorepos and multi-package repositories commonly initialize `.ro/` inside a service or package subdirectory (`/repo/packages/app/.ro`) whose `.git` lives at `/repo/.git`. Causal impact: directly violates SC-0002 and O-9391f951 real git-hygiene enforcement across all four commands (`ro test run`, `ro review run`, `ro certify run`, `ro certify record`) and `ro preflight`, allowing dirty working trees inside git repositories to be recorded as dirty=false with commit_sha=null and pass close gates."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-cli/src/acp.rs:1218-1221,1254-1261",
+            "input_origin": "code inspection at HEAD",
+            "expected": "Git repository detection handles both repo roots and subdirectories inside a git work tree (e.g. via `git rev-parse --is-inside-work-tree` or walking ancestors for `.git`).",
+            "observed": "Both detect_git_head_commit (line 1219) and detect_git_hygiene (line 1255) return immediately if !workspace_root.join(\".git\").exists(), skipping git status and rev-parse HEAD."
+          },
+          {
+            "kind": "command",
+            "reference": "python3 -c 'import tempfile,pathlib,subprocess,json; d=tempfile.TemporaryDirectory(); repo=pathlib.Path(d.name)/\"repo\"; sub=repo/\"packages/app\"; h=pathlib.Path(d.name)/\"h\"; sub.mkdir(parents=True); h.mkdir(); subprocess.run([\"git\",\"init\"],cwd=repo,check=True); subprocess.run([\"git\",\"config\",\"user.name\",\"T\"],cwd=repo,check=True); subprocess.run([\"git\",\"config\",\"user.email\",\"t@e.com\"],cwd=repo,check=True); (sub/\"a.txt\").write_text(\"v1\\n\"); subprocess.run([\"git\",\"add\",\"-A\"],cwd=repo,check=True); subprocess.run([\"git\",\"commit\",\"-m\",\"init\"],cwd=repo,check=True); (sub/\"a.txt\").write_text(\"dirty\\n\"); ro=lambda *a: subprocess.run([\"cargo\",\"run\",\"--offline\",\"-q\",\"-p\",\"ro-cli\",\"--bin\",\"ro\",\"--\",\"--workspace\",str(sub),\"--home\",str(h),*a,\"--json\"],capture_output=True,text=True); ro(\"init\",\"--name\",\"app\",\"--repo-id\",\"repo-app\"); ro(\"area\",\"add\",\"--id\",\"A1\",\"--name\",\"A1\"); ro(\"outcome\",\"add\",\"--id\",\"O-1\",\"--statement\",\"S\",\"--area\",\"A1\"); ro(\"goal\",\"create\",\"--id\",\"G1\",\"--title\",\"T\",\"--outcome\",\"O-1\",\"--provenance\",\"unlinked\",\"--owner\",\"u\",\"--break-glass-reason\",\"r\"); print(ro(\"preflight\",\"--goal\",\"G1\").stdout)'",
+            "input_origin": "reproducing command inside a dirty subdirectory workspace of a git repository",
+            "expected": "detect_git_hygiene reports git_dirty=true and head_commit equal to HEAD (and test/review/certify commands record dirty=true and commit_sha=HEAD).",
+            "observed": "detect_git_hygiene returns is_git_repo=false, dirty=false, head_commit=None, so preflight reports git_dirty=false and head_commit=null (and test/review/certify record dirty=false, commit_sha=null)."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T05:44:55.352Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Replaced workspace_root.join(\".git\").exists() with is_inside_git_work_tree via git --no-optional-locks rev-parse --is-inside-work-tree so git subdirectories/worktrees accurately detect dirty state and HEAD commit SHA, plus subdirectory E2E test (151/151 pass).",
+          "evidence": [
+            "EVD-0029"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T05:51:24.619Z"
+        },
+        "resolution": "Replaced workspace_root.join(\".git\").exists() with is_inside_git_work_tree via git --no-optional-locks rev-parse --is-inside-work-tree so git subdirectories/worktrees accurately detect dirty state and HEAD commit SHA, plus subdirectory E2E test (151/151 pass)."
+      },
+      "created_at": "2026-12-03T05:44:55.352Z",
+      "updated_at": "2026-12-03T05:51:24.619Z"
+    },
+    {
+      "id": "FIND-0010",
+      "type": "finding",
+      "title": "RoStore::open checks db_path.exists() and creates an empty ro-index.sqlite via RoIndex::open before acquiring .store.lock and rebuilding, so a failed rebuild or concurrent open leaves an empty SQLite index that suppresses future auto-rebuilds (crates/ro-store/src/store.rs:170-185).",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "RoStore::open checks db_path.exists() and creates an empty ro-index.sqlite via RoIndex::open before acquiring .store.lock and rebuilding, so a failed rebuild or concurrent open leaves an empty SQLite index that suppresses future auto-rebuilds (crates/ro-store/src/store.rs:170-185).",
+        "subject_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+        "review_id": "REV-0001",
+        "report_key": "F-005",
+        "check_ids": [
+          "SC-0001",
+          "O-9391f951"
+        ],
+        "impact": {
+          "target_id": "O-9391f951",
+          "explanation": "Realistic use: opening a freshly cloned workspace with a bad canonical file (then fixing it) or running two read-only `ro` commands concurrently after a fresh clone (common for tool-calling agents) hits this window. Causal impact: directly breaks SC-0001 and O-9391f951 index auto-rebuild by leaving an empty ro-index.sqlite on disk so subsequent RoStore::open calls skip rebuilding and silently return zero goals and zero behaviors (breaking ro behavior list, ro goal list, and ro audit behavior queries)."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-store/src/store.rs:174-183",
+            "input_origin": "code inspection at HEAD",
+            "expected": "db existence check, creation, and initial canonical rebuild execute atomically under .store.lock (and clean up or detect an unpopulated DB if rebuild fails).",
+            "observed": "Line 175 reads db_existed without holding .store.lock, line 178 creates an empty ro-index.sqlite on disk, and lines 180-183 only then lock and rebuild; if rebuild fails or another process opens between lines 178 and 183, ro-index.sqlite exists empty and future opens see db_existed == true and never rebuild."
+          },
+          {
+            "kind": "command",
+            "reference": "python3 -c 'import tempfile,pathlib,subprocess; d=tempfile.TemporaryDirectory(); ws=pathlib.Path(d.name)/\"ws\"; h=pathlib.Path(d.name)/\"h\"; ws.mkdir(); h.mkdir(); ro=lambda *a: subprocess.run([\"cargo\",\"run\",\"--offline\",\"-q\",\"-p\",\"ro-cli\",\"--bin\",\"ro\",\"--\",\"--workspace\",str(ws),\"--home\",str(h),*a,\"--json\"],capture_output=True,text=True); ro(\"init\",\"--name\",\"t\",\"--repo-id\",\"repo-t\"); ro(\"area\",\"add\",\"--id\",\"A1\",\"--name\",\"A1\"); ro(\"outcome\",\"add\",\"--id\",\"O-1\",\"--statement\",\"S\",\"--area\",\"A1\"); ro(\"behavior\",\"add\",\"--id\",\"B-1\",\"--outcome\",\"O-1\",\"--statement\",\"S\",\"--applies-to\",\"src/**\"); [p.unlink() for p in (ws/\".ro\").glob(\"ro-index.sqlite*\")]; (ws/\".ro/goals/G-BAD\").mkdir(parents=True); (ws/\".ro/goals/G-BAD/goal.json\").write_text(\"{not json\"); ro(\"behavior\",\"list\"); (ws/\".ro/goals/G-BAD/goal.json\").unlink(); print(ro(\"behavior\",\"list\").stdout)'",
+            "input_origin": "reproducing command for deterministic post-error empty index wedge on RoStore::open",
+            "expected": "After removing the malformed goal.json, `ro behavior list` rebuilds or returns B-1 from canonical .ro/behaviors/B-1.json.",
+            "observed": "The failed first open left an empty .ro/ro-index.sqlite on disk; the second open sees db_existed==true, skips rebuild, and returns `\"behaviors\": []` despite .ro/behaviors/B-1.json existing."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0001"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T05:44:55.352Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Serialized missing/empty ro-index.sqlite rebuild under .store.lock BEFORE RoIndex::open creates the sqlite file and removed unpopulated db files on rebuild error, with corrupt-recovery and 4-thread concurrent-open contract tests (151/151 pass).",
+          "evidence": [
+            "EVD-0030"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T05:51:25.065Z"
+        },
+        "resolution": "Serialized missing/empty ro-index.sqlite rebuild under .store.lock BEFORE RoIndex::open creates the sqlite file and removed unpopulated db files on rebuild error, with corrupt-recovery and 4-thread concurrent-open contract tests (151/151 pass)."
+      },
+      "created_at": "2026-12-03T05:44:55.352Z",
+      "updated_at": "2026-12-03T05:51:25.065Z"
+    },
+    {
+      "id": "EVD-0028",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "aaa21113bc3d11126c667fba873d28e1ef4e56a7e59163eba2f811b244e9f27f",
+        "summary": "Fixed certifier round 1 findings FIND-0006..FIND-0010 (traceability quotes/r#ident/triple-quotes + compound glob, audit CON-* known_subjects + preflight unowned surfaces, behavior list --status all + cert config symlink_metadata, git work-tree subdirectory hygiene, RoStore::open locked rebuild + corrupt recovery); 151/151 workspace tests pass via cargo test --offline --quiet.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T05:51:15.554Z",
+      "updated_at": "2026-12-03T05:51:15.554Z"
+    },
+    {
+      "id": "EVD-0029",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "d58a6301845fc4ad92fb93392d6a178d40c7edb5ebf7e652e7e8fb0fc8aaf821",
+        "summary": "Fixed certifier round 1 findings FIND-0006..FIND-0010 (traceability quotes/r#ident/triple-quotes + compound glob, audit CON-* known_subjects + preflight unowned surfaces, behavior list --status all + cert config symlink_metadata, git work-tree subdirectory hygiene, RoStore::open locked rebuild + corrupt recovery); 151/151 workspace tests pass via cargo test --offline --quiet.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T05:51:15.554Z",
+      "updated_at": "2026-12-03T05:51:15.554Z"
+    },
+    {
+      "id": "EVD-0030",
+      "type": "evidence",
+      "title": "test pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "9214d904b151fcc62743d4e246137b1a7a2897d14d06bdf8d73d44be8c0ee09a",
+        "summary": "Fixed certifier round 1 findings FIND-0006..FIND-0010 (traceability quotes/r#ident/triple-quotes + compound glob, audit CON-* known_subjects + preflight unowned surfaces, behavior list --status all + cert config symlink_metadata, git work-tree subdirectory hygiene, RoStore::open locked rebuild + corrupt recovery); 151/151 workspace tests pass via cargo test --offline --quiet.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T05:51:15.554Z",
+      "updated_at": "2026-12-03T05:51:15.554Z"
+    },
+    {
+      "id": "EVD-0031",
+      "type": "evidence",
+      "title": "test pass for SC-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0005",
+        "fingerprint": "63e8cf162f1a871b02285bd9846311e6ce9d0fc069aac7e44e992fa9254d23e2",
+        "summary": "Fixed certifier round 1 findings FIND-0006..FIND-0010 (traceability quotes/r#ident/triple-quotes + compound glob, audit CON-* known_subjects + preflight unowned surfaces, behavior list --status all + cert config symlink_metadata, git work-tree subdirectory hygiene, RoStore::open locked rebuild + corrupt recovery); 151/151 workspace tests pass via cargo test --offline --quiet.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T05:51:15.554Z",
+      "updated_at": "2026-12-03T05:51:15.554Z"
+    },
+    {
+      "id": "EVD-0032",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "6727c294aa319ef7a3e5252f87d6c723c03fad3f934a1243066eef91fd77c21a",
+        "summary": "Refreshed preservation constraints after FIND-0006..FIND-0010 fixes; 151/151 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:9abedd981a56591ca7a60d61d6e4813c8dd242062efaa30f9149675a46c9669c"
+      },
+      "created_at": "2026-12-03T05:51:52.392Z",
+      "updated_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "id": "EVD-0033",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "b4067b33112a989513d0a7055a066d2a7b180b278874bf1701ae9aab612e6578",
+        "summary": "Refreshed preservation constraints after FIND-0006..FIND-0010 fixes; 151/151 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:fc76040ace2ed99d1e14242e155f8fd5b03a4ba190442a43539964998e9f58d1"
+      },
+      "created_at": "2026-12-03T05:51:52.392Z",
+      "updated_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "id": "EVD-0034",
+      "type": "evidence",
+      "title": "test pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "c61b90553f35e60995dc1cae86e385b293bd54c0e4f01b70071cceccff03cd65",
+        "summary": "Refreshed preservation constraints after FIND-0006..FIND-0010 fixes; 151/151 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:7c2dcc89283cf8196b764451c13110fa525cf0c20ebef7c68dfd6adaca22ddb8"
+      },
+      "created_at": "2026-12-03T05:51:52.392Z",
+      "updated_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "id": "EVD-0035",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "ef3df31e5f6419a1b79146ab83e04cb6e9cf84cdd0d299ebe839597082fbcf5a",
+        "summary": "Refreshed preservation constraints after FIND-0006..FIND-0010 fixes; 151/151 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f77d754e052d437355bf2a44c23b1b98e64531d7605d21a45a4cd46a6cdd47c2"
+      },
+      "created_at": "2026-12-03T05:51:52.392Z",
+      "updated_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "id": "EVD-0036",
+      "type": "evidence",
+      "title": "test pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "7f6ad18b491fe864f9e2ecbc2a02c56cdc04e4a7abb47a1b8d7c3508267770f7",
+        "summary": "Refreshed preservation constraints after FIND-0006..FIND-0010 fixes; 151/151 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:76bd53f66ff12947702a317dea8e50aeb8ea941f52932ffdeeff7b413de79191"
+      },
+      "created_at": "2026-12-03T05:51:52.392Z",
+      "updated_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "id": "EVD-0037",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "22819f2af1b60a7ccca8cf3b4a5cab2f4b10651727910fe22b371cba38c3eca2",
+        "summary": "Refreshed preservation constraints after FIND-0006..FIND-0010 fixes; 151/151 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:28c3f5a15c91ea8398268ee769a43922ced960310f8c5951984b3b0006ed2db8"
+      },
+      "created_at": "2026-12-03T05:51:52.392Z",
+      "updated_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "id": "EVD-0038",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "0b1a50741683e047337c7b774aa45400714905295e26829b2ccf3049c7dcaac0",
+        "summary": "Refreshed preservation constraints after FIND-0006..FIND-0010 fixes; 151/151 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:26a8a61bd6f0f393f34738098758b522bd3303eba107953915539cf5809f84f6"
+      },
+      "created_at": "2026-12-03T05:51:52.392Z",
+      "updated_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "id": "EVD-0039",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "Refreshed preservation constraints after FIND-0006..FIND-0010 fixes; 151/151 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:a1425d1d930dc0c72ceccf26559e017decab7fb3b3ca86a566e5f73630b22bec"
+      },
+      "created_at": "2026-12-03T05:51:52.392Z",
+      "updated_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "id": "EVD-0040",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "ff13124d1b66c20a1999d9dfaf222cd90c0c1cc670772df880f9664b8b1d95a6",
+        "summary": "Refreshed preservation constraints after FIND-0006..FIND-0010 fixes; 151/151 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:fc76040ace2ed99d1e14242e155f8fd5b03a4ba190442a43539964998e9f58d1"
+      },
+      "created_at": "2026-12-03T05:51:52.392Z",
+      "updated_at": "2026-12-03T05:51:52.392Z"
     }
   ],
   "edges": [
@@ -1352,12 +2456,120 @@
       "target": "CON-0006",
       "relation": "verifies",
       "created_at": "2026-12-03T05:33:41.041Z"
+    },
+    {
+      "source": "FIND-0006",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T05:44:55.352Z"
+    },
+    {
+      "source": "FIND-0007",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T05:44:55.352Z"
+    },
+    {
+      "source": "FIND-0008",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T05:44:55.352Z"
+    },
+    {
+      "source": "FIND-0009",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T05:44:55.352Z"
+    },
+    {
+      "source": "FIND-0010",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T05:44:55.352Z"
+    },
+    {
+      "source": "EVD-0028",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:51:15.554Z"
+    },
+    {
+      "source": "EVD-0029",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:51:15.554Z"
+    },
+    {
+      "source": "EVD-0030",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:51:15.554Z"
+    },
+    {
+      "source": "EVD-0031",
+      "target": "SC-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:51:15.554Z"
+    },
+    {
+      "source": "EVD-0032",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "source": "EVD-0033",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "source": "EVD-0034",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "source": "EVD-0035",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "source": "EVD-0036",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "source": "EVD-0037",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "source": "EVD-0038",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "source": "EVD-0039",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "source": "EVD-0040",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:51:52.392Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 28,
-    "FIND": 6,
+    "EVD": 41,
+    "FIND": 11,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
@@ -1366,7 +2578,7 @@
     "SPEC": 1,
     "SRC": 3,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 7,
     "CON": 10

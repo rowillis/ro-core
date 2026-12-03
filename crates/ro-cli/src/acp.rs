@@ -1214,9 +1214,32 @@ pub fn extract_acp_notifications_text(notifications: &[Value]) -> String {
     out
 }
 
+fn is_inside_git_work_tree(workspace_root: &Path) -> bool {
+    if !workspace_root.exists() {
+        return false;
+    }
+    let Ok(scratch) = ScratchDir::new("ro-git-worktree") else {
+        return false;
+    };
+    let env = EnvAllowlist::new(scratch.path());
+    let spec = CommandSpec::new(
+        "git",
+        vec![
+            "--no-optional-locks".to_string(),
+            "rev-parse".to_string(),
+            "--is-inside-work-tree".to_string(),
+        ],
+    )
+    .with_cwd(workspace_root);
+    match ZeroShellRunner::run(&spec, &env) {
+        Ok(out) if out.success => out.stdout.trim() == "true",
+        _ => false,
+    }
+}
+
 /// Resolves current `HEAD` commit via zero-shell git when inside a repository, or `None`.
 pub fn detect_git_head_commit(workspace_root: &Path) -> Option<String> {
-    if !workspace_root.join(".git").exists() {
+    if !is_inside_git_work_tree(workspace_root) {
         return None;
     }
     let scratch = ScratchDir::new("ro-git-head").ok()?;
@@ -1249,10 +1272,11 @@ pub struct GitHygiene {
     pub dirty: bool,
 }
 
-/// Probes git cleanliness and `HEAD` SHA inside git repositories, falling back cleanly
-/// (`is_git_repo: false, dirty: false`) for isolated non-git workspaces.
+/// Probes git cleanliness and `HEAD` SHA inside git repositories (including subdirectories
+/// and worktrees), falling back cleanly (`is_git_repo: false, dirty: false`) for isolated
+/// non-git workspaces.
 pub fn detect_git_hygiene(workspace_root: &Path) -> GitHygiene {
-    if !workspace_root.join(".git").exists() {
+    if !is_inside_git_work_tree(workspace_root) {
         return GitHygiene {
             is_git_repo: false,
             head_commit: None,

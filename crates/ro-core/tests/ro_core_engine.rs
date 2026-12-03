@@ -3940,4 +3940,72 @@ fn slice1_close_gate_enforces_confirmed_outcome_latest_evidence_defect_and_verif
             .code_str(),
         "invalid_state_transition"
     );
+
+    // 5. FIND-0007 + preflight unowned surfaces check:
+    // Recording passing evidence against goal constraint CON-0001 must pass audit(), preflight(), and goal_close().
+    eng.goal_create(CreateGoalInput {
+        goal_id: "GOAL-S3-CON".to_string(),
+        title: "Constraint evidence goal".to_string(),
+        outcome_id: "O-1".to_string(),
+        provenance: GoalProvenance {
+            kind: GoalProvenanceKind::Unlinked,
+            deliverable_ref: None,
+            tracker_ref: None,
+            accountable_owner: "rodney".to_string(),
+            break_glass_reason: Some("constraint evidence test".to_string()),
+            reconciliation_ref: None,
+        },
+        handoff: None,
+        criteria: vec!["Constraints verified cleanly".to_string()],
+        constraints: vec!["CON-0001: Preserve behavior".to_string()],
+        actor: "agent".to_string(),
+    })
+    .expect("goal_create s3");
+    eng.evidence_record(
+        "GOAL-S3-CON",
+        "CON-0001",
+        EvidenceKind::Test,
+        EvidenceVerdict::Pass,
+        "Verified CON-0001 preservation constraint",
+        "agent",
+        None,
+        false,
+    )
+    .expect("evidence_record CON-0001");
+    let audit_con = eng.audit("GOAL-S3-CON").expect("audit CON-0001");
+    assert!(audit_con.ok, "CON-0001 evidence should pass audit: {:?}", audit_con.issues);
+    eng.test_record_run("GOAL-S3-CON", true, false, Some("abc".to_string()), "ok", "coder")
+        .expect("test run s3");
+    eng.certify_record(
+        "GOAL-S3-CON",
+        EvidenceVerdict::Pass,
+        false,
+        Some("abc".to_string()),
+        "ok",
+        "certifier",
+    )
+    .expect("certify s3");
+    let pre_s3 = eng.preflight("GOAL-S3-CON", false, Some("abc".to_string())).expect("preflight s3");
+    assert!(pre_s3.ok, "preflight with CON-0001 evidence must pass: {:?}", pre_s3.issues);
+
+    // Unowned surface on disk makes preflight surfaces_ok=false AND ok=false consistently.
+    eng.surfaces_sync().expect("surfaces_sync");
+    let manifest_path = dir.path().join(".ro/surfaces-manifest.json");
+    let mut manifest: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&manifest_path).unwrap()).unwrap();
+    let entries = manifest["entries"].as_array_mut().unwrap();
+    entries.remove(0);
+    fs::write(&manifest_path, serde_json::to_string_pretty(&manifest).unwrap()).unwrap();
+    let pre_unowned = eng
+        .preflight("GOAL-S3-CON", false, Some("abc".to_string()))
+        .expect("preflight with unowned surface");
+    assert!(!pre_unowned.surfaces_ok);
+    assert!(!pre_unowned.ok);
+    assert!(pre_unowned
+        .surfaces_issues
+        .iter()
+        .any(|i| i.contains("unowned")));
+    // Restore manifest and verify goal_close succeeds with CON-0001 evidence!
+    fs::remove_file(&manifest_path).unwrap();
+    eng.goal_close("GOAL-S3-CON", "agent").expect("goal_close with CON-0001 evidence");
 }

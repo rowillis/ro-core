@@ -4879,4 +4879,106 @@ fn slice1_git_hygiene_preflight_behavior_defect_ladder_pin_and_surfaces_exit_cod
         "invalid_state_transition",
         "ro finding ignore rejects terminal Accepted goal",
     );
+
+    // 4. FIND-0008: `ro behavior list --status all` returns active, retired, and defect behaviors.
+    let active_b = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "behavior",
+                "add",
+                "--id",
+                "B-RET1",
+                "--outcome",
+                "O-1",
+                "--statement",
+                "Retired behavior",
+                "--applies-to",
+                "src/ret.rs",
+                "--json",
+            ],
+        ),
+        "add behavior to retire",
+    );
+    assert_eq!(active_b["behavior"]["behavior_id"], "B-RET1");
+    assert_ok_json(
+        &run_ro(ws, h, &["behavior", "retire", "--id", "B-RET1", "--json"]),
+        "retire B-RET1",
+    );
+    let mut b_def_json: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(ws.join(".ro/behaviors/B-GIT1.json")).unwrap())
+            .unwrap();
+    b_def_json["status"] = json!("defect");
+    fs::write(
+        ws.join(".ro/behaviors/B-GIT1.json"),
+        serde_json::to_string_pretty(&b_def_json).unwrap(),
+    )
+    .unwrap();
+    clear_sqlite();
+    let all_beh = assert_ok_json(
+        &run_ro(ws, h, &["behavior", "list", "--status", "all", "--json"]),
+        "behavior list --status all",
+    );
+    let all_ids: Vec<&str> = all_beh["behaviors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["behavior_id"].as_str().unwrap())
+        .collect();
+    assert!(all_ids.contains(&"B-GIT1") && all_ids.contains(&"B-RET1"));
+
+    // 5. FIND-0009: Subdirectory workspace inside a git repo still probes real git status & HEAD.
+    let sub_ws = ws.join("packages/subapp");
+    fs::create_dir_all(&sub_ws).unwrap();
+    fs::write(sub_ws.join("main.rs"), "pub fn main() {}\n").unwrap();
+    git(&["add", "-A"]);
+    git(&["commit", "-m", "add subapp"]);
+    let sub_head = git(&["rev-parse", "HEAD"]);
+
+    assert_ok_json(
+        &run_ro(&sub_ws, h, &["init", "--name", "subapp", "--repo-id", "repo-subapp", "--json"]),
+        "init subapp",
+    );
+    assert_ok_json(
+        &run_ro(&sub_ws, h, &["area", "add", "--id", "A1", "--name", "A1", "--json"]),
+        "area subapp",
+    );
+    assert_ok_json(
+        &run_ro(
+            &sub_ws,
+            h,
+            &["outcome", "add", "--id", "O-SUB", "--statement", "Subapp", "--area", "A1", "--json"],
+        ),
+        "outcome subapp",
+    );
+    assert_ok_json(
+        &run_ro(
+            &sub_ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "G-SUB",
+                "--title",
+                "Subdir Git Probe",
+                "--outcome",
+                "O-SUB",
+                "--provenance",
+                "unlinked",
+                "--owner",
+                "rodney",
+                "--break-glass-reason",
+                "subdir probe",
+                "--json",
+            ],
+        ),
+        "goal subapp",
+    );
+    let sub_pre_dirty = run_ro(&sub_ws, h, &["preflight", "--goal", "G-SUB", "--json"]);
+    assert_ne!(sub_pre_dirty.status.code(), Some(0));
+    let sub_pre_json: serde_json::Value = serde_json::from_slice(&sub_pre_dirty.stdout).unwrap();
+    assert_eq!(sub_pre_json["report"]["git_dirty"], true);
+    assert_eq!(sub_pre_json["report"]["head_commit"], sub_head);
 }

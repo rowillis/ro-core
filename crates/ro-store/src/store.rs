@@ -172,16 +172,29 @@ impl RoStore {
         let goals_dir = ro_dir.join("goals");
         let behaviors_dir = ro_dir.join("behaviors");
         let db_path = ro_dir.join("ro-index.sqlite");
-        let db_existed = db_path.exists();
         fs::create_dir_all(&goals_dir)?;
         fs::create_dir_all(&behaviors_dir)?;
+
+        let canonical_exists = has_canonical_indexable_state(&goals_dir, &behaviors_dir)?;
+        let _guard = OsLockHandle::acquire_exclusive(ro_dir.join(".store.lock"), DEFAULT_LOCK_TIMEOUT)?;
+        let db_existed = db_path.exists();
         let index = RoIndex::open(&db_path)?;
-        let store = Self { ro_dir, index };
-        if !db_existed && has_canonical_indexable_state(&goals_dir, &behaviors_dir)? {
-            let _guard = store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
-            store.index.rebuild_from_canonical_unlocked(&store.ro_dir)?;
+        if canonical_exists {
+            let needs_rebuild = if !db_existed {
+                true
+            } else {
+                index.query_goals(&GoalFilter::default())?.is_empty()
+                    && index.query_behaviors(&BehaviorFilter::default())?.is_empty()
+            };
+            if needs_rebuild {
+                if let Err(err) = index.rebuild_from_canonical_unlocked(&ro_dir) {
+                    drop(index);
+                    remove_sqlite_index_files(&ro_dir);
+                    return Err(err);
+                }
+            }
         }
-        Ok(store)
+        Ok(Self { ro_dir, index })
     }
 
     pub fn ro_dir(&self) -> &Path {
@@ -286,6 +299,15 @@ impl RoStore {
     pub fn rebuild_index(&self) -> Result<RebuildStats, StoreError> {
         let _guard = self.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         self.index.rebuild_from_canonical_unlocked(&self.ro_dir)
+    }
+}
+
+fn remove_sqlite_index_files(ro_dir: &Path) {
+    for suffix in ["ro-index.sqlite", "ro-index.sqlite-wal", "ro-index.sqlite-shm"] {
+        let p = ro_dir.join(suffix);
+        if p.exists() {
+            let _ = fs::remove_file(p);
+        }
     }
 }
 

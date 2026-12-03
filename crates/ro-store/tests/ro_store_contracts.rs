@@ -1655,3 +1655,76 @@ fn ro_store_open_auto_rebuilds_missing_sqlite_index_from_canonical_files() {
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].event_id, "EVT-0001");
 }
+
+// verifies: B-29645faa
+#[test]
+fn ro_store_open_recovers_after_failed_rebuild_and_concurrent_open() {
+    let tmp = TempDir::new().expect("tempdir");
+    let store = RoStore::open(tmp.path()).expect("init store");
+    let b1 = BehaviorRecord {
+        schema_version: STORE_SCHEMA_VERSION.to_string(),
+        behavior_id: "B-REC-1".to_string(),
+        outcome_id: "O-1".to_string(),
+        statement: "Index rebuild recovers from corrupt failure and concurrent open".to_string(),
+        status: BehaviorStatus::Active,
+        applies_to: vec!["crates/ro-store/**".to_string()],
+        created_at: "2026-12-01T00:00:00Z".to_string(),
+        updated_at: "2026-12-01T00:00:00Z".to_string(),
+    };
+    store.write_behavior(&b1).expect("write behavior");
+    drop(store);
+
+    let ro_dir = tmp.path().join(".ro");
+    for suffix in ["ro-index.sqlite", "ro-index.sqlite-wal", "ro-index.sqlite-shm"] {
+        let p = ro_dir.join(suffix);
+        if p.exists() {
+            fs::remove_file(&p).expect("remove sqlite file");
+        }
+    }
+
+    // 1. Corrupt goal.json triggers rebuild failure and must NOT leave a wedged empty SQLite DB.
+    let bad_goal_dir = ro_dir.join("goals/G-BAD");
+    fs::create_dir_all(&bad_goal_dir).expect("mkdir G-BAD");
+    fs::write(bad_goal_dir.join("goal.json"), b"{not json").expect("write corrupt goal");
+    assert!(
+        RoStore::open(tmp.path()).is_err(),
+        "open must fail on corrupt canonical goal"
+    );
+
+    // Fix the corrupt goal -> subsequent open rebuilds cleanly and surfaces B-REC-1.
+    fs::remove_dir_all(&bad_goal_dir).expect("remove G-BAD");
+    let recovered = RoStore::open(tmp.path()).expect("open recovers cleanly");
+    let behaviors = recovered
+        .index()
+        .query_behaviors(&BehaviorFilter::default())
+        .expect("query behaviors after recovery");
+    assert_eq!(behaviors.len(), 1);
+    assert_eq!(behaviors[0].behavior_id, "B-REC-1");
+    drop(recovered);
+
+    // 2. Concurrent RoStore::open on missing index serializes under .store.lock and returns complete index.
+    for suffix in ["ro-index.sqlite", "ro-index.sqlite-wal", "ro-index.sqlite-shm"] {
+        let p = ro_dir.join(suffix);
+        if p.exists() {
+            fs::remove_file(&p).expect("remove sqlite file");
+        }
+    }
+    let root = tmp.path();
+    std::thread::scope(|s| {
+        let mut handles = Vec::new();
+        for _ in 0..4 {
+            handles.push(s.spawn(move || {
+                let s = RoStore::open(root).expect("concurrent open");
+                let list = s
+                    .index()
+                    .query_behaviors(&BehaviorFilter::default())
+                    .expect("query behaviors");
+                assert_eq!(list.len(), 1);
+                assert_eq!(list[0].behavior_id, "B-REC-1");
+            }));
+        }
+        for h in handles {
+            h.join().expect("thread join");
+        }
+    });
+}

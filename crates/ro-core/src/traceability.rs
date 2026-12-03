@@ -69,6 +69,27 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
             }
         }
 
+        // 1b. Python triple-quoted string literals: """...""" and '''...'''
+        if bytes[i..].starts_with(b"\"\"\"") || bytes[i..].starts_with(b"'''") {
+            let delim = if bytes[i] == b'"' { b"\"\"\"" } else { b"'''" };
+            i += 3;
+            while i < len {
+                if bytes[i] == b'\\' {
+                    i += 1;
+                    if i < len {
+                        i += utf8_char_width_at(text, i);
+                    }
+                    continue;
+                }
+                if bytes[i..].starts_with(delim) {
+                    i += 3;
+                    break;
+                }
+                i += utf8_char_width_at(text, i);
+            }
+            continue;
+        }
+
         // 2. Double-quoted string literals "..."
         if bytes[i] == b'"' {
             i += 1;
@@ -119,7 +140,8 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
             continue;
         }
 
-        // 5. Comments outside strings: `// ...`, `/* ... */`, `<!-- ... -->`, `# ...` (not Rust attributes `#[` / `#![`).
+        // 5. Comments outside strings: `// ...`, `/* ... */`, `<!-- ... -->`, `# ...`
+        //    (ignoring Rust attributes `#[` / `#![` and Rust raw identifiers like `r#type`).
         if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'/') {
             let start = i + 2;
             let mut end = start;
@@ -153,7 +175,9 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
         if bytes[i] == b'#' {
             let is_rust_attr = bytes.get(i + 1) == Some(&b'[')
                 || (bytes.get(i + 1) == Some(&b'!') && bytes.get(i + 2) == Some(&b'['));
-            if is_rust_attr {
+            let preceded_by_ident =
+                i > 0 && (bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+            if is_rust_attr || preceded_by_ident {
                 i += 1;
                 continue;
             }
@@ -187,11 +211,11 @@ fn advance_to_char_boundary(bytes: &[u8], mut idx: usize) -> usize {
 fn match_single_quoted_literal_end(text: &str, start: usize) -> Option<usize> {
     let bytes = text.as_bytes();
     let len = bytes.len();
-    let mut j = start + 1;
+    let j = start + 1;
     if j >= len {
         return None;
     }
-    // Escaped char literal `'\''` / `'\n'`
+    // Escaped char literal `'\''` / `'\n'` / escaped single-quoted string
     if bytes[j] == b'\\' {
         let mut k = j + 1;
         if k < len {
@@ -212,41 +236,39 @@ fn match_single_quoted_literal_end(text: &str, start: usize) -> Option<usize> {
         }
         return None;
     }
-    // Single-character literal `'x'`
-    if let Some(ch) = text[j..].chars().next() {
-        let next = j + ch.len_utf8();
-        if bytes.get(next) == Some(&b'\'') {
-            return Some(next + 1);
-        }
-    }
-    // Do not treat Rust lifetimes (`'a`, `'static`, `'_`) as opening string quotes.
-    if (bytes[j].is_ascii_alphabetic() || bytes[j] == b'_')
-        && !bytes[j..].starts_with(b"governs:")
-        && !bytes[j..].starts_with(b"verifies:")
-    {
-        let mut ident_end = j + 1;
-        while ident_end < len && (bytes[ident_end].is_ascii_alphanumeric() || bytes[ident_end] == b'_') {
-            ident_end += 1;
-        }
-        if bytes.get(ident_end) != Some(&b'\'') {
-            return None;
-        }
-    }
-    // Single-line single-quoted string (`'// governs: B-1'`, `'foo bar'`)
-    while j < len && bytes[j] != b'\n' {
-        if bytes[j] == b'\\' {
-            j += 1;
-            if j < len {
-                j += utf8_char_width_at(text, j);
+    // Do not confuse triple single quote handled above or Rust lifetimes (`<'a>`, `&'a`, `+'a`)
+    let preceded_by_lifetime_punct = start > 0 && matches!(bytes[start - 1], b'<' | b'&' | b'+');
+    // Scan on the same line for a matching closing `'` that is not an English contraction (`don't`).
+    let mut scan = j;
+    let mut found_close = None;
+    while scan < len && bytes[scan] != b'\n' {
+        if bytes[scan] == b'\\' {
+            scan += 1;
+            if scan < len {
+                scan += utf8_char_width_at(text, scan);
             }
             continue;
         }
-        if bytes[j] == b'\'' {
-            return Some(j + 1);
+        if bytes[scan] == b'\'' {
+            let is_apostrophe = scan > start + 1
+                && bytes[scan - 1].is_ascii_alphabetic()
+                && bytes.get(scan + 1).is_some_and(|b| b.is_ascii_alphabetic());
+            if !is_apostrophe {
+                found_close = Some(scan + 1);
+                break;
+            }
         }
-        j += utf8_char_width_at(text, j);
+        scan += utf8_char_width_at(text, scan);
     }
-    None
+    let close_end = found_close?;
+    if preceded_by_lifetime_punct {
+        // e.g. `fn foo<'a>(x: &'a str) // 'note'` -> do not swallow across Rust lifetime syntax
+        let interior = &text[start + 1..close_end - 1];
+        if interior.contains("//") || interior.contains("/*") || interior.contains('>') {
+            return None;
+        }
+    }
+    Some(close_end)
 }
 
 fn extract_anchor_ids(line: &str, marker: &str, dest: &mut BTreeSet<String>) {
@@ -378,37 +400,11 @@ pub fn path_matches_pattern(rel_path: &str, pattern: &str) -> bool {
     }
 
     let path_segs: Vec<&str> = norm_path.split('/').filter(|s| !s.is_empty()).collect();
-    let pat_segs = normalize_glob_segments(&norm_pat);
+    let pat_segs: Vec<&str> = norm_pat.split('/').filter(|s| !s.is_empty()).collect();
     if path_segs.is_empty() || pat_segs.is_empty() {
         return false;
     }
-    let pat_refs: Vec<&str> = pat_segs.iter().map(String::as_str).collect();
-    glob_segments_match(&path_segs, &pat_refs)
-}
-
-fn normalize_glob_segments(norm_pat: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    for seg in norm_pat.split('/').filter(|s| !s.is_empty()) {
-        if seg == "**" || !seg.contains("**") {
-            out.push(seg.to_string());
-            continue;
-        }
-        // Expand compound `**` segments like `**.rs` -> `["**", "*.rs"]` or `src**` -> `["src*", "**"]`
-        let parts: Vec<&str> = seg.split("**").collect();
-        for (idx, part) in parts.iter().enumerate() {
-            if !part.is_empty() {
-                if idx == 0 {
-                    out.push(format!("{part}*"));
-                } else {
-                    out.push(format!("*{part}"));
-                }
-            }
-            if idx + 1 < parts.len() {
-                out.push("**".to_string());
-            }
-        }
-    }
-    out
+    glob_segments_match(&path_segs, &pat_segs)
 }
 
 fn glob_segments_match(path_segs: &[&str], pat_segs: &[&str]) -> bool {
@@ -419,6 +415,18 @@ fn glob_segments_match(path_segs: &[&str], pat_segs: &[&str]) -> bool {
                 return true;
             }
             !path_segs.is_empty() && glob_segments_match(&path_segs[1..], pat_segs)
+        }
+        (Some(pat), _) if pat.contains("**") => {
+            let expanded = pat.replace("**", "*");
+            for split_end in 1..=path_segs.len() {
+                let joined = path_segs[..split_end].join("/");
+                if wildcard_segment_match(&joined, &expanded)
+                    && glob_segments_match(&path_segs[split_end..], &pat_segs[1..])
+                {
+                    return true;
+                }
+            }
+            false
         }
         (Some(pat), Some(seg)) => {
             wildcard_segment_match(seg, pat) && glob_segments_match(&path_segs[1..], &pat_segs[1..])
@@ -508,12 +516,42 @@ mod tests {
         assert!(anchors.verifies.contains("B-UTF8_2"));
     }
 
+    // verifies: B-29645faa
     #[test]
     fn path_matches_double_star_with_extension_globs() {
         assert!(path_matches_pattern("crates/ro-core/tests/foo.rs", "crates/ro-core/tests/**.rs"));
         assert!(path_matches_pattern("crates/ro-core/tests/sub/bar.rs", "crates/ro-core/tests/**.rs"));
         assert!(!path_matches_pattern("crates/ro-core/tests/foo.txt", "crates/ro-core/tests/**.rs"));
+        assert!(path_matches_pattern("dir/sub.rs", "dir/sub**.rs"));
+        assert!(path_matches_pattern("dir/sub/nested.rs", "dir/sub**.rs"));
+        assert!(!path_matches_pattern("dir/other.rs", "dir/sub**.rs"));
         assert!(path_matches_pattern("a/b/c.ts", "**.ts"));
         assert!(path_matches_pattern("c.ts", "**.ts"));
+    }
+
+    // verifies: B-29645faa
+    #[test]
+    fn ignores_identifier_single_quotes_triple_quotes_and_rust_raw_identifiers() {
+        let polyglot = r#####"
+            let r#type = "governs: B-FAKE_RAWIDENT";
+            let js = 'note // governs: B-FAKE_SQ';
+            let py = call('see # verifies: B-FAKE_SQ2');
+            '''
+            # governs: B-FAKE_PY_SINGLE
+            '''
+            """
+            // verifies: B-FAKE_PY_DOUBLE
+            """
+            fn f<'a>(x: &'a str) {
+                // don't break governs: B-REAL_LIFE
+                let _ = x;
+            }
+            # verifies: B-REAL_HASH
+        "#####;
+        let anchors = scan_anchors_in_text(polyglot);
+        let governs: Vec<&str> = anchors.governs.iter().map(String::as_str).collect();
+        let verifies: Vec<&str> = anchors.verifies.iter().map(String::as_str).collect();
+        assert_eq!(governs, vec!["B-REAL_LIFE"]);
+        assert_eq!(verifies, vec!["B-REAL_HASH"]);
     }
 }
