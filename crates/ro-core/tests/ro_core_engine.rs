@@ -3846,6 +3846,24 @@ fn slice1_close_gate_enforces_confirmed_outcome_latest_evidence_defect_and_verif
             .code_str(),
         "invalid_state_transition"
     );
+    assert_eq!(
+        eng.finding_ignore("GOAL-S2", &nb.id, "Late ignore", "lead")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+    assert_eq!(
+        eng.finding_ignore_verified("GOAL-S2", &nb.id, "  ", "lead", home.path(), None)
+            .unwrap_err()
+            .code_str(),
+        "invalid_argument"
+    );
+    assert_eq!(
+        eng.finding_ignore_verified("GOAL-S2", &nb.id, "Duplicate verified ignore", "lead", home.path(), None)
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
 
     // 4. Defect behavior blocks audit and goal_accept_with_reviewed rejects wrong digest.
     let defect_b = ro_store::store::BehaviorRecord {

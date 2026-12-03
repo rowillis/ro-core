@@ -64,7 +64,7 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
                     }
                     j += 1;
                 }
-                i = j;
+                i = advance_to_char_boundary(bytes, j);
                 continue;
             }
         }
@@ -74,14 +74,17 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
             i += 1;
             while i < len {
                 if bytes[i] == b'\\' {
-                    i += 2;
+                    i += 1;
+                    if i < len {
+                        i += utf8_char_width_at(text, i);
+                    }
                     continue;
                 }
                 if bytes[i] == b'"' {
                     i += 1;
                     break;
                 }
-                i += 1;
+                i += utf8_char_width_at(text, i);
             }
             continue;
         }
@@ -91,14 +94,17 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
             i += 1;
             while i < len {
                 if bytes[i] == b'\\' {
-                    i += 2;
+                    i += 1;
+                    if i < len {
+                        i += utf8_char_width_at(text, i);
+                    }
                     continue;
                 }
                 if bytes[i] == b'`' {
                     i += 1;
                     break;
                 }
-                i += 1;
+                i += utf8_char_width_at(text, i);
             }
             continue;
         }
@@ -134,7 +140,7 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
             i = if end < len { end + 2 } else { len };
             continue;
         }
-        if text[i..].starts_with("<!--") {
+        if bytes[i..].starts_with(b"<!--") {
             let start = i + 4;
             let end = text[start..]
                 .find("-->")
@@ -161,10 +167,21 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
             continue;
         }
 
-        i += 1;
+        i += utf8_char_width_at(text, i);
     }
 
     segments
+}
+
+fn utf8_char_width_at(text: &str, idx: usize) -> usize {
+    text[idx..].chars().next().map_or(1, char::len_utf8)
+}
+
+fn advance_to_char_boundary(bytes: &[u8], mut idx: usize) -> usize {
+    while idx < bytes.len() && (bytes[idx] & 0xC0) == 0x80 {
+        idx += 1;
+    }
+    idx
 }
 
 fn match_single_quoted_literal_end(text: &str, start: usize) -> Option<usize> {
@@ -176,16 +193,22 @@ fn match_single_quoted_literal_end(text: &str, start: usize) -> Option<usize> {
     }
     // Escaped char literal `'\''` / `'\n'`
     if bytes[j] == b'\\' {
-        let mut k = j + 2;
+        let mut k = j + 1;
+        if k < len {
+            k += utf8_char_width_at(text, k);
+        }
         while k < len && bytes[k] != b'\n' {
             if bytes[k] == b'\\' {
-                k += 2;
+                k += 1;
+                if k < len {
+                    k += utf8_char_width_at(text, k);
+                }
                 continue;
             }
             if bytes[k] == b'\'' {
                 return Some(k + 1);
             }
-            k += 1;
+            k += utf8_char_width_at(text, k);
         }
         return None;
     }
@@ -198,8 +221,8 @@ fn match_single_quoted_literal_end(text: &str, start: usize) -> Option<usize> {
     }
     // Do not treat Rust lifetimes (`'a`, `'static`, `'_`) as opening string quotes.
     if (bytes[j].is_ascii_alphabetic() || bytes[j] == b'_')
-        && !text[j..].starts_with("governs:")
-        && !text[j..].starts_with("verifies:")
+        && !bytes[j..].starts_with(b"governs:")
+        && !bytes[j..].starts_with(b"verifies:")
     {
         let mut ident_end = j + 1;
         while ident_end < len && (bytes[ident_end].is_ascii_alphanumeric() || bytes[ident_end] == b'_') {
@@ -212,13 +235,16 @@ fn match_single_quoted_literal_end(text: &str, start: usize) -> Option<usize> {
     // Single-line single-quoted string (`'// governs: B-1'`, `'foo bar'`)
     while j < len && bytes[j] != b'\n' {
         if bytes[j] == b'\\' {
-            j += 2;
+            j += 1;
+            if j < len {
+                j += utf8_char_width_at(text, j);
+            }
             continue;
         }
         if bytes[j] == b'\'' {
             return Some(j + 1);
         }
-        j += 1;
+        j += utf8_char_width_at(text, j);
     }
     None
 }
@@ -461,10 +487,25 @@ mod tests {
 
     #[test]
     fn scans_html_comments_in_markdown() {
-        let md = "Prose governs: B-FAKE should ignore\n<!-- governs: B-100, B-101 -->\n";
+        let md = "Prose with em-dash — emoji 🚀 and CJK 中文; governs: B-FAKE should ignore\n<!-- governs: B-100, B-101 -->\n";
         let anchors = scan_anchors_in_text(md);
         let governs: Vec<&str> = anchors.governs.iter().map(String::as_str).collect();
         assert_eq!(governs, vec!["B-100", "B-101"]);
+    }
+
+    // verifies: B-29645faa
+    #[test]
+    fn scans_multibyte_utf8_prose_and_strings_without_char_boundary_panic() {
+        let content = "\
+            Em-dash — curly quotes “hello” 🚀 outside comments\n\
+            let escaped = \"\\—\"; // governs: B-UTF8_1\n\
+            /* — comment — verifies: B-UTF8_2 */\n\
+            <!-- em-dash — governs: B-UTF8_3 -->\n\
+        ";
+        let anchors = scan_anchors_in_text(content);
+        assert!(anchors.governs.contains("B-UTF8_1"));
+        assert!(anchors.governs.contains("B-UTF8_3"));
+        assert!(anchors.verifies.contains("B-UTF8_2"));
     }
 
     #[test]

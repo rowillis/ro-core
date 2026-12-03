@@ -4647,6 +4647,170 @@ fn slice1_git_hygiene_preflight_behavior_defect_ladder_pin_and_surfaces_exit_cod
     )
     .unwrap();
     clear_sqlite();
+    // 3. FIND-0004 guards via CLI `ro finding ignore` (`finding_ignore_verified`):
+    //    - empty/whitespace `--why` -> invalid_argument
+    //    - already-ignored finding -> invalid_state_transition
+    //    - already-resolved finding -> invalid_state_transition
+    //    - terminal Accepted goal -> invalid_state_transition
+    let f_extra = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-GIT",
+                "--title",
+                "Guard test advisory",
+                "--severity",
+                "advisory",
+                "--why",
+                "Initial reason",
+                "--json",
+            ],
+        ),
+        "add advisory for FIND-0004",
+    );
+    let f_adv_id = f_extra["finding"]["id"].as_str().unwrap().to_string();
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "ignore",
+                "--goal",
+                "GOAL-GIT",
+                "--id",
+                &f_adv_id,
+                "--why",
+                "   ",
+                "--json",
+            ],
+        ),
+        "invalid_argument",
+        "ro finding ignore rejects whitespace --why",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "ignore",
+                "--goal",
+                "GOAL-GIT",
+                "--id",
+                &f_adv_id,
+                "--why",
+                "Acceptable minor advisory",
+                "--json",
+            ],
+        ),
+        "ignore non-blocking finding cleanly without CON-01 proof",
+    );
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "ignore",
+                "--goal",
+                "GOAL-GIT",
+                "--id",
+                &f_adv_id,
+                "--why",
+                "Duplicate ignore",
+                "--json",
+            ],
+        ),
+        "invalid_state_transition",
+        "ro finding ignore rejects already-ignored finding",
+    );
+
+    let f_res_guard = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-GIT",
+                "--title",
+                "Resolved finding guard test",
+                "--severity",
+                "advisory",
+                "--why",
+                "Will resolve first",
+                "--json",
+            ],
+        ),
+        "add resolved guard finding",
+    );
+    let f_res_id = f_res_guard["finding"]["id"].as_str().unwrap().to_string();
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "resolve",
+                "--goal",
+                "GOAL-GIT",
+                "--id",
+                &f_res_id,
+                "--resolution",
+                "Fixed before close",
+                "--json",
+            ],
+        ),
+        "resolve finding",
+    );
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "ignore",
+                "--goal",
+                "GOAL-GIT",
+                "--id",
+                &f_res_id,
+                "--why",
+                "Cannot ignore resolved finding",
+                "--json",
+            ],
+        ),
+        "invalid_state_transition",
+        "ro finding ignore rejects already-resolved finding",
+    );
+
+    let f_open_for_terminal = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-GIT",
+                "--title",
+                "Open advisory for terminal goal test",
+                "--severity",
+                "advisory",
+                "--why",
+                "Remains open past close/accept",
+                "--json",
+            ],
+        ),
+        "add open advisory before accept",
+    );
+    let f_term_id = f_open_for_terminal["finding"]["id"].as_str().unwrap().to_string();
+
     assert_ok_json(&run_ro(ws, h, &["close", "--goal", "GOAL-GIT", "--json"]), "close goal");
     let rpt = assert_ok_json(
         &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-GIT", "--json"]),
@@ -4694,5 +4858,25 @@ fn slice1_git_hygiene_preflight_behavior_defect_ladder_pin_and_surfaces_exit_cod
             ],
         ),
         "goal accept with --reviewed digest",
+    );
+
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "ignore",
+                "--goal",
+                "GOAL-GIT",
+                "--id",
+                &f_term_id,
+                "--why",
+                "Cannot ignore after goal accepted",
+                "--json",
+            ],
+        ),
+        "invalid_state_transition",
+        "ro finding ignore rejects terminal Accepted goal",
     );
 }

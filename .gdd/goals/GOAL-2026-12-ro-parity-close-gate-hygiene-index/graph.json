@@ -799,6 +799,161 @@
       },
       "created_at": "2026-12-03T04:52:20.250Z",
       "updated_at": "2026-12-03T04:52:20.250Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "scan_anchors_in_text panics on non-ASCII UTF-8 bytes outside quotes/comments in extract_comment_segments",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "scan_anchors_in_text panics on non-ASCII UTF-8 bytes outside quotes/comments in extract_comment_segments",
+        "subject_id": "SC-0004",
+        "affected_node_ids": [
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "In crates/ro-core/src/traceability.rs:137, extract_comment_segments executes text[i..].starts_with(\"<!--\") inside a byte-indexed loop that advances i += 1 at line 164. Any valid UTF-8 source or Markdown file containing a multi-byte character outside strings or comments (such as an em-dash in AGENTS.md or an arrow in docs/tests) moves i onto a UTF-8 continuation byte and panics at runtime (byte index is not a char boundary), crashing ro audit, ro preflight, and ro close. Repair: match bytes[i..].starts_with(b\"<!--\") (or advance by UTF-8 char width) and add a unit test scanning multi-byte UTF-8 prose alongside comment anchors.",
+          "stance": "blocking",
+          "computed": "non_blocking",
+          "agreement": "escalated",
+          "producer": {
+            "run_id": "EVT-000023",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-03T05:10:58.905Z",
+          "by": "controller"
+        },
+        "resolution": "Replaced byte indexing/slicing in traceability::extract_comment_segments and match_single_quoted_literal_end with UTF-8 char-width stepping and byte-slice prefix checks plus multibyte UTF-8 regression test."
+      },
+      "created_at": "2026-12-03T05:10:58.905Z",
+      "updated_at": "2026-12-03T05:14:46.423Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "SC-0003 empty-note, non-Open, and terminal-goal rejections have no test covering ro finding ignore (finding_ignore_verified)",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "SC-0003 empty-note, non-Open, and terminal-goal rejections have no test covering ro finding ignore (finding_ignore_verified)",
+        "subject_id": "SC-0003",
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "ro finding ignore invokes RoEngine::finding_ignore_verified (crates/ro-cli/src/commands.rs:1511), which implements its own separate checks for empty notes (engine.rs:1237-1241), terminal goals (engine.rs:1243-1250, 1292-1308), and non-Open finding state (engine.rs:1259-1266, 1316-1332) without calling finding_ignore or update_finding. Existing tests only check empty notes and terminal goals on finding_ignore (ro_core_engine.rs:3833, 3920) and never test ignoring a non-Open finding on either finding_ignore, finding_ignore_verified, or CLI ro finding ignore (ro_core_engine.rs:3844 only tests finding_resolve). Removing all three guards from finding_ignore_verified passes the entire test suite. Repair: add CLI and/or engine tests exercising ro finding ignore (finding_ignore_verified) for empty/whitespace --why, already-resolved/ignored findings, and terminal (Accepted/Cancelled) goals.",
+          "stance": "blocking",
+          "computed": "non_blocking",
+          "agreement": "escalated",
+          "producer": {
+            "run_id": "EVT-000023",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-03T05:11:22.368Z",
+          "by": "controller"
+        },
+        "resolution": "Added CLI and engine tests exercising ro finding ignore / finding_ignore_verified on empty --why, already-ignored, already-resolved, and terminal Accepted goal."
+      },
+      "created_at": "2026-12-03T05:11:22.368Z",
+      "updated_at": "2026-12-03T05:14:47.099Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "independent_review fail for GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+        "fingerprint": "2f8fe193b54bf9a1b21e18070fd6864963db9646df8884e191e1570509e414d9",
+        "summary": "Review at d48fd4c (code 2662718; exit-only gate T-c6bbd85e passed): SC-0001, SC-0002 (FIND-0001 repair verified across all 4 commands), SC-0005, SC-0006 pass with dependent tests. SC-0004 fails: UTF-8 char-boundary panic in extract_comment_segments (FIND-0003). SC-0003 fails: no test covers empty-note, non-Open, or terminal-goal rejections on ro finding ignore / finding_ignore_verified (FIND-0004).",
+        "references": [
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T05:12:01.225Z",
+      "updated_at": "2026-12-03T05:12:01.225Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "independent_review failure for GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Review at d48fd4c (code 2662718; exit-only gate T-c6bbd85e passed): SC-0001, SC-0002 (FIND-0001 repair verified across all 4 commands), SC-0005, SC-0006 pass with dependent tests. SC-0004 fails: UTF-8 char-boundary panic in extract_comment_segments (FIND-0003). SC-0003 fails: no test covers empty-note, non-Open, or terminal-goal rejections on ro finding ignore / finding_ignore_verified (FIND-0004).",
+        "subject_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+        "evidence_id": "EVD-0021",
+        "blocking": true,
+        "affected_node_ids": [
+          "GOAL-2026-12-ro-parity-close-gate-hygiene-index"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T05:12:01.225Z",
+          "by": "controller"
+        },
+        "resolution": "Resolved FIND-0003 (UTF-8 boundary panic) and FIND-0004 (finding ignore guard tests); ready for fresh advisor review."
+      },
+      "created_at": "2026-12-03T05:12:01.225Z",
+      "updated_at": "2026-12-03T05:14:47.818Z"
+    },
+    {
+      "id": "EVD-0022",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "d8e62355dfd82b0dea5840dc313a12c445ae9f5c424e62c6785f579b9fedc413",
+        "summary": "Fixed UTF-8 char-boundary stepping in traceability::extract_comment_segments (FIND-0003) and added engine + CLI tests covering empty --why, already-ignored, already-resolved, and terminal goal guards on ro finding ignore / finding_ignore_verified (FIND-0004); all 149 workspace tests pass.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T05:14:45.698Z",
+      "updated_at": "2026-12-03T05:14:45.698Z"
+    },
+    {
+      "id": "EVD-0023",
+      "type": "evidence",
+      "title": "test pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "9214d904b151fcc62743d4e246137b1a7a2897d14d06bdf8d73d44be8c0ee09a",
+        "summary": "Fixed UTF-8 char-boundary stepping in traceability::extract_comment_segments (FIND-0003) and added engine + CLI tests covering empty --why, already-ignored, already-resolved, and terminal goal guards on ro finding ignore / finding_ignore_verified (FIND-0004); all 149 workspace tests pass.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T05:14:45.698Z",
+      "updated_at": "2026-12-03T05:14:45.698Z"
     }
   ],
   "edges": [
@@ -1047,12 +1202,30 @@
       "target": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
       "relation": "verifies",
       "created_at": "2026-12-03T04:52:20.250Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:12:01.225Z"
+    },
+    {
+      "source": "EVD-0022",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:14:45.698Z"
+    },
+    {
+      "source": "EVD-0023",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:14:45.698Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 21,
-    "FIND": 3,
+    "EVD": 24,
+    "FIND": 6,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
