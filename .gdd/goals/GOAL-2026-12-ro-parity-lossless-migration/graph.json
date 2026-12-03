@@ -654,6 +654,964 @@
       },
       "created_at": "2026-12-03T11:31:39.781Z",
       "updated_at": "2026-12-03T11:31:39.781Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-ro-parity-lossless-migration",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "a1be8dfd-d36a-4d51-87d5-5c4f58a3bd5e",
+          "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "O-e7df118d"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-ro-parity-lossless-migration/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "77cd89bb433eea97f276957abc7b57ef279371a4",
+        "contract_fingerprint": "d1db4158288233dd9a40d825f65f36f1e427897c804856d2e5c8d6bb9641bdcc",
+        "code_fingerprint": "4f4ee3afce236fc301e83957a579c63d99833b76e39b9baaefd47757390e2b64",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:d5d4d35ea7327301d50b275c0519c01107ba173dad6f88c80cdbefe5a5e0949a",
+        "transcript_fingerprint": "sha256:3b276e6cddef69c0871c4e250b10c589320241836ef74c65f7d412a78db94529",
+        "report_path": ".gdd/reviews/GOAL-2026-12-ro-parity-lossless-migration/a1be8dfd-d36a-4d51-87d5-5c4f58a3bd5e.report.json",
+        "rung": {
+          "provider": "gemini",
+          "model": "gemini-4-neon-high",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001",
+              "F-0002"
+            ],
+            "rationale": "convert_gdd_models_json, convert_gdd_tests_json, and convert_gdd_certification_json handle the happy-path hosted models.json, command-based tests.json entries, and models.json#certifier certification.json, covered by slice3_cli_lossless_migration_config_parity and engine tests under T-c6bbd85e. However, two distinct defects break schema validity and lossless conversion: (1) convert_gdd_models_json emits invalid .ro/models.json on empty rotate arrays and unvalidated rungs-mode passthrough entries while rejecting valid GDD served/local rungs (F-0001); (2) convert_gdd_tests_json rejects valid GDD coarse_command entries and silently drops pre_verify hooks, while convert_gdd_certification_json command mode uses str_vec to silently coerce non-string elements and allow empty argv elements and both command-mode converters silently drop api_key_env (F-0002).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:1156-1322",
+                "input_origin": "static review of convert_gdd_models_json against crates/ro-cli/src/acp.rs:373-419 and .gdd-controller/schemas/models.schema.json:47-55,141-174",
+                "expected": "Valid GDD models.json (including served/local rungs) converts to valid .ro/models.json and malformed inputs (empty rotate, invalid brief_transport/endpoint/command in rungs mode) fail closed.",
+                "observed": "Empty rotate arrays are written verbatim despite validate_models_config_file rejecting them; rungs-mode entries are cloned without brief_transport/endpoint/command validation; valid GDD served/local rungs fail validate_closed_harness."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:1432-1553,1649-1669",
+                "input_origin": "static review of convert_gdd_tests_json and convert_gdd_certification_json against .gdd-controller/schemas/tests.schema.json:16-44 and crates/ro-cli/src/acp.rs:154-166",
+                "expected": "Valid GDD tests.json (including coarse_command and pre_verify) and certification.json convert losslessly to valid .ro schemas and reject malformed command arrays.",
+                "observed": "coarse_command entries fail with migration_source_invalid; pre_verify hooks are silently dropped from legacy-gdd-tests.json; certification.json mode:command uses str_vec (silently discarding non-strings and keeping empty strings); api_key_env is dropped in command-mode passthrough."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test registry at commit 77cd89bb433eea97f276957abc7b57ef279371a4",
+                "expected": "Existing tests for SC-0001 pass in controller gate.",
+                "observed": "T-c6bbd85e passed (exit-only, 50 .rs files), covering ro_core_engine.rs:4620-5015 and ro_cli_e2e.rs:5214-5420, but no test exercises empty rotate, rungs-mode invalid fields, served/local rungs, coarse_command, pre_verify, or malformed certification command arrays."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "findings",
+            "finding_refs": [
+              "F-0004",
+              "F-0005"
+            ],
+            "rationale": "stage_goals imports findings, decisions, evidence, reviews, certifications, goal.json authority, and secondary outcomes, with engine and CLI E2E coverage under T-c6bbd85e. However, two real data-loss defects affect this repository's own .gdd/ records: (1) parse_legacy_evidence_node never reads attributes.certification_provenance.brief_fingerprint so brief_sha256 is silently dropped (None) on all 13 real GDD certifications in this repo, and it ignores node.status == \"invalidated\" when verdict is present (importing invalidated certifications as active Pass) while failing closed on invalidated evidence lacking attributes.verdict such as proposal_assessment nodes (F-0004); (2) parse_legacy_decision_node ignores GDD's routing/route attributes and defaults requires_human to true, silently inverting all 4 real assessment-routed decisions in this repo and blocking pending assessment decisions behind human proof (F-0005).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:993-1006,1950-2020",
+                "input_origin": "static review against .gdd/goals/GOAL-2026-12-ro-core-acceptance-ux/graph.json (EVD-0014) and .gdd-controller/schemas/graph.schema.json:22,68-71",
+                "expected": "Certification brief_fingerprint is preserved in CertificationRecord.brief_sha256, and invalidated GDD evidence/certifications are not promoted as active passing certifications or crashed on missing verdict.",
+                "observed": "Line 2012 only checks attributes.brief_sha256 (missing in all 13 real GDD certs where it lives at attributes.certification_provenance.brief_fingerprint); lines 1951-1967 ignore node.status == \"invalidated\" when verdict is set and reject \"invalidated\" when verdict is absent."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:1900-1903",
+                "input_origin": "static review against all 4 real GDD decisions in .gdd/goals/*/graph.json and .gdd-controller/schemas/graph.schema.json:23",
+                "expected": "GDD decisions with routing=\"assessment\" or route=\"agent\" preserve requires_human=false.",
+                "observed": "Lines 1900-1903 only inspect attributes.requires_human and default to true, inverting every assessment-routed GDD decision."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test registry at commit 77cd89bb433eea97f276957abc7b57ef279371a4",
+                "expected": "Existing tests for SC-0002 pass in controller gate.",
+                "observed": "T-c6bbd85e passed (exit-only, 50 .rs files), covering ro_core_engine.rs:4620-5015 and ro_cli_e2e.rs:5214-5420."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "findings",
+            "finding_refs": [
+              "F-0003",
+              "F-0006",
+              "F-0007"
+            ],
+            "rationale": "migrate_from_gdd accounts for checkpoints.json, autonomy.json, authority.json, superseded work items, source_change/specification nodes, and defect behaviors with .ro/behavior-defects/<id>.json. However, three distinct defects remain: (1) GDD's canonical ledger filename is .gdd/migration-ledger.json (.gdd-controller/lib/core.mjs:528), which is absent from IMPORTED_FILES so any real sealed GDD ledger fails closed with migration_source_invalid (F-0003); (2) stage_behaviors rejects valid GDD plumbing behaviors (plumbing.protects) and silently skips non-.json files including .gdd/behaviors/verifications.jsonl (F-0006); (3) stage_goals silently coerces unrecognized success_criterion statuses to satisfied=false instead of failing closed and rejects valid GDD work_item statuses \"proposed\" and \"invalidated\" (F-0007).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:42-54,188-190,243-248,1756-1762",
+                "input_origin": "static review against .gdd-controller/lib/core.mjs:528 and .gdd-controller/INSTALL.md:158",
+                "expected": "GDD's canonical .gdd/migration-ledger.json is preserved or explicitly accounted for.",
+                "observed": "IMPORTED_FILES only includes \"ledger.json\"; \"migration-ledger.json\" falls through to migration_source_invalid at line 188."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:547-563",
+                "input_origin": "static review against .gdd-controller/schemas/behavior.schema.json:7-18 and .gdd-controller/lib/core.mjs:521",
+                "expected": "Valid GDD plumbing behaviors import cleanly via plumbing.protects and .gdd/behaviors/verifications.jsonl is preserved or accounted without silent drops.",
+                "observed": "Plumbing behaviors lack supports/outcome_id and fail at line 558; verifications.jsonl is silently skipped by !name.ends_with(\".json\") at line 548."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:913-916,945-963",
+                "input_origin": "static review against .gdd-controller/lib/transitions.mjs:52-60 and brief Input forms",
+                "expected": "Unrecognized success_criterion statuses fail closed; valid GDD work_item statuses proposed and invalidated are preserved or accounted.",
+                "observed": "success_criterion uses matches!(opt_str(...)) silently coercing arbitrary values to false; work_item rejects \"proposed\" and \"invalidated\" with migration_source_invalid."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test registry at commit 77cd89bb433eea97f276957abc7b57ef279371a4",
+                "expected": "Existing tests for SC-0003 pass in controller gate.",
+                "observed": "T-c6bbd85e passed (exit-only, 50 .rs files), covering ro_core_engine.rs:4620-5015 and ro_cli_e2e.rs:5214-5420."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved. Slice 3 touched only cmd_migrate_from_gdd formatting in crates/ro-cli/src/commands.rs:2262-2276 (preserving args.validate closed flags and human/--json parity), WorkItemStatus::Superseded in engine.rs:2230, types.rs fields, and migrate.rs. All 26+ Stream 1 CLI commands, strict flag/bool validation, --now/--certification-config/passthrough refusals, CON-01 proof checks, SHA-256 config pinning, ACP v1 stdio sessions, acceptance-report, finding consequences, and status before_you_accept embedding remain intact and pass T-c6bbd85e.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:2254-2284",
+                "input_origin": "code inspection of Slice 3 CLI diff",
+                "expected": "All CON-0001 CLI parsing, security refusals, ACP, acceptance-report, and parity invariants remain intact.",
+                "observed": "cmd_migrate_from_gdd retains closed args.validate(\"migrate-from-gdd\", 1, &[\"source\"], &[], false) and human/--json parity; no other CON-0001 handler was weakened."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test registry at commit 77cd89bb433eea97f276957abc7b57ef279371a4",
+                "expected": "CLI E2E suite covering CON-0001 passes.",
+                "observed": "T-c6bbd85e passed (exit-only, 50 .rs files), including ro_cli_e2e.rs tests at lines 207, 1226, 2353, 3093, 3524, 3864, 4219, and 4988."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved. ro test run and ro certify run failure-record persistence, exit status 1, and stdout ok=false payloads were not weakened by Slice 3 and remain verified by the passing controller gate T-c6bbd85e.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:1654-1920",
+                "input_origin": "code inspection of cmd_test and cmd_certify",
+                "expected": "Failed test and certify runs persist records and return CommandOutput::with_failure(..., 1) with ok=false JSON.",
+                "observed": "Failure persistence and exit-1 ok=false behavior are intact; Slice 3 made no changes to failure exit handling."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test registry at commit 77cd89bb433eea97f276957abc7b57ef279371a4",
+                "expected": "ro_cli_e2e.rs failure exit tests pass.",
+                "observed": "T-c6bbd85e passed (exit-only, 50 .rs files), including ro_cli_e2e.rs:3093 and adversarial_runner.rs:316."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved. ro area add exact caller-provided area ID and display name casing on stdout was untouched by Slice 3 and remains verified by the passing controller gate T-c6bbd85e.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/tests/ro_cli_e2e.rs:3093",
+                "input_origin": "code inspection of CON-0003 coverage and diff",
+                "expected": "ro area add preserves exact caller-provided ID and display name casing on stdout.",
+                "observed": "cmd_area was untouched by Slice 3 and hardening_strict_harness_area_casing_failed_run_exits_and_mcp_cli covers exact casing."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test registry at commit 77cd89bb433eea97f276957abc7b57ef279371a4",
+                "expected": "ro_cli_e2e.rs passes in controller gate.",
+                "observed": "T-c6bbd85e passed (exit-only, 50 .rs files)."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved. FindingRecord.consequence, validate_optional_consequence, ro finding add --consequence, MCP ro_finding_add, legacy .ro/ finding decoding, and unresolved non-blocking missing-consequence flagging remain unchanged and verified under T-c6bbd85e. Migrated GDD findings pass through sanitize_legacy_consequence using validate_optional_consequence.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/types.rs:359-393",
+                "input_origin": "code inspection of FindingRecord and validate_optional_consequence",
+                "expected": "FindingRecord.consequence persists trimmed text, rejects empty/control-char inputs, decodes legacy findings safely, and flags missing consequences.",
+                "observed": "FindingRecord retains #[serde(default)] consequence: Option<String> and validate_optional_consequence unchanged; migrate.rs:1774-1781 uses validate_optional_consequence."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test registry at commit 77cd89bb433eea97f276957abc7b57ef279371a4",
+                "expected": "Finding consequence tests pass in controller gate.",
+                "observed": "T-c6bbd85e passed (exit-only, 50 .rs files), including ro_cli_e2e.rs:3524 and 3864."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0005",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved. assemble_adversarial_brief and ro review/certify brief deterministic generation, first-line header, request_id, brief_sha256, and required check IDs were not modified by Slice 3 and remain verified under T-c6bbd85e.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/adversarial_runner.rs:193,723",
+                "input_origin": "code inspection of diff and adversarial brief tests",
+                "expected": "Adversarial brief generation remains deterministic with bound request_id, brief_sha256, and required check IDs.",
+                "observed": "crates/ro-core/src/adversarial.rs was untouched; adversarial_runner.rs and ro_cli_e2e.rs:5383-5387 verify brief generation."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test registry at commit 77cd89bb433eea97f276957abc7b57ef279371a4",
+                "expected": "Adversarial brief tests pass in controller gate.",
+                "observed": "T-c6bbd85e passed (exit-only, 50 .rs files)."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0006",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved. RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], ro status --goal <ID> --json before_you_accept embedding, workspace non-metadata output confinement, and unchanged MCP ro_status were untouched by Slice 3 and remain verified under T-c6bbd85e.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/acceptance.rs:150-260",
+                "input_origin": "code inspection of acceptance report implementation and Slice 3 diff",
+                "expected": "Deterministic ID-sorted Markdown tables, LF SHA-256 digest, --output confinement, and unchanged MCP ro_status remain intact.",
+                "observed": "crates/ro-core/src/acceptance.rs and crates/ro-mcp/ were untouched; ro_cli_e2e.rs:3524 and 3864 cover acceptance report and status embedding."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test registry at commit 77cd89bb433eea97f276957abc7b57ef279371a4",
+                "expected": "Acceptance report and status embedding tests pass in controller gate.",
+                "observed": "T-c6bbd85e passed (exit-only, 50 .rs files)."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0007",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved. ro review brief|run and ro certify brief|run (ladder and command modes) non-zero exit with ok=false on fail verdicts and certification notes surfacing in BeforeYouAcceptReport Markdown were not weakened by Slice 3 and remain verified under T-c6bbd85e.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/adversarial_runner.rs:193,316,913",
+                "input_origin": "code inspection of adversarial runner tests and Slice 3 diff",
+                "expected": "Ladder and command review/certify fail verdicts exit non-zero with ok=false and surface certification notes in BeforeYouAcceptReport Markdown.",
+                "observed": "Adversarial execution and notes rendering remain intact; migrated CertificationRecord also preserves notes (migrate.rs:2015)."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test registry at commit 77cd89bb433eea97f276957abc7b57ef279371a4",
+                "expected": "Adversarial runner tests pass in controller gate.",
+                "observed": "T-c6bbd85e passed (exit-only, 50 .rs files)."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0008",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved. ro run strict --harness matching without fallback and ReadOnlyGate validation of omitted rung harnesses (crates/ro-cli/src/acp.rs:612-646) were not modified by Slice 3 and remain verified under T-c6bbd85e.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:612-646",
+                "input_origin": "code inspection of execute_acp_run",
+                "expected": "Explicit --harness mismatches fail without fallback and omitted rung harnesses pass through ReadOnlyGate.",
+                "observed": "Lines 612-646 strictly filter explicit harness with no fallback and validate resolved_harness via check_readonly_gate."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test registry at commit 77cd89bb433eea97f276957abc7b57ef279371a4",
+                "expected": "ro run strict harness and ReadOnlyGate tests pass.",
+                "observed": "T-c6bbd85e passed (exit-only, 50 .rs files), including ro_cli_e2e.rs:3093."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0009",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved. ro mcp serve silent EOF stdout suppression even when --json is passed was untouched by Slice 3 and remains verified under T-c6bbd85e.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/tests/ro_cli_e2e.rs:3093",
+                "input_origin": "code inspection of Slice 3 diff and MCP CLI E2E test",
+                "expected": "ro mcp serve --json emits zero trailing non-JSON-RPC bytes on stdout at EOF.",
+                "observed": "cmd_mcp was untouched by Slice 3; hardening_strict_harness_area_casing_failed_run_exits_and_mcp_cli covers silent EOF stdout."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test registry at commit 77cd89bb433eea97f276957abc7b57ef279371a4",
+                "expected": "MCP CLI E2E test passes in controller gate.",
+                "observed": "T-c6bbd85e passed (exit-only, 50 .rs files)."
+              }
+            ]
+          },
+          {
+            "check_id": "O-e7df118d",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001",
+              "F-0002",
+              "F-0003",
+              "F-0004",
+              "F-0005",
+              "F-0006",
+              "F-0007"
+            ],
+            "rationale": "Outcome O-e7df118d promises that ro migrate-from-gdd preserves GDD models, test-suite, certification, findings, decisions, evidence, reviews, certifications, authority, secondary outcomes, and superseded/defect states without silent data loss. While the core migration pipeline handles the tested fixtures, seven distinct defects cause silent data loss, invalid .ro config output, or refusal of valid GDD 32.1.3 artifacts (F-0001..F-0007), including silent loss of certification brief_sha256 and inversion of decision requires_human on this repository's own .gdd/ records.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:42-54,547-563,913-963,1156-1322,1432-1553,1649-1669,1900-2020",
+                "input_origin": "static review of migrate.rs against .gdd-controller schemas and this repository's .gdd/ records",
+                "expected": "Lossless migration of valid GDD 32.1.3 configs and state into valid .ro schemas with fail-closed validation of malformed variants.",
+                "observed": "Seven distinct defects (F-0001..F-0007) produce invalid .ro configs, silently drop/invert real GDD fields, or fail closed on valid GDD 32.1.3 files and states."
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "F-0001": "FIND-0003",
+          "F-0002": "FIND-0004",
+          "F-0003": "FIND-0005",
+          "F-0004": "FIND-0006",
+          "F-0005": "FIND-0007",
+          "F-0006": "FIND-0008",
+          "F-0007": "FIND-0009"
+        }
+      },
+      "created_at": "2026-12-03T11:42:38.957Z",
+      "updated_at": "2026-12-03T11:42:38.957Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "convert_gdd_models_json emits invalid .ro/models.json on empty rotate arrays and unvalidated rungs-mode entries, and rejects valid GDD served/local rungs",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "convert_gdd_models_json emits invalid .ro/models.json on empty rotate arrays and unvalidated rungs-mode entries, and rejects valid GDD served/local rungs",
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "review_id": "REV-0001",
+        "report_key": "F-0001",
+        "check_ids": [
+          "SC-0001",
+          "O-e7df118d"
+        ],
+        "impact": {
+          "target_id": "O-e7df118d",
+          "explanation": "Realistic use: Migrating a GDD models.json containing standard GDD served/local rungs (.gdd-controller/schemas/models.schema.json:52-55,141-174) fails immediately, while migrating a models.json with an empty rotate array or a rungs-mode entry with invalid brief_transport/endpoint/command succeeds and writes a broken .ro/models.json that subsequent ro models list/check and ro run commands reject (crates/ro-cli/src/acp.rs:373-419). Causal outcome impact: Directly violates SC-0001 (converting models.json to valid .ro schemas) and O-e7df118d (preserving GDD models without silent data loss), as well as the brief's Input forms fail-closed rule."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/migrate.rs:1156-1322",
+            "input_origin": "static comparison of convert_gdd_models_json against crates/ro-cli/src/acp.rs:373-419 and .gdd-controller/schemas/models.schema.json:47-55,141-174",
+            "expected": "convert_gdd_models_json rejects empty rotate[role] arrays, validates rungs-mode brief_transport/endpoint/api_key_env/command fields against .ro/models.json rules, and converts GDD served/local rungs preserving harness, endpoint, and api_key_env.",
+            "observed": "Lines 1278-1322 write empty rotate arrays verbatim (rejected by validate_models_config_file at acp.rs:403-407); lines 1156-1186 clone rungs-mode entries without validating brief_transport, endpoint/api_key_env, or command types; lines 1222-1266 pass provider=\"served\"/\"local\" to validate_closed_harness and fail with migration_source_invalid without reading harness/format/endpoint/api_key_env."
+          },
+          {
+            "kind": "command",
+            "reference": "sh -c 'tmp=$(mktemp -d) && mkdir -p \"$tmp/.gdd\" && printf \"%s\" \"{\\\"schema_version\\\":\\\"1.0\\\",\\\"roles\\\":{\\\"advisor\\\":[{\\\"provider\\\":\\\"gemini\\\",\\\"model\\\":\\\"gemini-4-neon-high\\\",\\\"reasoning\\\":\\\"high\\\"}]},\\\"rotate\\\":{\\\"advisor\\\":[]}}\" > \"$tmp/.gdd/models.json\" && cargo run --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json && cat \"$tmp/.ro/models.json\"'",
+            "input_origin": "reproducing command for empty rotate array emitted as invalid .ro/models.json",
+            "expected": "Refusal with migration_source_invalid (empty rotate[role] is invalid in both GDD models.schema.json:49 and .ro validate_models_config_file).",
+            "observed": "migrate-from-gdd succeeds and writes \"rotate\": {\"advisor\": []} into .ro/models.json, which fails ro models check / validate_models_config_file (crates/ro-cli/src/acp.rs:403-407)."
+          },
+          {
+            "kind": "command",
+            "reference": "sh -c 'tmp=$(mktemp -d) && mkdir -p \"$tmp/.gdd\" && printf \"%s\" \"{\\\"schema_version\\\":\\\"1.0\\\",\\\"rungs\\\":[{\\\"role\\\":\\\"advisor\\\",\\\"harness\\\":\\\"gemini\\\",\\\"protocol\\\":\\\"acp-v1\\\",\\\"brief_transport\\\":\\\"stdin\\\",\\\"command\\\":\\\"not-an-array\\\"}]}\" > \"$tmp/.gdd/models.json\" && cargo run --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json && cat \"$tmp/.ro/models.json\"'",
+            "input_origin": "reproducing command for unvalidated rungs-mode passthrough emitting invalid .ro/models.json",
+            "expected": "Refusal with migration_source_invalid because brief_transport=\"stdin\" is incompatible with acp-v1 and command is not a string array.",
+            "observed": "migrate-from-gdd clones the invalid rung verbatim into .ro/models.json (migrate.rs:1185), which fails load_and_validate_models_config (crates/ro-cli/src/acp.rs:373-390)."
+          },
+          {
+            "kind": "command",
+            "reference": "sh -c 'tmp=$(mktemp -d) && mkdir -p \"$tmp/.gdd\" && printf \"%s\" \"{\\\"schema_version\\\":\\\"1.0\\\",\\\"roles\\\":{\\\"coder\\\":[{\\\"provider\\\":\\\"served\\\",\\\"harness\\\":\\\"codex\\\",\\\"format\\\":\\\"openai\\\",\\\"endpoint\\\":\\\"http://127.0.0.1:8080/v1\\\",\\\"model\\\":\\\"qwen2.5\\\",\\\"api_key_env\\\":\\\"LOCAL_KEY\\\"}]}}\" > \"$tmp/.gdd/models.json\" && cargo run --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json'",
+            "input_origin": "reproducing command for valid GDD served rung rejected by convert_gdd_models_json",
+            "expected": "Valid GDD served (and local) rung converts into a .ro ModelRungConfig with harness=\"codex\", endpoint, and api_key_env.",
+            "observed": "migrate-from-gdd fails with migration_source_invalid: unrecognized provider/harness \"served\" (migrate.rs:1222-1230)."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0001"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T11:42:38.957Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Rejected empty rotate arrays, validated rungs-mode brief_transport/endpoint/api_key_env/command, and added served/local rung conversion with CON-04 cleartext+api_key_env alignment",
+          "evidence": [
+            "EVD-0018"
+          ],
+          "actor": "agent",
+          "recorded_at": "2026-12-03T11:51:20.985Z"
+        },
+        "resolution": "Rejected empty rotate arrays, validated rungs-mode brief_transport/endpoint/api_key_env/command, and added served/local rung conversion with CON-04 cleartext+api_key_env alignment"
+      },
+      "created_at": "2026-12-03T11:42:38.957Z",
+      "updated_at": "2026-12-03T11:51:20.985Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "convert_gdd_tests_json and convert_gdd_certification_json reject valid GDD coarse_command entries, silently drop pre_verify and api_key_env, and fail to fail-closed on malformed certification.json command arrays",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "convert_gdd_tests_json and convert_gdd_certification_json reject valid GDD coarse_command entries, silently drop pre_verify and api_key_env, and fail to fail-closed on malformed certification.json command arrays",
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "review_id": "REV-0001",
+        "report_key": "F-0002",
+        "check_ids": [
+          "SC-0001",
+          "O-e7df118d"
+        ],
+        "impact": {
+          "target_id": "O-e7df118d",
+          "explanation": "Realistic use: Valid GDD tests.json files per .gdd-controller/schemas/tests.schema.json:16-44 may specify coarse_command instead of command and top-level pre_verify hooks, and .ro command-mode tests.json/certification.json configs support api_key_env (crates/ro-cli/src/acp.rs:154-166); malformed certification.json command arrays with non-string or empty elements can also be supplied. Causal outcome impact: Directly violates SC-0001 (converting tests.json and certification.json to valid .ro schemas), O-e7df118d (preserving test-suite and certification without silent data loss), and the brief's Input forms fail-closed rule."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/migrate.rs:1432-1553,1649-1669",
+            "input_origin": "static review against .gdd-controller/schemas/tests.schema.json:16-44 and crates/ro-cli/src/acp.rs:154-166",
+            "expected": "tests.json coarse_command entries convert cleanly, pre_verify hooks are preserved in legacy-gdd-tests.json, command-mode api_key_env is preserved, and certification.json mode:command rejects non-string or empty command elements.",
+            "observed": "Lines 1487-1514 only check e_obj.get(\"command\") and reject coarse_command; lines 1536-1546 serialize only entries into legacy-gdd-tests.json, silently dropping pre_verify; line 1650 uses str_vec (silently dropping non-strings and retaining empty strings like \"\"); lines 1456-1459 and 1659-1663 drop api_key_env."
+          },
+          {
+            "kind": "command",
+            "reference": "sh -c 'tmp=$(mktemp -d) && mkdir -p \"$tmp/.gdd\" && printf \"%s\" \"{\\\"schema_version\\\":\\\"1.0\\\",\\\"entries\\\":[{\\\"pattern\\\":\\\"**/*.rs\\\",\\\"results\\\":\\\"exit\\\",\\\"coarse_command\\\":\\\"cargo test --offline\\\"}]}\" > \"$tmp/.gdd/tests.json\" && cargo run --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json'",
+            "input_origin": "reproducing command for valid GDD tests.json coarse_command entry rejected",
+            "expected": "Migration succeeds and converts coarse_command into .ro/tests.json command argv.",
+            "observed": "migrate-from-gdd fails with migration_source_invalid: tests.json entry \"**/*.rs\" missing valid 'command' (migrate.rs:1507-1513)."
+          },
+          {
+            "kind": "command",
+            "reference": "sh -c 'tmp=$(mktemp -d) && mkdir -p \"$tmp/.gdd\" && printf \"%s\" \"{\\\"schema_version\\\":\\\"1.0\\\",\\\"entries\\\":[{\\\"pattern\\\":\\\"**/*.rs\\\",\\\"results\\\":\\\"exit\\\",\\\"command\\\":\\\"cargo test --offline\\\"}],\\\"pre_verify\\\":[{\\\"name\\\":\\\"lint\\\",\\\"command\\\":\\\"cargo clippy\\\"}]}\" > \"$tmp/.gdd/tests.json\" && cargo run --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json && cat \"$tmp/.ro/legacy-gdd-tests.json\"'",
+            "input_origin": "reproducing command for silent drop of tests.json pre_verify hooks",
+            "expected": "pre_verify hooks are preserved in .ro/legacy-gdd-tests.json or explicitly accounted for in the migration report.",
+            "observed": ".ro/legacy-gdd-tests.json contains only schema_version and entries; pre_verify is silently dropped (migrate.rs:1536-1546)."
+          },
+          {
+            "kind": "command",
+            "reference": "sh -c 'tmp=$(mktemp -d) && mkdir -p \"$tmp/.gdd\" && printf \"%s\" \"{\\\"schema_version\\\":\\\"1.0\\\",\\\"mode\\\":\\\"command\\\",\\\"command\\\":[\\\"\\\",123,\\\"echo\\\"],\\\"api_key_env\\\":\\\"CERT_KEY\\\"}\" > \"$tmp/.gdd/certification.json\" && cargo run --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json && cat \"$tmp/.ro/certification.json\"'",
+            "input_origin": "reproducing command for certification.json command-mode silent coercion of invalid array elements and dropped api_key_env",
+            "expected": "Refusal with migration_source_invalid on non-string/empty command array elements (matching tests.json validation at migrate.rs:1439-1449), and preservation of api_key_env on valid command-mode configs.",
+            "observed": "str_vec at migrate.rs:1650 silently drops 123 and writes [\"\", \"echo\"] to .ro/certification.json while dropping api_key_env."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0001"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T11:42:38.957Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Supported coarse_command entries, preserved pre_verify in legacy-gdd-tests.json and api_key_env on command configs, and replaced str_vec with parse_non_empty_string_array in certification command mode",
+          "evidence": [
+            "EVD-0018"
+          ],
+          "actor": "agent",
+          "recorded_at": "2026-12-03T11:51:21.874Z"
+        },
+        "resolution": "Supported coarse_command entries, preserved pre_verify in legacy-gdd-tests.json and api_key_env on command configs, and replaced str_vec with parse_non_empty_string_array in certification command mode"
+      },
+      "created_at": "2026-12-03T11:42:38.957Z",
+      "updated_at": "2026-12-03T11:51:21.874Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "ro migrate-from-gdd rejects GDD's canonical ledger file .gdd/migration-ledger.json with migration_source_invalid",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "ro migrate-from-gdd rejects GDD's canonical ledger file .gdd/migration-ledger.json with migration_source_invalid",
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "review_id": "REV-0001",
+        "report_key": "F-0003",
+        "check_ids": [
+          "SC-0003",
+          "O-e7df118d"
+        ],
+        "impact": {
+          "target_id": "O-e7df118d",
+          "explanation": "Realistic use: In GDD 32.1.3 (.gdd-controller/lib/core.mjs:528, .gdd-controller/INSTALL.md:158, .gdd-controller/process-guide.md:135), gdd migrate seal writes the ledger at .gdd/migration-ledger.json (not .gdd/ledger.json). Migrating any real GDD repository that sealed a legacy migration fails immediately. Causal outcome impact: Directly violates SC-0003 (preserves or explicitly accounts for checkpoints, ledger, autonomy, superseded work items, and defect behaviors without silent drops) and O-e7df118d."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/migrate.rs:42-54,188-190,243-248,1756-1762",
+            "input_origin": "static comparison of IMPORTED_FILES against .gdd-controller/lib/core.mjs:528",
+            "expected": ".gdd/migration-ledger.json is accepted, validated, preserved, and listed in accounted_legacy_artifacts alongside ledger.json.",
+            "observed": "IMPORTED_FILES only contains \"ledger.json\"; \"migration-ledger.json\" hits the fail-closed unrecognized-entry error at migrate.rs:188-190."
+          },
+          {
+            "kind": "command",
+            "reference": "sh -c 'tmp=$(mktemp -d) && mkdir -p \"$tmp/.gdd\" && printf \"%s\" \"{\\\"schema_version\\\":\\\"1.0\\\",\\\"sealed_at\\\":\\\"2026-12-01T00:00:00Z\\\",\\\"entries\\\":[]}\" > \"$tmp/.gdd/migration-ledger.json\" && cargo run --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json'",
+            "input_origin": "reproducing command for canonical GDD migration-ledger.json rejection",
+            "expected": "Migration succeeds and accounts for migration-ledger.json in accounted_legacy_artifacts.",
+            "observed": "migrate-from-gdd exits non-zero with migration_source_invalid: unrecognized top-level .gdd/ entry: \"migration-ledger.json\"."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T11:42:38.957Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Added migration-ledger.json to IMPORTED_FILES and validate_and_format_legacy_json preserving it in .ro/ and accounted_legacy_artifacts",
+          "evidence": [
+            "EVD-0018"
+          ],
+          "actor": "agent",
+          "recorded_at": "2026-12-03T11:51:22.776Z"
+        },
+        "resolution": "Added migration-ledger.json to IMPORTED_FILES and validate_and_format_legacy_json preserving it in .ro/ and accounted_legacy_artifacts"
+      },
+      "created_at": "2026-12-03T11:42:38.957Z",
+      "updated_at": "2026-12-03T11:51:22.776Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "parse_legacy_evidence_node silently drops certification brief_sha256 from certification_provenance.brief_fingerprint and mishandles status=\"invalidated\" evidence/certifications",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "parse_legacy_evidence_node silently drops certification brief_sha256 from certification_provenance.brief_fingerprint and mishandles status=\"invalidated\" evidence/certifications",
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "review_id": "REV-0001",
+        "report_key": "F-0004",
+        "check_ids": [
+          "SC-0002",
+          "O-e7df118d"
+        ],
+        "impact": {
+          "target_id": "O-e7df118d",
+          "explanation": "Realistic use: Every one of the 13 real GDD certification nodes in this repository's .gdd/goals/*/graph.json stores the brief digest at attributes.certification_provenance.brief_fingerprint (per .gdd-controller/schemas/graph.schema.json:68-71), so migrating this repository silently drops brief_sha256 on 13/13 certifications. Likewise, GDD transitions stale evidence/certification/assessment nodes to status=\"invalidated\" (.gdd-controller/schemas/graph.schema.json:22, .gdd-controller/lib/transitions.mjs:35,58); migrating an invalidated passing certification promotes it into active detail.certification with verdict=Pass, while migrating an invalidated proposal_assessment (no attributes.verdict) crashes with migration_source_invalid. Causal outcome impact: Directly violates SC-0002 (imports evidence and certifications) and O-e7df118d (preserves evidence and certifications without silent data loss)."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/migrate.rs:993-1006,1950-2020",
+            "input_origin": "static review against .gdd/goals/GOAL-2026-12-ro-core-acceptance-ux/graph.json (EVD-0014), .gdd/goals/GOAL-2026-12-ro-parity-close-gate-hygiene-index/graph.json (EVD-0061), and .gdd-controller/schemas/graph.schema.json:22,68-71",
+            "expected": "brief_sha256 reads attributes.brief_sha256 with fallback to attributes.certification_provenance.brief_fingerprint; invalidated evidence nodes are not promoted as active passing certifications and do not crash when attributes.verdict is omitted.",
+            "observed": "Line 2012 only checks attributes.brief_sha256 (producing None for all 13 real certs); lines 1951-1967 ignore node.status=\"invalidated\" when attributes.verdict is present (letting line 999 set detail.certification = Some(cert) with verdict=Pass) and return migration_source_invalid for status=\"invalidated\" when attributes.verdict is absent."
+          },
+          {
+            "kind": "command",
+            "reference": "sh -c 'tmp=$(mktemp -d) && cp -R .gdd \"$tmp/.gdd\" && cargo run --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json >/dev/null && grep -n \"brief_sha256\" \"$tmp/.ro/goals/GOAL-2026-12-ro-core-acceptance-ux/detail.json\"'",
+            "input_origin": "reproducing command on this repository's real .gdd/ showing brief_sha256 silently lost on real GDD certifications",
+            "expected": "detail.json certification.brief_sha256 equals \"sha256:0440de6ba085822c1816a7663cb59d187e885bf2cb31bae916abb475402ad635\" from EVD-0014 certification_provenance.brief_fingerprint.",
+            "observed": "detail.json certification.brief_sha256 is null (dropped on all 13 real certifications)."
+          },
+          {
+            "kind": "command",
+            "reference": "sh -c 'tmp=$(mktemp -d) && mkdir -p \"$tmp/.gdd/goals/GOAL-INV\" && printf \"%s\" \"{\\\"id\\\":\\\"GOAL-INV\\\",\\\"status\\\":\\\"active\\\",\\\"outcomes\\\":[\\\"O-1\\\"]}\" > \"$tmp/.gdd/goals/GOAL-INV/goal.json\" && printf \"%s\" \"{\\\"goal_id\\\":\\\"GOAL-INV\\\",\\\"nodes\\\":[{\\\"id\\\":\\\"GOAL-INV\\\",\\\"type\\\":\\\"goal\\\",\\\"title\\\":\\\"Inv\\\",\\\"status\\\":\\\"active\\\"},{\\\"id\\\":\\\"EVD-0001\\\",\\\"type\\\":\\\"evidence\\\",\\\"title\\\":\\\"Stale cert\\\",\\\"status\\\":\\\"invalidated\\\",\\\"attributes\\\":{\\\"kind\\\":\\\"certification\\\",\\\"verdict\\\":\\\"pass\\\",\\\"subject_id\\\":\\\"GOAL-INV\\\",\\\"summary\\\":\\\"Stale\\\"}},{\\\"id\\\":\\\"EVD-0002\\\",\\\"type\\\":\\\"evidence\\\",\\\"title\\\":\\\"Stale assessment\\\",\\\"status\\\":\\\"invalidated\\\",\\\"attributes\\\":{\\\"kind\\\":\\\"proposal_assessment\\\",\\\"subject_id\\\":\\\"DEC-0001\\\"}}]}\" > \"$tmp/.gdd/goals/GOAL-INV/graph.json\" && cargo run --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json'",
+            "input_origin": "reproducing command for invalidated GDD certification and invalidated verdict-less proposal_assessment",
+            "expected": "Invalidated certification is not installed as an active passing detail.certification, and invalidated proposal_assessment is imported/accounted without failing with unrecognized evidence node status.",
+            "observed": "EVD-0001 is promoted into active detail.certification with verdict=Pass (migrate.rs:999,1952), and EVD-0002 fails migration with unrecognized evidence node status \"invalidated\" (migrate.rs:1959-1965)."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T11:42:38.957Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Read brief_sha256 with fallback to certification_provenance.brief_fingerprint and handled invalidated/superseded evidence without overwriting active certification",
+          "evidence": [
+            "EVD-0018"
+          ],
+          "actor": "agent",
+          "recorded_at": "2026-12-03T11:51:23.666Z"
+        },
+        "resolution": "Read brief_sha256 with fallback to certification_provenance.brief_fingerprint and handled invalidated/superseded evidence without overwriting active certification"
+      },
+      "created_at": "2026-12-03T11:42:38.957Z",
+      "updated_at": "2026-12-03T11:51:23.666Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "parse_legacy_decision_node ignores GDD routing/route attributes and inverts assessment-routed decisions to requires_human=true",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "parse_legacy_decision_node ignores GDD routing/route attributes and inverts assessment-routed decisions to requires_human=true",
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "review_id": "REV-0001",
+        "report_key": "F-0005",
+        "check_ids": [
+          "SC-0002",
+          "O-e7df118d"
+        ],
+        "impact": {
+          "target_id": "O-e7df118d",
+          "explanation": "Realistic use: GDD 32.1.3 decisions (.gdd-controller/schemas/graph.schema.json:23) never record a requires_human boolean; they record routing (\"assessment\"|\"person\") and route (\"agent\"|\"person\"). All 4 real decision nodes in this repository's .gdd/goals/*/graph.json have routing=\"assessment\" and route=\"agent\", and any active GDD goal with a pending assessment-routed decision migrated into .ro/ will have requires_human wrongly flipped to true, causing ro decide resolve to block non-human resolution behind CON-01 human proof. Causal outcome impact: Directly violates SC-0002 (imports decisions) and O-e7df118d (preserves decisions without silent data loss)."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/migrate.rs:1900-1903",
+            "input_origin": "static review against .gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-capability/graph.json (DEC-0001) and .gdd-controller/schemas/graph.schema.json:23",
+            "expected": "When attributes.requires_human is absent, routing=\"assessment\" or route=\"agent\" maps to requires_human=false, and routing=\"person\" or route=\"person\" maps to requires_human=true.",
+            "observed": "Lines 1900-1903 read only attributes.requires_human and unconditionally default to true, flipping all 4 real assessment-routed decisions in this repo to requires_human=true."
+          },
+          {
+            "kind": "command",
+            "reference": "sh -c 'tmp=$(mktemp -d) && cp -R .gdd \"$tmp/.gdd\" && cargo run --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json >/dev/null && grep -n \"requires_human\" \"$tmp/.ro/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-capability/detail.json\"'",
+            "input_origin": "reproducing command on this repository's real .gdd/ showing assessment-routed DEC-0001 inverted to requires_human=true",
+            "expected": "DEC-0001 (which has routing=\"assessment\", route=\"agent\") is imported with requires_human: false.",
+            "observed": "DEC-0001 is written with requires_human: true (migrate.rs:1900-1903)."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T11:42:38.957Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Mapped decision routing/route (assessment/agent -> requires_human=false, person/human -> true) with fail-closed validation on unknown routing",
+          "evidence": [
+            "EVD-0018"
+          ],
+          "actor": "agent",
+          "recorded_at": "2026-12-03T11:51:24.571Z"
+        },
+        "resolution": "Mapped decision routing/route (assessment/agent -> requires_human=false, person/human -> true) with fail-closed validation on unknown routing"
+      },
+      "created_at": "2026-12-03T11:42:38.957Z",
+      "updated_at": "2026-12-03T11:51:24.571Z"
+    },
+    {
+      "id": "FIND-0008",
+      "type": "finding",
+      "title": "stage_behaviors rejects valid GDD plumbing behaviors and silently drops .gdd/behaviors/verifications.jsonl (and other non-.json catalog files)",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "stage_behaviors rejects valid GDD plumbing behaviors and silently drops .gdd/behaviors/verifications.jsonl (and other non-.json catalog files)",
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "review_id": "REV-0001",
+        "report_key": "F-0006",
+        "check_ids": [
+          "SC-0003",
+          "O-e7df118d"
+        ],
+        "impact": {
+          "target_id": "O-e7df118d",
+          "explanation": "Realistic use: GDD 32.1.3 natively defines plumbing behaviors with \"plumbing\": {\"protects\": \"O-...\", \"reason\": \"...\"} and forbids combining supports with plumbing (.gdd-controller/schemas/behavior.schema.json:7-18), and writes behavior verification records to .gdd/behaviors/verifications.jsonl (.gdd-controller/lib/core.mjs:521). Migrating any GDD repository with a plumbing behavior aborts with migration_source_invalid, and migrating one with .gdd/behaviors/verifications.jsonl silently discards that file with zero error or report accounting. Causal outcome impact: Directly violates SC-0003 (without silent drops) and O-e7df118d (without silent data loss)."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/migrate.rs:494,520,547-563",
+            "input_origin": "static review against .gdd-controller/schemas/behavior.schema.json:7-18 and .gdd-controller/lib/core.mjs:521",
+            "expected": "Valid GDD plumbing behaviors resolve outcome_id from plumbing.protects (preserving plumbing metadata), and .gdd/behaviors/verifications.jsonl is preserved or accounted rather than silently skipped.",
+            "observed": "Lines 554-563 only inspect outcome_id and supports, failing on plumbing behaviors; lines 548-550 (and siblings at 494, 520) skip every non-.json file via `if !name.ends_with(\".json\") { continue; }` without accounting or refusal."
+          },
+          {
+            "kind": "command",
+            "reference": "sh -c 'tmp=$(mktemp -d) && mkdir -p \"$tmp/.gdd/behaviors\" && printf \"%s\" \"{\\\"schema_version\\\":\\\"1.0\\\",\\\"id\\\":\\\"B-11111111\\\",\\\"statement\\\":\\\"Locks prevent concurrent corruption\\\",\\\"status\\\":\\\"active\\\",\\\"applies_to\\\":[\\\"src/lock.rs\\\"],\\\"plumbing\\\":{\\\"protects\\\":\\\"O-11111111\\\",\\\"reason\\\":\\\"Internal file lock invariant protecting durable storage writes\\\"},\\\"source\\\":{\\\"captured_by\\\":\\\"implementation\\\"},\\\"created_at\\\":\\\"2026-12-01T00:00:00Z\\\",\\\"updated_at\\\":\\\"2026-12-01T00:00:00Z\\\"}\" > \"$tmp/.gdd/behaviors/B-11111111.json\" && cargo run --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json'",
+            "input_origin": "reproducing command for valid GDD plumbing behavior rejected by stage_behaviors",
+            "expected": "Migration imports B-11111111 with outcome_id=\"O-11111111\" and preserves its plumbing metadata.",
+            "observed": "migrate-from-gdd fails with migration_source_invalid: behavior \"B-11111111\" is missing required outcome_id / supports link (migrate.rs:558-563)."
+          },
+          {
+            "kind": "command",
+            "reference": "sh -c 'tmp=$(mktemp -d) && mkdir -p \"$tmp/.gdd/behaviors\" && printf \"%s\\n\" \"{\\\"behavior_id\\\":\\\"B-11111111\\\",\\\"goal_id\\\":\\\"GOAL-1\\\",\\\"at\\\":\\\"2026-12-01T00:00:00Z\\\"}\" > \"$tmp/.gdd/behaviors/verifications.jsonl\" && cargo run --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json'",
+            "input_origin": "reproducing command for silent drop of .gdd/behaviors/verifications.jsonl",
+            "expected": "verifications.jsonl is preserved or listed in accounted_legacy_artifacts / skipped_deferred (or rejected if unsupported).",
+            "observed": "migrate-from-gdd succeeds with zero mention of verifications.jsonl in .ro/ or MigrationReport (silently skipped at migrate.rs:548-550)."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T11:42:38.957Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Supported plumbing behaviors via plumbing.protects + .ro/behavior-plumbing/<id>.json, preserved behaviors/verifications.jsonl, validated applies_to patterns, and refused unexpected non-json catalog files",
+          "evidence": [
+            "EVD-0018"
+          ],
+          "actor": "agent",
+          "recorded_at": "2026-12-03T11:51:25.478Z"
+        },
+        "resolution": "Supported plumbing behaviors via plumbing.protects + .ro/behavior-plumbing/<id>.json, preserved behaviors/verifications.jsonl, validated applies_to patterns, and refused unexpected non-json catalog files"
+      },
+      "created_at": "2026-12-03T11:42:38.957Z",
+      "updated_at": "2026-12-03T11:51:25.478Z"
+    },
+    {
+      "id": "FIND-0009",
+      "type": "finding",
+      "title": "stage_goals silently coerces unrecognized success_criterion statuses to satisfied=false instead of failing closed, and rejects valid GDD work_item statuses \"proposed\" and \"invalidated\"",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "stage_goals silently coerces unrecognized success_criterion statuses to satisfied=false instead of failing closed, and rejects valid GDD work_item statuses \"proposed\" and \"invalidated\"",
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "review_id": "REV-0001",
+        "report_key": "F-0007",
+        "check_ids": [
+          "SC-0003",
+          "O-e7df118d"
+        ],
+        "impact": {
+          "target_id": "O-e7df118d",
+          "explanation": "Realistic use: GDD 32.1.3 work_item transitions (.gdd-controller/lib/transitions.mjs:52-60, .gdd-controller/schemas/graph.schema.json:22) include \"proposed\" and \"invalidated\" alongside \"superseded\", so migrating a GDD goal containing a proposed or invalidated work item fails closed. Conversely, a corrupted or unrecognized success_criterion status in graph.json is silently coerced to satisfied=false instead of failing closed as required by the brief's Input forms. Causal outcome impact: Directly violates SC-0003 (preserves work item states without silent drops), O-e7df118d, and the brief's Input forms closed-enum refusal contract."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/migrate.rs:913-916,945-963",
+            "input_origin": "static review against .gdd-controller/lib/transitions.mjs:52-60 and brief Input forms",
+            "expected": "success_criterion status validates against a closed set and fails closed on unrecognized/non-string values; valid GDD work_item statuses \"proposed\" and \"invalidated\" are mapped/accounted cleanly instead of rejected.",
+            "observed": "Lines 913-916 use matches!(opt_str(node, \"status\").as_deref(), Some(\"satisfied\" | \"done\" | \"passed\" | \"verified\")), silently mapping unknown/non-string statuses to false; lines 945-962 reject \"proposed\" and \"invalidated\" work items with migration_source_invalid."
+          },
+          {
+            "kind": "command",
+            "reference": "sh -c 'tmp=$(mktemp -d) && mkdir -p \"$tmp/.gdd/goals/GOAL-SCBAD\" && printf \"%s\" \"{\\\"id\\\":\\\"GOAL-SCBAD\\\",\\\"status\\\":\\\"active\\\",\\\"outcomes\\\":[\\\"O-1\\\"]}\" > \"$tmp/.gdd/goals/GOAL-SCBAD/goal.json\" && printf \"%s\" \"{\\\"goal_id\\\":\\\"GOAL-SCBAD\\\",\\\"nodes\\\":[{\\\"id\\\":\\\"GOAL-SCBAD\\\",\\\"type\\\":\\\"goal\\\",\\\"title\\\":\\\"G\\\",\\\"status\\\":\\\"active\\\"},{\\\"id\\\":\\\"SC-0001\\\",\\\"type\\\":\\\"success_criterion\\\",\\\"title\\\":\\\"Crit\\\",\\\"status\\\":\\\"bogus_status\\\"}]}\" > \"$tmp/.gdd/goals/GOAL-SCBAD/graph.json\" && cargo run --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json'",
+            "input_origin": "reproducing command for silent coercion of unrecognized success_criterion status",
+            "expected": "Refusal with migration_source_invalid on unrecognized success_criterion status.",
+            "observed": "migrate-from-gdd succeeds and silently imports SC-0001 with satisfied=false (migrate.rs:913-916)."
+          },
+          {
+            "kind": "command",
+            "reference": "sh -c 'tmp=$(mktemp -d) && mkdir -p \"$tmp/.gdd/goals/GOAL-WINV\" && printf \"%s\" \"{\\\"id\\\":\\\"GOAL-WINV\\\",\\\"status\\\":\\\"active\\\",\\\"outcomes\\\":[\\\"O-1\\\"]}\" > \"$tmp/.gdd/goals/GOAL-WINV/goal.json\" && printf \"%s\" \"{\\\"goal_id\\\":\\\"GOAL-WINV\\\",\\\"nodes\\\":[{\\\"id\\\":\\\"GOAL-WINV\\\",\\\"type\\\":\\\"goal\\\",\\\"title\\\":\\\"G\\\",\\\"status\\\":\\\"active\\\"},{\\\"id\\\":\\\"WORK-0001\\\",\\\"type\\\":\\\"work_item\\\",\\\"title\\\":\\\"Re-open work\\\",\\\"status\\\":\\\"invalidated\\\"}]}\" > \"$tmp/.gdd/goals/GOAL-WINV/graph.json\" && cargo run --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json'",
+            "input_origin": "reproducing command for valid GDD work_item status \"invalidated\" (and sibling \"proposed\") rejected",
+            "expected": "Migration succeeds and preserves/accounts for valid GDD \"proposed\" and \"invalidated\" work_item states.",
+            "observed": "migrate-from-gdd fails with migration_source_invalid: unrecognized work_item status \"invalidated\" (migrate.rs:955-961)."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T11:42:38.957Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Validated success_criterion status strictly, mapped work_item proposed/invalidated to Ready/Blocked, and kept superseded constraints out of active detail.constraints while preserving them in constraint_details",
+          "evidence": [
+            "EVD-0018"
+          ],
+          "actor": "agent",
+          "recorded_at": "2026-12-03T11:51:26.339Z"
+        },
+        "resolution": "Validated success_criterion status strictly, mapped work_item proposed/invalidated to Ready/Blocked, and kept superseded constraints out of active detail.constraints while preserving them in constraint_details"
+      },
+      "created_at": "2026-12-03T11:42:38.957Z",
+      "updated_at": "2026-12-03T11:51:26.339Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "14f7f99470a9109bb2a67e6e20f0649a92aea9e5d3d20cc9b096e413dacc1e49",
+        "summary": "Fixed all 7 Certifier Round 1 findings (FIND-0003..FIND-0009) and 3 minor findings in migrate.rs with CON-04 alignment; verified cargo test --offline --quiet (161/161 passed) and live temp-dir .gdd probe (behaviors/verifications.jsonl accounted, slice2 brief_sha256 and requires_human=false verified)",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T11:51:20.083Z",
+      "updated_at": "2026-12-03T11:51:20.083Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "15e25c02de36a6e50f1926cec7433ae6c3cfbaf5731a6d0b52b32c1e4f6e244b",
+        "summary": "Fixed all 7 Certifier Round 1 findings (FIND-0003..FIND-0009) and 3 minor findings in migrate.rs with CON-04 alignment; verified cargo test --offline --quiet (161/161 passed) and live temp-dir .gdd probe (behaviors/verifications.jsonl accounted, slice2 brief_sha256 and requires_human=false verified)",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T11:51:20.083Z",
+      "updated_at": "2026-12-03T11:51:20.083Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "f1f6f83df74a484c3d88f31aff6998612caa68d448330c99372d3ea67937c79c",
+        "summary": "Fixed all 7 Certifier Round 1 findings (FIND-0003..FIND-0009) and 3 minor findings in migrate.rs with CON-04 alignment; verified cargo test --offline --quiet (161/161 passed) and live temp-dir .gdd probe (behaviors/verifications.jsonl accounted, slice2 brief_sha256 and requires_human=false verified)",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T11:51:20.083Z",
+      "updated_at": "2026-12-03T11:51:20.083Z"
     }
   ],
   "edges": [
@@ -866,12 +1824,72 @@
       "target": "GOAL-2026-12-ro-parity-lossless-migration",
       "relation": "verifies",
       "created_at": "2026-12-03T11:31:39.781Z"
+    },
+    {
+      "source": "FIND-0003",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T11:42:38.957Z"
+    },
+    {
+      "source": "FIND-0004",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T11:42:38.957Z"
+    },
+    {
+      "source": "FIND-0005",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T11:42:38.957Z"
+    },
+    {
+      "source": "FIND-0006",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T11:42:38.957Z"
+    },
+    {
+      "source": "FIND-0007",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T11:42:38.957Z"
+    },
+    {
+      "source": "FIND-0008",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T11:42:38.957Z"
+    },
+    {
+      "source": "FIND-0009",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T11:42:38.957Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T11:51:20.083Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T11:51:20.083Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T11:51:20.083Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 18,
-    "FIND": 3,
+    "EVD": 21,
+    "FIND": 10,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
@@ -880,7 +1898,7 @@
     "SPEC": 1,
     "SRC": 3,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 4,
     "CON": 10

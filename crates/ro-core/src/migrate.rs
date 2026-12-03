@@ -5,7 +5,8 @@
 //! - Closed set of imported top-level `.gdd/` entries:
 //!   `areas`, `behaviors`, `goals`, `ideas`, `outcomes`, `plans`, `models.json`, `tests.json`,
 //!   `envelope.json`, `envelope.events.jsonl`, `test-inputs.json`, `test-inputs.events.jsonl`,
-//!   `certification.json`, `autonomy.json`
+//!   `certification.json`, `autonomy.json`, `checkpoints.json`, `ledger.json`,
+//!   `migration-ledger.json`, `authority.json`
 //! - Closed set of deferred `32.1.3` entries (cleanly skipped and listed):
 //!   `releases`, `usage`, `prices.json`, `sessions`, `test-runs`, `runs`, `reviews`,
 //!   `close-attempts`, `context.json`, `storage.json`, `.certify-last.json`,
@@ -50,6 +51,7 @@ const IMPORTED_FILES: &[&str] = &[
     "autonomy.json",
     "checkpoints.json",
     "ledger.json",
+    "migration-ledger.json",
     "authority.json",
 ];
 
@@ -98,6 +100,7 @@ struct StagedMigration {
     outcomes: Vec<OutcomeRecord>,
     behaviors: Vec<BehaviorRecord>,
     behavior_defects: Vec<(String, Value)>,
+    behavior_plumbing: Vec<(String, Value)>,
     defect_behaviors_imported: usize,
     ideas: Vec<IdeaRecord>,
     plans: Vec<(PlanRecord, Option<(String, Vec<u8>)>)>,
@@ -240,7 +243,11 @@ pub fn migrate_from_gdd(
                     .passthrough_files
                     .push(("certification.json".to_string(), converted));
             }
-            "autonomy.json" | "checkpoints.json" | "ledger.json" | "authority.json" => {
+            "autonomy.json"
+            | "checkpoints.json"
+            | "ledger.json"
+            | "migration-ledger.json"
+            | "authority.json" => {
                 let bytes = fs::read(path)?;
                 let validated = validate_and_format_legacy_json(name, &bytes, path)?;
                 staged.accounted_legacy_artifacts.push(name.to_string());
@@ -328,6 +335,10 @@ pub fn migrate_from_gdd(
     for (behavior_id, defect_meta) in &staged.behavior_defects {
         let rel = format!("behavior-defects/{behavior_id}.json");
         atomic_write_json(&ro_dir.join(&rel), defect_meta)?;
+    }
+    for (behavior_id, plumbing_meta) in &staged.behavior_plumbing {
+        let rel = format!("behavior-plumbing/{behavior_id}.json");
+        atomic_write_json(&ro_dir.join(&rel), plumbing_meta)?;
     }
     let mut total_events = 0usize;
     for (goal, detail, events) in &staged.goals {
@@ -491,8 +502,13 @@ fn parse_lifecycle_status(
 
 fn stage_areas(dir: &Path, now: &str, out: &mut Vec<AreaRecord>) -> Result<(), CoreError> {
     for (name, path) in sorted_dir_entries(dir)? {
-        if !name.ends_with(".json") {
+        if is_os_metadata(&name) {
             continue;
+        }
+        if !name.ends_with(".json") {
+            return Err(CoreError::MigrationSourceInvalid {
+                detail: format!("unrecognized non-json area entry {name:?} in {}", dir.display()),
+            });
         }
         let obj = read_json_object(&path)?;
         let id = req_str(&obj, "id", &path)?;
@@ -517,8 +533,16 @@ fn stage_areas(dir: &Path, now: &str, out: &mut Vec<AreaRecord>) -> Result<(), C
 
 fn stage_outcomes(dir: &Path, now: &str, out: &mut Vec<OutcomeRecord>) -> Result<(), CoreError> {
     for (name, path) in sorted_dir_entries(dir)? {
-        if !name.ends_with(".json") {
+        if is_os_metadata(&name) {
             continue;
+        }
+        if !name.ends_with(".json") {
+            return Err(CoreError::MigrationSourceInvalid {
+                detail: format!(
+                    "unrecognized non-json outcome entry {name:?} in {}",
+                    dir.display()
+                ),
+            });
         }
         let obj = read_json_object(&path)?;
         let id = req_str(&obj, "id", &path)?;
@@ -545,19 +569,69 @@ fn stage_outcomes(dir: &Path, now: &str, out: &mut Vec<OutcomeRecord>) -> Result
 
 fn stage_behaviors(dir: &Path, now: &str, staged: &mut StagedMigration) -> Result<(), CoreError> {
     for (name, path) in sorted_dir_entries(dir)? {
-        if !name.ends_with(".json") {
+        if is_os_metadata(&name) {
             continue;
+        }
+        if name == "verifications.jsonl" {
+            let bytes = fs::read(&path)?;
+            validate_jsonl_bytes(&bytes, "behaviors/verifications.jsonl")?;
+            staged
+                .passthrough_files
+                .push(("behaviors/verifications.jsonl".to_string(), bytes));
+            staged
+                .accounted_legacy_artifacts
+                .push("behaviors/verifications.jsonl".to_string());
+            continue;
+        }
+        if !name.ends_with(".json") {
+            return Err(CoreError::MigrationSourceInvalid {
+                detail: format!(
+                    "unrecognized non-json behavior entry {name:?} in {}",
+                    dir.display()
+                ),
+            });
         }
         let obj = read_json_object(&path)?;
         let id = req_str(&obj, "id", &path)?;
         let statement = req_str(&obj, "statement", &path)?;
         let supports = str_vec(&obj, "supports");
+        let mut plumbing_protects: Option<String> = None;
+        if let Some(plumbing_val) = obj.get("plumbing") {
+            match plumbing_val {
+                Value::Null => {}
+                Value::Object(plumbing_obj) => {
+                    let protects = req_str(plumbing_obj, "protects", &path)?;
+                    let _reason = req_str(plumbing_obj, "reason", &path)?;
+                    plumbing_protects = Some(protects);
+                    staged.behavior_plumbing.push((
+                        id.clone(),
+                        json!({
+                            "schema_version": STORE_SCHEMA_VERSION,
+                            "behavior_id": id,
+                            "plumbing": plumbing_val,
+                        }),
+                    ));
+                    staged
+                        .accounted_legacy_artifacts
+                        .push(format!("behavior-plumbing/{id}.json"));
+                }
+                _ => {
+                    return Err(CoreError::MigrationSourceInvalid {
+                        detail: format!(
+                            "behavior {id:?} in {} has non-object plumbing field",
+                            path.display()
+                        ),
+                    });
+                }
+            }
+        }
         let outcome_id = opt_str_strict(&obj, "outcome_id", &path)?
             .filter(|s| !s.trim().is_empty())
             .or_else(|| supports.into_iter().find(|s| !s.trim().is_empty()))
+            .or(plumbing_protects)
             .ok_or_else(|| CoreError::MigrationSourceInvalid {
                 detail: format!(
-                    "behavior {id:?} in {} is missing required outcome_id / supports link",
+                    "behavior {id:?} in {} is missing required outcome_id / supports / plumbing.protects link",
                     path.display()
                 ),
             })?;
@@ -618,13 +692,24 @@ fn stage_behaviors(dir: &Path, now: &str, staged: &mut StagedMigration) -> Resul
         if status == BehaviorStatus::Defect {
             staged.defect_behaviors_imported += 1;
         }
+        let applies_to = str_vec(&obj, "applies_to");
+        for pat in &applies_to {
+            crate::traceability::validate_applies_to_pattern(pat).map_err(|err| {
+                CoreError::MigrationSourceInvalid {
+                    detail: format!(
+                        "behavior {id:?} in {} has invalid applies_to pattern {pat:?}: {err}",
+                        path.display()
+                    ),
+                }
+            })?;
+        }
         let rec = BehaviorRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
             behavior_id: id,
             outcome_id,
             statement,
             status,
-            applies_to: str_vec(&obj, "applies_to"),
+            applies_to,
             created_at: opt_str(&obj, "created_at").unwrap_or_else(|| now.to_string()),
             updated_at: opt_str(&obj, "updated_at").unwrap_or_else(|| now.to_string()),
         };
@@ -638,6 +723,9 @@ fn stage_behaviors(dir: &Path, now: &str, staged: &mut StagedMigration) -> Resul
 
 fn stage_ideas(dir: &Path, now: &str, out: &mut Vec<IdeaRecord>) -> Result<(), CoreError> {
     for (name, path) in sorted_dir_entries(dir)? {
+        if is_os_metadata(&name) {
+            continue;
+        }
         let idea_path = if path.is_dir() {
             let candidate = path.join("idea.json");
             if !candidate.is_file() {
@@ -649,7 +737,9 @@ fn stage_ideas(dir: &Path, now: &str, out: &mut Vec<IdeaRecord>) -> Result<(), C
         } else if name.ends_with(".json") {
             path
         } else {
-            continue;
+            return Err(CoreError::MigrationSourceInvalid {
+                detail: format!("unrecognized non-json idea entry {name:?} in {}", dir.display()),
+            });
         };
         let obj = read_json_object(&idea_path)?;
         let id = req_str(&obj, "id", &idea_path)?;
@@ -910,10 +1000,22 @@ fn stage_goals(dir: &Path, now: &str, staged: &mut StagedMigration) -> Result<()
                         .and_then(|a| opt_str(a, "statement"))
                         .or_else(|| opt_str(node, "title"))
                         .unwrap_or_default();
-                    let satisfied = matches!(
-                        opt_str(node, "status").as_deref(),
-                        Some("satisfied" | "done" | "passed" | "verified")
-                    );
+                    let satisfied = match opt_str_strict(node, "status", &graph_path)?.as_deref() {
+                        Some("satisfied" | "done" | "passed" | "verified") => true,
+                        None
+                        | Some(
+                            "pending" | "active" | "proposed" | "ready" | "failed" | "blocked"
+                            | "invalidated" | "superseded" | "rejected",
+                        ) => false,
+                        Some(other) => {
+                            return Err(CoreError::MigrationSourceInvalid {
+                                detail: format!(
+                                    "unrecognized success_criterion status {other:?} in {}",
+                                    graph_path.display()
+                                ),
+                            });
+                        }
+                    };
                     detail.criteria.push(CriterionRecord {
                         id: cid,
                         statement: stmt,
@@ -921,6 +1023,7 @@ fn stage_goals(dir: &Path, now: &str, staged: &mut StagedMigration) -> Result<()
                     });
                 }
                 "constraint" => {
+                    let cstatus = opt_str_strict(node, "status", &graph_path)?;
                     let attrs = node.get("attributes").and_then(Value::as_object);
                     let stmt = opt_str(node, "title")
                         .filter(|s| !s.trim().is_empty())
@@ -935,7 +1038,12 @@ fn stage_goals(dir: &Path, now: &str, staged: &mut StagedMigration) -> Result<()
                                 graph_path.display()
                             ),
                         })?;
-                    detail.constraints.push(stmt);
+                    if !matches!(
+                        cstatus.as_deref(),
+                        Some("superseded" | "retired" | "rejected")
+                    ) {
+                        detail.constraints.push(stmt);
+                    }
                     detail.constraint_details.push(node_val.clone());
                 }
                 "work_item" => {
@@ -943,11 +1051,15 @@ fn stage_goals(dir: &Path, now: &str, staged: &mut StagedMigration) -> Result<()
                     let wtitle = opt_str(node, "title").unwrap_or_else(|| wid.clone());
                     let attrs = node.get("attributes").and_then(Value::as_object);
                     let wstatus = match opt_str_strict(node, "status", &graph_path)?.as_deref() {
-                        None | Some("ready") | Some("pending") => WorkItemStatus::Ready,
+                        None | Some("ready") | Some("pending") | Some("proposed") => {
+                            WorkItemStatus::Ready
+                        }
                         Some("active") | Some("in_progress") => WorkItemStatus::Active,
                         Some("done") | Some("verified") => WorkItemStatus::Done,
                         Some("waived") => WorkItemStatus::Waived,
-                        Some("blocked") | Some("failed") => WorkItemStatus::Blocked,
+                        Some("blocked") | Some("failed") | Some("invalidated") => {
+                            WorkItemStatus::Blocked
+                        }
                         Some("superseded") => {
                             staged.superseded_work_items_imported += 1;
                             WorkItemStatus::Superseded
@@ -1174,12 +1286,51 @@ fn convert_gdd_models_json(bytes: &[u8], path: &Path) -> Result<Vec<u8>, CoreErr
             let harness = opt_str_strict(r_obj, "harness", path)?
                 .unwrap_or_else(|| "acp".to_string());
             validate_closed_harness(&harness, path)?;
-            if let Some(proto) = opt_str_strict(r_obj, "protocol", path)? {
-                if !matches!(proto.as_str(), "exec" | "acp-v1") {
+            let proto = opt_str_strict(r_obj, "protocol", path)?;
+            if let Some(ref p) = proto {
+                if !matches!(p.as_str(), "exec" | "acp-v1") {
                     return Err(CoreError::MigrationSourceInvalid {
-                        detail: format!("unrecognized protocol {proto:?} in {}", path.display()),
+                        detail: format!("unrecognized protocol {p:?} in {}", path.display()),
                     });
                 }
+            }
+            let effective_proto = proto.as_deref().unwrap_or("exec");
+            if let Some(bt) = opt_str_strict(r_obj, "brief_transport", path)? {
+                let valid = match (bt.as_str(), effective_proto) {
+                    ("stdin" | "file" | "env", "exec") => true,
+                    ("acp", "acp-v1") => true,
+                    ("stdin" | "file" | "env", "acp-v1") | ("acp", "exec") => false,
+                    (other, _) => {
+                        return Err(CoreError::MigrationSourceInvalid {
+                            detail: format!(
+                                "unrecognized brief_transport {other:?} in {}",
+                                path.display()
+                            ),
+                        });
+                    }
+                };
+                if !valid {
+                    return Err(CoreError::MigrationSourceInvalid {
+                        detail: format!(
+                            "brief_transport {bt:?} is incompatible with protocol {effective_proto:?} in {}",
+                            path.display()
+                        ),
+                    });
+                }
+            }
+            let _ = opt_str_strict(r_obj, "id", path)?;
+            let _ = opt_str_strict(r_obj, "model", path)?;
+            let _ = opt_str_strict(r_obj, "reasoning", path)?;
+            let ep_opt = opt_str_strict(r_obj, "endpoint", path)?;
+            let env_opt = opt_str_strict(r_obj, "api_key_env", path)?;
+            if let Some(ref env_name) = env_opt {
+                validate_api_key_env(env_name, path)?;
+            }
+            if let Some(ref ep) = ep_opt {
+                validate_ro_endpoint_url(ep, env_opt.is_some(), path)?;
+            }
+            if let Some(cmd_val) = r_obj.get("command") {
+                let _ = parse_non_empty_string_array(cmd_val, "command", path)?;
             }
             *role_counts.entry(role).or_insert(0) += 1;
             rungs_out.push(rung_val.clone());
@@ -1227,26 +1378,126 @@ fn convert_gdd_models_json(bytes: &[u8], path: &Path) -> Result<Vec<u8>, CoreErr
                             path.display()
                         ),
                     })?;
-                validate_closed_harness(&provider, path)?;
                 let model = opt_str_strict(entry_obj, "model", path)?;
                 let reasoning = opt_str_strict(entry_obj, "reasoning", path)?;
-                let count = per_harness_seen.entry(provider.clone()).or_insert(0);
+                let mut endpoint: Option<String> = None;
+                let mut api_key_env: Option<String> = None;
+                let harness = match provider.as_str() {
+                    "served" => {
+                        let h = req_str(entry_obj, "harness", path)?;
+                        let fmt = req_str(entry_obj, "format", path)?;
+                        match (h.as_str(), fmt.as_str()) {
+                            ("codex", "openai") | ("claude", "anthropic") => {}
+                            ("copilot", "openai" | "anthropic") => {
+                                return Err(CoreError::MigrationSourceInvalid {
+                                    detail: format!(
+                                        "unsupported served harness \"copilot\" for .ro/models.json in {}",
+                                        path.display()
+                                    ),
+                                });
+                            }
+                            _ => {
+                                return Err(CoreError::MigrationSourceInvalid {
+                                    detail: format!(
+                                        "invalid served harness/format pair ({h:?}, {fmt:?}) in {}",
+                                        path.display()
+                                    ),
+                                });
+                            }
+                        }
+                        let ep = req_str(entry_obj, "endpoint", path)?;
+                        if model.is_none() {
+                            return Err(CoreError::MigrationSourceInvalid {
+                                detail: format!(
+                                    "served rung missing required 'model' in {}",
+                                    path.display()
+                                ),
+                            });
+                        }
+                        if let Some(env_name) = opt_str_strict(entry_obj, "api_key_env", path)? {
+                            validate_api_key_env(&env_name, path)?;
+                            api_key_env = Some(env_name);
+                        }
+                        validate_ro_endpoint_url(&ep, api_key_env.is_some(), path)?;
+                        endpoint = Some(ep);
+                        if let Some(probe) = opt_str_strict(entry_obj, "probe", path)? {
+                            if probe != "none"
+                                && (!probe.starts_with('/')
+                                    || probe.contains('?')
+                                    || probe.contains('#')
+                                    || probe.bytes().any(|b| b <= 0x20 || b == 0x7f))
+                            {
+                                return Err(CoreError::MigrationSourceInvalid {
+                                    detail: format!(
+                                        "invalid served probe {probe:?} in {}",
+                                        path.display()
+                                    ),
+                                });
+                            }
+                        }
+                        h
+                    }
+                    "local" => {
+                        let fmt = req_str(entry_obj, "format", path)?;
+                        let h = match fmt.as_str() {
+                            "openai" => "codex".to_string(),
+                            "anthropic" => "claude".to_string(),
+                            other => {
+                                return Err(CoreError::MigrationSourceInvalid {
+                                    detail: format!(
+                                        "unrecognized local rung format {other:?} in {}",
+                                        path.display()
+                                    ),
+                                });
+                            }
+                        };
+                        let ep = req_str(entry_obj, "endpoint", path)?;
+                        if model.is_none() {
+                            return Err(CoreError::MigrationSourceInvalid {
+                                detail: format!(
+                                    "local rung missing required 'model' in {}",
+                                    path.display()
+                                ),
+                            });
+                        }
+                        if let Some(env_name) = opt_str_strict(entry_obj, "api_key_env", path)? {
+                            validate_api_key_env(&env_name, path)?;
+                            api_key_env = Some(env_name);
+                        }
+                        validate_ro_endpoint_url(&ep, api_key_env.is_some(), path)?;
+                        endpoint = Some(ep);
+                        h
+                    }
+                    _ => {
+                        validate_closed_harness(&provider, path)?;
+                        if let Some(env_name) = opt_str_strict(entry_obj, "api_key_env", path)? {
+                            validate_api_key_env(&env_name, path)?;
+                            api_key_env = Some(env_name);
+                        }
+                        if let Some(ep) = opt_str_strict(entry_obj, "endpoint", path)? {
+                            validate_ro_endpoint_url(&ep, api_key_env.is_some(), path)?;
+                            endpoint = Some(ep);
+                        }
+                        provider
+                    }
+                };
+                let count = per_harness_seen.entry(harness.clone()).or_insert(0);
                 *count += 1;
                 let id = if *count == 1 {
-                    format!("{role}-{provider}")
+                    format!("{role}-{harness}")
                 } else {
-                    format!("{role}-{provider}-{}", *count)
+                    format!("{role}-{harness}-{}", *count)
                 };
                 let (protocol, brief_transport, command) = synthesize_ro_rung_command(
                     role,
-                    &provider,
+                    &harness,
                     model.as_deref(),
                     reasoning.as_deref(),
                 );
                 let mut rung_map = Map::new();
                 rung_map.insert("id".to_string(), Value::String(id));
                 rung_map.insert("role".to_string(), Value::String((*role).to_string()));
-                rung_map.insert("harness".to_string(), Value::String(provider));
+                rung_map.insert("harness".to_string(), Value::String(harness));
                 rung_map.insert("protocol".to_string(), Value::String(protocol.to_string()));
                 if let Some(m) = model {
                     rung_map.insert("model".to_string(), Value::String(m));
@@ -1258,6 +1509,12 @@ fn convert_gdd_models_json(bytes: &[u8], path: &Path) -> Result<Vec<u8>, CoreErr
                     "brief_transport".to_string(),
                     Value::String(brief_transport.to_string()),
                 );
+                if let Some(ep) = endpoint {
+                    rung_map.insert("endpoint".to_string(), Value::String(ep));
+                }
+                if let Some(env_name) = api_key_env {
+                    rung_map.insert("api_key_env".to_string(), Value::String(env_name));
+                }
                 rung_map.insert(
                     "command".to_string(),
                     Value::Array(command.into_iter().map(Value::String).collect()),
@@ -1297,6 +1554,11 @@ fn convert_gdd_models_json(bytes: &[u8], path: &Path) -> Result<Vec<u8>, CoreErr
                     ),
                 }
             })?;
+            if idxs.is_empty() {
+                return Err(CoreError::MigrationSourceInvalid {
+                    detail: format!("rotate.{role} must not be empty in {}", path.display()),
+                });
+            }
             let mut clean_idxs = Vec::with_capacity(idxs.len());
             for idx_val in idxs {
                 let idx = idx_val.as_u64().ok_or_else(|| {
@@ -1341,6 +1603,138 @@ fn validate_closed_harness(harness: &str, path: &Path) -> Result<(), CoreError> 
             ),
         }),
     }
+}
+
+fn validate_api_key_env(raw: &str, path: &Path) -> Result<(), CoreError> {
+    let mut chars = raw.chars();
+    let valid = chars
+        .next()
+        .is_some_and(|c| c.is_ascii_uppercase() || c == '_')
+        && chars.all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
+    if !valid {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!("invalid api_key_env {raw:?} in {}", path.display()),
+        });
+    }
+    Ok(())
+}
+
+fn validate_ro_endpoint_url(
+    raw: &str,
+    has_api_key: bool,
+    path: &Path,
+) -> Result<(), CoreError> {
+    if raw.is_empty() || raw.bytes().any(|b| b <= 0x20 || b == 0x7f) {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!("invalid endpoint URL {raw:?} in {}", path.display()),
+        });
+    }
+    let Some((scheme_raw, rest)) = raw.split_once("://") else {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!("endpoint URL missing scheme {raw:?} in {}", path.display()),
+        });
+    };
+    let is_https = scheme_raw.eq_ignore_ascii_case("https");
+    let is_http = scheme_raw.eq_ignore_ascii_case("http");
+    if !is_https && !is_http {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!(
+                "unsupported endpoint URL scheme {scheme_raw:?} in {}",
+                path.display()
+            ),
+        });
+    }
+    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = &rest[..authority_end];
+    if authority.is_empty() || authority.contains('@') {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!("invalid endpoint URL authority {raw:?} in {}", path.display()),
+        });
+    }
+    let host = if let Some(after_bracket) = authority.strip_prefix('[') {
+        let Some((h, port_part)) = after_bracket.split_once(']') else {
+            return Err(CoreError::MigrationSourceInvalid {
+                detail: format!("invalid IPv6 endpoint authority {raw:?} in {}", path.display()),
+            });
+        };
+        if let Some(p_str) = port_part.strip_prefix(':') {
+            p_str.parse::<u16>().map_err(|_| CoreError::MigrationSourceInvalid {
+                detail: format!("invalid endpoint port in {raw:?} in {}", path.display()),
+            })?;
+        } else if !port_part.is_empty() {
+            return Err(CoreError::MigrationSourceInvalid {
+                detail: format!("invalid endpoint authority {raw:?} in {}", path.display()),
+            });
+        }
+        h
+    } else if let Some((h, p_str)) = authority.rsplit_once(':') {
+        p_str.parse::<u16>().map_err(|_| CoreError::MigrationSourceInvalid {
+            detail: format!("invalid endpoint port in {raw:?} in {}", path.display()),
+        })?;
+        h
+    } else {
+        authority
+    };
+    if host.is_empty() {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!("endpoint URL missing host {raw:?} in {}", path.display()),
+        });
+    }
+    let is_loopback = host.eq_ignore_ascii_case("localhost")
+        || host == "::1"
+        || host == "127.0.0.1"
+        || host
+            .parse::<std::net::Ipv4Addr>()
+            .is_ok_and(|ip| ip.is_loopback())
+        || host
+            .parse::<std::net::Ipv6Addr>()
+            .is_ok_and(|ip| ip.is_loopback());
+    if is_http && !is_loopback {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!(
+                "non-loopback cleartext HTTP endpoint refused {raw:?} in {}",
+                path.display()
+            ),
+        });
+    }
+    if is_http && has_api_key {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!(
+                "refusing api_key_env with cleartext HTTP endpoint {raw:?} in {}",
+                path.display()
+            ),
+        });
+    }
+    Ok(())
+}
+
+fn parse_non_empty_string_array(
+    val: &Value,
+    field: &str,
+    path: &Path,
+) -> Result<Vec<String>, CoreError> {
+    let arr = val.as_array().ok_or_else(|| CoreError::MigrationSourceInvalid {
+        detail: format!("{field} must be an array in {}", path.display()),
+    })?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let s = item
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| CoreError::MigrationSourceInvalid {
+                detail: format!(
+                    "{field} elements must be non-empty strings in {}",
+                    path.display()
+                ),
+            })?;
+        out.push(s.to_string());
+    }
+    if out.is_empty() {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!("{field} must not be empty in {}", path.display()),
+        });
+    }
+    Ok(out)
 }
 
 fn synthesize_ro_rung_command(
@@ -1429,35 +1823,23 @@ fn convert_gdd_tests_json(
         }
     }
 
+    let api_key_env = match opt_str_strict(obj, "api_key_env", path)? {
+        Some(env_name) => {
+            validate_api_key_env(&env_name, path)?;
+            Some(env_name)
+        }
+        None => None,
+    };
+
     if let Some(cmd_val) = obj.get("command") {
-        let arr = cmd_val.as_array().ok_or_else(|| {
-            CoreError::MigrationSourceInvalid {
-                detail: format!("tests.json command must be an array in {}", path.display()),
-            }
-        })?;
-        let mut argv = Vec::with_capacity(arr.len());
-        for item in arr {
-            let s = item
-                .as_str()
-                .filter(|s| !s.trim().is_empty())
-                .ok_or_else(|| CoreError::MigrationSourceInvalid {
-                    detail: format!(
-                        "tests.json command items must be non-empty strings in {}",
-                        path.display()
-                    ),
-                })?;
-            argv.push(s.to_string());
+        let argv = parse_non_empty_string_array(cmd_val, "tests.json command", path)?;
+        let mut converted = Map::new();
+        converted.insert("schema_version".to_string(), json!("1.0"));
+        converted.insert("command".to_string(), json!(argv));
+        if let Some(ref env_name) = api_key_env {
+            converted.insert("api_key_env".to_string(), json!(env_name));
         }
-        if argv.is_empty() {
-            return Err(CoreError::MigrationSourceInvalid {
-                detail: format!("tests.json command must not be empty in {}", path.display()),
-            });
-        }
-        let converted = json!({
-            "schema_version": "1.0",
-            "command": argv,
-        });
-        let out = serde_json::to_vec_pretty(&converted).map_err(|err| {
+        let out = serde_json::to_vec_pretty(&Value::Object(converted)).map_err(|err| {
             CoreError::MigrationSourceInvalid {
                 detail: format!("failed to serialize tests.json: {err}"),
             }
@@ -1484,34 +1866,43 @@ fn convert_gdd_tests_json(
             }
         })?;
         let pattern = req_str(e_obj, "pattern", path)?;
-        let argv = match e_obj.get("command") {
+        let raw_cmd_val = e_obj.get("command").or_else(|| e_obj.get("coarse_command"));
+        let argv = match raw_cmd_val {
             Some(Value::String(raw_cmd)) => gdd_command_string_to_argv(raw_cmd, path)?,
-            Some(Value::Array(arr)) => {
-                let mut out = Vec::with_capacity(arr.len());
-                for tok in arr {
-                    let s = tok.as_str().filter(|s| !s.trim().is_empty()).ok_or_else(|| {
-                        CoreError::MigrationSourceInvalid {
-                            detail: format!("invalid command array element in {}", path.display()),
-                        }
-                    })?;
-                    out.push(s.to_string());
-                }
-                if out.is_empty() {
-                    return Err(CoreError::MigrationSourceInvalid {
-                        detail: format!("empty command array in {}", path.display()),
-                    });
-                }
-                out
-            }
+            Some(Value::Array(_)) => parse_non_empty_string_array(
+                raw_cmd_val.unwrap(),
+                "tests.json entry command",
+                path,
+            )?,
             _ => {
                 return Err(CoreError::MigrationSourceInvalid {
                     detail: format!(
-                        "tests.json entry {pattern:?} missing valid 'command' in {}",
+                        "tests.json entry {pattern:?} missing valid 'command' or 'coarse_command' in {}",
                         path.display()
                     ),
                 });
             }
         };
+        if e_obj.get("command").is_some() {
+            if let Some(coarse_val) = e_obj.get("coarse_command") {
+                match coarse_val {
+                    Value::String(s) => {
+                        let _ = gdd_command_string_to_argv(s, path)?;
+                    }
+                    Value::Array(_) => {
+                        let _ = parse_non_empty_string_array(coarse_val, "coarse_command", path)?;
+                    }
+                    _ => {
+                        return Err(CoreError::MigrationSourceInvalid {
+                            detail: format!(
+                                "tests.json entry {pattern:?} has invalid 'coarse_command' in {}",
+                                path.display()
+                            ),
+                        });
+                    }
+                }
+            }
+        }
         converted_entries.push((pattern, argv, entry_val.clone()));
     }
 
@@ -1524,27 +1915,38 @@ fn convert_gdd_tests_json(
             detail: format!("no valid command entries in {}", path.display()),
         })?;
 
-    let out_json = json!({
-        "schema_version": "1.0",
-        "command": primary,
-    });
-    let primary_bytes = serde_json::to_vec_pretty(&out_json).map_err(|err| {
+    let mut out_map = Map::new();
+    out_map.insert("schema_version".to_string(), json!("1.0"));
+    out_map.insert("command".to_string(), json!(primary));
+    if let Some(ref env_name) = api_key_env {
+        out_map.insert("api_key_env".to_string(), json!(env_name));
+    }
+    let primary_bytes = serde_json::to_vec_pretty(&Value::Object(out_map)).map_err(|err| {
         CoreError::MigrationSourceInvalid {
             detail: format!("failed to serialize converted tests.json: {err}"),
         }
     })?;
-    let legacy_json = json!({
-        "schema_version": "1.0",
-        "entries": converted_entries
-            .into_iter()
-            .map(|(pat, argv, orig)| json!({
-                "pattern": pat,
-                "ro_command": argv,
-                "legacy": orig,
-            }))
-            .collect::<Vec<_>>(),
-    });
-    let legacy_bytes = serde_json::to_vec_pretty(&legacy_json).map_err(|err| {
+    let mut legacy_map = Map::new();
+    legacy_map.insert("schema_version".to_string(), json!("1.0"));
+    if let Some(pre_verify) = obj.get("pre_verify") {
+        legacy_map.insert("pre_verify".to_string(), pre_verify.clone());
+    }
+    legacy_map.insert(
+        "entries".to_string(),
+        Value::Array(
+            converted_entries
+                .into_iter()
+                .map(|(pat, argv, orig)| {
+                    json!({
+                        "pattern": pat,
+                        "ro_command": argv,
+                        "legacy": orig,
+                    })
+                })
+                .collect(),
+        ),
+    );
+    let legacy_bytes = serde_json::to_vec_pretty(&Value::Object(legacy_map)).map_err(|err| {
         CoreError::MigrationSourceInvalid {
             detail: format!("failed to serialize legacy-gdd-tests.json: {err}"),
         }
@@ -1629,6 +2031,14 @@ fn convert_gdd_certification_json(bytes: &[u8], path: &Path) -> Result<Vec<u8>, 
         }
     }
 
+    let api_key_env = match opt_str_strict(obj, "api_key_env", path)? {
+        Some(env_name) => {
+            validate_api_key_env(&env_name, path)?;
+            Some(env_name)
+        }
+        None => None,
+    };
+
     if let Some(mode) = opt_str_strict(obj, "mode", path)? {
         match mode.as_str() {
             "ladder" => {
@@ -1647,21 +2057,27 @@ fn convert_gdd_certification_json(bytes: &[u8], path: &Path) -> Result<Vec<u8>, 
                 });
             }
             "command" => {
-                let cmd = str_vec(obj, "command");
-                if cmd.is_empty() {
-                    return Err(CoreError::MigrationSourceInvalid {
+                let cmd_val = obj.get("command").ok_or_else(|| {
+                    CoreError::MigrationSourceInvalid {
                         detail: format!(
                             "certification.json command mode requires non-empty command array in {}",
                             path.display()
                         ),
-                    });
+                    }
+                })?;
+                let cmd = parse_non_empty_string_array(
+                    cmd_val,
+                    "certification.json command",
+                    path,
+                )?;
+                let mut converted = Map::new();
+                converted.insert("schema_version".to_string(), json!("1.0"));
+                converted.insert("mode".to_string(), json!("command"));
+                converted.insert("command".to_string(), json!(cmd));
+                if let Some(ref env_name) = api_key_env {
+                    converted.insert("api_key_env".to_string(), json!(env_name));
                 }
-                let converted = json!({
-                    "schema_version": "1.0",
-                    "mode": "command",
-                    "command": cmd,
-                });
-                return serde_json::to_vec_pretty(&converted).map_err(|err| {
+                return serde_json::to_vec_pretty(&Value::Object(converted)).map_err(|err| {
                     CoreError::MigrationSourceInvalid {
                         detail: format!("failed to serialize certification.json: {err}"),
                     }
@@ -1704,12 +2120,14 @@ fn convert_gdd_certification_json(bytes: &[u8], path: &Path) -> Result<Vec<u8>, 
             .replace("{brief}", "")
             .replace("{workspace}", "");
         let argv = gdd_command_string_to_argv(&stripped, path)?;
-        let converted = json!({
-            "schema_version": "1.0",
-            "mode": "command",
-            "command": argv,
-        });
-        return serde_json::to_vec_pretty(&converted).map_err(|err| {
+        let mut converted = Map::new();
+        converted.insert("schema_version".to_string(), json!("1.0"));
+        converted.insert("mode".to_string(), json!("command"));
+        converted.insert("command".to_string(), json!(argv));
+        if let Some(ref env_name) = api_key_env {
+            converted.insert("api_key_env".to_string(), json!(env_name));
+        }
+        return serde_json::to_vec_pretty(&Value::Object(converted)).map_err(|err| {
             CoreError::MigrationSourceInvalid {
                 detail: format!("failed to serialize certification.json: {err}"),
             }
@@ -1753,7 +2171,7 @@ fn validate_and_format_legacy_json(
                 });
             }
         }
-        "checkpoints.json" | "ledger.json" => {
+        "checkpoints.json" | "ledger.json" | "migration-ledger.json" => {
             if !val.is_object() && !val.is_array() {
                 return Err(CoreError::MigrationSourceInvalid {
                     detail: format!("{file_name} must be a JSON object or array in {}", path.display()),
@@ -1897,10 +2315,33 @@ fn parse_legacy_decision_node(
     let rationale = attrs
         .and_then(|a| opt_str(a, "rationale"))
         .or_else(|| agent_res.and_then(|r| opt_str(r, "rationale")));
-    let requires_human = attrs
-        .and_then(|a| a.get("requires_human"))
-        .and_then(Value::as_bool)
-        .unwrap_or(true);
+    let requires_human = if let Some(val) = attrs.and_then(|a| a.get("requires_human")) {
+        val.as_bool().ok_or_else(|| CoreError::MigrationSourceInvalid {
+            detail: format!(
+                "decision {id:?} requires_human must be a boolean in {}",
+                path.display()
+            ),
+        })?
+    } else {
+        let routing = attrs
+            .and_then(|a| opt_str_strict(a, "routing", path).transpose())
+            .transpose()?
+            .or(attrs
+                .and_then(|a| opt_str_strict(a, "route", path).transpose())
+                .transpose()?);
+        match routing.as_deref() {
+            Some("assessment" | "agent") => false,
+            None | Some("person" | "human") => true,
+            Some(other) => {
+                return Err(CoreError::MigrationSourceInvalid {
+                    detail: format!(
+                        "unrecognized decision routing {other:?} in {}",
+                        path.display()
+                    ),
+                });
+            }
+        }
+    };
     let approved_by = attrs
         .and_then(|a| opt_str(a, "approved_by"))
         .or_else(|| agent_res.and_then(|r| opt_str(r, "by")));
@@ -1947,15 +2388,18 @@ fn parse_legacy_evidence_node(
             });
         }
     };
+    let node_status = opt_str_strict(node, "status", path)?;
     let raw_verdict = attrs.and_then(|a| opt_str(a, "verdict"));
     let verdict = match raw_verdict.as_deref() {
         Some("pass" | "passed" | "verified") => EvidenceVerdict::Pass,
         Some("fail" | "failed") => EvidenceVerdict::Fail,
         Some("info") => EvidenceVerdict::Info,
-        None => match opt_str_strict(node, "status", path)?.as_deref() {
+        None => match node_status.as_deref() {
             Some("verified" | "pass" | "passed") => EvidenceVerdict::Pass,
-            Some("failed" | "fail") => EvidenceVerdict::Fail,
-            None | Some("pending" | "info") => EvidenceVerdict::Info,
+            Some("failed" | "fail" | "blocked") => EvidenceVerdict::Fail,
+            None | Some("pending" | "info" | "invalidated" | "superseded") => {
+                EvidenceVerdict::Info
+            }
             Some(other) => {
                 return Err(CoreError::MigrationSourceInvalid {
                     detail: format!(
@@ -1992,7 +2436,20 @@ fn parse_legacy_evidence_node(
         .unwrap_or(false);
     let created_at = opt_str(node, "created_at").unwrap_or_else(|| now.to_string());
 
-    let cert_opt = if kind == EvidenceKind::Certify {
+    let is_invalidated = matches!(
+        node_status.as_deref(),
+        Some("invalidated" | "superseded")
+    );
+    let cert_opt = if kind == EvidenceKind::Certify && !is_invalidated {
+        let brief_sha256 = attrs.and_then(|a| {
+            opt_str(a, "brief_sha256")
+                .or_else(|| {
+                    a.get("certification_provenance")
+                        .and_then(Value::as_object)
+                        .and_then(|p| opt_str(p, "brief_fingerprint"))
+                })
+                .or_else(|| opt_str(a, "brief_fingerprint"))
+        });
         Some(CertificationRecord {
             cert_id: id.clone(),
             verdict,
@@ -2009,7 +2466,7 @@ fn parse_legacy_evidence_node(
                 .map(|v| v as u32),
             rung: attrs.and_then(|a| opt_str(a, "rung")),
             request_id: attrs.and_then(|a| opt_str(a, "request_id")),
-            brief_sha256: attrs.and_then(|a| opt_str(a, "brief_sha256")),
+            brief_sha256,
             transcript_sha256: attrs
                 .and_then(|a| opt_str(a, "transcript_fingerprint").or_else(|| opt_str(a, "transcript_sha256"))),
             notes: attrs.map(|a| str_vec(a, "notes")).unwrap_or_default(),

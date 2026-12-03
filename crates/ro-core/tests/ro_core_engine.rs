@@ -4664,14 +4664,39 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
         .unwrap(),
     )
     .unwrap();
+    // Plumbing behavior + behaviors/verifications.jsonl preserved (FIND-0008)
+    fs::write(
+        gdd.join("behaviors/B-PLUMB-1.json"),
+        serde_json::to_vec_pretty(&json!({
+            "id": "B-PLUMB-1",
+            "statement": "Plumbing integrity behavior",
+            "status": "active",
+            "plumbing": {
+                "protects": "O-1",
+                "reason": "Protects canonical storage lock ordering across sessions"
+            },
+            "applies_to": ["crates/ro-core/src/migrate.rs"]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("behaviors/verifications.jsonl"),
+        "{\"id\":\"B-DEF-MIG\",\"verdict\":\"verified\"}\n",
+    )
+    .unwrap();
 
-    // SC-0001: GDD models.json, tests.json, certification.json -> .ro schemas
+    // SC-0001: GDD models.json (including served/local rungs), tests.json (coarse_command + pre_verify + api_key_env), certification.json -> .ro schemas
     fs::write(
         gdd.join("models.json"),
         serde_json::to_vec_pretty(&json!({
             "schema_version": "1.0",
             "roles": {
-                "coder": [{ "provider": "gemini", "model": "gemini-4-neon-medium", "reasoning": "medium" }],
+                "coder": [
+                    { "provider": "gemini", "model": "gemini-4-neon-medium", "reasoning": "medium" },
+                    { "provider": "served", "harness": "codex", "format": "openai", "endpoint": "http://127.0.0.1:8080/v1", "model": "qwen2.5" },
+                    { "provider": "local", "format": "anthropic", "endpoint": "https://api.example.invalid/anthropic", "model": "claude-local", "api_key_env": "ANTHROPIC_LOCAL_KEY" }
+                ],
                 "advisor": [
                     { "provider": "gemini", "model": "gemini-4-neon-high", "reasoning": "high" },
                     { "provider": "claude", "model": "claude-opus-5-5", "reasoning": "high" }
@@ -4689,8 +4714,10 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
         gdd.join("tests.json"),
         serde_json::to_vec_pretty(&json!({
             "schema_version": "1.0",
+            "pre_verify": ["cargo", "check", "--workspace"],
+            "api_key_env": "TEST_API_KEY",
             "entries": [
-                { "pattern": "crates/ro-store/**/*.rs", "results": "exit", "command": "set -- {files}; cargo test --offline -p ro-store" },
+                { "pattern": "crates/ro-store/**/*.rs", "results": "exit", "coarse_command": "set -- {files}; cargo test --offline -p ro-store" },
                 { "pattern": "**/*.rs", "results": "exit", "command": "set -- {files}; cargo test --offline" }
             ]
         }))
@@ -4708,7 +4735,7 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
     )
     .unwrap();
 
-    // SC-0003: checkpoints.json, ledger.json, autonomy.json, authority.json accounted cleanly
+    // SC-0003: checkpoints.json, ledger.json, migration-ledger.json, autonomy.json, authority.json accounted cleanly
     fs::write(
         gdd.join("checkpoints.json"),
         r#"{"schema_version":"1.0","checkpoints":[{"id":"CHK-1"}]}"#,
@@ -4717,6 +4744,11 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
     fs::write(
         gdd.join("ledger.json"),
         r#"{"schema_version":"1.0","entries":[]}"#,
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("migration-ledger.json"),
+        r#"{"schema_version":"1.0","entries":[{"id":"M-1"}]}"#,
     )
     .unwrap();
     fs::write(
@@ -4754,6 +4786,8 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
                 { "id": "GOAL-MIG-1", "type": "goal", "title": "Migrated Goal", "status": "satisfied" },
                 { "id": "WORK-0001", "type": "work_item", "title": "Old superseded work", "status": "superseded" },
                 { "id": "WORK-0002", "type": "work_item", "title": "Actual work", "status": "done", "attributes": { "changed_paths": ["src/lib.rs"], "claim": "done" } },
+                { "id": "WORK-0003", "type": "work_item", "title": "Proposed work", "status": "proposed" },
+                { "id": "WORK-0004", "type": "work_item", "title": "Invalidated work", "status": "invalidated" },
                 {
                     "id": "FIND-0001",
                     "type": "finding",
@@ -4789,6 +4823,31 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
                     "title": "",
                     "status": "pending",
                     "attributes": { "statement": "Statement fallback constraint", "behavior_id": "B-MIG-2" }
+                },
+                {
+                    "id": "CON-0003",
+                    "type": "constraint",
+                    "title": "Retired superseded constraint",
+                    "status": "superseded",
+                    "attributes": { "behavior_id": "B-OLD" }
+                },
+                {
+                    "id": "SC-0001",
+                    "type": "success_criterion",
+                    "title": "Criterion pending",
+                    "status": "pending"
+                },
+                {
+                    "id": "DEC-0002",
+                    "type": "decision",
+                    "title": "Agent assessment decision",
+                    "status": "resolved",
+                    "attributes": {
+                        "question": "Apply safe cleanup?",
+                        "options": ["Yes", "No"],
+                        "choice": "Yes",
+                        "routing": "assessment"
+                    }
                 },
                 {
                     "id": "SRC-0001",
@@ -4842,7 +4901,22 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
                         "subject_id": "GOAL-MIG-1",
                         "certifier": "gemini-4-neon-high",
                         "summary": "All checks met",
+                        "certification_provenance": {
+                            "brief_fingerprint": "sha256:brief-mig-002"
+                        },
                         "notes": ["Minor note carried"]
+                    }
+                },
+                {
+                    "id": "EVD-0003",
+                    "type": "evidence",
+                    "title": "Stale invalidated cert",
+                    "status": "invalidated",
+                    "attributes": {
+                        "kind": "certification",
+                        "subject_id": "GOAL-MIG-1",
+                        "certifier": "claude-opus-5-5",
+                        "summary": "Invalidated after new commit"
                     }
                 },
                 {
@@ -4863,8 +4937,8 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
         .expect("lossless migration must succeed");
 
     assert_eq!(report.findings_imported, 2);
-    assert_eq!(report.decisions_imported, 1);
-    assert_eq!(report.evidence_imported, 2);
+    assert_eq!(report.decisions_imported, 2);
+    assert_eq!(report.evidence_imported, 3);
     assert_eq!(report.reviews_imported, 1);
     assert_eq!(report.certifications_imported, 1);
     assert_eq!(report.secondary_outcomes_imported, 1);
@@ -4884,9 +4958,12 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
         "authority.json",
         "autonomy.json",
         "behavior-defects/B-DEF-MIG.json",
+        "behavior-plumbing/B-PLUMB-1.json",
+        "behaviors/verifications.jsonl",
         "checkpoints.json",
         "ledger.json",
         "legacy-gdd-tests.json",
+        "migration-ledger.json",
     ] {
         assert!(
             report.accounted_legacy_artifacts.contains(&expected.to_string()),
@@ -4898,12 +4975,22 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
     // Verify converted .ro configs
     let models_json: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(dir.path().join(".ro/models.json")).unwrap()).unwrap();
-    assert!(models_json["rungs"].as_array().unwrap().len() == 4);
+    assert_eq!(models_json["rungs"].as_array().unwrap().len(), 6);
+    assert_eq!(models_json["rungs"][1]["harness"], "codex");
+    assert_eq!(models_json["rungs"][1]["endpoint"], "http://127.0.0.1:8080/v1");
+    assert!(models_json["rungs"][1].get("api_key_env").is_none());
+    assert_eq!(models_json["rungs"][2]["harness"], "claude");
+    assert_eq!(models_json["rungs"][2]["endpoint"], "https://api.example.invalid/anthropic");
+    assert_eq!(models_json["rungs"][2]["api_key_env"], "ANTHROPIC_LOCAL_KEY");
     assert_eq!(models_json["rotate"]["advisor"], json!([0, 1]));
 
     let tests_json: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(dir.path().join(".ro/tests.json")).unwrap()).unwrap();
     assert_eq!(tests_json["command"], json!(["cargo", "test", "--offline"]));
+    assert_eq!(tests_json["api_key_env"], "TEST_API_KEY");
+    let legacy_tests_json: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(dir.path().join(".ro/legacy-gdd-tests.json")).unwrap()).unwrap();
+    assert_eq!(legacy_tests_json["pre_verify"], json!(["cargo", "check", "--workspace"]));
 
     let cert_json: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(dir.path().join(".ro/certification.json")).unwrap()).unwrap();
@@ -4932,23 +5019,38 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
             "Statement fallback constraint".to_string(),
         ]
     );
-    assert_eq!(gv.detail.constraint_details.len(), 2);
+    assert_eq!(gv.detail.constraint_details.len(), 3);
     assert_eq!(gv.detail.constraint_details[0]["attributes"]["behavior_id"], "B-MIG-1");
     assert_eq!(gv.detail.constraint_details[1]["attributes"]["behavior_id"], "B-MIG-2");
+    assert_eq!(gv.detail.constraint_details[2]["status"], "superseded");
     assert_eq!(gv.detail.source_changes.len(), 1);
     assert_eq!(gv.detail.source_changes[0]["id"], "SRC-0001");
     assert_eq!(gv.detail.specifications.len(), 1);
     assert_eq!(gv.detail.specifications[0]["id"], "PROP-0001");
-    assert_eq!(gv.detail.decisions.len(), 1);
-    assert_eq!(gv.detail.decisions[0].status, DecisionStatus::Resolved);
-    assert_eq!(gv.detail.decisions[0].selected_option.as_deref(), Some("Yes"));
-    assert_eq!(gv.detail.evidence.len(), 2);
+    assert_eq!(gv.detail.decisions.len(), 2);
+    let dec1 = gv.detail.decisions.iter().find(|d| d.id == "DEC-0001").unwrap();
+    let dec2 = gv.detail.decisions.iter().find(|d| d.id == "DEC-0002").unwrap();
+    assert_eq!(dec1.status, DecisionStatus::Resolved);
+    assert_eq!(dec1.selected_option.as_deref(), Some("Yes"));
+    assert!(dec1.requires_human);
+    assert!(!dec2.requires_human);
+    assert_eq!(gv.detail.evidence.len(), 3);
     assert_eq!(gv.detail.test_runs.len(), 1);
     assert_eq!(gv.detail.reviews.len(), 1);
     assert_eq!(gv.detail.review_rounds, 1);
     assert_eq!(gv.detail.certification_rounds, 1);
+    assert_eq!(
+        gv.detail.certification.as_ref().unwrap().cert_id,
+        "EVD-0002"
+    );
+    assert_eq!(
+        gv.detail.certification.as_ref().unwrap().brief_sha256.as_deref(),
+        Some("sha256:brief-mig-002")
+    );
     assert_eq!(gv.detail.certification.as_ref().unwrap().notes, vec!["Minor note carried"]);
     assert_eq!(gv.detail.work_items[0].status, WorkItemStatus::Superseded);
+    assert_eq!(gv.detail.work_items[2].status, WorkItemStatus::Ready);
+    assert_eq!(gv.detail.work_items[3].status, WorkItemStatus::Blocked);
 
     // Unrecognized provider/mode/defect metadata fail closed with migration_source_invalid (Rule 17)
     let bad_prov = TempDir::new().unwrap();
@@ -4979,11 +5081,13 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
         "migration_source_invalid"
     );
 
-    // Unrecognized graph node type, missing node type, and empty constraint fail closed (Rule 17)
+    // Unrecognized graph node type, missing node type, empty constraint, unknown SC status, and unknown routing fail closed (Rule 17)
     for bad_node in [
         json!({ "id": "UNK-1", "type": "mystery_node", "title": "Unexpected" }),
         json!({ "id": "UNTYPED-1", "title": "Missing type" }),
         json!({ "id": "CON-EMPTY", "type": "constraint", "title": "   " }),
+        json!({ "id": "SC-BAD", "type": "success_criterion", "title": "Bad", "status": "maybe" }),
+        json!({ "id": "DEC-BAD", "type": "decision", "title": "Bad", "status": "pending", "attributes": { "routing": "alien" } }),
     ] {
         let bad_graph = TempDir::new().unwrap();
         fs::create_dir_all(bad_graph.path().join(".gdd/goals/GOAL-BAD")).unwrap();
@@ -5011,5 +5115,42 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
             "migration_source_invalid"
         );
         assert!(!bad_graph.path().join(".ro").exists());
+    }
+
+    // Empty rotate array, invalid rungs-mode command, non-string certification command, stray catalog file, and bad applies_to fail closed
+    for (rel, content) in [
+        (
+            "models.json",
+            r#"{"schema_version":"1.0","roles":{"advisor":[{"provider":"gemini","model":"gemini-4-neon-high","reasoning":"high"}]},"rotate":{"advisor":[]}}"#,
+        ),
+        (
+            "models.json",
+            r#"{"schema_version":"1.0","rungs":[{"role":"advisor","harness":"gemini","protocol":"acp-v1","brief_transport":"stdin","command":"not-array"}]}"#,
+        ),
+        (
+            "models.json",
+            r#"{"schema_version":"1.0","roles":{"coder":[{"provider":"served","harness":"codex","format":"openai","endpoint":"http://127.0.0.1:8080/v1","model":"qwen2.5","api_key_env":"LOCAL_KEY"}]}}"#,
+        ),
+        (
+            "certification.json",
+            r#"{"schema_version":"1.0","mode":"command","command":[123,""]}"#,
+        ),
+        (
+            "behaviors/B-BAD.json",
+            r#"{"id":"B-BAD","statement":"Bad path","status":"active","supports":["O-1"],"applies_to":["../escape.rs"]}"#,
+        ),
+        ("behaviors/stray.txt", "unexpected"),
+    ] {
+        let bad_cfg = TempDir::new().unwrap();
+        let p = bad_cfg.path().join(".gdd").join(rel);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(&p, content).unwrap();
+        assert_eq!(
+            RoEngine::migrate_from_gdd(bad_cfg.path(), None, &clock)
+                .unwrap_err()
+                .code_str(),
+            "migration_source_invalid"
+        );
+        assert!(!bad_cfg.path().join(".ro").exists());
     }
 }

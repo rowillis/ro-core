@@ -5240,6 +5240,7 @@ fn slice3_cli_lossless_migration_config_parity() {
         &json!({
             "schema_version": "1.0",
             "roles": {
+                "coder": [{ "provider": "served", "harness": "codex", "format": "openai", "endpoint": "http://127.0.0.1:8080/v1", "model": "qwen2.5" }],
                 "advisor": [{ "provider": "gemini", "model": "gemini-4-neon-high", "reasoning": "high" }],
                 "certifier": [{ "provider": "claude", "model": "claude-opus-5-5", "reasoning": "high" }]
             }
@@ -5249,8 +5250,9 @@ fn slice3_cli_lossless_migration_config_parity() {
         &gdd.join("tests.json"),
         &json!({
             "schema_version": "1.0",
+            "pre_verify": ["git", "--version"],
             "entries": [
-                { "pattern": "**/*.rs", "results": "exit", "command": "set -- {files}; git --version" }
+                { "pattern": "**/*.rs", "results": "exit", "coarse_command": "set -- {files}; git --version" }
             ]
         }),
     );
@@ -5264,6 +5266,7 @@ fn slice3_cli_lossless_migration_config_parity() {
     );
     write_json(&gdd.join("checkpoints.json"), &json!({ "schema_version": "1.0", "checkpoints": [] }));
     write_json(&gdd.join("ledger.json"), &json!({ "schema_version": "1.0", "entries": [] }));
+    write_json(&gdd.join("migration-ledger.json"), &json!({ "schema_version": "1.0", "entries": [] }));
     write_json(
         &gdd.join("goals/GOAL-CLI-MIG/goal.json"),
         &json!({
@@ -5372,7 +5375,8 @@ fn slice3_cli_lossless_migration_config_parity() {
 
     // Real CLI commands accept the migrated configs!
     let models_out = assert_ok_json(&run_ro(ws, h, &["models", "list", "--json"]), "models list migrated");
-    assert_eq!(models_out["rungs"].as_array().unwrap().len(), 2);
+    assert_eq!(models_out["rungs"].as_array().unwrap().len(), 3);
+    assert_eq!(models_out["rungs"][0]["endpoint"], "http://127.0.0.1:8080/v1");
 
     let test_out = assert_ok_json(
         &run_ro(ws, h, &["test", "run", "--goal", "GOAL-CLI-MIG", "--json"]),
@@ -5416,5 +5420,17 @@ fn slice3_cli_lossless_migration_config_parity() {
         &run_ro(bad_node.path(), h, &["migrate-from-gdd", "--json"]),
         "migration_source_invalid",
         "unknown graph node type refused",
+    );
+
+    let bad_cert_cmd = TempDir::new().unwrap();
+    fs::create_dir_all(bad_cert_cmd.path().join(".gdd")).unwrap();
+    write_json(
+        &bad_cert_cmd.path().join(".gdd/certification.json"),
+        &json!({ "schema_version": "1.0", "mode": "command", "command": [42, ""] }),
+    );
+    assert_err_json(
+        &run_ro(bad_cert_cmd.path(), h, &["migrate-from-gdd", "--json"]),
+        "migration_source_invalid",
+        "malformed certification command array refused",
     );
 }
