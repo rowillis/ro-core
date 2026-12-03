@@ -1,5 +1,5 @@
 //! Canonical `.ro/` store layout, typed records, and locked durable operations.
-// governs: B-29645faa
+// governs: B-29645faa, B-7e012129
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -235,8 +235,12 @@ impl RoStore {
     }
 
     pub fn write_behavior(&self, behavior: &BehaviorRecord) -> Result<(), StoreError> {
-        behavior.validate()?;
         let _guard = self.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        self.write_behavior_locked(behavior)
+    }
+
+    pub fn write_behavior_locked(&self, behavior: &BehaviorRecord) -> Result<(), StoreError> {
+        behavior.validate()?;
         let path = self
             .ro_dir
             .join("behaviors")

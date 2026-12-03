@@ -4982,3 +4982,215 @@ fn slice1_git_hygiene_preflight_behavior_defect_ladder_pin_and_surfaces_exit_cod
     assert_eq!(sub_pre_json["report"]["git_dirty"], true);
     assert_eq!(sub_pre_json["report"]["head_commit"], sub_head);
 }
+
+// verifies: B-7e012129
+#[test]
+fn slice2_cli_state_machine_uniqueness_and_read_views() {
+    let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let ws = dir.path();
+    let h = home.path();
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "s2-cli", "--repo-id", "repo-s2", "--json"]),
+        "init",
+    );
+
+    // 1. SC-0001: Duplicate area add & behavior add rejected
+    assert_ok_json(
+        &run_ro(ws, h, &["area", "add", "--id", "A-1", "--name", "Area 1", "--json"]),
+        "area add",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["area", "add", "--id", "A-1", "--name", "Dup", "--json"]),
+        "invalid_state_transition",
+        "duplicate area add",
+    );
+
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["outcome", "add", "--id", "O-1", "--statement", "Outcome 1", "--area", "A-1", "--json"],
+        ),
+        "outcome add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["behavior", "add", "--id", "B-S2-CLI", "--outcome", "O-1", "--statement", "Beh 1", "--applies-to", "src/lib.rs", "--json"],
+        ),
+        "behavior add",
+    );
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &["behavior", "add", "--id", "B-S2-CLI", "--outcome", "O-1", "--statement", "Dup", "--applies-to", "src/lib.rs", "--json"],
+        ),
+        "invalid_state_transition",
+        "duplicate behavior add",
+    );
+
+    // 2. Unrecognized outcome subcommand (rule 17 closed-form refusal) and `ro outcome show`
+    assert_err_json(
+        &run_ro(ws, h, &["outcome", "bogus", "--json"]),
+        "invalid_argument",
+        "unrecognized outcome subcommand",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["outcome", "show", "--id", "O-NONE", "--json"]),
+        "not_found",
+        "outcome show missing",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal", "create", "--id", "GOAL-1", "--title", "S2 CLI Goal", "--outcome", "O-1",
+                "--provenance", "unlinked", "--owner", "rodney", "--break-glass-reason", "s2", "--json",
+            ],
+        ),
+        "goal create",
+    );
+    let show_json = assert_ok_json(
+        &run_ro(ws, h, &["outcome", "show", "--id", "O-1", "--json"]),
+        "outcome show json",
+    );
+    assert_eq!(show_json["command"], "outcome.show");
+    assert_eq!(show_json["outcome"]["id"], "O-1");
+    assert_eq!(show_json["behaviors"].as_array().unwrap().len(), 1);
+    assert_eq!(show_json["goals"].as_array().unwrap().len(), 1);
+    assert_ok_human(
+        &run_ro(ws, h, &["outcome", "show", "--id", "O-1"]),
+        &["Outcome O-1", "B-S2-CLI", "GOAL-1"],
+        "outcome show human",
+    );
+
+    // 3. `ro decide request --id` duplicate rejection & non-colliding auto IDs
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "decide", "request", "--goal", "GOAL-1", "--id", "DEC-0001", "--question", "Pick?",
+                "--option", "a", "--no-human", "--json",
+            ],
+        ),
+        "decide request explicit",
+    );
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "decide", "request", "--goal", "GOAL-1", "--id", "DEC-0001", "--question", "Dup?",
+                "--option", "a", "--no-human", "--json",
+            ],
+        ),
+        "invalid_state_transition",
+        "decide request duplicate id",
+    );
+    let dec_auto = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["decide", "request", "--goal", "GOAL-1", "--question", "Next?", "--option", "b", "--no-human", "--json"],
+        ),
+        "decide request auto non-colliding",
+    );
+    assert_eq!(dec_auto["decision"]["id"], "DEC-0002");
+
+    // 4. `ro plan close` / `ro idea set-status` / `ro behavior retire` / `ro work done` cumulative paths
+    assert_ok_json(
+        &run_ro(ws, h, &["plan", "create", "--id", "PLAN-1", "--title", "Plan", "--summary", "S", "--json"]),
+        "plan create",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["plan", "close", "--id", "PLAN-1", "--json"]),
+        "invalid_state_transition",
+        "plan close draft refused",
+    );
+    assert_ok_json(&run_ro(ws, h, &["behavior", "retire", "--id", "B-S2-CLI", "--json"]), "behavior retire");
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "retire", "--id", "B-S2-CLI", "--json"]),
+        "invalid_state_transition",
+        "double behavior retire refused",
+    );
+
+    let work = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["work", "add", "--goal", "GOAL-1", "--title", "W1", "--kind", "engineering", "--capability", "implement", "--path", "src/lib.rs", "--json"],
+        ),
+        "work add",
+    );
+    let wid = work["work"]["id"].as_str().unwrap();
+    assert_ok_json(&run_ro(ws, h, &["work", "start", "--goal", "GOAL-1", "--id", wid, "--json"]), "work start");
+    assert_err_json(
+        &run_ro(ws, h, &["work", "start", "--goal", "GOAL-1", "--id", wid, "--json"]),
+        "invalid_state_transition",
+        "double work start refused",
+    );
+    fs::create_dir_all(ws.join("src")).unwrap();
+    fs::write(ws.join("src/lib.rs"), "// a\n").unwrap();
+    fs::write(ws.join("src/extra.rs"), "// b\n").unwrap();
+    assert_ok_json(
+        &run_ro(ws, h, &["work", "done", "--goal", "GOAL-1", "--id", wid, "--changed", "src/lib.rs", "--claim", "c1", "--json"]),
+        "work done 1",
+    );
+    let wd2 = assert_ok_json(
+        &run_ro(ws, h, &["work", "done", "--goal", "GOAL-1", "--id", wid, "--changed", "src/extra.rs", "--claim", "c2", "--json"]),
+        "work done 2",
+    );
+    assert_eq!(wd2["work"]["changed_paths"], json!(["src/lib.rs", "src/extra.rs"]));
+
+    // 5. `ro status` & `ro next` nonexistent goal filter rejection
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--goal", "GOAL-NONE", "--json"]),
+        "not_found",
+        "status missing goal",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["next", "--goal", "GOAL-NONE", "--json"]),
+        "not_found",
+        "next missing goal",
+    );
+
+    // 6. `ro authority status` uses load_effective_policy() and fails closed when trust root missing after Regulated lock
+    let auth_solo = assert_ok_json(&run_ro(ws, h, &["authority", "status", "--json"]), "authority status solo");
+    assert_eq!(auth_solo["mode"], "solo");
+    assert_eq!(auth_solo["approvers_count"], 0);
+
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &["authority", "keygen", "--key-id", "rodney", "--passphrase-env", "RO_TEST_PASS", "--json"],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "keygen",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority", "enable-regulated", "--approver-id", "rodney", "--role", "lead",
+                "--key-id", "rodney", "--passphrase-env", "RO_TEST_PASS", "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "enable regulated",
+    );
+    let auth_reg = assert_ok_json(&run_ro(ws, h, &["authority", "status", "--json"]), "authority status regulated");
+    assert_eq!(auth_reg["mode"], "regulated");
+    assert_eq!(auth_reg["approvers_count"], 1);
+    let trust_path = PathBuf::from(auth_reg["trust_root_path"].as_str().unwrap());
+    fs::remove_file(&trust_path).unwrap();
+    let tampered = run_ro(ws, h, &["authority", "status", "--json"]);
+    assert!(!tampered.status.success(), "authority status must fail closed when regulated trust root is missing");
+}

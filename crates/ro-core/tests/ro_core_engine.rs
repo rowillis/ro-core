@@ -4137,3 +4137,406 @@ fn audit_language_aware_traceability_rejects_js_string_fakes_and_keeps_rust_and_
         real_audit.issues
     );
 }
+
+// verifies: B-7e012129
+#[test]
+fn slice2_state_machine_uniqueness_locks_and_views() {
+    use ro_core::types::{PlanStatus, WorkItemStatus};
+
+    let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let clock = TestClock(1_700_000_000);
+    let tty = OkTtyReader;
+    let eng = RoEngine::init(
+        dir.path(),
+        "Slice 2 Repo",
+        Some("slice2-repo".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .unwrap()
+    .with_tty_reader(&tty);
+
+    // 1. SC-0001: Duplicate IDs rejected across area_add, outcome_add, idea_capture, plan_create, behavior_add, decide_request_with_id
+    eng.area_add("AREA-1", "Area One", "First").unwrap();
+    assert_eq!(
+        eng.area_add("AREA-1", "Dup", "Dup").unwrap_err().code_str(),
+        "invalid_state_transition"
+    );
+
+    eng.outcome_add("O-1", "Outcome One", Some("AREA-1".to_string()), vec![])
+        .unwrap();
+    assert_eq!(
+        eng.outcome_add("O-1", "Dup", None, vec![])
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+
+    eng.idea_capture("IDEA-1", "Idea One", "desc", vec![]).unwrap();
+    assert_eq!(
+        eng.idea_capture("IDEA-1", "Dup", "desc", vec![])
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+
+    eng.plan_create("PLAN-1", "Plan One", Some("IDEA-1".to_string()), "summary")
+        .unwrap();
+    assert_eq!(
+        eng.plan_create("PLAN-1", "Dup", None, "summary")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+
+    eng.behavior_add("B-S2-1", "O-1", "First behavior", vec!["src/**".to_string()])
+        .unwrap();
+    assert_eq!(
+        eng.behavior_add("B-S2-1", "O-1", "Dup", vec!["src/**".to_string()])
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+
+    // 2. SC-0002: Confirm/approve transitions and double-transition rejection + plan_close closed machine
+    eng.area_confirm(
+        "AREA-1",
+        "rodney",
+        home.path(),
+        ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        },
+    )
+    .unwrap();
+    // Second confirmation must fail cleanly without touching canonical state
+    assert_eq!(
+        eng.area_confirm(
+            "AREA-1",
+            "rodney",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .unwrap_err()
+        .code_str(),
+        "invalid_state_transition"
+    );
+
+    eng.outcome_confirm(
+        "O-1",
+        "rodney",
+        home.path(),
+        ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        eng.outcome_confirm(
+            "O-1",
+            "rodney",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .unwrap_err()
+        .code_str(),
+        "invalid_state_transition"
+    );
+
+    // plan_close rejects Draft -> Closed
+    assert_eq!(
+        eng.plan_close("PLAN-1").unwrap_err().code_str(),
+        "invalid_state_transition"
+    );
+    eng.plan_approve(
+        "PLAN-1",
+        "rodney",
+        home.path(),
+        ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        eng.plan_approve(
+            "PLAN-1",
+            "rodney",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .unwrap_err()
+        .code_str(),
+        "invalid_state_transition"
+    );
+    let closed_plan = eng.plan_close("PLAN-1").unwrap();
+    assert_eq!(closed_plan.status, PlanStatus::Closed);
+    // Double close rejected
+    assert_eq!(
+        eng.plan_close("PLAN-1").unwrap_err().code_str(),
+        "invalid_state_transition"
+    );
+
+    // idea_set_status closed transition graph
+    assert_eq!(
+        eng.idea_set_status("IDEA-1", IdeaStatus::Active)
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition",
+        "idea self-transition must be rejected"
+    );
+    let parked = eng.idea_set_status("IDEA-1", IdeaStatus::Parked).unwrap();
+    assert_eq!(parked.status, IdeaStatus::Parked);
+    let active_again = eng.idea_set_status("IDEA-1", IdeaStatus::Active).unwrap();
+    assert_eq!(active_again.status, IdeaStatus::Active);
+    let promoted = eng.idea_set_status("IDEA-1", IdeaStatus::Promoted).unwrap();
+    assert_eq!(promoted.status, IdeaStatus::Promoted);
+    assert_eq!(
+        eng.idea_set_status("IDEA-1", IdeaStatus::Discarded)
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition",
+        "promoted idea is terminal"
+    );
+
+    // behavior_retire allows Active -> Retired and Defect -> Retired, rejects Retired -> Retired
+    let retired = eng.behavior_retire("B-S2-1").unwrap();
+    assert_eq!(retired.status, BehaviorStatus::Retired);
+    assert_eq!(
+        eng.behavior_retire("B-S2-1").unwrap_err().code_str(),
+        "invalid_state_transition"
+    );
+    let defect_b = ro_store::store::BehaviorRecord {
+        schema_version: ro_store::store::STORE_SCHEMA_VERSION.to_string(),
+        behavior_id: "B-DEF-2".to_string(),
+        outcome_id: "O-1".to_string(),
+        statement: "Defect behavior".to_string(),
+        status: BehaviorStatus::Defect,
+        applies_to: vec!["src/defect.rs".to_string()],
+        created_at: "2026-12-03T00:00:00Z".to_string(),
+        updated_at: "2026-12-03T00:00:00Z".to_string(),
+    };
+    eng.store().write_behavior(&defect_b).unwrap();
+    let retired_defect = eng.behavior_retire("B-DEF-2").unwrap();
+    assert_eq!(retired_defect.status, BehaviorStatus::Retired);
+
+    // 3. Create goal, test decide_request_with_id uniqueness + empty question refusal
+    eng.goal_create(CreateGoalInput {
+        goal_id: "GOAL-S2".to_string(),
+        title: "Slice 2 Goal".to_string(),
+        outcome_id: "O-1".to_string(),
+        provenance: GoalProvenance {
+            kind: GoalProvenanceKind::Unlinked,
+            deliverable_ref: None,
+            tracker_ref: None,
+            accountable_owner: "rodney".to_string(),
+            break_glass_reason: Some("slice 2 engine test".to_string()),
+            reconciliation_ref: None,
+        },
+        handoff: None,
+        criteria: vec!["state transitions valid".to_string()],
+        constraints: vec![],
+        actor: "planner".to_string(),
+    })
+    .unwrap();
+
+    assert_eq!(
+        eng.decide_request_with_id("GOAL-S2", None, "   ", vec![], true, "agent")
+            .unwrap_err()
+            .code_str(),
+        "invalid_argument"
+    );
+    let dec_explicit = eng
+        .decide_request_with_id(
+            "GOAL-S2",
+            Some("DEC-0001"),
+            "Explicit question",
+            vec!["a".to_string()],
+            false,
+            "agent",
+        )
+        .unwrap();
+    assert_eq!(dec_explicit.id, "DEC-0001");
+    assert_eq!(
+        eng.decide_request_with_id(
+            "GOAL-S2",
+            Some("DEC-0001"),
+            "Duplicate ID",
+            vec!["a".to_string()],
+            false,
+            "agent",
+        )
+        .unwrap_err()
+        .code_str(),
+        "invalid_state_transition"
+    );
+    // Auto-generated ID skips existing explicit DEC-0001 cleanly
+    let dec_auto = eng
+        .decide_request("GOAL-S2", "Auto question", vec!["x".to_string()], false, "agent")
+        .unwrap();
+    assert_eq!(dec_auto.id, "DEC-0002");
+
+    // Resolve both decisions so work_done / next checks proceed cleanly
+    eng.decide_resolve("GOAL-S2", "DEC-0001", "a", "ok", "agent", None, None)
+        .unwrap();
+    eng.decide_resolve("GOAL-S2", "DEC-0002", "x", "ok", "agent", None, None)
+        .unwrap();
+
+    // 4. SC-0002 & SC-0003: work_start transitions + work_done cumulative deduplicated changed_paths
+    let work = eng
+        .work_add(
+            "GOAL-S2",
+            "Work item",
+            "engineering",
+            "implement",
+            vec!["src/a.rs".to_string()],
+            "planner",
+        )
+        .unwrap();
+    let started = eng.work_start("GOAL-S2", &work.id, "coder").unwrap();
+    assert_eq!(started.status, WorkItemStatus::Active);
+    // Double start rejected
+    assert_eq!(
+        eng.work_start("GOAL-S2", &work.id, "coder")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+
+    fs::create_dir_all(dir.path().join("src")).unwrap();
+    fs::write(dir.path().join("src/a.rs"), "// a\n").unwrap();
+    fs::write(dir.path().join("src/b.rs"), "// b\n").unwrap();
+    fs::write(dir.path().join("src/c.rs"), "// c\n").unwrap();
+
+    let done1 = eng
+        .work_done(
+            "GOAL-S2",
+            &work.id,
+            vec!["src/a.rs".to_string(), "src/b.rs".to_string(), "src/a.rs".to_string()],
+            "first pass",
+            "coder",
+        )
+        .unwrap();
+    assert_eq!(
+        done1.changed_paths,
+        vec!["src/a.rs".to_string(), "src/b.rs".to_string()]
+    );
+    // Re-completion merges and deduplicates without wiping prior paths
+    let done2 = eng
+        .work_done(
+            "GOAL-S2",
+            &work.id,
+            vec!["src/b.rs".to_string(), "src/c.rs".to_string()],
+            "second pass",
+            "coder",
+        )
+        .unwrap();
+    assert_eq!(
+        done2.changed_paths,
+        vec![
+            "src/a.rs".to_string(),
+            "src/b.rs".to_string(),
+            "src/c.rs".to_string()
+        ]
+    );
+    // Re-completion with empty list preserves prior changed_paths
+    let done3 = eng
+        .work_done("GOAL-S2", &work.id, vec![], "third pass", "coder")
+        .unwrap();
+    assert_eq!(
+        done3.changed_paths,
+        vec![
+            "src/a.rs".to_string(),
+            "src/b.rs".to_string(),
+            "src/c.rs".to_string()
+        ]
+    );
+
+    // Work item Blocked / Waived cannot transition to Done; non-Active goal rejects work_start/work_done
+    let mut blocked_work = eng
+        .work_add("GOAL-S2", "Blocked work", "engineering", "implement", vec![], "planner")
+        .unwrap();
+    blocked_work.status = WorkItemStatus::Blocked;
+    let mut detail = eng.goal_get("GOAL-S2").unwrap().detail;
+    detail
+        .work_items
+        .iter_mut()
+        .find(|w| w.id == blocked_work.id)
+        .unwrap()
+        .status = WorkItemStatus::Blocked;
+    ro_store::atomic::atomic_write_json(
+        &eng.store().ro_dir().join("goals/GOAL-S2/detail.json"),
+        &detail,
+    )
+    .unwrap();
+
+    assert_eq!(
+        eng.work_start("GOAL-S2", &blocked_work.id, "coder")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+    assert_eq!(
+        eng.work_done("GOAL-S2", &blocked_work.id, vec![], "nope", "coder")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+
+    // 5. SC-0004: next() surfaces blocked work item, Paused/AwaitingHuman/Accepted/Cancelled goal states,
+    // unknown --goal returns not_found, outcome_get returns full view, config_pin works under lock.
+    let next_blocked_item = eng.next(Some("GOAL-S2")).unwrap();
+    assert_eq!(next_blocked_item.action, "blocked");
+    assert_eq!(next_blocked_item.subject_id.as_deref(), Some(blocked_work.id.as_str()));
+
+    assert_eq!(eng.status(Some("GOAL-NONE")).unwrap_err().code_str(), "not_found");
+    assert_eq!(eng.next(Some("GOAL-NONE")).unwrap_err().code_str(), "not_found");
+
+    // Non-Active goal rejects work_start/work_done and surfaces accurate next() action
+    let mut g_rec = eng.store().read_goal("GOAL-S2").unwrap();
+    g_rec.status = GoalStatus::Paused;
+    eng.store().write_goal(&g_rec).unwrap();
+    assert_eq!(eng.next(Some("GOAL-S2")).unwrap().action, "paused");
+    assert_eq!(
+        eng.work_done("GOAL-S2", &work.id, vec![], "paused", "coder")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+
+    g_rec.status = GoalStatus::Accepted;
+    eng.store().write_goal(&g_rec).unwrap();
+    let next_accepted = eng.next(Some("GOAL-S2")).unwrap();
+    assert_eq!(next_accepted.action, "idle");
+    assert!(!next_accepted.human_authorization_required);
+
+    let outcome_view = eng.outcome_get("O-1").unwrap();
+    assert_eq!(outcome_view.outcome.id, "O-1");
+    assert_eq!(outcome_view.behaviors.len(), 2);
+    assert_eq!(outcome_view.goals.len(), 1);
+    assert_eq!(eng.outcome_get("O-MISSING").unwrap_err().code_str(), "not_found");
+
+    fs::create_dir_all(dir.path().join(".ro")).unwrap();
+    fs::write(
+        dir.path().join(".ro/tests.json"),
+        r#"{"schema_version":"1.0","command":["cargo","test"]}"#,
+    )
+    .unwrap();
+    let (pinned, _) = eng
+        .config_pin(
+            ConfigKind::Tests,
+            ".ro/tests.json",
+            "rodney",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .unwrap();
+    assert_eq!(pinned.kind, ConfigKind::Tests);
+}

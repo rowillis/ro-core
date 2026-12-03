@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "id": "B-7e012129",
+  "statement": "ro enforces duplicate ID rejection (area_add, outcome_add, idea_capture, plan_create, behavior_add, decide_request_with_id), closed state transitions (area_confirm, outcome_confirm, plan_approve, plan_close, idea_set_status, behavior_retire, work_start, work_done), cumulative deduplicated work_done changed_paths, goal filter validation and terminal/blocking next() surfacing, ro outcome show, load_effective_policy() in ro authority status, and exclusive store locking around config_pin and store mutations.",
+  "status": "active",
+  "applies_to": ["crates/ro-store/src/store.rs","crates/ro-core/src/types.rs","crates/ro-core/src/lib.rs","crates/ro-core/src/engine.rs","crates/ro-cli/src/commands.rs"],
+  "creation": {
+    "at": "2026-12-03T09:19:17.838Z",
+    "head_commit": "6ec2d6c3240a11a8faad04969ad91007f9eac0d9",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:3a0f87dd541bece460482d3a1f03db219fed9974d7969382138abf94e070c17f",
+    "declarations": []
+  },
+  "supports": ["O-0a2a6430"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-parity-state-machine-uniqueness"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-store/src/store.rs",
+      "why": "write_behavior_locked helper avoids lock re-entrancy when engine mutations hold .store.lock"
+    },
+    {
+      "path": "crates/ro-core/src/types.rs",
+      "why": "OutcomeDetailView domain struct for outcome show output"
+    },
+    {
+      "path": "crates/ro-core/src/lib.rs",
+      "why": "Re-export OutcomeDetailView from ro-core crate root"
+    },
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Duplicate ID guards, closed transition machines, cumulative deduplicated changed_paths, goal filter validation, terminal/blocking next(), outcome_get, and locked config_pin"
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "outcome show command, decide request --id option, and authority status via load_effective_policy()"
+    }
+  ],
+  "created_at": "2026-12-03T09:19:17.838Z",
+  "updated_at": "2026-12-03T09:19:17.838Z"
+}
