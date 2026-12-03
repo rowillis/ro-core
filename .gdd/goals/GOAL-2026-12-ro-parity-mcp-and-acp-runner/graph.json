@@ -536,6 +536,25 @@
       },
       "created_at": "2026-12-03T13:14:16.687Z",
       "updated_at": "2026-12-03T13:14:16.687Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "independent_review pass for GOAL-2026-12-ro-parity-mcp-and-acp-runner",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-mcp-and-acp-runner",
+        "fingerprint": "ff48f7f8e9543339ed42ed919fa2046afcadef0a263e31ce4bb99a6ab1b2f868",
+        "summary": "Independent review at HEAD 4c86947 (src 8347189) passed SC-0001..SC-0003 & CON-0001..CON-0009. Checked diff, anchors (B-c85c32f6), gate RUN-20261203T131416Z-14941e59 (authenticated, exit-only), and live probes on compiled ro, ro-mcp & acp_stub_agent: MCP notifications/Solo non-deadlock/content+structuredContent/EOF; ro run empty --brief/--brief-file refusal, synthesized --goal/--node briefs, rc=7 propagation, zero .ro/ mutation; ACP session/set_config_option & toolCall/options.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T131416Z-14941e59.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T13:39:15.927Z",
+      "updated_at": "2026-12-03T13:39:15.927Z"
     }
   ],
   "edges": [
@@ -730,11 +749,17 @@
       "target": "GOAL-2026-12-ro-parity-mcp-and-acp-runner",
       "relation": "verifies",
       "created_at": "2026-12-03T13:14:16.687Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "GOAL-2026-12-ro-parity-mcp-and-acp-runner",
+      "relation": "verifies",
+      "created_at": "2026-12-03T13:39:15.927Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 15,
+    "EVD": 16,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
