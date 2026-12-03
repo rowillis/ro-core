@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "id": "B-8c960fe6",
+  "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
+  "status": "active",
+  "applies_to": ["crates/ro-core/src/acceptance.rs","crates/ro-core/tests/ro_core_engine.rs","crates/ro-cli/tests/ro_cli_e2e.rs"],
+  "creation": {
+    "at": "2026-12-03T00:00:11.178Z",
+    "head_commit": "7de4f5144588bc76c4ce8e25ac80016a9baafc57",
+    "dirty": false,
+    "declarations_digest": "sha256+lf:2d35797aa7f9da178ca69820bd12ecea6872310be645dca72f46cb35579d5fe4",
+    "declarations": []
+  },
+  "supports": ["O-9efc0e5c"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-surface-ignored-blocking-findings-in"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-core/src/acceptance.rs",
+      "why": "Populates ignored_blocking_findings, summary count, and Ignored Blocking Findings Markdown table."
+    },
+    {
+      "path": "crates/ro-core/tests/ro_core_engine.rs",
+      "why": "Tests ignored blocking findings with and without consequences and resolution exclusion."
+    },
+    {
+      "path": "crates/ro-cli/tests/ro_cli_e2e.rs",
+      "why": "Tests CLI acceptance-report and status --goal --json output for ignored blocking findings."
+    }
+  ],
+  "created_at": "2026-12-03T00:00:11.178Z",
+  "updated_at": "2026-12-03T00:00:11.178Z"
+}

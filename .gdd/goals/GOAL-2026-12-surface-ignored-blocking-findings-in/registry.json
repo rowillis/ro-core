@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-surface-ignored-blocking-findings-in",
-  "revision": 1,
-  "digest": "a0e705b8555cb583985d361005b2c74f4563377a5187093316ab25b5beb864ee",
+  "revision": 2,
+  "digest": "a0c7123c15353553e0695d9820c2cce37d819b49b915a58d06655d36a7b1b88e",
   "created_at": "2026-12-02T23:51:27.612Z",
-  "updated_at": "2026-12-02T23:51:27.612Z",
+  "updated_at": "2026-12-02T23:51:28.222Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-02T23:51:27.612Z",
@@ -67,7 +67,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PENDING",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "2e90cc40808528e81263bb18fbc1af5624db4f7ee7b938fe637291f06d9bc7d4",
@@ -84,6 +84,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T23:51:28.222Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T235128Z-7de4f514",
+            "evidence_id": "EVD-0001",
+            "invocation_id": "RUN-20261202T235128Z-7de4f514:inv-46",
+            "commit": "7de4f5144588bc76c4ce8e25ac80016a9baafc57",
+            "dirty": false,
+            "inputs_digest": "363fc4b36d16a5b0eef41a0397327f90db381f61a2bffaca878a258915192bce"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
           }
         }
       ]

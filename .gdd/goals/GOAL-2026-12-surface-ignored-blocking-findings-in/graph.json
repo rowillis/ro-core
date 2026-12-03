@@ -97,7 +97,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Add ignored_blocking_findings to BeforeYouAcceptReport and regression tests",
-      "status": "active",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "engineering",
@@ -107,14 +107,70 @@
         "retry_limit": 3,
         "criterion_claim": {
           "criterion": "SC-0001",
+          "claim": "Added ignored_blocking_findings (Blocking + Ignored sorted by ID) with resolution and consequence_missing on BeforeYouAcceptReport, Summary count row, and Ignored Blocking Findings Markdown table with full unit and CLI E2E coverage (RUN-20261202T235128Z-7de4f514).",
           "scope": "in",
-          "provisional": "true",
-          "at": "2026-12-02T23:49:42.764Z",
+          "at": "2026-12-03T00:00:21.132Z",
           "by": "controller"
         }
       },
       "created_at": "2026-12-02T23:49:42.764Z",
-      "updated_at": "2026-12-02T23:49:43.105Z"
+      "updated_at": "2026-12-03T00:00:21.132Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+        "fingerprint": "sha256:84206521131eca4af4e8e3d9a822824522f7357048129f3eb61b27d66eed06e7",
+        "commit": "7de4f5144588bc76c4ce8e25ac80016a9baafc57",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 504878,
+        "run_id": "RUN-20261202T235128Z-7de4f514",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "a0c7123c15353553e0695d9820c2cce37d819b49b915a58d06655d36a7b1b88e",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T235128Z-7de4f514.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "f0d81402ed9f86b4529d03e4246f40f629bdb5976804fcc9fdd9820bd6c13c86"
+      },
+      "created_at": "2026-12-02T23:51:28.222Z",
+      "updated_at": "2026-12-02T23:51:28.222Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "3 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-core/tests/ro_core_engine.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-03T00:00:21.132Z",
+      "updated_at": "2026-12-03T00:00:21.132Z"
     }
   ],
   "edges": [
@@ -165,11 +221,23 @@
       "target": "SC-0001",
       "relation": "satisfies",
       "created_at": "2026-12-02T23:49:42.764Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "verifies",
+      "created_at": "2026-12-02T23:51:28.222Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-03T00:00:21.132Z"
     }
   ],
   "next_sequences": {
     "WORK": 2,
-    "EVD": 1,
+    "EVD": 2,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
@@ -177,7 +245,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 2,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,
