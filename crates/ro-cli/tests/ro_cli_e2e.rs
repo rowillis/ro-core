@@ -4482,7 +4482,8 @@ fn slice1_git_hygiene_preflight_behavior_defect_ladder_pin_and_surfaces_exit_cod
         "pin cert",
     );
 
-    // Workspace currently has untracked .ro/ files -> `ro test run` WITHOUT `--dirty` must record dirty=true & HEAD SHA!
+    // Workspace currently has untracked .ro/ files -> `ro test run`, `ro certify run`, and
+    // `ro certify record` WITHOUT `--dirty` must all record dirty=true & HEAD SHA!
     let head = git(&["rev-parse", "HEAD"]);
     let dirty_test = assert_ok_json(
         &run_ro(ws, h, &["test", "run", "--goal", "GOAL-GIT", "--json"]),
@@ -4490,6 +4491,39 @@ fn slice1_git_hygiene_preflight_behavior_defect_ladder_pin_and_surfaces_exit_cod
     );
     assert_eq!(dirty_test["run"]["dirty"], true);
     assert_eq!(dirty_test["run"]["commit_sha"], head);
+
+    let dirty_cert = assert_ok_json(
+        &run_ro(ws, h, &["certify", "run", "--goal", "GOAL-GIT", "--json"]),
+        "dirty certify run",
+    );
+    assert_eq!(dirty_cert["certification"]["dirty"], true);
+    assert_eq!(dirty_cert["certification"]["commit_sha"], head);
+
+    let cr_dirty_proof = sign("certify.record", "GOAL-GIT", "Pass:dirty cert probe");
+    let dirty_cert_rec = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "certify",
+                "record",
+                "--goal",
+                "GOAL-GIT",
+                "--verdict",
+                "pass",
+                "--summary",
+                "dirty cert probe",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &cr_dirty_proof,
+                "--json",
+            ],
+        ),
+        "dirty certify record",
+    );
+    assert_eq!(dirty_cert_rec["certification"]["dirty"], true);
+    assert_eq!(dirty_cert_rec["certification"]["commit_sha"], head);
 
     // Commit everything cleanly (ignore runtime sqlite files so tree stays clean)
     fs::write(ws.join(".gitignore"), ".ro/ro-index.sqlite*\n.ro/**/.store.lock\n.ro/.store.lock\n.ro/**/.goal.lock\n").unwrap();
@@ -4503,9 +4537,7 @@ fn slice1_git_hygiene_preflight_behavior_defect_ladder_pin_and_surfaces_exit_cod
     let pre_fail_json: serde_json::Value = serde_json::from_slice(&pre_fail.stdout).unwrap();
     assert_eq!(pre_fail_json["ok"], false);
 
-    // Note: test run writes detail.json & events.jsonl, so commit or verify dirty=false before modifying,
-    // wait: running test run inside an untracked/ignored? `detail.json` IS inside `.ro/goals/GOAL-GIT/`,
-    // so clean tree before test run means pre-command `git status` is clean!
+    // Clean tree before test run records dirty=false and clean_head
     let clean_test = assert_ok_json(
         &run_ro(ws, h, &["test", "run", "--goal", "GOAL-GIT", "--json"]),
         "clean test run",
@@ -4513,15 +4545,48 @@ fn slice1_git_hygiene_preflight_behavior_defect_ladder_pin_and_surfaces_exit_cod
     assert_eq!(clean_test["run"]["dirty"], false);
     assert_eq!(clean_test["run"]["commit_sha"], clean_head);
 
-    // Commit updated goal detail/events so tree stays clean for certify run!
+    // Commit updated goal detail/events so tree stays clean for certify run & certify record!
     git(&["add", "-A"]);
     git(&["commit", "-m", "record test run"]);
-    assert_ok_json(
+    let clean_cert_head = git(&["rev-parse", "HEAD"]);
+    let clean_cert = assert_ok_json(
         &run_ro(ws, h, &["certify", "run", "--goal", "GOAL-GIT", "--json"]),
         "clean certify run",
     );
+    assert_eq!(clean_cert["certification"]["dirty"], false);
+    assert_eq!(clean_cert["certification"]["commit_sha"], clean_cert_head);
+
     git(&["add", "-A"]);
     git(&["commit", "-m", "record cert run"]);
+    let clean_rec_head = git(&["rev-parse", "HEAD"]);
+    let cr_clean_proof = sign("certify.record", "GOAL-GIT", "Pass:clean cert probe");
+    let clean_cert_rec = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "certify",
+                "record",
+                "--goal",
+                "GOAL-GIT",
+                "--verdict",
+                "pass",
+                "--summary",
+                "clean cert probe",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &cr_clean_proof,
+                "--json",
+            ],
+        ),
+        "clean certify record",
+    );
+    assert_eq!(clean_cert_rec["certification"]["dirty"], false);
+    assert_eq!(clean_cert_rec["certification"]["commit_sha"], clean_rec_head);
+
+    git(&["add", "-A"]);
+    git(&["commit", "-m", "record cert record"]);
 
     // Verify surfaces drift exits 1 with ok=false and surfaces sync restores exit 0
     let sync_resp = assert_ok_json(&run_ro(ws, h, &["surfaces", "sync", "--json"]), "surfaces sync");

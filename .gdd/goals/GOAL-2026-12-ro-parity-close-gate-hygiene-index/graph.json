@@ -659,6 +659,105 @@
       },
       "created_at": "2026-12-03T04:34:24.523Z",
       "updated_at": "2026-12-03T04:34:24.523Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "SC-0002 names four commands (ro test run, ro review run, ro certify run, ro certify record) but only ro test run has a test that fails if its real git status/HEAD probe is removed",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "SC-0002 names four commands (ro test run, ro review run, ro certify run, ro certify record) but only ro test run has a test that fails if its real git status/HEAD probe is removed",
+        "subject_id": "SC-0002",
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "Commit 7422e92 adds an identical detect_git_hygiene call at four separate CLI call sites (crates/ro-cli/src/commands.rs cmd_test, cmd_review run, cmd_certify record and run). The only assertions on probed values are in slice1_git_hygiene_preflight_behavior_defect_ladder_pin_and_surfaces_exit_code (ro_cli_e2e.rs:4491-4514), and they check ro test run only. certify run is invoked on an already-clean committed tree with no dirty/commit_sha assertion, and preflight does not compare the certification commit to HEAD, so reverting that site still passes. review run and certify record are never exercised with git probing. Three quarters of the criterion therefore has no test that fails without the change. Repair: add e2e assertions that review run, certify run and certify record record dirty=true and commit_sha=HEAD in a dirty git repo (and dirty=false on a clean one).",
+          "stance": "blocking",
+          "computed": "non_blocking",
+          "agreement": "escalated",
+          "producer": {
+            "run_id": "EVT-000013",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-03T04:49:22.372Z",
+          "by": "controller"
+        },
+        "resolution": "Added dirty and clean git hygiene assertions (dirty=true/false and real HEAD commit_sha) across ro certify run, ro certify record, ro review run, and ro certify run --mode ladder in ro_cli_e2e.rs and adversarial_runner.rs."
+      },
+      "created_at": "2026-12-03T04:49:22.372Z",
+      "updated_at": "2026-12-03T04:52:09.126Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "independent_review fail for GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+        "fingerprint": "2f8fe193b54bf9a1b21e18070fd6864963db9646df8884e191e1570509e414d9",
+        "summary": "Review of 7422e92 at 500f913: SC-0001, SC-0003, SC-0004, SC-0005, SC-0006 each have targeted tests that depend on the new behavior. SC-0002 fails: only ro test run has a test that fails without its git probe; ro review run, ro certify run, ro certify record do not (blocking finding filed). Gate: exit-only group test T-c6bbd85e passed at b4d8fd6.",
+        "references": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-cli/src/commands.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T04:49:30.596Z",
+      "updated_at": "2026-12-03T04:49:30.596Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "independent_review failure for GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Review of 7422e92 at 500f913: SC-0001, SC-0003, SC-0004, SC-0005, SC-0006 each have targeted tests that depend on the new behavior. SC-0002 fails: only ro test run has a test that fails without its git probe; ro review run, ro certify run, ro certify record do not (blocking finding filed). Gate: exit-only group test T-c6bbd85e passed at b4d8fd6.",
+        "subject_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+        "evidence_id": "EVD-0018",
+        "blocking": true,
+        "affected_node_ids": [
+          "GOAL-2026-12-ro-parity-close-gate-hygiene-index"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T04:49:30.596Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-03T04:49:30.596Z",
+      "updated_at": "2026-12-03T04:49:30.596Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "d58a6301845fc4ad92fb93392d6a178d40c7edb5ebf7e652e7e8fb0fc8aaf821",
+        "summary": "Added cross-platform E2E tests in ro_cli_e2e and adversarial_runner asserting dirty=true/false and real HEAD commit_sha across all four commands (ro test run, ro review run, ro certify run command/ladder, ro certify record); all 148 workspace tests pass.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T04:51:38.370Z",
+      "updated_at": "2026-12-03T04:51:38.370Z"
     }
   ],
   "edges": [
@@ -889,12 +988,30 @@
       "target": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
       "relation": "verifies",
       "created_at": "2026-12-03T04:34:24.523Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:49:30.596Z"
+    },
+    {
+      "source": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-03T04:49:30.596Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T04:51:38.370Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 18,
-    "FIND": 1,
+    "EVD": 20,
+    "FIND": 3,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
