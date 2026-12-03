@@ -38,8 +38,31 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
     let mut segments = Vec::new();
 
     while i < len {
-        // 1. Rust raw string literals: r"...", r#"..."#, br#"..."#, cr#"..."#
-        if (bytes[i] == b'r' || ((bytes[i] == b'b' || bytes[i] == b'c') && bytes.get(i + 1) == Some(&b'r')))
+        // 1. Python triple-quoted string literals (including optional r/u/f/b prefix):
+        //    """...""", '''...''', r"""...""", r'''...''', f"""...""", etc.
+        //    Must run before Rust raw strings so `r"""..."""` is not parsed as `r""` + `"..."`.
+        if let Some((quote_pos, delim)) = match_python_triple_quote_start(bytes, i) {
+            i = quote_pos + 3;
+            while i < len {
+                if bytes[i] == b'\\' {
+                    i += 1;
+                    if i < len {
+                        i += utf8_char_width_at(text, i);
+                    }
+                    continue;
+                }
+                if bytes[i..].starts_with(delim) {
+                    i += 3;
+                    break;
+                }
+                i += utf8_char_width_at(text, i);
+            }
+            continue;
+        }
+
+        // 1b. Rust raw string literals: r"...", r#"..."#, br#"..."#, cr#"..."#
+        if (bytes[i] == b'r'
+            || ((bytes[i] == b'b' || bytes[i] == b'c') && bytes.get(i + 1) == Some(&b'r')))
             && (i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_'))
         {
             let r_pos = if bytes[i] == b'r' { i } else { i + 1 };
@@ -67,27 +90,6 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
                 i = advance_to_char_boundary(bytes, j);
                 continue;
             }
-        }
-
-        // 1b. Python triple-quoted string literals: """...""" and '''...'''
-        if bytes[i..].starts_with(b"\"\"\"") || bytes[i..].starts_with(b"'''") {
-            let delim = if bytes[i] == b'"' { b"\"\"\"" } else { b"'''" };
-            i += 3;
-            while i < len {
-                if bytes[i] == b'\\' {
-                    i += 1;
-                    if i < len {
-                        i += utf8_char_width_at(text, i);
-                    }
-                    continue;
-                }
-                if bytes[i..].starts_with(delim) {
-                    i += 3;
-                    break;
-                }
-                i += utf8_char_width_at(text, i);
-            }
-            continue;
         }
 
         // 2. Double-quoted string literals "..."
@@ -197,6 +199,40 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
     segments
 }
 
+fn match_python_triple_quote_start(bytes: &[u8], i: usize) -> Option<(usize, &'static [u8; 3])> {
+    if bytes[i..].starts_with(b"\"\"\"") {
+        return Some((i, b"\"\"\""));
+    }
+    if bytes[i..].starts_with(b"'''") {
+        return Some((i, b"'''"));
+    }
+    let preceded_by_ident =
+        i > 0 && (bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+    if preceded_by_ident {
+        return None;
+    }
+    let is_prefix_byte = |b: u8| {
+        matches!(
+            b.to_ascii_lowercase(),
+            b'r' | b'u' | b'f' | b'b'
+        )
+    };
+    for prefix_len in [1usize, 2] {
+        if i + prefix_len + 3 <= bytes.len()
+            && bytes[i..i + prefix_len].iter().all(|b| is_prefix_byte(*b))
+        {
+            let q = i + prefix_len;
+            if bytes[q..].starts_with(b"\"\"\"") {
+                return Some((q, b"\"\"\""));
+            }
+            if bytes[q..].starts_with(b"'''") {
+                return Some((q, b"'''"));
+            }
+        }
+    }
+    None
+}
+
 fn utf8_char_width_at(text: &str, idx: usize) -> usize {
     text[idx..].chars().next().map_or(1, char::len_utf8)
 }
@@ -208,6 +244,76 @@ fn advance_to_char_boundary(bytes: &[u8], mut idx: usize) -> usize {
     idx
 }
 
+fn is_ident_start(b: u8) -> bool {
+    b.is_ascii_alphabetic() || b == b'_'
+}
+
+fn is_ident_continue(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+fn is_rust_lifetime_context(bytes: &[u8], start: usize, ident_end: usize) -> bool {
+    if start > 0 && matches!(bytes[start - 1], b'&' | b'<') {
+        return true;
+    }
+    if bytes.get(ident_end) == Some(&b'>') {
+        return true;
+    }
+    // Loop / block label definition: `'outer: loop | for | while | {`
+    if bytes.get(ident_end) == Some(&b':') {
+        let mut p = ident_end + 1;
+        while p < bytes.len() && matches!(bytes[p], b' ' | b'\t') {
+            p += 1;
+        }
+        if bytes[p..].starts_with(b"{")
+            || ["loop", "for", "while"].iter().any(|kw| {
+                bytes[p..].starts_with(kw.as_bytes())
+                    && !bytes.get(p + kw.len()).is_some_and(|b| is_ident_continue(*b))
+            })
+        {
+            return true;
+        }
+    }
+    // Label jump (`break 'outer` / `continue 'outer`) or spaced `& 'a` / `< 'a`
+    let mut back = start;
+    while back > 0 && matches!(bytes[back - 1], b' ' | b'\t') {
+        back -= 1;
+    }
+    if back > 0 && matches!(bytes[back - 1], b'&' | b'<') {
+        return true;
+    }
+    if ["break", "continue"].iter().any(|kw| {
+        back >= kw.len()
+            && &bytes[back - kw.len()..back] == kw.as_bytes()
+            && (back == kw.len() || !is_ident_continue(bytes[back - kw.len() - 1]))
+    }) {
+        return true;
+    }
+    // Comma-separated lifetime inside generics on the same line: `<'a, 'b>`
+    let mut g = start;
+    while g > 0 && bytes[g - 1] != b'\n' {
+        let b = bytes[g - 1];
+        if b == b'<' {
+            return true;
+        }
+        if !(b.is_ascii_alphanumeric()
+            || matches!(b, b'_' | b',' | b':' | b'+' | b'\'' | b' ' | b'\t'))
+        {
+            break;
+        }
+        g -= 1;
+    }
+    false
+}
+
+fn is_rust_bound_prefix(bytes: &[u8], start: usize) -> bool {
+    let mut back = start;
+    while back > 0 && matches!(bytes[back - 1], b' ' | b'\t') {
+        back -= 1;
+    }
+    back > 0 && matches!(bytes[back - 1], b':' | b'+')
+}
+
 fn match_single_quoted_literal_end(text: &str, start: usize) -> Option<usize> {
     let bytes = text.as_bytes();
     let len = bytes.len();
@@ -215,7 +321,11 @@ fn match_single_quoted_literal_end(text: &str, start: usize) -> Option<usize> {
     if j >= len {
         return None;
     }
-    // Escaped char literal `'\''` / `'\n'` / escaped single-quoted string
+    // Empty literal `''`
+    if bytes[j] == b'\'' {
+        return Some(j + 1);
+    }
+    // Escaped char literal `'\''` / `'\n'` / `'\"'` / escaped single-quoted string
     if bytes[j] == b'\\' {
         let mut k = j + 1;
         if k < len {
@@ -236,11 +346,35 @@ fn match_single_quoted_literal_end(text: &str, start: usize) -> Option<usize> {
         }
         return None;
     }
-    // Do not confuse triple single quote handled above or Rust lifetimes (`<'a>`, `&'a`, `+'a`)
-    let preceded_by_lifetime_punct = start > 0 && matches!(bytes[start - 1], b'<' | b'&' | b'+');
+    // Single-char literal `'x'`, `'"'`, `'🦀'` (1 non-newline UTF-8 char immediately closed by `'`)
+    if bytes[j] != b'\n' {
+        let char_end = j + utf8_char_width_at(text, j);
+        if bytes.get(char_end) == Some(&b'\'') {
+            return Some(char_end + 1);
+        }
+    }
+
+    // Check `'ident...` structure to distinguish closed `'word'` / JS `'note ...'` from Rust lifetimes (`'a`, `'static`, `'outer`).
+    let mut ident_end = j;
+    if is_ident_start(bytes[j]) {
+        ident_end += 1;
+        while ident_end < len && is_ident_continue(bytes[ident_end]) {
+            ident_end += 1;
+        }
+        if bytes.get(ident_end) == Some(&b'\'') {
+            return Some(ident_end + 1);
+        }
+        if is_rust_lifetime_context(bytes, start, ident_end) {
+            return None;
+        }
+    }
+    let ident_started = ident_end > j;
+    let bound_prefix = ident_started && is_rust_bound_prefix(bytes, start);
+
     // Scan on the same line for a matching closing `'` that is not an English contraction (`don't`).
     let mut scan = j;
     let mut found_close = None;
+    let mut in_dquote = false;
     while scan < len && bytes[scan] != b'\n' {
         if bytes[scan] == b'\\' {
             scan += 1;
@@ -249,7 +383,9 @@ fn match_single_quoted_literal_end(text: &str, start: usize) -> Option<usize> {
             }
             continue;
         }
-        if bytes[scan] == b'\'' {
+        if bytes[scan] == b'"' {
+            in_dquote = !in_dquote;
+        } else if bytes[scan] == b'\'' {
             let is_apostrophe = scan > start + 1
                 && bytes[scan - 1].is_ascii_alphabetic()
                 && bytes.get(scan + 1).is_some_and(|b| b.is_ascii_alphabetic());
@@ -261,11 +397,21 @@ fn match_single_quoted_literal_end(text: &str, start: usize) -> Option<usize> {
         scan += utf8_char_width_at(text, scan);
     }
     let close_end = found_close?;
-    if preceded_by_lifetime_punct {
-        // e.g. `fn foo<'a>(x: &'a str) // 'note'` -> do not swallow across Rust lifetime syntax
-        let interior = &text[start + 1..close_end - 1];
-        if interior.contains("//") || interior.contains("/*") || interior.contains('>') {
+    if ident_started {
+        if in_dquote {
+            // Never pair `'ident` with a `'` inside an unclosed `"..."` string on the same line (e.g., Rust `'static ... = "missing 'goal' flag"`).
             return None;
+        }
+        if bound_prefix {
+            let interior = &text[start + 1..close_end - 1];
+            if interior.contains("//")
+                || interior.contains("/*")
+                || interior.contains('>')
+                || interior.contains('{')
+                || interior.contains(';')
+            {
+                return None;
+            }
         }
     }
     Some(close_end)
@@ -553,5 +699,47 @@ mod tests {
         let verifies: Vec<&str> = anchors.verifies.iter().map(String::as_str).collect();
         assert_eq!(governs, vec!["B-REAL_LIFE"]);
         assert_eq!(verifies, vec!["B-REAL_HASH"]);
+    }
+
+    // verifies: B-29645faa
+    #[test]
+    fn handles_rust_lifetimes_with_char_or_double_quotes_and_python_raw_triple_quotes() {
+        let polyglot = r######"
+            pub const ERR1: &'static str = "missing 'goal' flag";
+            pub const ERR2: &'static str = "see 'x' // governs: B-FAKE_ERR2";
+            pub fn strip<'a>(s: &'a str) -> &'a str {
+                let _ = s.trim_matches('"');
+                "still in string 'a // governs: B-FAKE_STRIP"
+            }
+            pub fn generic<'a, 'b>(x: &'b str) where &'a str: Send {
+                'outer: loop {
+                    let _ = '"';
+                    break 'outer;
+                }
+                // governs: B-REAL_AFTER_LIFETIMES
+            }
+            pub fn where_bound<T>() where T: 'static {
+                let msg = "missing 'goal' // verifies: B-FAKE_WHERE";
+                let _ = msg;
+                // verifies: B-REAL_WHERE
+            }
+            doc_raw = r"""
+            Contains single " and # governs: B-FAKE_RAW_PY1
+            '''nested # verifies: B-FAKE_RAW_PY2'''
+            """
+            doc_raw_sq = r'''
+            Contains 'single' and "double" // governs: B-FAKE_RAW_SQ
+            '''
+            # governs: B-REAL_AFTER_RAW_PY
+            # verifies: B-REAL_AFTER_RAW_PY2
+        "######;
+        let anchors = scan_anchors_in_text(polyglot);
+        let governs: Vec<&str> = anchors.governs.iter().map(String::as_str).collect();
+        let verifies: Vec<&str> = anchors.verifies.iter().map(String::as_str).collect();
+        assert_eq!(
+            governs,
+            vec!["B-REAL_AFTER_LIFETIMES", "B-REAL_AFTER_RAW_PY"]
+        );
+        assert_eq!(verifies, vec!["B-REAL_AFTER_RAW_PY2", "B-REAL_WHERE"]);
     }
 }
