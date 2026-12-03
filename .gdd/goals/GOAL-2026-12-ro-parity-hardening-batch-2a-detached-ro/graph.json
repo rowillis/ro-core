@@ -1,0 +1,541 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+  "nodes": [
+    {
+      "id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "type": "goal",
+      "title": "Ro-parity-hardening-batch-2a: Detached `ro close-check` & Durable `.ro/close-attempts/` Inspection",
+      "status": "active",
+      "attributes": {
+        "outcome": "O-18bdb603"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "`ro close-check --goal <G-ID> [--head <REV>] [--json]` evaluates all goal-close gates in strictly read-only mode (exiting `0` with `\"passed\": true` on pass or `1` with `\"passed\": false` and structured blocker issues on refusal), leaving `.ro/` (including lock/SQLite/index files) and working-tree files completely unchanged.",
+      "status": "pending",
+      "attributes": {
+        "statement": "`ro close-check --goal <G-ID> [--head <REV>] [--json]` evaluates all goal-close gates in strictly read-only mode (exiting `0` with `\"passed\": true` on pass or `1` with `\"passed\": false` and structured blocker issues on refusal), leaving `.ro/` (including lock/SQLite/index files) and working-tree files completely unchanged."
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "SC-0002",
+      "type": "success_criterion",
+      "title": "When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha == resolved_sha`, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`).",
+      "status": "pending",
+      "attributes": {
+        "statement": "When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha == resolved_sha`, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`)."
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "SC-0003",
+      "type": "success_criterion",
+      "title": "Both `ro goal close --goal <G-ID> --json` and `ro close --goal <G-ID> --json` write an immutable receipt under `.ro/close-attempts/<attempt-id>.json` for every closed-gate evaluation (pass, `close_gate_refused`, or `invalid_state_transition` on non-`Active` existing goal), including `\"attempt_record\"` in stdout JSON on pass and in stderr `error.details.attempt_record` (while preserving `error.reasons` on `close_gate_refused`) on refusal; `ro close-attempts [--goal <G-ID>] [--json]` prints recorded receipts chronologically.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Both `ro goal close --goal <G-ID> --json` and `ro close --goal <G-ID> --json` write an immutable receipt under `.ro/close-attempts/<attempt-id>.json` for every closed-gate evaluation (pass, `close_gate_refused`, or `invalid_state_transition` on non-`Active` existing goal), including `\"attempt_record\"` in stdout JSON on pass and in stderr `error.details.attempt_record` (while preserving `error.reasons` on `close_gate_refused`) on refusal; `ro close-attempts [--goal <G-ID>] [--json]` prints recorded receipts chronologically."
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "SC-0004",
+      "type": "success_criterion",
+      "title": "Deterministic offline property tests (Slice 2) verify across pass, gate-refusal, non-`Active`, and invalid-`--head` scenarios that caller `.ro/` and git working-tree/worktree state are bit-for-bit unchanged by `close-check`, and every `ro goal close` call strictly increments `.ro/close-attempts/` count by `1` while keeping all earlier receipts immutable.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Deterministic offline property tests (Slice 2) verify across pass, gate-refusal, non-`Active`, and invalid-`--head` scenarios that caller `.ro/` and git working-tree/worktree state are bit-for-bit unchanged by `close-check`, and every `ro goal close` call strictly increments `.ro/close-attempts/` count by `1` while keeping all earlier receipts immutable."
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "Turn every bug fixed into a deterministic offline property test",
+      "status": "pending",
+      "attributes": {
+        "statement": "Turn every bug fixed into a deterministic offline property test"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0002",
+      "type": "constraint",
+      "title": "Find all implicit invariants and formally prove them or produce and eliminate counterexamples",
+      "status": "pending",
+      "attributes": {
+        "statement": "Find all implicit invariants and formally prove them or produce and eliminate counterexamples"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0003",
+      "type": "constraint",
+      "title": "RoStore::open auto-rebuilds missing ro-index.sqlite from canonical JSON; ro test/review/certify/preflight probe real git status and HEAD inside git repos; ro finding ignore enforces CON-01 human approval on blocking findings and rejects empty notes, non-Open state, and terminal goals; traceability scans comments only, handles connectors cleanly, and expands dir/**.ext globs; audit/goal_close/preflight verify confirmed outcomes, latest evidence subjects/verdicts, disk test verifies anchors, and defect behaviors (with ro behavior list --status defect); ro goal accept verifies --reviewed digests bound to BeforeYouAcceptReport; ro certify run --mode ladder verifies pinned certification.json when present; and ro surfaces check exits 1 on drift.",
+      "status": "pending",
+      "attributes": {
+        "statement": "RoStore::open auto-rebuilds missing ro-index.sqlite from canonical JSON; ro test/review/certify/preflight probe real git status and HEAD inside git repos; ro finding ignore enforces CON-01 human approval on blocking findings and rejects empty notes, non-Open state, and terminal goals; traceability scans comments only, handles connectors cleanly, and expands dir/**.ext globs; audit/goal_close/preflight verify confirmed outcomes, latest evidence subjects/verdicts, disk test verifies anchors, and defect behaviors (with ro behavior list --status defect); ro goal accept verifies --reviewed digests bound to BeforeYouAcceptReport; ro certify run --mode ladder verifies pinned certification.json when present; and ro surfaces check exits 1 on drift.",
+        "behavior_id": "B-29645faa"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0004",
+      "type": "constraint",
+      "title": "ro enforces duplicate ID rejection (area_add, outcome_add, idea_capture, plan_create, behavior_add, decide_request_with_id), closed state transitions (area_confirm, outcome_confirm, plan_approve, plan_close, idea_set_status, behavior_retire, work_start, work_done), cumulative deduplicated work_done changed_paths, goal filter validation and terminal/blocking next() surfacing, ro outcome show, load_effective_policy() in ro authority status, and exclusive store locking around config_pin and store mutations.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro enforces duplicate ID rejection (area_add, outcome_add, idea_capture, plan_create, behavior_add, decide_request_with_id), closed state transitions (area_confirm, outcome_confirm, plan_approve, plan_close, idea_set_status, behavior_retire, work_start, work_done), cumulative deduplicated work_done changed_paths, goal filter validation and terminal/blocking next() surfacing, ro outcome show, load_effective_policy() in ro authority status, and exclusive store locking around config_pin and store mutations.",
+        "behavior_id": "B-7e012129"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0005",
+      "type": "constraint",
+      "title": "ro migrate-from-gdd deterministically converts .gdd/models.json (including custom described cli and acp providers), .gdd/tests.json, and .gdd/certification.json into valid .ro/ schemas, imports findings, decisions, evidence, reviews, certifications, goal authority, secondary outcomes, multi-outcome behavior supports (indexed and audited across BehaviorRecord and RoIndex), and superseded work items, promotes behavior defect metadata into BehaviorStatus::Defect with .ro/behavior-defects/<id>.json, and validates/accounts for checkpoints.json, ledger.json, autonomy.json, and authority.json without silent data loss.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro migrate-from-gdd deterministically converts .gdd/models.json (including custom described cli and acp providers), .gdd/tests.json, and .gdd/certification.json into valid .ro/ schemas, imports findings, decisions, evidence, reviews, certifications, goal authority, secondary outcomes, multi-outcome behavior supports (indexed and audited across BehaviorRecord and RoIndex), and superseded work items, promotes behavior defect metadata into BehaviorStatus::Defect with .ro/behavior-defects/<id>.json, and validates/accounts for checkpoints.json, ledger.json, autonomy.json, and authority.json without silent data loss.",
+        "behavior_id": "B-74ab0d91"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0006",
+      "type": "constraint",
+      "title": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
+      "status": "pending",
+      "attributes": {
+        "statement": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
+        "behavior_id": "B-c022dbe9"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0007",
+      "type": "constraint",
+      "title": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
+      "status": "pending",
+      "attributes": {
+        "statement": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
+        "behavior_id": "B-21d2e70d"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0008",
+      "type": "constraint",
+      "title": "RoEngine manages canonical .ro/ delivery state offline with SystemClock (FixedClock strictly #[cfg(test)]-gated), serializes goal mutators via .ro/.goals-create.lock -> .goal.lock with pre/post-lock precondition checks emitting human_action.stale_state_refused on stale races and rejecting duplicate goal_create with goal_already_exists, matches **/*.rs globs across behavior_list and audit, enforces SDEC-08 goal provenance (planned | tracked-unplanned | emergency-hotfix with emergency_hotfix.break_glass event | unlinked) and DEL-*@vN Handoff capability validation (handoff_capability_mismatch), delegates workspace path confinement and anchor reading to ro_store::safe_fs, scans all changed files for governs:/verifies: anchors without cross-marker bleeding, enforces CON-01 approvals (and PlatformTtyReader Solo TTY confirmation) on area/outcome/plan/decide/config/accept/certify_record_verified, requires the latest non-stale clean test run and certification at goal_close, exposes RoEngine::before_you_accept across all goal statuses, and validates optional FindingRecord.consequence via finding_add_with_consequence.",
+      "status": "pending",
+      "attributes": {
+        "statement": "RoEngine manages canonical .ro/ delivery state offline with SystemClock (FixedClock strictly #[cfg(test)]-gated), serializes goal mutators via .ro/.goals-create.lock -> .goal.lock with pre/post-lock precondition checks emitting human_action.stale_state_refused on stale races and rejecting duplicate goal_create with goal_already_exists, matches **/*.rs globs across behavior_list and audit, enforces SDEC-08 goal provenance (planned | tracked-unplanned | emergency-hotfix with emergency_hotfix.break_glass event | unlinked) and DEL-*@vN Handoff capability validation (handoff_capability_mismatch), delegates workspace path confinement and anchor reading to ro_store::safe_fs, scans all changed files for governs:/verifies: anchors without cross-marker bleeding, enforces CON-01 approvals (and PlatformTtyReader Solo TTY confirmation) on area/outcome/plan/decide/config/accept/certify_record_verified, requires the latest non-stale clean test run and certification at goal_close, exposes RoEngine::before_you_accept across all goal statuses, and validates optional FindingRecord.consequence via finding_add_with_consequence.",
+        "behavior_id": "B-21f4df25"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0009",
+      "type": "constraint",
+      "title": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
+      "status": "pending",
+      "attributes": {
+        "statement": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
+        "behavior_id": "B-821ddea9"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0010",
+      "type": "constraint",
+      "title": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
+      "status": "pending",
+      "attributes": {
+        "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
+        "behavior_id": "B-8c960fe6"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0011",
+      "type": "constraint",
+      "title": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
+      "status": "pending",
+      "attributes": {
+        "statement": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
+        "behavior_id": "B-0bf8e637"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0012",
+      "type": "constraint",
+      "title": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+        "behavior_id": "B-b36e6199"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0013",
+      "type": "constraint",
+      "title": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
+        "behavior_id": "B-76792827"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0014",
+      "type": "constraint",
+      "title": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing canonical JSONL tails or rewriting SQLite index state.",
+      "status": "pending",
+      "attributes": {
+        "statement": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing canonical JSONL tails or rewriting SQLite index state.",
+        "behavior_id": "B-637ecd5f"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0015",
+      "type": "constraint",
+      "title": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
+        "behavior_id": "B-362d9391"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0016",
+      "type": "constraint",
+      "title": "parse_and_validate_adversarial_report enforces single-frame ro-adversarial/1 syntax and identity, overrides dishonest proposed_verdict pass on any blocker or not_met check, and persists findings with consequences and notes.",
+      "status": "pending",
+      "attributes": {
+        "statement": "parse_and_validate_adversarial_report enforces single-frame ro-adversarial/1 syntax and identity, overrides dishonest proposed_verdict pass on any blocker or not_met check, and persists findings with consequences and notes.",
+        "behavior_id": "B-a0f76f7c"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0017",
+      "type": "constraint",
+      "title": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
+        "behavior_id": "B-bc9951a2"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0018",
+      "type": "constraint",
+      "title": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
+        "behavior_id": "B-0d3e225c"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0019",
+      "type": "constraint",
+      "title": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
+        "behavior_id": "B-4c6f9b78"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0020",
+      "type": "constraint",
+      "title": "ro mcp serve ignores JSON-RPC notifications without error frames, fails closed instead of deadlocking on Solo interactive TTY confirm when no TTY reader is present, and includes MCP content arrays and structuredContent in tools/call results; ro run synthesizes and delivers non-empty briefs via Exec and ACP v1, propagates non-zero child exit with ok=false, sends session/set_config_option for configured model and reasoning, and parses standard toolCall/options permission payloads accurately.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro mcp serve ignores JSON-RPC notifications without error frames, fails closed instead of deadlocking on Solo interactive TTY confirm when no TTY reader is present, and includes MCP content arrays and structuredContent in tools/call results; ro run synthesizes and delivers non-empty briefs via Exec and ACP v1, propagates non-zero child exit with ok=false, sends session/set_config_option for configured model and reasoning, and parses standard toolCall/options permission payloads accurately.",
+        "behavior_id": "B-c85c32f6"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "CON-0021",
+      "type": "constraint",
+      "title": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+        "behavior_id": "B-c9e94d51"
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "WORK-0001",
+      "type": "work_item",
+      "title": "Implement strictly read-only detached close-check (--head), immutable .ro/close-attempts/ receipts, close-attempts reader, and implicit-invariant proof matrix (`docs/invariants/batch-2a-slice-2.md`)",
+      "status": "ready",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "crates/ro-store/src/store.rs",
+          "crates/ro-core/src/error.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/src/lib.rs",
+          "docs/invariants/batch-2a-slice-2.md"
+        ],
+        "plan_row": 157
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "id": "WORK-0002",
+      "type": "work_item",
+      "title": "Verify Slice 2 read-only invariance, git worktree cleanup, close-attempts immutability, and invariant property tests",
+      "status": "ready",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "verify",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "crates/ro-core/tests/**",
+          "crates/ro-cli/tests/**"
+        ],
+        "plan_row": 158
+      },
+      "created_at": "2026-12-03T20:55:50.505Z",
+      "updated_at": "2026-12-03T20:55:50.505Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0004",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0005",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0006",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0007",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0008",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0009",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0010",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0011",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0012",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0013",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0014",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0015",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0016",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0017",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0018",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0019",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0020",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "CON-0021",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T20:55:50.505Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 3,
+    "EVD": 1,
+    "FIND": 1,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 1,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 5,
+    "CON": 22
+  }
+}
