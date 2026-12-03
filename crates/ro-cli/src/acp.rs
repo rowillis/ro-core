@@ -31,7 +31,7 @@ use serde_json::{json, Value};
 
 use crate::{CliError, CommandOutput as CliCommandOutput};
 
-const MAX_ACP_STDIO_FRAMES: usize = 1024;
+const MAX_ACP_STDIO_FRAMES: usize = 65_536;
 
 /// Closed set of execution roles supported by `ro run`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -374,7 +374,13 @@ pub fn load_and_validate_models_config(
             "pinned models config at {rel_path} is malformed: {e}"
         ))
     })?;
+    validate_models_config_file(&cfg, rel_path)?;
+    Ok((cfg, verified.sha256))
+}
 
+/// Validates rungs, closed roles/harnesses/protocols/transports, endpoints, and `rotate` indices.
+// governs: B-19179964
+pub fn validate_models_config_file(cfg: &ModelsConfigFile, rel_path: &str) -> Result<(), CliError> {
     let mut role_counts: BTreeMap<String, usize> = BTreeMap::new();
     for rung in &cfg.rungs {
         AgentRole::parse(&rung.role)?;
@@ -408,7 +414,7 @@ pub fn load_and_validate_models_config(
         }
     }
 
-    Ok((cfg, verified.sha256))
+    Ok(())
 }
 
 /// Selects ordered rungs `(role_index, &ModelRungConfig)` for `role` and `round`.
@@ -453,18 +459,23 @@ pub fn select_rotated_rungs<'a>(
         return Ok(role_rungs);
     };
     if rot.is_empty() {
-        return Ok(role_rungs);
+        return Err(CliError::invalid_argument(format!(
+            "rotate[{:?}] must not be empty",
+            role.as_str()
+        )));
+    }
+    for &idx in rot {
+        if idx >= role_rungs.len() {
+            return Err(CliError::invalid_argument(format!(
+                "rotate[{:?}] index {} is out of bounds for {} rung(s)",
+                role.as_str(),
+                idx,
+                role_rungs.len()
+            )));
+        }
     }
     let rot_pos = (round.saturating_sub(1) as usize) % rot.len();
     let start_idx = rot[rot_pos];
-    if start_idx >= role_rungs.len() {
-        return Err(CliError::invalid_argument(format!(
-            "rotate[{:?}] index {} is out of bounds for {} rung(s)",
-            role.as_str(),
-            start_idx,
-            role_rungs.len()
-        )));
-    }
 
     let mut ordered = Vec::with_capacity(role_rungs.len());
     ordered.push(role_rungs[start_idx]);
@@ -849,7 +860,14 @@ fn write_acp_json_line(stdin: &mut ChildStdin, payload: &Value) -> Result<(), Cl
         .write_all(encoded.as_bytes())
         .and_then(|_| stdin.write_all(b"\n"))
         .and_then(|_| stdin.flush())
-        .map_err(|e| CliError::invalid_argument(format!("write ACP stdio frame: {e}")))
+        .map_err(|e| match e.kind() {
+            std::io::ErrorKind::BrokenPipe
+            | std::io::ErrorKind::ConnectionReset
+            | std::io::ErrorKind::UnexpectedEof => CliError::invalid_argument(format!(
+                "ACP agent closed stdin unexpectedly while writing frame: {e}"
+            )),
+            _ => CliError::invalid_argument(format!("write ACP stdio frame: {e}")),
+        })
 }
 
 fn read_acp_json_line(reader: &mut BufReader<ChildStdout>, stage: &str) -> Result<Value, CliError> {
@@ -1391,6 +1409,7 @@ pub fn execute_adversarial_ladder(
                             &e,
                             CliError::InvalidArgument(msg)
                                 if msg.contains("closed stdout unexpectedly")
+                                    || msg.contains("closed stdin unexpectedly")
                         );
                         RungRawResult::PartialOrFatal {
                             err: e,
@@ -1827,6 +1846,71 @@ mod tests {
         assert_eq!(only_claude[0].1.id.as_deref(), Some("r1"));
         assert_eq!(
             select_rotated_rungs(&cfg, AgentRole::Certifier, 1, Some(AgentHarness::Gemini))
+                .unwrap_err()
+                .code_str(),
+            "invalid_argument"
+        );
+    }
+
+    // verifies: B-19179964
+    #[test]
+    fn models_rotate_validation_and_selection_reject_invalid_forms() {
+        let base_rung = ModelRungConfig {
+            id: Some("r0".to_string()),
+            role: "certifier".to_string(),
+            harness: "codex".to_string(),
+            protocol: Some("exec".to_string()),
+            model: None,
+            reasoning: None,
+            brief_transport: None,
+            endpoint: None,
+            api_key_env: None,
+            command: vec!["a".to_string()],
+        };
+
+        let empty_rot_cfg = ModelsConfigFile {
+            schema_version: Some("1.0".to_string()),
+            rungs: vec![base_rung.clone()],
+            rotate: BTreeMap::from([("certifier".to_string(), vec![])]),
+        };
+        assert_eq!(
+            validate_models_config_file(&empty_rot_cfg, ".ro/models.json")
+                .unwrap_err()
+                .code_str(),
+            "invalid_argument"
+        );
+        assert_eq!(
+            select_rotated_rungs(&empty_rot_cfg, AgentRole::Certifier, 1, None)
+                .unwrap_err()
+                .code_str(),
+            "invalid_argument"
+        );
+
+        let oob_rot_cfg = ModelsConfigFile {
+            schema_version: Some("1.0".to_string()),
+            rungs: vec![base_rung.clone()],
+            rotate: BTreeMap::from([("certifier".to_string(), vec![0, 99])]),
+        };
+        assert_eq!(
+            validate_models_config_file(&oob_rot_cfg, ".ro/models.json")
+                .unwrap_err()
+                .code_str(),
+            "invalid_argument"
+        );
+        assert_eq!(
+            select_rotated_rungs(&oob_rot_cfg, AgentRole::Certifier, 1, None)
+                .unwrap_err()
+                .code_str(),
+            "invalid_argument"
+        );
+
+        let bogus_role_cfg = ModelsConfigFile {
+            schema_version: Some("1.0".to_string()),
+            rungs: vec![base_rung],
+            rotate: BTreeMap::from([("bogus".to_string(), vec![0])]),
+        };
+        assert_eq!(
+            validate_models_config_file(&bogus_role_cfg, ".ro/models.json")
                 .unwrap_err()
                 .code_str(),
             "invalid_argument"

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
@@ -12,7 +13,7 @@ use crate::runner::{CommandSpec, ZeroShellRunner};
 use crate::scratch::ScratchDir;
 
 /// Snapshot of workspace state used to ensure read-only advisor/certifier rungs do not mutate
-/// tracked files, untracked files, symlinks, git refs, git config, or git hooks.
+/// tracked files, untracked files, symlinks, git index flags, git refs, `.git/info`, git config, or git hooks.
 // governs: B-6e2d990a
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WorkspaceSnapshot {
@@ -21,10 +22,12 @@ pub enum WorkspaceSnapshot {
         head_raw_digest: Option<String>,
         refs: String,
         status_z_sha256: String,
+        index_flags_sha256: String,
         unstaged_diff_sha256: String,
         staged_diff_sha256: String,
         status_entries: BTreeMap<String, String>,
         git_config_digest: Option<String>,
+        git_info: BTreeMap<String, String>,
         git_hooks: BTreeMap<String, String>,
     },
     Tree {
@@ -111,6 +114,13 @@ impl WorkspaceSnapshot {
             "status",
         )?;
         let status_z_sha256 = sha256_bytes(status_out.stdout.as_bytes());
+        let index_out = run_git_required(
+            workspace_root,
+            &env,
+            &["--no-optional-locks", "ls-files", "-v", "--stage", "-z"],
+            "ls-files",
+        )?;
+        let index_flags_sha256 = sha256_bytes(index_out.stdout.as_bytes());
         let mut status_entries = BTreeMap::new();
         walk_dir_digests(workspace_root, workspace_root, true, &mut status_entries)?;
 
@@ -141,6 +151,12 @@ impl WorkspaceSnapshot {
             None
         };
 
+        let git_info_dir = resolve_git_path(workspace_root, &env, "info")?;
+        let mut git_info = BTreeMap::new();
+        if git_info_dir.is_dir() {
+            walk_dir_digests(&git_info_dir, &git_info_dir, false, &mut git_info)?;
+        }
+
         let git_hooks_dir = resolve_git_path(workspace_root, &env, "hooks")?;
         let mut git_hooks = BTreeMap::new();
         if git_hooks_dir.is_dir() {
@@ -152,10 +168,12 @@ impl WorkspaceSnapshot {
             head_raw_digest,
             refs: ref_lines.join("\n"),
             status_z_sha256,
+            index_flags_sha256,
             unstaged_diff_sha256: sha256_bytes(unstaged_out.stdout.as_bytes()),
             staged_diff_sha256: sha256_bytes(staged_out.stdout.as_bytes()),
             status_entries,
             git_config_digest,
+            git_info,
             git_hooks,
         })
     }
@@ -176,10 +194,12 @@ impl WorkspaceSnapshot {
                     head_raw_digest: hr1,
                     refs: r1,
                     status_z_sha256: sz1,
+                    index_flags_sha256: idx1,
                     unstaged_diff_sha256: u1,
                     staged_diff_sha256: s1,
                     status_entries: se1,
                     git_config_digest: c1,
+                    git_info: inf1,
                     git_hooks: hk1,
                 },
                 Self::Git {
@@ -187,10 +207,12 @@ impl WorkspaceSnapshot {
                     head_raw_digest: hr2,
                     refs: r2,
                     status_z_sha256: sz2,
+                    index_flags_sha256: idx2,
                     unstaged_diff_sha256: u2,
                     staged_diff_sha256: s2,
                     status_entries: se2,
                     git_config_digest: c2,
+                    git_info: inf2,
                     git_hooks: hk2,
                 },
             ) => {
@@ -203,6 +225,9 @@ impl WorkspaceSnapshot {
                 if sz1 != sz2 {
                     diffs.push("git working tree status changed".to_string());
                 }
+                if idx1 != idx2 {
+                    diffs.push("git index entries/flags changed".to_string());
+                }
                 if u1 != u2 {
                     diffs.push("unstaged git diff changed".to_string());
                 }
@@ -213,6 +238,7 @@ impl WorkspaceSnapshot {
                 if c1 != c2 {
                     diffs.push("git config changed".to_string());
                 }
+                diff_entry_maps(".git/info", inf1, inf2, &mut diffs);
                 diff_entry_maps(".git/hooks", hk1, hk2, &mut diffs);
             }
             (Self::Tree { entries: e1 }, Self::Tree { entries: e2 }) => {
@@ -338,11 +364,8 @@ fn walk_dir_digests(
             out.insert(rel_str, "dir".to_string());
             walk_dir_digests(root, &path, false, out)?;
         } else {
-            let bytes = fs::read(&path)?;
-            out.insert(
-                rel_str,
-                format!("file:{}:{}", bytes.len(), sha256_bytes(&bytes)),
-            );
+            let (len, digest) = sha256_file(&path)?;
+            out.insert(rel_str, format!("file:{len}:{digest}"));
         }
     }
     Ok(())
@@ -357,13 +380,29 @@ fn digest_entry_non_following(path: &Path) -> Result<String, ExecError> {
             } else if meta.is_dir() {
                 Ok("dir".to_string())
             } else {
-                let bytes = fs::read(path)?;
-                Ok(format!("file:{}:{}", bytes.len(), sha256_bytes(&bytes)))
+                let (len, digest) = sha256_file(path)?;
+                Ok(format!("file:{len}:{digest}"))
             }
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok("missing".to_string()),
         Err(e) => Err(ExecError::Io(e)),
     }
+}
+
+fn sha256_file(path: &Path) -> Result<(u64, String), ExecError> {
+    let mut file = fs::File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 64 * 1024];
+    let mut total: u64 = 0;
+    loop {
+        let n = file.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        total = total.saturating_add(n as u64);
+        hasher.update(&buf[..n]);
+    }
+    Ok((total, hex::encode(hasher.finalize())))
 }
 
 fn sha256_bytes(bytes: &[u8]) -> String {
@@ -542,5 +581,130 @@ mod tests {
                 .as_str(),
             "readonly_harness_violation"
         );
+        fs::write(dir.path().join("target/cache.bin"), b"initial").expect("restore target file");
+
+        // Index entry flags (--skip-worktree / --assume-unchanged) must fail closed (FIND-0008)
+        let pre_meta = WorkspaceSnapshot::capture(dir.path()).expect("pre meta");
+        assert!(ZeroShellRunner::run(
+            &CommandSpec::new(
+                "git",
+                vec![
+                    "update-index".into(),
+                    "--skip-worktree".into(),
+                    "tracked.txt".into(),
+                ],
+            )
+            .with_cwd(dir.path()),
+            &env,
+        )
+        .expect("skip-worktree")
+        .success);
+        let after_skip = WorkspaceSnapshot::capture(dir.path()).expect("after skip-worktree");
+        assert_eq!(
+            pre_meta
+                .verify_unchanged(&after_skip)
+                .unwrap_err()
+                .code()
+                .as_str(),
+            "readonly_harness_violation"
+        );
+        assert!(ZeroShellRunner::run(
+            &CommandSpec::new(
+                "git",
+                vec![
+                    "update-index".into(),
+                    "--no-skip-worktree".into(),
+                    "tracked.txt".into(),
+                ],
+            )
+            .with_cwd(dir.path()),
+            &env,
+        )
+        .expect("no-skip-worktree")
+        .success);
+
+        assert!(ZeroShellRunner::run(
+            &CommandSpec::new(
+                "git",
+                vec![
+                    "update-index".into(),
+                    "--assume-unchanged".into(),
+                    "tracked.txt".into(),
+                ],
+            )
+            .with_cwd(dir.path()),
+            &env,
+        )
+        .expect("assume-unchanged")
+        .success);
+        let after_assume =
+            WorkspaceSnapshot::capture(dir.path()).expect("after assume-unchanged");
+        assert_eq!(
+            pre_meta
+                .verify_unchanged(&after_assume)
+                .unwrap_err()
+                .code()
+                .as_str(),
+            "readonly_harness_violation"
+        );
+        assert!(ZeroShellRunner::run(
+            &CommandSpec::new(
+                "git",
+                vec![
+                    "update-index".into(),
+                    "--no-assume-unchanged".into(),
+                    "tracked.txt".into(),
+                ],
+            )
+            .with_cwd(dir.path()),
+            &env,
+        )
+        .expect("no-assume-unchanged")
+        .success);
+
+        // .git/info/exclude mutation must fail closed (FIND-0008)
+        let exclude_path = dir.path().join(".git/info/exclude");
+        let orig_exclude = fs::read_to_string(&exclude_path).unwrap_or_default();
+        fs::write(&exclude_path, format!("{orig_exclude}*.secret\n"))
+            .expect("append .git/info/exclude");
+        let after_exclude = WorkspaceSnapshot::capture(dir.path()).expect("after exclude");
+        assert_eq!(
+            pre_meta
+                .verify_unchanged(&after_exclude)
+                .unwrap_err()
+                .code()
+                .as_str(),
+            "readonly_harness_violation"
+        );
+        fs::write(&exclude_path, orig_exclude).expect("restore .git/info/exclude");
+
+        // .git/config mutation must fail closed (FIND-0008)
+        let config_path = dir.path().join(".git/config");
+        let orig_config = fs::read_to_string(&config_path).expect("read .git/config");
+        fs::write(&config_path, format!("{orig_config}# rogue\n")).expect("mutate .git/config");
+        let after_config = WorkspaceSnapshot::capture(dir.path()).expect("after config");
+        assert_eq!(
+            pre_meta
+                .verify_unchanged(&after_config)
+                .unwrap_err()
+                .code()
+                .as_str(),
+            "readonly_harness_violation"
+        );
+        fs::write(&config_path, orig_config).expect("restore .git/config");
+
+        // .git/hooks mutation must fail closed (FIND-0008)
+        let hook_path = dir.path().join(".git/hooks/pre-commit");
+        fs::write(&hook_path, b"#!/bin/sh\nexit 0\n").expect("write pre-commit hook");
+        let after_hook = WorkspaceSnapshot::capture(dir.path()).expect("after hook");
+        assert_eq!(
+            pre_meta
+                .verify_unchanged(&after_hook)
+                .unwrap_err()
+                .code()
+                .as_str(),
+            "readonly_harness_violation"
+        );
+        fs::remove_file(&hook_path).expect("cleanup hook");
     }
 }

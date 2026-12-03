@@ -1,4 +1,4 @@
-//! Command handlers for all 25 Stream 1 `ro` CLI commands with human-readable and `--json` parity.
+//! Command handlers for all Stream 1 `ro` CLI commands with human-readable and `--json` parity.
 
 use std::collections::BTreeMap;
 use std::fs;

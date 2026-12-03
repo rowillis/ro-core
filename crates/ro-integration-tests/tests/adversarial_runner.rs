@@ -717,3 +717,203 @@ fn acp_tamper_before_error_and_partial_frame_eof_fail_closed_e2e() {
         "no verdict shopping: rung 2 must not execute after ACP rung streamed RO_REPORT_BEGIN before EOF"
     );
 }
+
+// verifies: B-bc9951a2
+#[test]
+fn brief_includes_matching_applies_to_behaviors_without_governs_anchor_e2e() {
+    let ws = TempDir::new().expect("ws");
+    let home = TempDir::new().expect("home");
+    setup_solo_goal(ws.path(), home.path(), "GOAL-GOV");
+
+    run_ro_json(
+        ws.path(),
+        home.path(),
+        &["outcome", "add", "--id", "O-GOV", "--statement", "Auth tokens stay verified"],
+    );
+    run_ro_json(
+        ws.path(),
+        home.path(),
+        &[
+            "behavior",
+            "add",
+            "--id",
+            "B-auth01",
+            "--outcome",
+            "O-GOV",
+            "--statement",
+            "Reject expired auth tokens",
+            "--applies-to",
+            "src/auth.rs",
+        ],
+    );
+    run_ro_json(
+        ws.path(),
+        home.path(),
+        &[
+            "work",
+            "add",
+            "--goal",
+            "GOAL-GOV",
+            "--title",
+            "Edit auth",
+            "--kind",
+            "code",
+            "--capability",
+            "implement",
+            "--path",
+            "src/auth.rs",
+        ],
+    );
+
+    fs::create_dir_all(ws.path().join("src")).expect("mkdir src");
+    fs::write(ws.path().join("src/auth.rs"), "pub fn check() -> bool { false }\n")
+        .expect("write src/auth.rs without governs anchor");
+
+    // Before work done: ro review brief must still surface B-auth01
+    let rev_brief = run_ro_json(ws.path(), home.path(), &["review", "brief", "--goal", "GOAL-GOV"]);
+    let rev_text = rev_brief["brief"]["text"].as_str().unwrap();
+    assert!(rev_text.contains("B-auth01"), "review brief missing B-auth01:\n{rev_text}");
+    assert!(rev_text.contains("Reject expired auth tokens"));
+
+    // After work start + work done (still without governs: anchor): ro certify brief must surface B-auth01
+    run_ro_json(
+        ws.path(),
+        home.path(),
+        &["work", "start", "--goal", "GOAL-GOV", "--node", "WORK-0001"],
+    );
+    run_ro_json(
+        ws.path(),
+        home.path(),
+        &[
+            "work",
+            "done",
+            "--goal",
+            "GOAL-GOV",
+            "--node",
+            "WORK-0001",
+            "--changed",
+            "src/auth.rs",
+            "--claim",
+            "edited auth",
+        ],
+    );
+    let cert_brief = run_ro_json(ws.path(), home.path(), &["certify", "brief", "--goal", "GOAL-GOV"]);
+    let cert_text = cert_brief["brief"]["text"].as_str().unwrap();
+    assert!(cert_text.contains("B-auth01"), "certify brief missing B-auth01:\n{cert_text}");
+    assert!(cert_text.contains("Reject expired auth tokens"));
+}
+
+// verifies: B-19179964
+#[test]
+fn acp_v1_unreachable_rung_falls_through_including_broken_pipe_e2e() {
+    let ws = TempDir::new().expect("ws");
+    let home = TempDir::new().expect("home");
+    run_ro_json(ws.path(), home.path(), &["init", "--name", "acp-fallthrough"]);
+    // >128 KiB criterion statement guarantees session/prompt write triggers BrokenPipe when rung 0 exits immediately.
+    let huge_criterion = format!("All checks pass {}", "x".repeat(160 * 1024));
+    run_ro_json(
+        ws.path(),
+        home.path(),
+        &[
+            "goal",
+            "create",
+            "--id",
+            "GOAL-PIPE",
+            "--title",
+            "ACP BrokenPipe Fallthrough",
+            "--outcome",
+            "O-PIPE",
+            "--provenance",
+            "planned",
+            "--deliverable",
+            "DEL-02@v1",
+            "--owner",
+            "rodney",
+            "--criterion",
+            &huge_criterion,
+        ],
+    );
+
+    let stub_exe = bins().stub.to_string_lossy().into_owned();
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Models,
+        ".ro/models.json",
+        &json!({
+            "schema_version": "1.0",
+            "rungs": [
+                {
+                    "id": "acp-unreachable",
+                    "role": "certifier",
+                    "harness": "gemini",
+                    "protocol": "acp-v1",
+                    "brief_transport": "acp",
+                    "command": [&stub_exe, "--mode", "unreachable"]
+                },
+                {
+                    "id": "acp-healthy",
+                    "role": "certifier",
+                    "harness": "claude",
+                    "protocol": "acp-v1",
+                    "brief_transport": "acp",
+                    "command": [&stub_exe, "--mode", "acp-pass"]
+                }
+            ]
+        }),
+    );
+
+    let res = run_ro_json(
+        ws.path(),
+        home.path(),
+        &["certify", "run", "--mode", "ladder", "--goal", "GOAL-PIPE"],
+    );
+    assert_eq!(res["effective_verdict"], "pass");
+    assert_eq!(res["answering_rung"], "claude#1:acp-healthy");
+    assert_eq!(res["tried_rungs"][0]["status"], "unreachable");
+    assert_eq!(res["tried_rungs"][1]["status"], "answered");
+}
+
+// verifies: B-19179964
+#[test]
+fn models_check_rejects_invalid_rotate_forms_e2e() {
+    let ws = TempDir::new().expect("ws");
+    let home = TempDir::new().expect("home");
+    setup_solo_goal(ws.path(), home.path(), "GOAL-ROTCFG");
+    let stub_exe = bins().stub.to_string_lossy().into_owned();
+
+    let invalid_rotates = [
+        json!({ "bogus": [0] }),
+        json!({ "certifier": [] }),
+        json!({ "certifier": [99] }),
+    ];
+
+    for rot in invalid_rotates {
+        pin_config(
+            ws.path(),
+            home.path(),
+            ConfigKind::Models,
+            ".ro/models.json",
+            &json!({
+                "schema_version": "1.0",
+                "rotate": rot,
+                "rungs": [
+                    {
+                        "id": "cert-0",
+                        "role": "certifier",
+                        "harness": "codex",
+                        "protocol": "exec",
+                        "command": [&stub_exe, "--mode", "pass"]
+                    }
+                ]
+            }),
+        );
+        let out = run_ro(ws.path(), home.path(), &["models", "check", "--json"]);
+        assert!(
+            !out.status.success(),
+            "expected models check to fail for invalid rotate {rot}"
+        );
+        let err_json: Value = serde_json::from_slice(&out.stderr).expect("stderr json");
+        assert_eq!(err_json["error"]["code"], "invalid_argument");
+    }
+}

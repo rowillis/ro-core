@@ -7,8 +7,9 @@ use ro_store::store::{BehaviorRecord, EventRecord, GoalRecord};
 use serde::{Deserialize, Serialize};
 
 use crate::error::CoreError;
+use crate::traceability::path_matches_pattern;
 use crate::types::{
-    validate_optional_consequence, AuditReport, CertificationRecord, EvidenceRecord,
+    validate_optional_consequence, AuditReport, CertificationRecord, EvidenceKind, EvidenceRecord,
     EvidenceVerdict, FindingSeverity, FindingStatus, GoalDetail, OutcomeRecord,
 };
 
@@ -344,10 +345,29 @@ pub fn assemble_adversarial_brief(
     // Governing Behaviors
     out.push_str("## Governing Active Behaviors\n\n");
     let gov_set: BTreeSet<&str> = audit.governed_behaviors.iter().map(String::as_str).collect();
-    let gov_behaviors: Vec<&BehaviorRecord> = active_behaviors
+    let mut goal_paths: BTreeSet<String> = BTreeSet::new();
+    for raw in audit
+        .checked_paths
         .iter()
-        .filter(|b| gov_set.contains(b.behavior_id.as_str()))
+        .chain(detail.work_items.iter().flat_map(|w| w.paths.iter()))
+        .chain(detail.work_items.iter().flat_map(|w| w.changed_paths.iter()))
+    {
+        let norm = raw.trim().replace('\\', "/");
+        let norm = norm.trim_start_matches("./");
+        if !norm.is_empty() {
+            goal_paths.insert(norm.to_string());
+        }
+    }
+    let mut gov_behaviors: Vec<&BehaviorRecord> = active_behaviors
+        .iter()
+        .filter(|b| {
+            gov_set.contains(b.behavior_id.as_str())
+                || b.applies_to
+                    .iter()
+                    .any(|pat| goal_paths.iter().any(|p| path_matches_pattern(p, pat)))
+        })
         .collect();
+    gov_behaviors.sort_by(|a, b| a.behavior_id.cmp(&b.behavior_id));
     if gov_behaviors.is_empty() {
         out.push_str("_None matched._\n\n");
     } else {
@@ -386,12 +406,23 @@ pub fn assemble_adversarial_brief(
     out.push('\n');
 
     // Prior Findings & Previous Rounds
-    if detail.certification.is_some() || !detail.findings.is_empty() {
+    let prior_reviews: Vec<&EvidenceRecord> = detail
+        .evidence
+        .iter()
+        .filter(|e| e.kind == EvidenceKind::Review)
+        .collect();
+    if detail.certification.is_some() || !prior_reviews.is_empty() || !detail.findings.is_empty() {
         out.push_str("## Prior Rounds & Findings (Hunt Siblings Across Tree)\n\n");
         if let Some(ref cert) = detail.certification {
             out.push_str(&format!(
                 "- Previous certification `{}`: round={:?}, verdict={:?}, rung={:?}, dirty={}, summary={}\n",
                 cert.cert_id, cert.round, cert.verdict, cert.rung, cert.dirty, cert.summary
+            ));
+        }
+        for rev in prior_reviews {
+            out.push_str(&format!(
+                "- Previous review `{}`: verdict={:?}, subject={}, summary={}\n",
+                rev.id, rev.verdict, rev.subject_id, rev.summary
             ));
         }
         for f in &detail.findings {
@@ -1095,5 +1126,79 @@ mod tests {
             }
             other => panic!("expected Valid with Fail override on not_met-only report, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn assemble_brief_matches_applies_to_behaviors_without_governs_and_shows_prior_reviews() {
+        use ro_store::store::BehaviorStatus;
+        use crate::types::{WorkItemRecord, WorkItemStatus};
+
+        let (goal, mut detail, outcomes, mut audit) = sample_goal_and_detail();
+        audit.checked_paths.clear();
+        audit.governed_behaviors.clear();
+        detail.work_items.push(WorkItemRecord {
+            id: "WORK-0001".to_string(),
+            title: "Touch auth module".to_string(),
+            kind: "code".to_string(),
+            capability: "implement".to_string(),
+            status: WorkItemStatus::Ready,
+            paths: vec!["./src/auth.rs".to_string()],
+            changed_paths: vec![],
+            claim: None,
+            created_at: "2026-12-03T00:00:00Z".to_string(),
+            updated_at: "2026-12-03T00:00:00Z".to_string(),
+        });
+        detail.evidence.push(EvidenceRecord {
+            id: "EVD-REV1".to_string(),
+            subject_id: "SC-0001".to_string(),
+            kind: EvidenceKind::Review,
+            verdict: EvidenceVerdict::Pass,
+            summary: "Prior advisor pass with zero findings".to_string(),
+            actor: "advisor".to_string(),
+            commit_sha: None,
+            dirty: false,
+            created_at: "2026-12-03T00:00:30Z".to_string(),
+        });
+
+        let active_behaviors = vec![
+            BehaviorRecord {
+                schema_version: "1.0".to_string(),
+                behavior_id: "B-auth01".to_string(),
+                outcome_id: "O-TEST".to_string(),
+                statement: "Reject expired tokens".to_string(),
+                status: BehaviorStatus::Active,
+                applies_to: vec!["src/auth.rs".to_string()],
+                created_at: "2026-12-03T00:00:00Z".to_string(),
+                updated_at: "2026-12-03T00:00:00Z".to_string(),
+            },
+            BehaviorRecord {
+                schema_version: "1.0".to_string(),
+                behavior_id: "B-other".to_string(),
+                outcome_id: "O-TEST".to_string(),
+                statement: "Unrelated behavior".to_string(),
+                status: BehaviorStatus::Active,
+                applies_to: vec!["src/unrelated.rs".to_string()],
+                created_at: "2026-12-03T00:00:00Z".to_string(),
+                updated_at: "2026-12-03T00:00:00Z".to_string(),
+            },
+        ];
+
+        let brief = assemble_adversarial_brief(
+            &goal,
+            &detail,
+            &outcomes,
+            &active_behaviors,
+            &audit,
+            &[],
+            AdversarialRole::Advisor,
+            None,
+            "2026-12-03T00:01:00Z",
+        );
+        assert!(brief.text.contains("B-auth01"));
+        assert!(brief.text.contains("Reject expired tokens"));
+        assert!(!brief.text.contains("B-other"));
+        assert!(brief.text.contains("## Prior Rounds & Findings"));
+        assert!(brief.text.contains("EVD-REV1"));
+        assert!(brief.text.contains("Prior advisor pass with zero findings"));
     }
 }
