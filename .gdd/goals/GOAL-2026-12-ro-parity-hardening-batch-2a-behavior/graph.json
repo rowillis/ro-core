@@ -61,12 +61,12 @@
       "id": "CON-0001",
       "type": "constraint",
       "title": "Turn every bug fixed into a deterministic offline property test",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Turn every bug fixed into a deterministic offline property test"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0002",
@@ -83,241 +83,241 @@
       "id": "CON-0003",
       "type": "constraint",
       "title": "RoStore::open auto-rebuilds missing ro-index.sqlite from canonical JSON; ro test/review/certify/preflight probe real git status and HEAD inside git repos; ro finding ignore enforces CON-01 human approval on blocking findings and rejects empty notes, non-Open state, and terminal goals; traceability scans comments only, handles connectors cleanly, and expands dir/**.ext globs; audit/goal_close/preflight verify confirmed outcomes, latest evidence subjects/verdicts, disk test verifies anchors, and defect behaviors (with ro behavior list --status defect); ro goal accept verifies --reviewed digests bound to BeforeYouAcceptReport; ro certify run --mode ladder verifies pinned certification.json when present; and ro surfaces check exits 1 on drift.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoStore::open auto-rebuilds missing ro-index.sqlite from canonical JSON; ro test/review/certify/preflight probe real git status and HEAD inside git repos; ro finding ignore enforces CON-01 human approval on blocking findings and rejects empty notes, non-Open state, and terminal goals; traceability scans comments only, handles connectors cleanly, and expands dir/**.ext globs; audit/goal_close/preflight verify confirmed outcomes, latest evidence subjects/verdicts, disk test verifies anchors, and defect behaviors (with ro behavior list --status defect); ro goal accept verifies --reviewed digests bound to BeforeYouAcceptReport; ro certify run --mode ladder verifies pinned certification.json when present; and ro surfaces check exits 1 on drift.",
         "behavior_id": "B-29645faa"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0004",
       "type": "constraint",
       "title": "ro enforces duplicate ID rejection (area_add, outcome_add, idea_capture, plan_create, behavior_add, decide_request_with_id), closed state transitions (area_confirm, outcome_confirm, plan_approve, plan_close, idea_set_status, behavior_retire, work_start, work_done), cumulative deduplicated work_done changed_paths, goal filter validation and terminal/blocking next() surfacing, ro outcome show, load_effective_policy() in ro authority status, and exclusive store locking around config_pin and store mutations.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro enforces duplicate ID rejection (area_add, outcome_add, idea_capture, plan_create, behavior_add, decide_request_with_id), closed state transitions (area_confirm, outcome_confirm, plan_approve, plan_close, idea_set_status, behavior_retire, work_start, work_done), cumulative deduplicated work_done changed_paths, goal filter validation and terminal/blocking next() surfacing, ro outcome show, load_effective_policy() in ro authority status, and exclusive store locking around config_pin and store mutations.",
         "behavior_id": "B-7e012129"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0005",
       "type": "constraint",
       "title": "ro migrate-from-gdd deterministically converts .gdd/models.json (including custom described cli and acp providers), .gdd/tests.json, and .gdd/certification.json into valid .ro/ schemas, imports findings, decisions, evidence, reviews, certifications, goal authority, secondary outcomes, multi-outcome behavior supports (indexed and audited across BehaviorRecord and RoIndex), and superseded work items, promotes behavior defect metadata into BehaviorStatus::Defect with .ro/behavior-defects/<id>.json, and validates/accounts for checkpoints.json, ledger.json, autonomy.json, and authority.json without silent data loss.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro migrate-from-gdd deterministically converts .gdd/models.json (including custom described cli and acp providers), .gdd/tests.json, and .gdd/certification.json into valid .ro/ schemas, imports findings, decisions, evidence, reviews, certifications, goal authority, secondary outcomes, multi-outcome behavior supports (indexed and audited across BehaviorRecord and RoIndex), and superseded work items, promotes behavior defect metadata into BehaviorStatus::Defect with .ro/behavior-defects/<id>.json, and validates/accounts for checkpoints.json, ledger.json, autonomy.json, and authority.json without silent data loss.",
         "behavior_id": "B-74ab0d91"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0006",
       "type": "constraint",
       "title": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
         "behavior_id": "B-c022dbe9"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0007",
       "type": "constraint",
       "title": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
         "behavior_id": "B-21d2e70d"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0008",
       "type": "constraint",
       "title": "RoEngine manages canonical .ro/ delivery state offline with SystemClock (FixedClock strictly #[cfg(test)]-gated), serializes goal mutators via .ro/.goals-create.lock -> .goal.lock with pre/post-lock precondition checks emitting human_action.stale_state_refused on stale races and rejecting duplicate goal_create with goal_already_exists, matches **/*.rs globs across behavior_list and audit, enforces SDEC-08 goal provenance (planned | tracked-unplanned | emergency-hotfix with emergency_hotfix.break_glass event | unlinked) and DEL-*@vN Handoff capability validation (handoff_capability_mismatch), delegates workspace path confinement and anchor reading to ro_store::safe_fs, scans all changed files for governs:/verifies: anchors without cross-marker bleeding, enforces CON-01 approvals (and PlatformTtyReader Solo TTY confirmation) on area/outcome/plan/decide/config/accept/certify_record_verified, requires the latest non-stale clean test run and certification at goal_close, exposes RoEngine::before_you_accept across all goal statuses, and validates optional FindingRecord.consequence via finding_add_with_consequence.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine manages canonical .ro/ delivery state offline with SystemClock (FixedClock strictly #[cfg(test)]-gated), serializes goal mutators via .ro/.goals-create.lock -> .goal.lock with pre/post-lock precondition checks emitting human_action.stale_state_refused on stale races and rejecting duplicate goal_create with goal_already_exists, matches **/*.rs globs across behavior_list and audit, enforces SDEC-08 goal provenance (planned | tracked-unplanned | emergency-hotfix with emergency_hotfix.break_glass event | unlinked) and DEL-*@vN Handoff capability validation (handoff_capability_mismatch), delegates workspace path confinement and anchor reading to ro_store::safe_fs, scans all changed files for governs:/verifies: anchors without cross-marker bleeding, enforces CON-01 approvals (and PlatformTtyReader Solo TTY confirmation) on area/outcome/plan/decide/config/accept/certify_record_verified, requires the latest non-stale clean test run and certification at goal_close, exposes RoEngine::before_you_accept across all goal statuses, and validates optional FindingRecord.consequence via finding_add_with_consequence.",
         "behavior_id": "B-21f4df25"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0009",
       "type": "constraint",
       "title": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
         "behavior_id": "B-821ddea9"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0010",
       "type": "constraint",
       "title": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
         "behavior_id": "B-8c960fe6"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0011",
       "type": "constraint",
       "title": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
         "behavior_id": "B-0bf8e637"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0012",
       "type": "constraint",
       "title": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
         "behavior_id": "B-b36e6199"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0013",
       "type": "constraint",
       "title": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
         "behavior_id": "B-76792827"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0014",
       "type": "constraint",
       "title": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing canonical JSONL tails or rewriting SQLite index state.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing canonical JSONL tails or rewriting SQLite index state.",
         "behavior_id": "B-637ecd5f"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0015",
       "type": "constraint",
       "title": "path_matches_pattern matches recursive ** glob segments across nested paths without traversal for **/*.rs.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "path_matches_pattern matches recursive ** glob segments across nested paths without traversal for **/*.rs.",
         "behavior_id": "B-af9be405"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0016",
       "type": "constraint",
       "title": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
         "behavior_id": "B-362d9391"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0017",
       "type": "constraint",
       "title": "parse_and_validate_adversarial_report enforces single-frame ro-adversarial/1 syntax and identity, overrides dishonest proposed_verdict pass on any blocker or not_met check, and persists findings with consequences and notes.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "parse_and_validate_adversarial_report enforces single-frame ro-adversarial/1 syntax and identity, overrides dishonest proposed_verdict pass on any blocker or not_met check, and persists findings with consequences and notes.",
         "behavior_id": "B-a0f76f7c"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0018",
       "type": "constraint",
       "title": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
         "behavior_id": "B-bc9951a2"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0019",
       "type": "constraint",
       "title": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
         "behavior_id": "B-0d3e225c"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0020",
       "type": "constraint",
       "title": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
         "behavior_id": "B-4c6f9b78"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0021",
       "type": "constraint",
       "title": "ro mcp serve ignores JSON-RPC notifications without error frames, fails closed instead of deadlocking on Solo interactive TTY confirm when no TTY reader is present, and includes MCP content arrays and structuredContent in tools/call results; ro run synthesizes and delivers non-empty briefs via Exec and ACP v1, propagates non-zero child exit with ok=false, sends session/set_config_option for configured model and reasoning, and parses standard toolCall/options permission payloads accurately.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro mcp serve ignores JSON-RPC notifications without error frames, fails closed instead of deadlocking on Solo interactive TTY confirm when no TTY reader is present, and includes MCP content arrays and structuredContent in tools/call results; ro run synthesizes and delivers non-empty briefs via Exec and ACP v1, propagates non-zero child exit with ok=false, sends session/set_config_option for configured model and reasoning, and parses standard toolCall/options permission payloads accurately.",
         "behavior_id": "B-c85c32f6"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0022",
       "type": "constraint",
       "title": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
         "behavior_id": "B-c9e94d51"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "WORK-0001",
@@ -506,6 +506,557 @@
       },
       "created_at": "2026-12-03T21:34:12.366Z",
       "updated_at": "2026-12-03T21:34:12.366Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "No Slice 1 test exercises BehaviorStatus::Defect with behavior amend, relocate, acknowledge, or report-conflict",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "No Slice 1 test exercises BehaviorStatus::Defect with behavior amend, relocate, acknowledge, or report-conflict",
+        "subject_id": "SC-0002",
+        "affected_node_ids": [
+          "SC-0002",
+          "SC-0004",
+          "CON-0002"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0002 explicitly requires relocate and acknowledge to accept Active or Defect behaviors (and Invariant I1 covers amend and report-conflict on Defect), but neither batch_2a_slice_1_properties.rs nor ro_cli_e2e.rs creates a Defect behavior; removing Defect support would fail zero tests.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000012",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-03T22:01:16.813Z",
+          "by": "controller"
+        },
+        "resolution": "Added defect_behavior_accepts_amend_relocate_acknowledge_and_report_conflict, seeded Defect behavior B-DEF in seeded_behavior_governance_state_and_index_parity, and CLI Defect tests in batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e covering BehaviorStatus::Defect across amend, relocate, acknowledge, and report-conflict."
+      },
+      "created_at": "2026-12-03T22:01:16.813Z",
+      "updated_at": "2026-12-03T22:06:57.200Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "Conflict close-gating tests do not isolate applies_to path overlap, secondary-outcome overlap, against-endpoint overlap, unrelated conflict non-interference, or retire-based close unblock despite I7 claims",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "Conflict close-gating tests do not isolate applies_to path overlap, secondary-outcome overlap, against-endpoint overlap, unrelated conflict non-interference, or retire-based close unblock despite I7 claims",
+        "subject_id": "SC-0003",
+        "affected_node_ids": [
+          "SC-0003",
+          "SC-0004",
+          "CON-0002"
+        ],
+        "blocking_claim": {
+          "reason": "Both Slice 1 conflict tests overlap on primary outcome_id and behavior_id and only clear via amend; deleting path_match, secondary_outcomes, or touches_goal(against) fails zero tests, retire-based audit/close unblock is untested, and docs/invariants/batch-2a-slice-1.md Row I7 falsely claims all three overlap modes and retirement unblock are tested.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000012",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-03T22:01:32.470Z",
+          "by": "controller"
+        },
+        "resolution": "Added conflict_close_gating_isolates_all_overlap_modes_non_interference_and_retire_unblock (Cases A-E) plus CLI retire-unblock tests verifying unrelated conflict non-interference, isolated applies_to path overlap, isolated secondary_outcomes overlap, isolated against-endpoint overlap, and retire-based close unblock; synced docs/invariants/batch-2a-slice-1.md Row I7."
+      },
+      "created_at": "2026-12-03T22:01:32.470Z",
+      "updated_at": "2026-12-03T22:06:57.736Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "Missing tests for absent/duplicate/empty supports, empty statement invalid_argument code, and multi-glob relocate atomicity despite SC-0001 and I3/I5 claims",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "Missing tests for absent/duplicate/empty supports, empty statement invalid_argument code, and multi-glob relocate atomicity despite SC-0001 and I3/I5 claims",
+        "subject_id": "SC-0001",
+        "affected_node_ids": [
+          "SC-0001",
+          "SC-0004",
+          "CON-0002"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0001 requires invalid_argument on missing outcomes and empty statements, and docs/invariants/batch-2a-slice-1.md Rows I3 and I5 claim tests inject missing/duplicate/empty supports and multi-glob partial-match relocate atomicity, but batch_2a_slice_1_properties.rs and ro_cli_e2e.rs omit missing/duplicate/empty supports, never pass multiple globs to relocate, and only assert res.is_err() on adversarial amend.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000012",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-03T22:01:44.195Z",
+          "by": "controller"
+        },
+        "resolution": "Added amend_and_relocate_atomicity_and_exact_error_codes_property, tightened op==4 adversarial amend error-code assertions in seeded_behavior_governance_state_and_index_parity, and added CLI E2E checks covering empty statement, missing/duplicate supports, empty/missing/retired outcomes, and multi-glob relocate atomicity; synced docs/invariants/batch-2a-slice-1.md Rows I3/I5."
+      },
+      "created_at": "2026-12-03T22:01:44.195Z",
+      "updated_at": "2026-12-03T22:06:58.274Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "5a05772b69a8e7eee9bea0c201a2e4c0a190e37a462a94ba6c8dc68597f78e9e",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "4baa5b5182c1e6b6c670d5c2eb9feb3508990659b4345b00c065df89659f4652",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:86ab59fa51b862f670b622a31941a8a28deb9bacd663be430362d3c07e741292"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "d05d96ec22a73c4841e1a4494172398ae3408e2bdad6cc9d89152e1b96f34504",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:9f83300104444a3f00c936c102333807fc925b3592933f06dc0dc354419a8d93"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "51c3aaeb51cfc816af3babcc900fefef77ff67ed245b27481ea01afc4ad867b9",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:9dc0b919a9e419e52ab5669f46eff0872603cab3a6ffcfb00d97843e3cac9bcd"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "9c21f7ec1acc393f419b019d31558d9e7d8d924cb04f2d6834484bd82ea604ba",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:4575c99a372b0fbda10723a6f9a51e68057fefb3c967240208aa49c0b7edbe38"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "1dc640b5c17b0fb68b4756135e5be49a57e1930df320367b76f8a54fe7acc05c",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:33adea53321fd2e95d916867a580e6da4d299da58603fcca1afb4f749f723705"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "aa9c113edb3caed59617dedeedf46f4669ed28338e18dbcaf18c093b55bcfbd4",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:4ead1488fab96162d9572b69738ed5200704e8d1095610acce57c1e8dfd4a368"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "cceecbbeec06016b283282bc85df821c40fc17b667e61e68bce9f6c3bc6f0494",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:67fe002619c04825f184313bf3d593559cd98895f5de208463915ffff822b403"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0010",
+        "fingerprint": "b854e67626a98d25e5a47ad9cff0d4943c390fbc83894a4d9bc75b77218c0449",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:b7cc039d29a0a3817affbce44243aa52bc70e58ff1151844a3d7c431a0457a37"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0011",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0011",
+        "fingerprint": "6727c294aa319ef7a3e5252f87d6c723c03fad3f934a1243066eef91fd77c21a",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:a601cb2f43951702e3066802daeb21e906ed2aa6f6c36ccdee5d033dcd38ecb3"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0012",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0012",
+        "fingerprint": "b4067b33112a989513d0a7055a066d2a7b180b278874bf1701ae9aab612e6578",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:cce6db6791bef7b473758aecabe33a81913b7935728d0ede0aec403600995adb"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0013",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0013",
+        "fingerprint": "61b78a83456d11521855e9d3ca31b44c80e79a5293da67747a8a41239d4f90a3",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f61319ef344d155ac3868d4c745af900ec83bb741d80aa3ef53ee20f6354aa6f"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0014",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0014",
+        "fingerprint": "c70a3d5fb99f8883ac90b92d75e4639fd11492f04339e45f0786a16d4c38ab10",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e506e6a82c1caacadf01d6367c446ab4d4442ecc4816076f10537056d7ade23a"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0015",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0015",
+        "fingerprint": "ce4ef1e0065337bcc05a509f808cdccdfb4d89f9410738e4c9f812f51103c978",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:1be2e660c71aca48789c9a844ad09ee7d2c950e21531516f50e00611dd4af394"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0016",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0016",
+        "fingerprint": "0b1a50741683e047337c7b774aa45400714905295e26829b2ccf3049c7dcaac0",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:62564e26682e3f31e6568915515db63034c30256ac9cfdfaf135624d5e35388f"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0017",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0017",
+        "fingerprint": "38ce2f039cf6b2e4245c2158a9187216d5c9e7ca7a9b9eb492e6e55f165ac558",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:2b68881462ac0fc140611b8fca881c776877a782243dcd47b6c607566ef6e50a"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0018",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0018",
+        "fingerprint": "7f6ad18b491fe864f9e2ecbc2a02c56cdc04e4a7abb47a1b8d7c3508267770f7",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:8fba50dbaf4eede61bc8c251b1c86c0c99f790f305c644dcedb0b7058d947714"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0019",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0019",
+        "fingerprint": "ff13124d1b66c20a1999d9dfaf222cd90c0c1cc670772df880f9664b8b1d95a6",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:cce6db6791bef7b473758aecabe33a81913b7935728d0ede0aec403600995adb"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0020",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0020",
+        "fingerprint": "c61b90553f35e60995dc1cae86e385b293bd54c0e4f01b70071cceccff03cd65",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:54100e5e2fe29977c428b535998e7351e218da9cdbf716e01b560622be023bbf"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0022",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0021",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0021",
+        "fingerprint": "3ea69b68fa7f0ee81d9311819e199748683444cda7d388faec632b82c6b44046",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:32499898f229f88b120119799fbf494ee79c5b585e57e2e33639342921638fbd"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0023",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0022",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0022",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:063ab94b454e3d151765dacc5d53d0f3e6a0d11a0fa54755e9afc90af5526eda"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
     }
   ],
   "edges": [
@@ -712,12 +1263,138 @@
       "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
       "relation": "verifies",
       "created_at": "2026-12-03T21:34:12.366Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "CON-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "CON-0011",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "CON-0012",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "CON-0013",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "CON-0014",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "CON-0015",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "CON-0016",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "CON-0017",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "CON-0018",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "CON-0019",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "CON-0020",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0022",
+      "target": "CON-0021",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0023",
+      "target": "CON-0022",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 3,
-    "FIND": 1,
+    "EVD": 24,
+    "FIND": 4,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,

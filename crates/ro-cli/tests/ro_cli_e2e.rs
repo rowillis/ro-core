@@ -5802,6 +5802,65 @@ fn batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e() {
     assert!(blist_clear["active_conflicts"].as_array().unwrap().is_empty());
     assert_ok_json(&run_ro(ws, h, &["goal", "close", "--goal", "GOAL-E2E-C", "--json"]), "goal close after conflict resolve");
 
+    // Additional FIND-0003 error codes: empty statement, missing/duplicate supports, multi-glob zero-match
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "amend", "--id", "B-1", "--statement", "   ", "--json"]),
+        "invalid_argument",
+        "amend empty statement refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "amend", "--id", "B-1", "--supports", "O-1", "--supports", "O-MISSING", "--json"]),
+        "invalid_argument",
+        "amend missing outcome refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "amend", "--id", "B-1", "--supports", "O-1", "--supports", "O-1", "--json"]),
+        "invalid_argument",
+        "amend duplicate outcome refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "relocate", "--id", "B-1", "--to", "src/a.rs", "--to", "src/no_such_match.rs", "--json"]),
+        "invalid_argument",
+        "relocate partial zero-match multi-glob refused",
+    );
+
+    // Additional FIND-0001 CLI Defect behavior parity + FIND-0002 retire-based close unblock
+    assert_ok_json(
+        &run_ro(ws, h, &["behavior", "add", "--id", "B-DEF", "--outcome", "O-2", "--statement", "Defect rule", "--applies-to", "src/b.rs", "--json"]),
+        "add B-DEF",
+    );
+    let def_path = ws.join(".ro/behaviors/B-DEF.json");
+    let mut def_json: Value = serde_json::from_str(&fs::read_to_string(&def_path).unwrap()).unwrap();
+    def_json["status"] = json!("defect");
+    fs::write(&def_path, serde_json::to_vec_pretty(&def_json).unwrap()).unwrap();
+    let def_amend = assert_ok_json(
+        &run_ro(ws, h, &["behavior", "amend", "--id", "B-DEF", "--statement", "Amended defect rule", "--json"]),
+        "amend Defect CLI",
+    );
+    assert_eq!(def_amend["behavior"]["status"], "defect");
+    let def_reloc = assert_ok_json(
+        &run_ro(ws, h, &["behavior", "relocate", "--id", "B-DEF", "--to", "src/b.rs", "--json"]),
+        "relocate Defect CLI",
+    );
+    assert_eq!(def_reloc["behavior"]["status"], "defect");
+    let latest_head = run_git(&["rev-parse", "--verify", "HEAD"]);
+    let def_ack = assert_ok_json(
+        &run_ro(ws, h, &["behavior", "acknowledge", "--id", "B-DEF", "--why", "defect reviewed", "--json"]),
+        "acknowledge Defect CLI",
+    );
+    assert_eq!(def_ack["behavior"]["status"], "defect");
+    assert_eq!(def_ack["behavior"]["last_acknowledged"]["commit_sha"], latest_head);
+    let conf2_out = assert_ok_json(
+        &run_ro(ws, h, &["behavior", "report-conflict", "--id", "B-1", "--against", "B-DEF", "--kind", "duplicate", "--why", "Duplicate with defect", "--json"]),
+        "report-conflict against Defect CLI",
+    );
+    let conf2_id = conf2_out["conflict"]["id"].as_str().unwrap().to_string();
+    assert!(conf2_id != conf_id);
+    // Retiring B-DEF clears conf2 cleanly and leaves acceptance report conflict-free!
+    assert_ok_json(&run_ro(ws, h, &["behavior", "retire", "--id", "B-DEF", "--json"]), "retire B-DEF");
+    let blist_after_def = assert_ok_json(&run_ro(ws, h, &["behavior", "list", "--json"]), "list after B-DEF retire");
+    assert!(blist_after_def["active_conflicts"].as_array().unwrap().is_empty());
+
     // Retired behavior refuses amend, relocate, acknowledge, report-conflict
     assert_ok_json(&run_ro(ws, h, &["behavior", "retire", "--id", "B-2", "--json"]), "retire B-2");
     assert_err_json(

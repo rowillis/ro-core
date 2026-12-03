@@ -299,7 +299,29 @@ fn seeded_behavior_governance_state_and_index_parity() {
         let mut known_conflicts: Vec<String> = Vec::new();
         let mut model_conflict_status: BTreeMap<String, BehaviorConflictStatus> = BTreeMap::new();
 
-        let behavior_pool = ["B-P1", "B-P2", "B-P3", "B-P4"];
+        // Seed a BehaviorStatus::Defect behavior alongside Active behaviors so randomized transitions exercise Defect.
+        let mut defect_seed = eng
+            .behavior_add(
+                "B-DEF",
+                &confirmed[0],
+                "Seeded defect behavior",
+                vec!["src/alpha.rs".to_string()],
+            )
+            .expect("add B-DEF");
+        defect_seed.status = BehaviorStatus::Defect;
+        atomic_write_json(
+            &eng.store().ro_dir().join("behaviors/B-DEF.json"),
+            &defect_seed,
+        )
+        .expect("persist B-DEF defect status");
+        RoStore::open(tmp.path())
+            .expect("reopen store")
+            .rebuild_index()
+            .expect("rebuild after defect seed");
+        model_status.insert("B-DEF".to_string(), BehaviorStatus::Defect);
+        model_primary.insert("B-DEF".to_string(), confirmed[0].clone());
+
+        let behavior_pool = ["B-P1", "B-P2", "B-P3", "B-P4", "B-DEF"];
         let valid_globs = [
             "src/alpha.rs",
             "src/*.rs",
@@ -462,7 +484,20 @@ fn seeded_behavior_governance_state_and_index_parity() {
                             eng.behavior_amend(bid, None, Some(vec![other.clone()]), None, None)
                         }
                     };
-                    assert!(res.is_err(), "adversarial amend {bad_choice} must fail");
+                    let expected_err = match bad_choice {
+                        0 => "invalid_argument",
+                        4 => "path_outside_workspace",
+                        _ => match model_status.get(bid) {
+                            None => "not_found",
+                            Some(BehaviorStatus::Retired) => "invalid_state_transition",
+                            Some(_) => "invalid_argument",
+                        },
+                    };
+                    assert_eq!(
+                        res.unwrap_err().code_str(),
+                        expected_err,
+                        "adversarial amend {bad_choice} on {bid:?} returned unexpected error code"
+                    );
                     assert_eq!(
                         snapshot_tree_files(&eng.store().ro_dir().join("behaviors")),
                         prev_b
@@ -861,3 +896,475 @@ fn zero_conflict_acceptance_digest_invariance_and_conflict_close_gating() {
     let closed = eng.goal_close("GOAL-CONFLICT", "tester").expect("goal_close");
     assert_eq!(closed.goal.status, GoalStatus::Satisfied);
 }
+
+#[test]
+fn defect_behavior_accepts_amend_relocate_acknowledge_and_report_conflict() {
+    // verifies: B-945b55cd (FIND-0001: BehaviorStatus::Defect full governance parity)
+    let (tmp, clock, confirmed) = setup_workspace_with_outcomes(true);
+    let eng = RoEngine::open(tmp.path(), &clock)
+        .expect("open")
+        .with_tty_reader(&OK_TTY);
+    let head_sha = String::from_utf8(
+        Command::new("git")
+            .args(["rev-parse", "--verify", "HEAD"])
+            .current_dir(tmp.path())
+            .output()
+            .expect("git rev-parse")
+            .stdout,
+    )
+    .expect("utf8")
+    .trim()
+    .to_string();
+
+    eng.behavior_add(
+        "B-ACT-1",
+        &confirmed[0],
+        "Active peer behavior",
+        vec!["src/alpha.rs".into()],
+    )
+    .expect("add B-ACT-1");
+
+    let mut def1 = eng
+        .behavior_add(
+            "B-DEFECT-1",
+            &confirmed[0],
+            "Defect primary behavior",
+            vec!["src/alpha.rs".into()],
+        )
+        .expect("add B-DEFECT-1");
+    def1.status = BehaviorStatus::Defect;
+    atomic_write_json(&eng.store().ro_dir().join("behaviors/B-DEFECT-1.json"), &def1)
+        .expect("persist B-DEFECT-1 as defect");
+
+    let mut def2 = eng
+        .behavior_add(
+            "B-DEFECT-2",
+            &confirmed[1],
+            "Defect peer behavior",
+            vec!["src/beta.rs".into()],
+        )
+        .expect("add B-DEFECT-2");
+    def2.status = BehaviorStatus::Defect;
+    atomic_write_json(&eng.store().ro_dir().join("behaviors/B-DEFECT-2.json"), &def2)
+        .expect("persist B-DEFECT-2 as defect");
+
+    // 1. amend succeeds on Defect while preserving BehaviorStatus::Defect & index parity
+    clock.advance_seconds(1);
+    let amended = eng
+        .behavior_amend(
+            "B-DEFECT-1",
+            Some("Updated defect behavior statement".into()),
+            Some(vec![confirmed[0].clone(), confirmed[1].clone()]),
+            Some(vec!["src/beta.rs".into()]),
+            None,
+        )
+        .expect("amend Defect behavior");
+    assert_eq!(amended.status, BehaviorStatus::Defect);
+    assert_eq!(amended.supports, vec![confirmed[0].clone(), confirmed[1].clone()]);
+    drop(eng);
+    let ro_dir = tmp.path().join(".ro");
+    for s in ["ro-index.sqlite", "ro-index.sqlite-wal", "ro-index.sqlite-shm"] {
+        let p = ro_dir.join(s);
+        if p.exists() {
+            fs::remove_file(&p).expect("remove sqlite");
+        }
+    }
+    let eng = RoEngine::open(tmp.path(), &clock)
+        .expect("reopen rebuilt index")
+        .with_tty_reader(&OK_TTY);
+    let list_o2: BTreeSet<String> = eng
+        .behavior_list(None, Some(&confirmed[1]), Some(BehaviorStatus::Defect))
+        .expect("behavior_list --outcome --status defect")
+        .into_iter()
+        .map(|b| b.behavior_id)
+        .collect();
+    assert!(list_o2.contains("B-DEFECT-1"));
+    assert!(list_o2.contains("B-DEFECT-2"));
+
+    // 2. relocate succeeds on Defect for valid regular files and fails atomically on zero-match / escape
+    clock.advance_seconds(1);
+    let reloc = eng
+        .behavior_relocate(
+            "B-DEFECT-1",
+            vec!["src/alpha.rs".into(), "src/sub/gamma.ts".into()],
+        )
+        .expect("relocate Defect behavior");
+    assert_eq!(reloc.status, BehaviorStatus::Defect);
+    assert_eq!(
+        reloc.applies_to,
+        vec!["src/alpha.rs".to_string(), "src/sub/gamma.ts".to_string()]
+    );
+    let prev = snapshot_tree_files(&ro_dir.join("behaviors"));
+    assert_eq!(
+        eng.behavior_relocate("B-DEFECT-1", vec!["src/missing_*.rs".into()])
+            .unwrap_err()
+            .code_str(),
+        "invalid_argument"
+    );
+    assert_eq!(
+        eng.behavior_relocate("B-DEFECT-1", vec!["{src/alpha.rs,../escape.rs}".into()])
+            .unwrap_err()
+            .code_str(),
+        "path_outside_workspace"
+    );
+    assert_eq!(snapshot_tree_files(&ro_dir.join("behaviors")), prev);
+
+    // 3. acknowledge succeeds on Defect and records HEAD SHA; empty why fails invalid_argument
+    clock.advance_seconds(1);
+    assert_eq!(
+        eng.behavior_acknowledge("B-DEFECT-1", "   ")
+            .unwrap_err()
+            .code_str(),
+        "invalid_argument"
+    );
+    let acked = eng
+        .behavior_acknowledge("B-DEFECT-1", "Defect confirmed against current HEAD")
+        .expect("acknowledge Defect behavior");
+    assert_eq!(acked.status, BehaviorStatus::Defect);
+    assert_eq!(acked.last_acknowledged.expect("ack").commit_sha, head_sha);
+
+    // 4. report-conflict succeeds with Defect as primary AND against, and amend clears it
+    clock.advance_seconds(1);
+    let conf1 = eng
+        .behavior_report_conflict(
+            "B-DEFECT-1",
+            "B-ACT-1",
+            BehaviorConflictKind::Contradiction,
+            "Defect primary vs active",
+        )
+        .expect("report conflict with defect primary");
+    let conf2 = eng
+        .behavior_report_conflict(
+            "B-ACT-1",
+            "B-DEFECT-2",
+            BehaviorConflictKind::Duplicate,
+            "Active vs defect against",
+        )
+        .expect("report conflict with defect against");
+    assert_eq!(
+        eng.behavior_conflict_list(Some(BehaviorConflictStatus::Active))
+            .expect("list active")
+            .len(),
+        2
+    );
+    eng.behavior_amend("B-DEFECT-1", None, None, None, Some(&conf1.id))
+        .expect("resolve conf1 from Defect");
+    eng.behavior_amend("B-DEFECT-2", None, None, None, Some(&conf2.id))
+        .expect("resolve conf2 from Defect");
+    assert!(eng
+        .behavior_conflict_list(Some(BehaviorConflictStatus::Active))
+        .expect("list active empty")
+        .is_empty());
+}
+
+#[test]
+fn conflict_close_gating_isolates_all_overlap_modes_non_interference_and_retire_unblock() {
+    // verifies: B-945b55cd, B-e329adf1 (FIND-0002: isolated path / secondary_outcomes / against / unrelated / retire unblock)
+    let (tmp, clock, confirmed) = setup_workspace_with_outcomes(true);
+    fs::write(
+        tmp.path().join("src/alpha.rs"),
+        "// governs: B-MAIN, B-PATH-1\n// verifies: B-MAIN, B-PATH-1\npub fn alpha() {}\n",
+    )
+    .expect("write anchored alpha");
+    Command::new("git")
+        .args(["add", "-A"])
+        .current_dir(tmp.path())
+        .output()
+        .expect("git add");
+    Command::new("git")
+        .args(["commit", "-m", "anchor"])
+        .current_dir(tmp.path())
+        .output()
+        .expect("git commit");
+
+    let eng = RoEngine::open(tmp.path(), &clock)
+        .expect("open")
+        .with_tty_reader(&OK_TTY);
+    eng.behavior_add("B-MAIN", &confirmed[0], "Primary behavior", vec!["src/alpha.rs".into()])
+        .expect("add B-MAIN");
+    // Unrelated peers sharing neither goal outcomes (O-CONF-1, O-CONF-2) nor changed_paths (src/alpha.rs)
+    eng.behavior_add("B-U1", &confirmed[2], "Unrelated 1", vec!["src/sub/gamma.ts".into()])
+        .expect("add B-U1");
+    eng.behavior_add("B-U2", &confirmed[2], "Unrelated 2", vec!["src/sub/gamma.ts".into()])
+        .expect("add B-U2");
+    // Isolated applies_to overlap ONLY (outcome O-CONF-3, path src/alpha.rs)
+    eng.behavior_add("B-PATH-1", &confirmed[2], "Path-only overlap", vec!["src/alpha.rs".into()])
+        .expect("add B-PATH-1");
+    // Isolated secondary_outcomes overlap ONLY (outcome O-CONF-2, path src/sub/gamma.ts)
+    eng.behavior_add("B-SEC-1", &confirmed[1], "Secondary outcome overlap", vec!["src/sub/gamma.ts".into()])
+        .expect("add B-SEC-1");
+
+    eng.goal_create(CreateGoalInput {
+        goal_id: "GOAL-ISO".to_string(),
+        title: "Isolated conflict modes".to_string(),
+        outcome_id: confirmed[0].clone(),
+        provenance: GoalProvenance {
+            kind: GoalProvenanceKind::Unlinked,
+            deliverable_ref: None,
+            tracker_ref: None,
+            accountable_owner: "tester".to_string(),
+            reconciliation_ref: None,
+            break_glass_reason: Some("FIN-0002 isolated conflict modes".to_string()),
+        },
+        handoff: None,
+        criteria: vec!["Isolated conflict modes verified".to_string()],
+        constraints: vec![],
+        actor: "tester".to_string(),
+    })
+    .expect("goal_create");
+    // Attach confirmed[1] (O-CONF-2) as secondary outcome on canonical detail
+    let mut detail = eng.goal_get("GOAL-ISO").expect("read goal view").detail;
+    detail.secondary_outcomes = vec![confirmed[1].clone()];
+    atomic_write_json(
+        &eng.store().ro_dir().join("goals/GOAL-ISO/detail.json"),
+        &detail,
+    )
+    .expect("write secondary_outcomes");
+
+    let work = eng
+        .work_add("GOAL-ISO", "Alpha work", "code", "implement", vec!["src/alpha.rs".into()], "tester")
+        .expect("work_add");
+    eng.work_start("GOAL-ISO", &work.id, "tester").expect("work_start");
+    eng.work_done("GOAL-ISO", &work.id, vec!["src/alpha.rs".into()], "done", "tester")
+        .expect("work_done");
+    clock.advance_seconds(2);
+    eng.test_record_run("GOAL-ISO", true, false, Some("sha".into()), "ok", "tester")
+        .expect("test_record_run");
+    let (home, proof) = solo_approval();
+    eng.certify_record_verified(
+        "GOAL-ISO",
+        EvidenceVerdict::Pass,
+        false,
+        None,
+        "clean",
+        "certifier",
+        home.path(),
+        proof,
+    )
+    .expect("certify_record_verified");
+
+    let baseline = eng.before_you_accept("GOAL-ISO").expect("baseline");
+    assert!(eng.audit("GOAL-ISO").expect("baseline audit").ok);
+
+    // Case A: Unrelated active conflict B-U1 <-> B-U2 must NOT block or alter digest
+    let conf_unrelated = eng
+        .behavior_report_conflict("B-U1", "B-U2", BehaviorConflictKind::Duplicate, "Unrelated pair")
+        .expect("report unrelated");
+    assert!(eng.audit("GOAL-ISO").expect("audit unrelated ok").ok);
+    let during_unrelated = eng.before_you_accept("GOAL-ISO").expect("report unrelated");
+    assert!(during_unrelated.active_behavior_conflicts.is_empty());
+    assert_eq!(during_unrelated.digest, baseline.digest);
+    assert_eq!(during_unrelated.markdown, baseline.markdown);
+    eng.behavior_amend("B-U2", None, None, None, Some(&conf_unrelated.id))
+        .expect("clear unrelated conflict");
+
+    // Case B: Isolated applies_to path overlap ONLY (B-PATH-1 uses O-CONF-3 != goal outcomes, matches src/alpha.rs)
+    let conf_path = eng
+        .behavior_report_conflict("B-PATH-1", "B-U2", BehaviorConflictKind::Contradiction, "Path overlap")
+        .expect("report path conflict");
+    assert!(!eng.audit("GOAL-ISO").expect("audit blocked by path").ok);
+    assert_eq!(
+        eng.before_you_accept("GOAL-ISO")
+            .expect("report path conflict")
+            .active_behavior_conflicts
+            .len(),
+        1
+    );
+    assert_eq!(
+        eng.goal_close("GOAL-ISO", "tester").unwrap_err().code_str(),
+        "close_gate_refused"
+    );
+    eng.behavior_amend("B-PATH-1", None, None, None, Some(&conf_path.id))
+        .expect("clear path conflict");
+    assert!(eng.audit("GOAL-ISO").expect("audit unblocked after path").ok);
+
+    // Case C: Isolated secondary_outcomes overlap ONLY (B-SEC-1 uses O-CONF-2, path src/sub/gamma.ts != src/alpha.rs)
+    let conf_sec = eng
+        .behavior_report_conflict("B-SEC-1", "B-U2", BehaviorConflictKind::Duplicate, "Secondary outcome overlap")
+        .expect("report secondary outcome conflict");
+    assert!(!eng.audit("GOAL-ISO").expect("audit blocked by secondary outcome").ok);
+    assert_eq!(
+        eng.before_you_accept("GOAL-ISO")
+            .expect("report secondary")
+            .active_behavior_conflicts
+            .len(),
+        1
+    );
+    assert_eq!(
+        eng.goal_close("GOAL-ISO", "tester").unwrap_err().code_str(),
+        "close_gate_refused"
+    );
+    eng.behavior_amend("B-SEC-1", None, None, None, Some(&conf_sec.id))
+        .expect("clear secondary conflict");
+    assert!(eng.audit("GOAL-ISO").expect("audit unblocked after secondary").ok);
+
+    // Case D + Case E: Isolated `against`-endpoint overlap (unrelated B-U1 primary vs B-MAIN against) + retire unblock
+    let conf_against = eng
+        .behavior_report_conflict("B-U1", "B-MAIN", BehaviorConflictKind::Contradiction, "Against endpoint overlap")
+        .expect("report against conflict");
+    assert!(!eng.audit("GOAL-ISO").expect("audit blocked by against").ok);
+    assert_eq!(
+        eng.before_you_accept("GOAL-ISO")
+            .expect("report against")
+            .active_behavior_conflicts
+            .len(),
+        1
+    );
+    assert_eq!(
+        eng.goal_close("GOAL-ISO", "tester").unwrap_err().code_str(),
+        "close_gate_refused"
+    );
+    // Retiring primary endpoint B-U1 clears conf_against and restores baseline digest + clean close!
+    let retired = eng.behavior_retire("B-U1").expect("retire B-U1");
+    assert_eq!(retired.status, BehaviorStatus::Retired);
+    assert!(eng
+        .behavior_conflict_list(Some(BehaviorConflictStatus::Active))
+        .expect("no active conflicts")
+        .is_empty());
+    let resolved_rec = eng
+        .behavior_conflict_list(Some(BehaviorConflictStatus::Resolved))
+        .expect("list resolved")
+        .into_iter()
+        .find(|c| c.id == conf_against.id)
+        .expect("conf_against present as Resolved");
+    assert_eq!(resolved_rec.status, BehaviorConflictStatus::Resolved);
+    let after_retire = eng.before_you_accept("GOAL-ISO").expect("after retire");
+    assert_eq!(after_retire.digest, baseline.digest);
+    assert_eq!(after_retire.markdown, baseline.markdown);
+    assert!(eng.audit("GOAL-ISO").expect("audit ok after retire").ok);
+    let closed = eng.goal_close("GOAL-ISO", "tester").expect("close goal after retire");
+    assert_eq!(closed.goal.status, GoalStatus::Satisfied);
+}
+
+#[test]
+fn amend_and_relocate_atomicity_and_exact_error_codes_property() {
+    // verifies: B-945b55cd (FIND-0003: exact error codes & byte-identical rollback on every invalid input form)
+    let (tmp, clock, confirmed) = setup_workspace_with_outcomes(true);
+    let eng = RoEngine::open(tmp.path(), &clock)
+        .expect("open")
+        .with_tty_reader(&OK_TTY);
+    eng.behavior_add("B-ERR-1", &confirmed[0], "Initial rule", vec!["src/alpha.rs".into()])
+        .expect("add B-ERR-1");
+    eng.behavior_add("B-ERR-2", &confirmed[1], "Second rule", vec!["src/beta.rs".into()])
+        .expect("add B-ERR-2");
+    let foreign_conf = eng
+        .behavior_report_conflict("B-ERR-2", &"B-ERR-2".replace('2', "2"), BehaviorConflictKind::Duplicate, "dummy");
+    assert_eq!(foreign_conf.unwrap_err().code_str(), "invalid_argument");
+
+    let ro_dir = tmp.path().join(".ro");
+    let before_b = snapshot_tree_files(&ro_dir.join("behaviors"));
+    let before_c = snapshot_tree_files(&ro_dir.join("behavior-conflicts"));
+
+    let cases: Vec<(&str, ro_core::error::CoreError)> = vec![
+        (
+            "amend empty statement",
+            eng.behavior_amend("B-ERR-1", Some("   \t\n".into()), None, None, None)
+                .unwrap_err(),
+        ),
+        (
+            "amend no mutation options",
+            eng.behavior_amend("B-ERR-1", None, None, None, None).unwrap_err(),
+        ),
+        (
+            "amend empty supports",
+            eng.behavior_amend("B-ERR-1", None, Some(vec![]), None, None)
+                .unwrap_err(),
+        ),
+        (
+            "amend missing outcome in supports",
+            eng.behavior_amend(
+                "B-ERR-1",
+                Some("Rollback valid statement".into()),
+                Some(vec![confirmed[0].clone(), "O-DOES-NOT-EXIST".into()]),
+                None,
+                None,
+            )
+            .unwrap_err(),
+        ),
+        (
+            "amend duplicate outcome in supports",
+            eng.behavior_amend(
+                "B-ERR-1",
+                None,
+                Some(vec![confirmed[0].clone(), confirmed[0].clone()]),
+                None,
+                None,
+            )
+            .unwrap_err(),
+        ),
+        (
+            "amend unconfirmed outcome",
+            eng.behavior_amend(
+                "B-ERR-1",
+                None,
+                Some(vec![confirmed[0].clone(), "O-PROP-1".into()]),
+                None,
+                None,
+            )
+            .unwrap_err(),
+        ),
+        (
+            "amend retired outcome",
+            eng.behavior_amend(
+                "B-ERR-1",
+                None,
+                Some(vec![confirmed[0].clone(), "O-RET-1".into()]),
+                None,
+                None,
+            )
+            .unwrap_err(),
+        ),
+        (
+            "amend dropped primary outcome",
+            eng.behavior_amend("B-ERR-1", None, Some(vec![confirmed[1].clone()]), None, None)
+                .unwrap_err(),
+        ),
+        (
+            "amend unknown conflict ID alongside valid statement",
+            eng.behavior_amend(
+                "B-ERR-1",
+                Some("Rollback valid statement".into()),
+                None,
+                None,
+                Some("CONF-4040"),
+            )
+            .unwrap_err(),
+        ),
+        (
+            "relocate empty to",
+            eng.behavior_relocate("B-ERR-1", vec![]).unwrap_err(),
+        ),
+        (
+            "relocate multi-glob partial zero-match",
+            eng.behavior_relocate("B-ERR-1", vec!["src/alpha.rs".into(), "src/nonexistent_*.rs".into()])
+                .unwrap_err(),
+        ),
+    ];
+    for (label, err) in cases {
+        assert_eq!(
+            err.code_str(),
+            "invalid_argument",
+            "{label} expected invalid_argument, got {}",
+            err.code_str()
+        );
+        assert_eq!(snapshot_tree_files(&ro_dir.join("behaviors")), before_b);
+        assert_eq!(snapshot_tree_files(&ro_dir.join("behavior-conflicts")), before_c);
+    }
+
+    // Multi-glob partial escape must fail closed with path_outside_workspace and zero mutation
+    let err = eng
+        .behavior_relocate("B-ERR-1", vec!["src/alpha.rs".into(), "../outside.rs".into()])
+        .unwrap_err();
+    assert_eq!(err.code_str(), "path_outside_workspace");
+    assert_eq!(snapshot_tree_files(&ro_dir.join("behaviors")), before_b);
+
+    // Valid multi-glob relocate succeeds cleanly and updates all globs
+    let reloc = eng
+        .behavior_relocate("B-ERR-1", vec!["src/alpha.rs".into(), "src/sub/gamma.ts".into()])
+        .expect("multi-glob valid relocate");
+    assert_eq!(
+        reloc.applies_to,
+        vec!["src/alpha.rs".to_string(), "src/sub/gamma.ts".to_string()]
+    );
+}
+
