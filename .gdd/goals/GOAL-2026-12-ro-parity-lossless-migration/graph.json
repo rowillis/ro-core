@@ -3414,6 +3414,538 @@
       },
       "created_at": "2026-12-03T15:28:44.624Z",
       "updated_at": "2026-12-03T15:28:44.624Z"
+    },
+    {
+      "id": "REV-0002",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-ro-parity-lossless-migration",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "e0e2d926-0184-49b8-bc40-33c97a3cbced",
+          "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "O-e7df118d"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027",
+            "EVD-0028",
+            "EVD-0029",
+            "EVD-0030",
+            "EVD-0031",
+            "EVD-0032",
+            "EVD-0033",
+            "EVD-0034",
+            "EVD-0035",
+            "EVD-0036",
+            "EVD-0037",
+            "EVD-0038"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-ro-parity-lossless-migration/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027",
+            "EVD-0028",
+            "EVD-0029",
+            "EVD-0030",
+            "EVD-0031",
+            "EVD-0032",
+            "EVD-0033",
+            "EVD-0034",
+            "EVD-0035",
+            "EVD-0036",
+            "EVD-0037",
+            "EVD-0038",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "41405a9aa8cbf0bb2109d7e1f973f3d24f4d5833",
+        "contract_fingerprint": "3abcbb249876510112e3d173433aafe7d07603b066440d9d130c72eed8ebc474",
+        "code_fingerprint": "57b859773286e571a17cd46be22b10ab9068b178ac24a1f4ca528baa8a511567",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:9c310a83f6a8766be099adc2b064b0cd037fdbc86aaf0d499b610924310e130f",
+        "transcript_fingerprint": "sha256:fbed4cb9e9d77dd166ba3245a4b986991fdb670499f1ee8da32fc14009e5f100",
+        "report_path": ".gdd/reviews/GOAL-2026-12-ro-parity-lossless-migration/e0e2d926-0184-49b8-bc40-33c97a3cbced.report.json",
+        "rung": {
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "findings",
+            "finding_refs": [
+              "custom-cli-certifier-empty-readonly",
+              "model-placeholder-double-substitution"
+            ],
+            "rationale": "The conversion of models.json, tests.json and certification.json that the previous round found met is unchanged. The new custom-provider path validates names, fields, placeholders, protocol and read_only:null placement. Two gaps remain. (1) A CLI provider with read_only [] on the certifier ladder is accepted; GDD's providerPlacementErrors refuses it, and the Input form requires a fail-closed refusal for weakened read-only safety. (2) Rung model values are not checked against the models.schema.json model pattern, so a placeholder inside a model value is substituted a second time by ro at run time.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:2263-2284",
+                "input_origin": "static review of validate_provider_role_placement against .gdd-controller/lib/models.mjs:290-291",
+                "expected": "A described CLI certifier with empty read_only words is refused, matching GDD.",
+                "observed": "Only read_only.is_some() is checked, so Some([]) passes for certifier."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:1466",
+                "input_origin": "static review of convert_gdd_models_json roles mode",
+                "expected": "model is validated against ^[A-Za-z0-9@][A-Za-z0-9._:/+@-]*$.",
+                "observed": "model is read with opt_str_strict and never checked against the pattern."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate result at 41405a9",
+                "expected": "Registry test passes at HEAD.",
+                "observed": "T-c6bbd85e run_pass (exit-only), registry revision 8."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Carried forward from the previous round, which found it met. The diff since then does not change how findings, decisions, evidence, reviews, certifications, authority or secondary outcomes are imported. stage_goals and the parse_legacy_* helpers are untouched, and the gate passes at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:594-781",
+                "input_origin": "diff since last certification",
+                "expected": "No change to entity import paths beyond behaviors.",
+                "observed": "The only change in the migration import path is the behavior supports parsing; goal and entity staging is unchanged."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate result",
+                "expected": "Pass at HEAD.",
+                "observed": "T-c6bbd85e run_pass at 41405a9."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Carried forward. Defect-behavior promotion and behavior-defects accounting are unchanged. The close gate's defect check now uses supports_outcome (engine.rs:2268-2269), so a defect behavior linked through a secondary supported outcome is also caught. Checkpoints, ledger, autonomy and superseded handling are untouched.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2265-2270",
+                "input_origin": "diff review",
+                "expected": "Defect behaviors linked via any supported outcome block close.",
+                "observed": "linked_outcome uses b.supports_outcome(&goal.outcome_id)."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate result",
+                "expected": "Pass at HEAD.",
+                "observed": "T-c6bbd85e run_pass."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Carried forward. The diff's acp.rs and commands.rs changes (custom provider runtime resolution and the Slice 4 merge) keep explicit --harness strictness, the ReadOnlyGate check on an omitted harness, refusal of unpinned overrides with config_unapproved, and pin verification (acp.rs:603-670).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:603-670",
+                "input_origin": "static review at HEAD",
+                "expected": "Closed harness matching and ReadOnlyGate preserved.",
+                "observed": "Explicit harness is matched exactly; an omitted harness is gated through check_readonly_gate; the passthrough, api-key and endpoint overrides are refused with ConfigUnapproved."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate result",
+                "expected": "Pass.",
+                "observed": "T-c6bbd85e run_pass."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Carried forward. The diff does not touch the failure persistence or exit-1 paths of ro test run and ro certify run. The ladder changes only resolve argv and api_key_env through resolve_rung_runtime_context.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:2101-2143",
+                "input_origin": "diff hunk review",
+                "expected": "No change to failure persistence or exit status.",
+                "observed": "Only argv and api_key_env resolution changed."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate result",
+                "expected": "Pass.",
+                "observed": "T-c6bbd85e run_pass."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Carried forward; the diff does not touch area add.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate result",
+                "expected": "Pass.",
+                "observed": "T-c6bbd85e run_pass."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Carried forward; finding consequence handling is not in the diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate result",
+                "expected": "Pass.",
+                "observed": "T-c6bbd85e run_pass."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0005",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Carried forward. The adversarial.rs diff only adds supports: Vec::new() to test fixtures.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/adversarial.rs:1164-1180",
+                "input_origin": "diff review",
+                "expected": "No brief generation change.",
+                "observed": "Only test fixture fields were added."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0006",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Carried forward. MCP ro_status still carries no before_you_accept (ro_mcp_con02.rs around line 923). Slice 4 added content and structuredContent wrappers to every MCP tool result; the ro_status data is unchanged. Determinism and digest of the report are untouched.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/tests/ro_mcp_con02.rs:923-931",
+                "input_origin": "static review",
+                "expected": "ro_status has no before_you_accept.",
+                "observed": "The test asserts its absence in both result and result.data."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0007",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Carried forward; verdict exit handling is unchanged by the diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate result",
+                "expected": "Pass.",
+                "observed": "T-c6bbd85e run_pass."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0008",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Explicit --harness is matched exactly against rung.harness with no fallback, and an omitted harness is checked through check_readonly_gate (acp.rs:636-670). Custom providers do not bypass this.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:636-670",
+                "input_origin": "static review at HEAD",
+                "expected": "No fallback on mismatch; omitted harness gated.",
+                "observed": "find() on an exact harness match errors when absent; check_readonly_gate runs on the resolved harness."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0009",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Carried forward. The server.rs changes (Slice 4) drop every notification without an id and wrap tool results; the EOF stdout summary suppression is unaffected.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/server.rs:146-150",
+                "input_origin": "diff review",
+                "expected": "No trailing summary on EOF.",
+                "observed": "The change only stops replying to id-less notifications."
+              }
+            ]
+          },
+          {
+            "check_id": "O-e7df118d",
+            "result": "findings",
+            "finding_refs": [
+              "custom-cli-certifier-empty-readonly",
+              "acceptance-report-ignores-secondary-supports"
+            ],
+            "rationale": "Migration now keeps multi-outcome supports and custom providers. However, the before-you-accept report keeps its own copy of the behavior-to-outcome link rule that reads only outcome_id, so secondary supported outcomes are missing from the acceptance outcomes table and the unlinked-behavior check. In addition, a converted model ladder can run a certifier provider that GDD itself refuses to place.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/acceptance.rs:192-208,260-280",
+                "input_origin": "sibling hunt for consumers of BehaviorRecord.outcome_id",
+                "expected": "Use supported_outcome_ids() like engine.rs:2307.",
+                "observed": "Only b.outcome_id is consulted."
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "custom-cli-certifier-empty-readonly": "FIND-0012",
+          "model-placeholder-double-substitution": "FIND-0013",
+          "acceptance-report-ignores-secondary-supports": "FIND-0014"
+        }
+      },
+      "created_at": "2026-12-03T15:50:48.448Z",
+      "updated_at": "2026-12-03T15:50:48.448Z"
+    },
+    {
+      "id": "FIND-0012",
+      "type": "finding",
+      "title": "A custom CLI provider whose permissions.read_only is an empty word list is accepted on the certifier ladder by ro migrate-from-gdd (migrate.rs:2263-2284) and by validate_models_config_file (acp.rs:410-411). GDD's providerPlacementErrors (.gdd-controller/lib/models.mjs:290-291) refuses this because nothing would keep the certifier read-only. ro then runs the certifier with no read-only permission words. Real use: the input is schema-valid per models.schema.json (read_only is array|null with no minItems), so it falls inside the Input form, which promises fail-closed refusal for weakened read-only safety. Outcome impact: the converted model ladder silently loosens a safety rule GDD enforces.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "A custom CLI provider whose permissions.read_only is an empty word list is accepted on the certifier ladder by ro migrate-from-gdd (migrate.rs:2263-2284) and by validate_models_config_file (acp.rs:410-411). GDD's providerPlacementErrors (.gdd-controller/lib/models.mjs:290-291) refuses this because nothing would keep the certifier read-only. ro then runs the certifier with no read-only permission words. Real use: the input is schema-valid per models.schema.json (read_only is array|null with no minItems), so it falls inside the Input form, which promises fail-closed refusal for weakened read-only safety. Outcome impact: the converted model ladder silently loosens a safety rule GDD enforces.",
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "review_id": "REV-0002",
+        "report_key": "custom-cli-certifier-empty-readonly",
+        "check_ids": [
+          "SC-0001",
+          "O-e7df118d"
+        ],
+        "impact": {
+          "target_id": "O-e7df118d",
+          "explanation": "Migrated models are not preserved with GDD's placement rules: a certifier that GDD refuses becomes runnable under ro without read-only words."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/migrate.rs:2263-2284",
+            "input_origin": "static review vs .gdd-controller/lib/models.mjs:290-291",
+            "expected": "Refuse a described CLI certifier whose read_only words are empty.",
+            "observed": "allows_ro = c.read_only.is_some(); Some(vec![]) passes."
+          },
+          {
+            "kind": "command",
+            "reference": "tmp=$(mktemp -d) && mkdir -p \"$tmp/.gdd\" && printf '%s' '{\"schema_version\":\"1.0\",\"providers\":{\"my-cli\":{\"command\":\"my-cli\",\"launch\":[\"{permissions}\",\"--model={model}\",\"{prompt}\"],\"permissions\":{\"read_only\":[],\"workspace_write\":[\"--write\"]},\"reasoning\":{\"none\":[],\"minimal\":[],\"low\":[],\"medium\":[],\"high\":[],\"xhigh\":[],\"max\":[]},\"usage\":\"none\"}},\"roles\":{\"tasker\":[{\"provider\":\"claude\",\"model\":\"m\",\"reasoning\":\"low\"}],\"coder\":[{\"provider\":\"claude\",\"model\":\"m\",\"reasoning\":\"low\"}],\"planner\":[{\"provider\":\"claude\",\"model\":\"m\",\"reasoning\":\"low\"}],\"advisor\":[{\"provider\":\"claude\",\"model\":\"m\",\"reasoning\":\"low\"}],\"certifier\":[{\"provider\":\"my-cli\",\"model\":\"m1\",\"reasoning\":\"high\"}]}}' > \"$tmp/.gdd/models.json\" && cargo run --manifest-path /Users/rodneywillis/development/ro-core/Cargo.toml --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json; cat \"$tmp/.ro/models.json\"",
+            "input_origin": "schema-valid GDD models.json that GDD's loader refuses with malformed_models",
+            "expected": "migration_source_invalid refusal; no .ro/ written.",
+            "observed": "Static trace: the migration succeeds and the certifier rung command is [\"my-cli\",\"--model=m1\",\"{prompt}\"] with no read-only words. Not executed (reviewer runs no probes)."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0001"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T15:50:48.448Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-03T15:50:48.448Z",
+      "updated_at": "2026-12-03T15:50:48.448Z"
+    },
+    {
+      "id": "FIND-0013",
+      "type": "finding",
+      "title": "Rung model values are not validated against models.schema.json's model pattern (migrate.rs:1466, acp.rs:394-443). For a custom CLI provider, migration substitutes {model} into the launch words (migrate.rs:2715-2732). At run time ro substitutes {workspace} and {prompt} again over those words (acp.rs:1741-1750). A model value containing {prompt} or {workspace} is therefore expanded a second time, putting the brief or the workspace path into the model argument. GDD substitutes in one pass and refuses such a model value. This is out-of-scope input (schema-invalid model) that is accepted silently instead of refused.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Rung model values are not validated against models.schema.json's model pattern (migrate.rs:1466, acp.rs:394-443). For a custom CLI provider, migration substitutes {model} into the launch words (migrate.rs:2715-2732). At run time ro substitutes {workspace} and {prompt} again over those words (acp.rs:1741-1750). A model value containing {prompt} or {workspace} is therefore expanded a second time, putting the brief or the workspace path into the model argument. GDD substitutes in one pass and refuses such a model value. This is out-of-scope input (schema-invalid model) that is accepted silently instead of refused.",
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "review_id": "REV-0002",
+        "report_key": "model-placeholder-double-substitution",
+        "check_ids": [
+          "SC-0001"
+        ],
+        "impact": {
+          "target_id": "O-e7df118d",
+          "explanation": "A converted custom-provider rung launches with an argv different from the one GDD would produce or allow, instead of the migration refusing the invalid model value."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-cli/src/acp.rs:1741-1750",
+            "input_origin": "static review of resolve_rung_runtime_context",
+            "expected": "Substitution happens once over the description's words, or model values are refused when they hold placeholders.",
+            "observed": "Runtime substitution runs over argv words that already contain the substituted model text."
+          },
+          {
+            "kind": "command",
+            "reference": "tmp=$(mktemp -d) && mkdir -p \"$tmp/.gdd\" && printf '%s' '{\"schema_version\":\"1.0\",\"providers\":{\"my-cli\":{\"command\":\"my-cli\",\"launch\":[\"{permissions}\",\"--model={model}\",\"{prompt}\"],\"permissions\":{\"read_only\":[\"--ro\"],\"workspace_write\":[\"--write\"]},\"reasoning\":{\"none\":[],\"minimal\":[],\"low\":[],\"medium\":[],\"high\":[],\"xhigh\":[],\"max\":[]},\"usage\":\"none\"}},\"roles\":{\"tasker\":[{\"provider\":\"claude\",\"model\":\"m\",\"reasoning\":\"low\"}],\"coder\":[{\"provider\":\"my-cli\",\"model\":\"m{prompt}\",\"reasoning\":\"high\"}],\"planner\":[{\"provider\":\"claude\",\"model\":\"m\",\"reasoning\":\"low\"}],\"advisor\":[{\"provider\":\"claude\",\"model\":\"m\",\"reasoning\":\"low\"}],\"certifier\":[{\"provider\":\"claude\",\"model\":\"m\",\"reasoning\":\"low\"}]}}' > \"$tmp/.gdd/models.json\" && cargo run --manifest-path /Users/rodneywillis/development/ro-core/Cargo.toml --offline -q -p ro-cli --bin ro -- migrate-from-gdd --workspace \"$tmp\" --json; cat \"$tmp/.ro/models.json\"",
+            "input_origin": "constructed out-of-scope model value (violates models.schema.json model pattern)",
+            "expected": "migration_source_invalid refusal for an invalid model value.",
+            "observed": "Static trace: the coder rung command holds \"--model=m{prompt}\"; ro run --dry-run would show the brief substituted into it. Not executed."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0001"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T15:50:48.448Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-03T15:50:48.448Z",
+      "updated_at": "2026-12-03T15:50:48.448Z"
+    },
+    {
+      "id": "FIND-0014",
+      "type": "finding",
+      "title": "build_before_you_accept_report (crates/ro-core/src/acceptance.rs:192-208,260-280) keeps its own copy of the behavior-to-outcome link rule that reads only BehaviorRecord.outcome_id. This goal moved the close gate and audit (engine.rs:2304-2330) and RoIndex to supported_outcome_ids(), but left this copy unchanged. For a migrated behavior with supports [O-1, O-2], the Before you accept outcomes table omits O-2. The Unlinked Active Behaviors section says every behavior links cleanly even when O-2 is unconfirmed, while ro audit reports it. This is structural debt (a second copy of the rule). Real use: GDD behaviors carry supports arrays, and a multi-outcome one is the input form this goal widened to. Outcome impact: the person accepting a goal is shown fewer outcome links than the migrated record holds.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "build_before_you_accept_report (crates/ro-core/src/acceptance.rs:192-208,260-280) keeps its own copy of the behavior-to-outcome link rule that reads only BehaviorRecord.outcome_id. This goal moved the close gate and audit (engine.rs:2304-2330) and RoIndex to supported_outcome_ids(), but left this copy unchanged. For a migrated behavior with supports [O-1, O-2], the Before you accept outcomes table omits O-2. The Unlinked Active Behaviors section says every behavior links cleanly even when O-2 is unconfirmed, while ro audit reports it. This is structural debt (a second copy of the rule). Real use: GDD behaviors carry supports arrays, and a multi-outcome one is the input form this goal widened to. Outcome impact: the person accepting a goal is shown fewer outcome links than the migrated record holds.",
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "review_id": "REV-0002",
+        "report_key": "acceptance-report-ignores-secondary-supports",
+        "check_ids": [
+          "O-e7df118d"
+        ],
+        "impact": {
+          "target_id": "O-e7df118d",
+          "explanation": "Migrated secondary outcome links are preserved in storage but silently left out of the acceptance view a person reviews before accepting."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/acceptance.rs:201-202",
+            "input_origin": "sibling hunt for consumers of BehaviorRecord.outcome_id",
+            "expected": "Insert every id from b.supported_outcome_ids().",
+            "observed": "Only b.outcome_id is inserted."
+          },
+          {
+            "kind": "command",
+            "reference": "tmp=$(mktemp -d) && cd \"$tmp\" && mkdir -p .gdd/areas .gdd/outcomes .gdd/behaviors .gdd/goals/GOAL-M1 src && printf '%s\\n' '// governs: B-MULTI' 'pub fn f() {}' > src/mod.rs && printf '%s' '{\"id\":\"AREA-1\",\"name\":\"Area One\",\"status\":\"confirmed\",\"statement\":\"Area statement\"}' > .gdd/areas/AREA-1.json && printf '%s' '{\"id\":\"O-1\",\"area_id\":\"AREA-1\",\"statement\":\"Outcome One\",\"status\":\"confirmed\"}' > .gdd/outcomes/O-1.json && printf '%s' '{\"id\":\"O-2\",\"area_id\":\"AREA-1\",\"statement\":\"Outcome Two\",\"status\":\"proposed\"}' > .gdd/outcomes/O-2.json && printf '%s' '{\"id\":\"B-MULTI\",\"statement\":\"Multi outcome behavior\",\"status\":\"active\",\"supports\":[\"O-1\",\"O-2\"],\"applies_to\":[\"src/mod.rs\"]}' > .gdd/behaviors/B-MULTI.json && printf '%s' '{\"id\":\"GOAL-M1\",\"title\":\"Goal Multi\",\"status\":\"active\",\"outcomes\":[\"O-1\"],\"area_id\":\"AREA-1\"}' > .gdd/goals/GOAL-M1/goal.json && printf '%s' '{\"schema_version\":\"1.0\",\"goal_id\":\"GOAL-M1\",\"nodes\":[{\"id\":\"GOAL-M1\",\"type\":\"goal\",\"title\":\"Goal Multi\",\"status\":\"active\",\"attributes\":{\"outcome_id\":\"O-1\"}},{\"id\":\"WORK-1\",\"type\":\"work_item\",\"title\":\"W1\",\"status\":\"done\",\"attributes\":{\"changed_paths\":[\"src/mod.rs\"],\"satisfied\":true}}],\"edges\":[]}' > .gdd/goals/GOAL-M1/graph.json && : > .gdd/goals/GOAL-M1/events.jsonl && R='cargo run --manifest-path /Users/rodneywillis/development/ro-core/Cargo.toml --offline -q -p ro-cli --bin ro --' && $R migrate-from-gdd --workspace \"$tmp\" --json && $R goal acceptance-report --goal GOAL-M1 --json",
+            "input_origin": "fixture adapted from migrate_from_gdd_preserves_multi_outcome_behaviors_and_custom_providers",
+            "expected": "Outcomes include O-2, and B-MULTI is listed as unlinked with reason unconfirmed_outcome for O-2 (ro audit reports the same).",
+            "observed": "Static trace: the outcomes table lists only O-1, and Unlinked Active Behaviors says none. Not executed."
+          }
+        ],
+        "affected_node_ids": [],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T15:50:48.448Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-03T15:50:48.448Z",
+      "updated_at": "2026-12-03T15:50:48.448Z"
     }
   ],
   "edges": [
@@ -3806,12 +4338,30 @@
       "target": "GOAL-2026-12-ro-parity-lossless-migration",
       "relation": "verifies",
       "created_at": "2026-12-03T15:28:44.624Z"
+    },
+    {
+      "source": "FIND-0012",
+      "target": "REV-0002",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T15:50:48.448Z"
+    },
+    {
+      "source": "FIND-0013",
+      "target": "REV-0002",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T15:50:48.448Z"
+    },
+    {
+      "source": "FIND-0014",
+      "target": "REV-0002",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T15:50:48.448Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
     "EVD": 39,
-    "FIND": 12,
+    "FIND": 15,
     "DEC": 4,
     "RISK": 1,
     "HYP": 1,
@@ -3820,7 +4370,7 @@
     "SPEC": 1,
     "SRC": 4,
     "TEST": 1,
-    "REV": 2,
+    "REV": 3,
     "PAU": 1,
     "SC": 4,
     "CON": 10,
