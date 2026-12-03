@@ -17,45 +17,45 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "`ro behavior amend --id <B-ID>` updates any requested combination of `--statement <S>`, `--supports <O-ID>...`, `--applies-to <PATH>...`, and `--resolves-conflict <CONF-ID>`, refusing `not_found`, `invalid_state_transition` (`Retired`), `invalid_argument` (missing/unconfirmed outcome, dropped primary outcome, empty `--statement`, unknown conflict ID), or `path_outside_workspace` (`..`, leading `/`, Windows drive prefix) with zero changes to `.ro/behaviors/*.json` or `ro behavior list --outcome` query output.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro behavior amend --id <B-ID>` updates any requested combination of `--statement <S>`, `--supports <O-ID>...`, `--applies-to <PATH>...`, and `--resolves-conflict <CONF-ID>`, refusing `not_found`, `invalid_state_transition` (`Retired`), `invalid_argument` (missing/unconfirmed outcome, dropped primary outcome, empty `--statement`, unknown conflict ID), or `path_outside_workspace` (`..`, leading `/`, Windows drive prefix) with zero changes to `.ro/behaviors/*.json` or `ro behavior list --outcome` query output."
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:32:21.713Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "`ro behavior relocate --id <B-ID> --to <GLOB>...` verifies target behavior is `Active` or `Defect`, rejects escaping globs (`path_outside_workspace`), and rejects globs matching zero existing regular workspace files (`invalid_argument`) before updating `.ro/behaviors/<B-ID>.json`; `ro behavior acknowledge --id <B-ID> --why <REASON>` verifies target behavior is `Active` or `Defect` (refusing `Retired` with `invalid_state_transition`) and records git `HEAD` commit SHA, timestamp, and non-empty reason on `.ro/behaviors/<B-ID>.json` (refusing non-git directories with `invalid_state_transition` and empty `--why` with `invalid_argument`).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro behavior relocate --id <B-ID> --to <GLOB>...` verifies target behavior is `Active` or `Defect`, rejects escaping globs (`path_outside_workspace`), and rejects globs matching zero existing regular workspace files (`invalid_argument`) before updating `.ro/behaviors/<B-ID>.json`; `ro behavior acknowledge --id <B-ID> --why <REASON>` verifies target behavior is `Active` or `Defect` (refusing `Retired` with `invalid_state_transition`) and records git `HEAD` commit SHA, timestamp, and non-empty reason on `.ro/behaviors/<B-ID>.json` (refusing non-git directories with `invalid_state_transition` and empty `--why` with `invalid_argument`)."
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:32:21.713Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro close-check`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro close-check`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict."
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:32:21.713Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "Deterministic offline property tests (Slice 1) verify across seeded action sequences (`behavior add`, `amend`, `relocate`, `acknowledge`, `report-conflict`, `retire`, plus invalid inputs) that: deleting and re-opening `ro-index.sqlite` yields identical `ro behavior list --outcome` results to canonical JSON, no self-conflicts/unconfirmed outcomes/escaped globs ever persist, and Slice 1's documented implicit-invariant table holds with zero counterexamples.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Deterministic offline property tests (Slice 1) verify across seeded action sequences (`behavior add`, `amend`, `relocate`, `acknowledge`, `report-conflict`, `retire`, plus invalid inputs) that: deleting and re-opening `ro-index.sqlite` yields identical `ro behavior list --outcome` results to canonical JSON, no self-conflicts/unconfirmed outcomes/escaped globs ever persist, and Slice 1's documented implicit-invariant table holds with zero counterexamples."
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:32:21.713Z"
     },
     {
       "id": "CON-0001",
@@ -72,12 +72,12 @@
       "id": "CON-0002",
       "type": "constraint",
       "title": "Find all implicit invariants and formally prove them or produce and eliminate counterexamples",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Find all implicit invariants and formally prove them or produce and eliminate counterexamples"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:32:21.713Z"
     },
     {
       "id": "CON-0003",
@@ -1097,6 +1097,136 @@
       },
       "created_at": "2026-12-03T22:07:06.124Z",
       "updated_at": "2026-12-03T22:07:06.124Z"
+    },
+    {
+      "id": "EVD-0025",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "dbc6a5260cb3670c3696c5c33b9c0d77899e3eb749a1ef0792a13b6bf1220851",
+        "summary": "Independent review at HEAD b358dbf4 verified FIND-0001..FIND-0003 fixes and SC-0001..SC-0004 + CON-0002 (I1..I10) against code, clean controller test run RUN-20261203T220706Z-de039087 (zero source diff to HEAD), surfaces check (0 drift), and targeted runs of batch_2a_slice_1_properties (7/7) and batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e (1/1). SC-0003 ro close-check lands in Slice 2 via shared RoEngine::audit().",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T220706Z-de039087.log",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-1.md",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T22:32:21.713Z",
+      "updated_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "id": "EVD-0026",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "08e24d69c4c0dd27c6cd62e1975c2ba6df82a6e1f0c5ef3e37f57cee592dccbc",
+        "summary": "Independent review at HEAD b358dbf4 verified FIND-0001..FIND-0003 fixes and SC-0001..SC-0004 + CON-0002 (I1..I10) against code, clean controller test run RUN-20261203T220706Z-de039087 (zero source diff to HEAD), surfaces check (0 drift), and targeted runs of batch_2a_slice_1_properties (7/7) and batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e (1/1). SC-0003 ro close-check lands in Slice 2 via shared RoEngine::audit().",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T220706Z-de039087.log",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-1.md",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T22:32:21.713Z",
+      "updated_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "44a321712c0891767a7b36410f4b2559fd47a16942cc1a512698e43cce3bf4de",
+        "summary": "Independent review at HEAD b358dbf4 verified FIND-0001..FIND-0003 fixes and SC-0001..SC-0004 + CON-0002 (I1..I10) against code, clean controller test run RUN-20261203T220706Z-de039087 (zero source diff to HEAD), surfaces check (0 drift), and targeted runs of batch_2a_slice_1_properties (7/7) and batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e (1/1). SC-0003 ro close-check lands in Slice 2 via shared RoEngine::audit().",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T220706Z-de039087.log",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-1.md",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T22:32:21.713Z",
+      "updated_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "id": "EVD-0028",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "b96d98733390a17a515e1e9974ac959355077fe25613aba8dc554321c5e0e66d",
+        "summary": "Independent review at HEAD b358dbf4 verified FIND-0001..FIND-0003 fixes and SC-0001..SC-0004 + CON-0002 (I1..I10) against code, clean controller test run RUN-20261203T220706Z-de039087 (zero source diff to HEAD), surfaces check (0 drift), and targeted runs of batch_2a_slice_1_properties (7/7) and batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e (1/1). SC-0003 ro close-check lands in Slice 2 via shared RoEngine::audit().",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T220706Z-de039087.log",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-1.md",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T22:32:21.713Z",
+      "updated_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "id": "EVD-0029",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "2fc6fb6c170b5e3335d7d4eadfa62201944414183bd8bac16fbe5808f19729ec",
+        "summary": "Independent review at HEAD b358dbf4 verified FIND-0001..FIND-0003 fixes and SC-0001..SC-0004 + CON-0002 (I1..I10) against code, clean controller test run RUN-20261203T220706Z-de039087 (zero source diff to HEAD), surfaces check (0 drift), and targeted runs of batch_2a_slice_1_properties (7/7) and batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e (1/1). SC-0003 ro close-check lands in Slice 2 via shared RoEngine::audit().",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T220706Z-de039087.log",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-1.md",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T22:32:21.713Z",
+      "updated_at": "2026-12-03T22:32:21.713Z"
     }
   ],
   "edges": [
@@ -1435,11 +1565,41 @@
       "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
       "relation": "verifies",
       "created_at": "2026-12-03T22:07:06.124Z"
+    },
+    {
+      "source": "EVD-0025",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "source": "EVD-0026",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "source": "EVD-0028",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "source": "EVD-0029",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:32:21.713Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 25,
+    "EVD": 30,
     "FIND": 4,
     "DEC": 1,
     "RISK": 1,
