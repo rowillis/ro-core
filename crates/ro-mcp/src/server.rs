@@ -1,4 +1,5 @@
 //! JSON-RPC 2.0 MCP server (`CON-02`) with static tool allowlist, workspace jail, and staged `CON-01` mutations.
+// governs: B-c85c32f6
 
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -145,7 +146,7 @@ impl<'a> McpServer<'a> {
 
         let params = obj.get("params").cloned().unwrap_or_else(|| json!({}));
 
-        if method == "notifications/initialized" && id.is_none() {
+        if id.is_none() {
             return None;
         }
 
@@ -233,23 +234,24 @@ impl<'a> McpServer<'a> {
         // CON-02: Closed static allowlist check.
         let tool = AllowlistedTool::from_name(tool_name)?;
 
-        match tool {
-            AllowlistedTool::RoStatus => self.tool_ro_status(&arguments),
-            AllowlistedTool::RoNext => self.tool_ro_next(&arguments),
-            AllowlistedTool::RoRepoInfo => self.tool_ro_repo_info(&arguments),
-            AllowlistedTool::RoGoalList => self.tool_ro_goal_list(&arguments),
-            AllowlistedTool::RoGoalGet => self.tool_ro_goal_get(&arguments),
-            AllowlistedTool::RoBehaviorList => self.tool_ro_behavior_list(&arguments),
-            AllowlistedTool::RoAudit => self.tool_ro_audit(&arguments),
-            AllowlistedTool::RoWorkspaceRead => self.tool_ro_workspace_read(&arguments),
-            AllowlistedTool::RoSurfacesCheck => self.tool_ro_surfaces_check(&arguments),
-            AllowlistedTool::RoWorkAdd => self.tool_stage_work_add(&arguments),
-            AllowlistedTool::RoWorkDone => self.tool_stage_work_done(&arguments),
-            AllowlistedTool::RoBehaviorAdd => self.tool_stage_behavior_add(&arguments),
-            AllowlistedTool::RoGoalProposeAmend => self.tool_stage_goal_propose_amend(&arguments),
-            AllowlistedTool::RoFindingAdd => self.tool_stage_finding_add(&arguments),
-            AllowlistedTool::RoStageConfirm => self.tool_stage_confirm(&arguments),
-        }
+        let payload = match tool {
+            AllowlistedTool::RoStatus => self.tool_ro_status(&arguments)?,
+            AllowlistedTool::RoNext => self.tool_ro_next(&arguments)?,
+            AllowlistedTool::RoRepoInfo => self.tool_ro_repo_info(&arguments)?,
+            AllowlistedTool::RoGoalList => self.tool_ro_goal_list(&arguments)?,
+            AllowlistedTool::RoGoalGet => self.tool_ro_goal_get(&arguments)?,
+            AllowlistedTool::RoBehaviorList => self.tool_ro_behavior_list(&arguments)?,
+            AllowlistedTool::RoAudit => self.tool_ro_audit(&arguments)?,
+            AllowlistedTool::RoWorkspaceRead => self.tool_ro_workspace_read(&arguments)?,
+            AllowlistedTool::RoSurfacesCheck => self.tool_ro_surfaces_check(&arguments)?,
+            AllowlistedTool::RoWorkAdd => self.tool_stage_work_add(&arguments)?,
+            AllowlistedTool::RoWorkDone => self.tool_stage_work_done(&arguments)?,
+            AllowlistedTool::RoBehaviorAdd => self.tool_stage_behavior_add(&arguments)?,
+            AllowlistedTool::RoGoalProposeAmend => self.tool_stage_goal_propose_amend(&arguments)?,
+            AllowlistedTool::RoFindingAdd => self.tool_stage_finding_add(&arguments)?,
+            AllowlistedTool::RoStageConfirm => self.tool_stage_confirm(&arguments)?,
+        };
+        wrap_mcp_tool_result(payload)
     }
 
     fn open_engine(&self) -> Result<RoEngine<'a>, McpError> {
@@ -617,7 +619,16 @@ impl<'a> McpServer<'a> {
                     })?;
                 ApprovalSubmission::Proof(proof)
             }
-            (None, Some(approver_id)) => ApprovalSubmission::InteractiveTty { approver_id },
+            (None, Some(approver_id)) => {
+                if self.tty_reader.is_none() {
+                    return Err(McpError::Authority(
+                        ro_authority::error::AuthorityError::out_of_band_required(
+                            "Solo interactive TTY confirmation is unavailable over MCP stdio transport; provide a signed CON-01 proof instead",
+                        ),
+                    ));
+                }
+                ApprovalSubmission::InteractiveTty { approver_id }
+            }
             (Some(_), Some(_)) => {
                 return Err(McpError::InvalidParams {
                     detail: "provide either \"proof\" or \"interactive_tty_approver_id\", not both"
@@ -651,6 +662,26 @@ impl<'a> McpServer<'a> {
             "action_digest": envelope.action_digest,
             "receipt": receipt,
             "result": commit_result,
+        }))
+    }
+}
+
+fn wrap_mcp_tool_result(payload: Value) -> Result<Value, McpError> {
+    let text = serde_json::to_string(&payload).map_err(|err| McpError::InvalidParams {
+        detail: format!("failed to serialize MCP tool result: {err}"),
+    })?;
+    if let Some(obj) = payload.as_object() {
+        let mut out = obj.clone();
+        out.insert(
+            "content".to_string(),
+            json!([{ "type": "text", "text": text }]),
+        );
+        out.insert("structuredContent".to_string(), payload);
+        Ok(Value::Object(out))
+    } else {
+        Ok(json!({
+            "content": [{ "type": "text", "text": text }],
+            "structuredContent": payload,
         }))
     }
 }

@@ -497,6 +497,7 @@ fn sc0003_atomic_writes_jsonl_events_wal_index_and_clean_rebuild() {
         schema_version: STORE_SCHEMA_VERSION.to_string(),
         behavior_id: "B-1".to_string(),
         outcome_id: "O-1".to_string(),
+        supports: Vec::new(),
         statement: "Locks use OS FDs".to_string(),
         status: BehaviorStatus::Active,
         applies_to: vec!["crates/ro-store/src/lock.rs".to_string()],
@@ -507,6 +508,7 @@ fn sc0003_atomic_writes_jsonl_events_wal_index_and_clean_rebuild() {
         schema_version: STORE_SCHEMA_VERSION.to_string(),
         behavior_id: "B-2".to_string(),
         outcome_id: "O-2".to_string(),
+        supports: Vec::new(),
         statement: "Retired behavior".to_string(),
         status: BehaviorStatus::Retired,
         applies_to: vec!["crates/ro-store/src/archive.rs".to_string()],
@@ -779,6 +781,7 @@ fn sc0003_rejects_unsupported_schema_version_across_read_write_and_rebuild() {
             schema_version: "2.0".to_string(),
             behavior_id: "B-1".to_string(),
             outcome_id: "O-1".to_string(),
+            supports: Vec::new(),
             statement: "Bad version".to_string(),
             status: BehaviorStatus::Active,
             applies_to: vec!["crates/ro-store/src/store.rs".to_string()],
@@ -916,6 +919,7 @@ fn sc0003_rejects_dot_unsafe_and_mismatched_ids_across_store_operations() {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
             behavior_id: bad_id.to_string(),
             outcome_id: "O-1".to_string(),
+            supports: Vec::new(),
             statement: "Bad id".to_string(),
             status: BehaviorStatus::Active,
             applies_to: vec![],
@@ -1013,6 +1017,7 @@ fn sc0003_rejects_dot_unsafe_and_mismatched_ids_across_store_operations() {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
             behavior_id: "B-OTHER".to_string(),
             outcome_id: "O-1".to_string(),
+            supports: Vec::new(),
             statement: "Mismatched".to_string(),
             status: BehaviorStatus::Active,
             applies_to: vec![],
@@ -1580,4 +1585,247 @@ fn os_lock_handles_duration_max_shared_concurrency_and_locked_index_rebuild() {
             .len(),
         2
     );
+}
+
+// verifies: B-29645faa
+#[test]
+fn ro_store_open_auto_rebuilds_missing_sqlite_index_from_canonical_files() {
+    let tmp = TempDir::new().expect("tempdir");
+    let store = RoStore::open(tmp.path()).expect("open fresh store");
+    let g1 = GoalRecord {
+        schema_version: STORE_SCHEMA_VERSION.to_string(),
+        goal_id: "GOAL-REBUILD-1".to_string(),
+        title: "First canonical goal".to_string(),
+        status: GoalStatus::Active,
+        outcome_id: "O-1".to_string(),
+        provenance: None,
+        created_at: "2026-12-01T00:00:00Z".to_string(),
+        updated_at: "2026-12-01T00:00:00Z".to_string(),
+    };
+    store.write_goal(&g1).expect("write goal");
+    let b1 = BehaviorRecord {
+        schema_version: STORE_SCHEMA_VERSION.to_string(),
+        behavior_id: "B-REBUILD-1".to_string(),
+        outcome_id: "O-1".to_string(),
+        supports: Vec::new(),
+        statement: "Index rebuild restores behaviors automatically".to_string(),
+        status: BehaviorStatus::Active,
+        applies_to: vec!["crates/ro-store/**".to_string()],
+        created_at: "2026-12-01T00:00:00Z".to_string(),
+        updated_at: "2026-12-01T00:00:00Z".to_string(),
+    };
+    store.write_behavior(&b1).expect("write behavior");
+    let ev = EventRecord {
+        schema_version: STORE_SCHEMA_VERSION.to_string(),
+        event_id: "EVT-0001".to_string(),
+        goal_id: "GOAL-REBUILD-1".to_string(),
+        event_type: "goal.created".to_string(),
+        actor: "tester".to_string(),
+        timestamp: "2026-12-01T00:00:00Z".to_string(),
+        payload: serde_json::json!({}),
+    };
+    store.append_event(&ev).expect("append event");
+    drop(store);
+
+    // Delete disposable SQLite index files (simulating fresh git clone where ro-index.sqlite* is gitignored)
+    let ro_dir = tmp.path().join(".ro");
+    for suffix in ["ro-index.sqlite", "ro-index.sqlite-wal", "ro-index.sqlite-shm"] {
+        let p = ro_dir.join(suffix);
+        if p.exists() {
+            fs::remove_file(&p).expect("remove sqlite file");
+        }
+    }
+
+    let reopened = RoStore::open(tmp.path()).expect("reopen store with missing index");
+    let goals = reopened
+        .index()
+        .query_goals(&GoalFilter::default())
+        .expect("query goals after auto-rebuild");
+    assert_eq!(goals.len(), 1);
+    assert_eq!(goals[0].goal_id, "GOAL-REBUILD-1");
+
+    let behaviors = reopened
+        .index()
+        .query_behaviors(&BehaviorFilter::default())
+        .expect("query behaviors after auto-rebuild");
+    assert_eq!(behaviors.len(), 1);
+    assert_eq!(behaviors[0].behavior_id, "B-REBUILD-1");
+
+    let events = reopened
+        .index()
+        .query_events(&EventFilter {
+            goal_id: Some("GOAL-REBUILD-1".to_string()),
+            ..Default::default()
+        })
+        .expect("query events after auto-rebuild");
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].event_id, "EVT-0001");
+}
+
+// verifies: B-29645faa
+#[test]
+fn ro_store_open_recovers_after_failed_rebuild_and_concurrent_open() {
+    let tmp = TempDir::new().expect("tempdir");
+    let store = RoStore::open(tmp.path()).expect("init store");
+    let b1 = BehaviorRecord {
+        schema_version: STORE_SCHEMA_VERSION.to_string(),
+        behavior_id: "B-REC-1".to_string(),
+        outcome_id: "O-1".to_string(),
+        supports: Vec::new(),
+        statement: "Index rebuild recovers from corrupt failure and concurrent open".to_string(),
+        status: BehaviorStatus::Active,
+        applies_to: vec!["crates/ro-store/**".to_string()],
+        created_at: "2026-12-01T00:00:00Z".to_string(),
+        updated_at: "2026-12-01T00:00:00Z".to_string(),
+    };
+    store.write_behavior(&b1).expect("write behavior");
+    drop(store);
+
+    let ro_dir = tmp.path().join(".ro");
+    for suffix in ["ro-index.sqlite", "ro-index.sqlite-wal", "ro-index.sqlite-shm"] {
+        let p = ro_dir.join(suffix);
+        if p.exists() {
+            fs::remove_file(&p).expect("remove sqlite file");
+        }
+    }
+
+    // 1. Corrupt goal.json triggers rebuild failure and must NOT leave a wedged empty SQLite DB.
+    let bad_goal_dir = ro_dir.join("goals/G-BAD");
+    fs::create_dir_all(&bad_goal_dir).expect("mkdir G-BAD");
+    fs::write(bad_goal_dir.join("goal.json"), b"{not json").expect("write corrupt goal");
+    assert!(
+        RoStore::open(tmp.path()).is_err(),
+        "open must fail on corrupt canonical goal"
+    );
+
+    // Fix the corrupt goal -> subsequent open rebuilds cleanly and surfaces B-REC-1.
+    fs::remove_dir_all(&bad_goal_dir).expect("remove G-BAD");
+    let recovered = RoStore::open(tmp.path()).expect("open recovers cleanly");
+    let behaviors = recovered
+        .index()
+        .query_behaviors(&BehaviorFilter::default())
+        .expect("query behaviors after recovery");
+    assert_eq!(behaviors.len(), 1);
+    assert_eq!(behaviors[0].behavior_id, "B-REC-1");
+    drop(recovered);
+
+    // 2. Concurrent RoStore::open on missing index serializes under .store.lock and returns complete index.
+    for suffix in ["ro-index.sqlite", "ro-index.sqlite-wal", "ro-index.sqlite-shm"] {
+        let p = ro_dir.join(suffix);
+        if p.exists() {
+            fs::remove_file(&p).expect("remove sqlite file");
+        }
+    }
+    let root = tmp.path();
+    std::thread::scope(|s| {
+        let mut handles = Vec::new();
+        for _ in 0..4 {
+            handles.push(s.spawn(move || {
+                let s = RoStore::open(root).expect("concurrent open");
+                let list = s
+                    .index()
+                    .query_behaviors(&BehaviorFilter::default())
+                    .expect("query behaviors");
+                assert_eq!(list.len(), 1);
+                assert_eq!(list[0].behavior_id, "B-REC-1");
+            }));
+        }
+        for h in handles {
+            h.join().expect("thread join");
+        }
+    });
+}
+
+// verifies: B-74ab0d91
+#[test]
+fn multi_outcome_behavior_store_index_rebuild_and_validation() {
+    let tmp = TempDir::new().expect("tempdir");
+    let store = RoStore::open(tmp.path()).expect("open store");
+
+    let multi = BehaviorRecord {
+        schema_version: STORE_SCHEMA_VERSION.to_string(),
+        behavior_id: "B-MULTI-1".to_string(),
+        outcome_id: "O-1".to_string(),
+        supports: vec!["O-1".to_string(), "O-2".to_string()],
+        statement: "Covers both O-1 and O-2".to_string(),
+        status: BehaviorStatus::Active,
+        applies_to: vec!["crates/ro-store/src/**".to_string()],
+        created_at: "2026-12-03T00:00:00Z".to_string(),
+        updated_at: "2026-12-03T00:00:00Z".to_string(),
+    };
+    let single = BehaviorRecord {
+        schema_version: STORE_SCHEMA_VERSION.to_string(),
+        behavior_id: "B-SINGLE-1".to_string(),
+        outcome_id: "O-1".to_string(),
+        supports: Vec::new(),
+        statement: "Single outcome only".to_string(),
+        status: BehaviorStatus::Active,
+        applies_to: vec!["crates/ro-core/src/**".to_string()],
+        created_at: "2026-12-03T00:00:00Z".to_string(),
+        updated_at: "2026-12-03T00:00:00Z".to_string(),
+    };
+    store.write_behavior(&multi).expect("write multi");
+    store.write_behavior(&single).expect("write single");
+
+    // Backward-compatible serialization: single omits supports; multi retains supports.
+    let single_raw =
+        fs::read_to_string(store.ro_dir().join("behaviors/B-SINGLE-1.json")).expect("read single");
+    assert!(!single_raw.contains("\"supports\""));
+    let multi_raw =
+        fs::read_to_string(store.ro_dir().join("behaviors/B-MULTI-1.json")).expect("read multi");
+    assert!(multi_raw.contains("\"supports\""));
+
+    let q_o1 = store
+        .index()
+        .query_behaviors(&BehaviorFilter {
+            outcome_id: Some("O-1".to_string()),
+            ..Default::default()
+        })
+        .expect("query O-1");
+    assert_eq!(q_o1.len(), 2);
+
+    let q_o2 = store
+        .index()
+        .query_behaviors(&BehaviorFilter {
+            outcome_id: Some("O-2".to_string()),
+            ..Default::default()
+        })
+        .expect("query O-2");
+    assert_eq!(q_o2.len(), 1);
+    assert_eq!(q_o2[0].behavior_id, "B-MULTI-1");
+    assert_eq!(q_o2[0].supports, vec!["O-1", "O-2"]);
+
+    // Auto-rebuild after deleting sqlite index preserves behavior_outcomes mapping.
+    drop(store);
+    for suffix in ["ro-index.sqlite", "ro-index.sqlite-wal", "ro-index.sqlite-shm"] {
+        let p = tmp.path().join(".ro").join(suffix);
+        if p.exists() {
+            fs::remove_file(p).expect("remove sqlite");
+        }
+    }
+    let reopened = RoStore::open(tmp.path()).expect("reopen rebuilt store");
+    let rebuilt_o2 = reopened
+        .index()
+        .query_behaviors(&BehaviorFilter {
+            outcome_id: Some("O-2".to_string()),
+            ..Default::default()
+        })
+        .expect("query O-2 after rebuild");
+    assert_eq!(rebuilt_o2.len(), 1);
+    assert_eq!(rebuilt_o2[0].behavior_id, "B-MULTI-1");
+
+    // Validation rejects duplicate, empty, or primary-missing supports lists.
+    for bad_supports in [
+        vec!["O-1".to_string(), "O-1".to_string()],
+        vec!["O-1".to_string(), "".to_string()],
+        vec!["O-2".to_string()],
+    ] {
+        let mut bad = multi.clone();
+        bad.behavior_id = "B-BAD".to_string();
+        bad.supports = bad_supports;
+        assert_eq!(
+            bad.validate().unwrap_err().code(),
+            StoreErrorCode::SchemaViolation
+        );
+    }
 }

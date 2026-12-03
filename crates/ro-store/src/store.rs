@@ -1,4 +1,5 @@
 //! Canonical `.ro/` store layout, typed records, and locked durable operations.
+// governs: B-29645faa, B-7e012129, B-74ab0d91
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -54,11 +55,31 @@ pub struct BehaviorRecord {
     pub schema_version: String,
     pub behavior_id: String,
     pub outcome_id: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub supports: Vec<String>,
     pub statement: String,
     pub status: BehaviorStatus,
     pub applies_to: Vec<String>,
     pub created_at: String,
     pub updated_at: String,
+}
+
+impl BehaviorRecord {
+    pub fn supported_outcome_ids(&self) -> Vec<&str> {
+        if self.supports.is_empty() {
+            if self.outcome_id.trim().is_empty() {
+                Vec::new()
+            } else {
+                vec![self.outcome_id.as_str()]
+            }
+        } else {
+            self.supports.iter().map(String::as_str).collect()
+        }
+    }
+
+    pub fn supports_outcome(&self, outcome_id: &str) -> bool {
+        self.outcome_id == outcome_id || self.supports.iter().any(|oid| oid == outcome_id)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -145,6 +166,28 @@ impl BehaviorRecord {
     pub fn validate(&self) -> Result<(), StoreError> {
         validate_schema_version(&self.schema_version)?;
         validate_safe_id("behavior_id", &self.behavior_id)?;
+        if !self.supports.is_empty() {
+            let mut seen = std::collections::BTreeSet::new();
+            for oid in &self.supports {
+                validate_safe_id("supports outcome_id", oid)?;
+                if !seen.insert(oid.as_str()) {
+                    return Err(StoreError::SchemaViolation {
+                        detail: format!(
+                            "behavior {} has duplicate outcome_id {:?} in supports",
+                            self.behavior_id, oid
+                        ),
+                    });
+                }
+            }
+            if !self.supports.iter().any(|oid| oid == &self.outcome_id) {
+                return Err(StoreError::SchemaViolation {
+                    detail: format!(
+                        "behavior {} supports list must include primary outcome_id {:?}",
+                        self.behavior_id, self.outcome_id
+                    ),
+                });
+            }
+        }
         Ok(())
     }
 }
@@ -168,9 +211,31 @@ pub struct RoStore {
 impl RoStore {
     pub fn open(workspace_root: impl AsRef<Path>) -> Result<Self, StoreError> {
         let ro_dir = workspace_root.as_ref().join(".ro");
-        fs::create_dir_all(ro_dir.join("goals"))?;
-        fs::create_dir_all(ro_dir.join("behaviors"))?;
-        let index = RoIndex::open(&ro_dir.join("ro-index.sqlite"))?;
+        let goals_dir = ro_dir.join("goals");
+        let behaviors_dir = ro_dir.join("behaviors");
+        let db_path = ro_dir.join("ro-index.sqlite");
+        fs::create_dir_all(&goals_dir)?;
+        fs::create_dir_all(&behaviors_dir)?;
+
+        let canonical_exists = has_canonical_indexable_state(&goals_dir, &behaviors_dir)?;
+        let _guard = OsLockHandle::acquire_exclusive(ro_dir.join(".store.lock"), DEFAULT_LOCK_TIMEOUT)?;
+        let db_existed = db_path.exists();
+        let index = RoIndex::open(&db_path)?;
+        if canonical_exists {
+            let needs_rebuild = if !db_existed {
+                true
+            } else {
+                index.query_goals(&GoalFilter::default())?.is_empty()
+                    && index.query_behaviors(&BehaviorFilter::default())?.is_empty()
+            };
+            if needs_rebuild {
+                if let Err(err) = index.rebuild_from_canonical_unlocked(&ro_dir) {
+                    drop(index);
+                    remove_sqlite_index_files(&ro_dir);
+                    return Err(err);
+                }
+            }
+        }
         Ok(Self { ro_dir, index })
     }
 
@@ -212,8 +277,12 @@ impl RoStore {
     }
 
     pub fn write_behavior(&self, behavior: &BehaviorRecord) -> Result<(), StoreError> {
-        behavior.validate()?;
         let _guard = self.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        self.write_behavior_locked(behavior)
+    }
+
+    pub fn write_behavior_locked(&self, behavior: &BehaviorRecord) -> Result<(), StoreError> {
+        behavior.validate()?;
         let path = self
             .ro_dir
             .join("behaviors")
@@ -277,4 +346,34 @@ impl RoStore {
         let _guard = self.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         self.index.rebuild_from_canonical_unlocked(&self.ro_dir)
     }
+}
+
+fn remove_sqlite_index_files(ro_dir: &Path) {
+    for suffix in ["ro-index.sqlite", "ro-index.sqlite-wal", "ro-index.sqlite-shm"] {
+        let p = ro_dir.join(suffix);
+        if p.exists() {
+            let _ = fs::remove_file(p);
+        }
+    }
+}
+
+fn has_canonical_indexable_state(goals_dir: &Path, behaviors_dir: &Path) -> Result<bool, StoreError> {
+    if goals_dir.is_dir() {
+        for entry in fs::read_dir(goals_dir)? {
+            let path = entry?.path();
+            if path.is_dir() && (path.join("goal.json").exists() || path.join("events.jsonl").exists())
+            {
+                return Ok(true);
+            }
+        }
+    }
+    if behaviors_dir.is_dir() {
+        for entry in fs::read_dir(behaviors_dir)? {
+            let path = entry?.path();
+            if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some("json") {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }

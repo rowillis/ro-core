@@ -1,8 +1,9 @@
 //! Canonical `.ro/` domain records and reports.
+// governs: B-29645faa, B-7e012129, B-74ab0d91
 
 use std::collections::BTreeMap;
 
-use ro_store::store::{BehaviorRecord, GoalRecord, STORE_SCHEMA_VERSION};
+use ro_store::store::{BehaviorRecord, GoalRecord, GoalStatus, STORE_SCHEMA_VERSION};
 use serde::{Deserialize, Serialize};
 use suite_contracts::handoff::DeliverableHandoff;
 
@@ -245,6 +246,7 @@ pub enum WorkItemStatus {
     Done,
     Waived,
     Blocked,
+    Superseded,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -265,7 +267,7 @@ pub struct WorkItemRecord {
     pub updated_at: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EvidenceKind {
     Test,
@@ -516,6 +518,18 @@ pub struct GoalDetail {
     #[serde(default)]
     pub accepted_at: Option<String>,
     #[serde(default)]
+    pub secondary_outcomes: Vec<String>,
+    #[serde(default)]
+    pub authority: Option<serde_json::Value>,
+    #[serde(default)]
+    pub reviews: Vec<serde_json::Value>,
+    #[serde(default)]
+    pub constraint_details: Vec<serde_json::Value>,
+    #[serde(default)]
+    pub source_changes: Vec<serde_json::Value>,
+    #[serde(default)]
+    pub specifications: Vec<serde_json::Value>,
+    #[serde(default)]
     pub next_sequences: BTreeMap<String, u64>,
 }
 
@@ -543,6 +557,12 @@ impl GoalDetail {
             acceptance_receipt_id: None,
             accepted_by: None,
             accepted_at: None,
+            secondary_outcomes: Vec::new(),
+            authority: None,
+            reviews: Vec::new(),
+            constraint_details: Vec::new(),
+            source_changes: Vec::new(),
+            specifications: Vec::new(),
             next_sequences,
         }
     }
@@ -560,6 +580,14 @@ impl GoalDetail {
 pub struct GoalView {
     pub goal: GoalRecord,
     pub detail: GoalDetail,
+}
+
+/// Combined view of an outcome and its linked behaviors and goals.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OutcomeDetailView {
+    pub outcome: OutcomeRecord,
+    pub behaviors: Vec<BehaviorRecord>,
+    pub goals: Vec<GoalRecord>,
 }
 
 /// Summary status report returned by `RoEngine::status`.
@@ -601,6 +629,22 @@ pub struct AuditReport {
     pub verified_behaviors: Vec<String>,
 }
 
+/// Deterministic close-readiness preflight summary for a goal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreflightReport {
+    pub goal_id: String,
+    pub ok: bool,
+    pub status: GoalStatus,
+    pub audit: AuditReport,
+    pub test_issues: Vec<String>,
+    pub certification_issues: Vec<String>,
+    pub surfaces_ok: bool,
+    pub surfaces_issues: Vec<String>,
+    pub git_dirty: bool,
+    pub head_commit: Option<String>,
+    pub issues: Vec<String>,
+}
+
 /// Summary of `ro migrate-from-gdd`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MigrationReport {
@@ -616,6 +660,30 @@ pub struct MigrationReport {
     pub plans_imported: usize,
     pub goals_imported: usize,
     pub events_imported: usize,
+    #[serde(default)]
+    pub findings_imported: usize,
+    #[serde(default)]
+    pub decisions_imported: usize,
+    #[serde(default)]
+    pub evidence_imported: usize,
+    #[serde(default)]
+    pub reviews_imported: usize,
+    #[serde(default)]
+    pub certifications_imported: usize,
+    #[serde(default)]
+    pub secondary_outcomes_imported: usize,
+    #[serde(default)]
+    pub superseded_work_items_imported: usize,
+    #[serde(default)]
+    pub defect_behaviors_imported: usize,
+    #[serde(default)]
+    pub source_changes_imported: usize,
+    #[serde(default)]
+    pub specifications_imported: usize,
+    #[serde(default)]
+    pub converted_configs: Vec<String>,
+    #[serde(default)]
+    pub accounted_legacy_artifacts: Vec<String>,
 }
 
 pub fn validate_schema_version(version: &str) -> Result<(), CoreError> {

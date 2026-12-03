@@ -1,4 +1,5 @@
 //! Core `.ro/` offline delivery engine (`RoEngine`).
+// governs: B-29645faa, B-7e012129, B-74ab0d91
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -14,6 +15,7 @@ use ro_exec::config_pin::{
 };
 use ro_store::atomic::{atomic_write_json, read_json};
 use ro_store::lock::{LockGuard, OsLockHandle, DEFAULT_LOCK_TIMEOUT};
+use ro_store::safe_fs::normalize_relative_path;
 use ro_store::store::{
     BehaviorFilter, BehaviorRecord, BehaviorStatus, EventRecord, GoalFilter, GoalRecord,
     GoalStatus, RoStore, STORE_SCHEMA_VERSION,
@@ -27,23 +29,24 @@ use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
 use crate::acceptance::{build_before_you_accept_report, BeforeYouAcceptReport};
 use crate::adversarial::{
     assemble_adversarial_brief as build_adversarial_brief, format_finding_why,
-    map_finding_severity, AdversarialBrief, AdversarialFindingSeverity, AdversarialRecordOutcome,
-    AdversarialRole, ValidatedAdversarialReport,
+    map_finding_severity, required_constraint_check_ids, AdversarialBrief,
+    AdversarialFindingSeverity, AdversarialRecordOutcome, AdversarialRole,
+    ValidatedAdversarialReport,
 };
 use crate::clock::{now_iso8601, Clock};
 use crate::error::CoreError;
 use crate::handoff::{validate_handoff_against_repo, validate_provenance};
 use crate::traceability::{
     ensure_rel_path_within_workspace, path_matches_pattern, read_rel_path_within_workspace,
-    resolve_rel_path_within_workspace, scan_anchors_in_file,
+    resolve_rel_path_within_workspace, scan_anchors_in_file, validate_applies_to_pattern,
 };
 use crate::types::{
     validate_optional_consequence, validate_safe_id, AreaRecord, AuditReport, CertificationRecord,
     CriterionRecord, DecisionRecord, DecisionStatus, EvidenceKind, EvidenceRecord, EvidenceVerdict,
     FindingRecord, FindingSeverity, FindingStatus, GoalDetail, GoalView, IdeaRecord, IdeaStatus,
-    LifecycleStatus, MigrationReport, NextAction, OutcomeRecord, PlanRecord, PlanStatus,
-    RepoCapabilities, RepoConfig, StatusReport, TestRegistryEntry, TestRunRecord, WorkItemRecord,
-    WorkItemStatus,
+    LifecycleStatus, MigrationReport, NextAction, OutcomeDetailView, OutcomeRecord, PlanRecord,
+    PlanStatus, PreflightReport, RepoCapabilities, RepoConfig, StatusReport, TestRegistryEntry,
+    TestRunRecord, WorkItemRecord, WorkItemStatus,
 };
 
 /// Parameters for creating a new goal with `SDEC-08` provenance and optional `DEL-*@vN` Handoff.
@@ -176,6 +179,14 @@ impl<'a> RoEngine<'a> {
     pub fn status(&self, goal_id: Option<&str>) -> Result<StatusReport, CoreError> {
         let repo = self.repo_config()?;
         let all_goals = self.goal_list()?;
+        if let Some(id) = goal_id {
+            validate_safe_id("goal_id", id)?;
+            if !all_goals.iter().any(|g| g.goal_id == id) {
+                return Err(CoreError::NotFound {
+                    detail: format!("goal {id:?} not found"),
+                });
+            }
+        }
         let active_goals: Vec<GoalRecord> = all_goals
             .iter()
             .filter(|g| {
@@ -233,10 +244,27 @@ impl<'a> RoEngine<'a> {
     pub fn next(&self, goal_id: Option<&str>) -> Result<NextAction, CoreError> {
         let goals = self.goal_list()?;
         let target = match goal_id {
-            Some(id) => goals.into_iter().find(|g| g.goal_id == id),
+            Some(id) => {
+                validate_safe_id("goal_id", id)?;
+                let found = goals.into_iter().find(|g| g.goal_id == id).ok_or_else(|| {
+                    CoreError::NotFound {
+                        detail: format!("goal {id:?} not found"),
+                    }
+                })?;
+                Some(found)
+            }
             None => goals
-                .into_iter()
-                .find(|g| matches!(g.status, GoalStatus::Active | GoalStatus::Satisfied)),
+                .iter()
+                .find(|g| matches!(g.status, GoalStatus::Active | GoalStatus::Satisfied))
+                .or_else(|| {
+                    goals.iter().find(|g| {
+                        matches!(
+                            g.status,
+                            GoalStatus::AwaitingHuman | GoalStatus::Blocked | GoalStatus::Paused
+                        )
+                    })
+                })
+                .cloned(),
         };
 
         let Some(goal) = target else {
@@ -249,14 +277,44 @@ impl<'a> RoEngine<'a> {
             });
         };
 
-        if goal.status == GoalStatus::Satisfied {
-            return Ok(NextAction {
-                action: "accept_goal".to_string(),
-                goal_id: Some(goal.goal_id.clone()),
-                subject_id: Some(goal.goal_id),
-                reason: "Goal is satisfied and awaiting CON-01 human acceptance".to_string(),
-                human_authorization_required: true,
-            });
+        match goal.status {
+            GoalStatus::Accepted => {
+                return Ok(NextAction {
+                    action: "idle".to_string(),
+                    goal_id: Some(goal.goal_id),
+                    subject_id: None,
+                    reason: "Goal is already accepted".to_string(),
+                    human_authorization_required: false,
+                });
+            }
+            GoalStatus::Cancelled => {
+                return Ok(NextAction {
+                    action: "idle".to_string(),
+                    goal_id: Some(goal.goal_id),
+                    subject_id: None,
+                    reason: "Goal is cancelled".to_string(),
+                    human_authorization_required: false,
+                });
+            }
+            GoalStatus::Satisfied => {
+                return Ok(NextAction {
+                    action: "accept_goal".to_string(),
+                    goal_id: Some(goal.goal_id.clone()),
+                    subject_id: Some(goal.goal_id),
+                    reason: "Goal is satisfied and awaiting CON-01 human acceptance".to_string(),
+                    human_authorization_required: true,
+                });
+            }
+            GoalStatus::Paused => {
+                return Ok(NextAction {
+                    action: "paused".to_string(),
+                    goal_id: Some(goal.goal_id.clone()),
+                    subject_id: Some(goal.goal_id),
+                    reason: "Goal is paused; resume before executing work".to_string(),
+                    human_authorization_required: false,
+                });
+            }
+            GoalStatus::AwaitingHuman | GoalStatus::Blocked | GoalStatus::Active => {}
         }
 
         let detail = self.read_goal_detail(&goal.goal_id)?;
@@ -268,6 +326,16 @@ impl<'a> RoEngine<'a> {
                 subject_id: Some(dec.id.clone()),
                 reason: format!("Pending decision: {}", dec.question),
                 human_authorization_required: dec.requires_human,
+            });
+        }
+
+        if goal.status == GoalStatus::AwaitingHuman {
+            return Ok(NextAction {
+                action: "awaiting_human".to_string(),
+                goal_id: Some(goal.goal_id.clone()),
+                subject_id: Some(goal.goal_id),
+                reason: "Goal is awaiting human input or approval".to_string(),
+                human_authorization_required: true,
             });
         }
 
@@ -285,6 +353,29 @@ impl<'a> RoEngine<'a> {
             });
         }
 
+        if goal.status == GoalStatus::Blocked {
+            if let Some(work) = detail
+                .work_items
+                .iter()
+                .find(|w| w.status == WorkItemStatus::Blocked)
+            {
+                return Ok(NextAction {
+                    action: "blocked".to_string(),
+                    goal_id: Some(goal.goal_id),
+                    subject_id: Some(work.id.clone()),
+                    reason: format!("Work item {} is blocked: {}", work.id, work.title),
+                    human_authorization_required: false,
+                });
+            }
+            return Ok(NextAction {
+                action: "blocked".to_string(),
+                goal_id: Some(goal.goal_id.clone()),
+                subject_id: Some(goal.goal_id),
+                reason: "Goal is blocked".to_string(),
+                human_authorization_required: false,
+            });
+        }
+
         if let Some(work) = detail
             .work_items
             .iter()
@@ -296,6 +387,20 @@ impl<'a> RoEngine<'a> {
                 goal_id: Some(goal.goal_id),
                 subject_id: Some(work.id.clone()),
                 reason: format!("Execute work item: {}", work.title),
+                human_authorization_required: false,
+            });
+        }
+
+        if let Some(work) = detail
+            .work_items
+            .iter()
+            .find(|w| w.status == WorkItemStatus::Blocked)
+        {
+            return Ok(NextAction {
+                action: "blocked".to_string(),
+                goal_id: Some(goal.goal_id),
+                subject_id: Some(work.id.clone()),
+                reason: format!("Work item {} is blocked: {}", work.id, work.title),
                 human_authorization_required: false,
             });
         }
@@ -359,10 +464,10 @@ impl<'a> RoEngine<'a> {
             updated_at: now,
         };
         rec.validate()?;
-        atomic_write_json(
-            &self.store.ro_dir().join("areas").join(format!("{}.json", rec.id)),
-            &rec,
-        )?;
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        let path = self.store.ro_dir().join("areas").join(format!("{}.json", rec.id));
+        ensure_json_record_absent(&path, "area", &rec.id)?;
+        atomic_write_json(&path, &rec)?;
         Ok(rec)
     }
 
@@ -379,12 +484,18 @@ impl<'a> RoEngine<'a> {
     ) -> Result<(AreaRecord, ApprovalReceipt), CoreError> {
         validate_safe_id("area_id", id)?;
         let path = self.store.ro_dir().join("areas").join(format!("{id}.json"));
-        if !path.is_file() {
-            return Err(CoreError::NotFound {
-                detail: format!("area {id:?} not found"),
+        let pre_rec: AreaRecord = {
+            let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+            read_json_record_exact(&path, "area", id, |r: &AreaRecord| r.id.as_str())?
+        };
+        if pre_rec.status != LifecycleStatus::Proposed {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "area {id:?} must be proposed before confirmation (status={:?})",
+                    pre_rec.status
+                ),
             });
         }
-        let mut rec: AreaRecord = read_json(&path)?;
         let action_digest = compute_action_digest("area.confirm", id, id.as_bytes());
         let req = ApprovalRequest {
             actor: actor.to_string(),
@@ -394,6 +505,17 @@ impl<'a> RoEngine<'a> {
             summary: format!("Confirm area {id}"),
         };
         let receipt = self.verify_human_action(&req, home_dir, approval)?;
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        let mut rec: AreaRecord =
+            read_json_record_exact(&path, "area", id, |r: &AreaRecord| r.id.as_str())?;
+        if rec.status != LifecycleStatus::Proposed {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "area {id:?} must be proposed before confirmation (status={:?})",
+                    rec.status
+                ),
+            });
+        }
         rec.status = LifecycleStatus::Confirmed;
         rec.updated_at = now_iso8601(self.clock);
         atomic_write_json(&path, &rec)?;
@@ -420,19 +542,37 @@ impl<'a> RoEngine<'a> {
             updated_at: now,
         };
         rec.validate()?;
-        atomic_write_json(
-            &self
-                .store
-                .ro_dir()
-                .join("outcomes")
-                .join(format!("{}.json", rec.id)),
-            &rec,
-        )?;
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        let path = self
+            .store
+            .ro_dir()
+            .join("outcomes")
+            .join(format!("{}.json", rec.id));
+        ensure_json_record_absent(&path, "outcome", &rec.id)?;
+        atomic_write_json(&path, &rec)?;
         Ok(rec)
     }
 
     pub fn outcome_list(&self) -> Result<Vec<OutcomeRecord>, CoreError> {
         read_json_dir(&self.store.ro_dir().join("outcomes"))
+    }
+
+    pub fn outcome_get(&self, id: &str) -> Result<OutcomeDetailView, CoreError> {
+        validate_safe_id("outcome_id", id)?;
+        let path = self.store.ro_dir().join("outcomes").join(format!("{id}.json"));
+        let outcome: OutcomeRecord =
+            read_json_record_exact(&path, "outcome", id, |r: &OutcomeRecord| r.id.as_str())?;
+        let behaviors = self.behavior_list(None, Some(id), None)?;
+        let goals = self
+            .goal_list()?
+            .into_iter()
+            .filter(|g| g.outcome_id == id)
+            .collect();
+        Ok(OutcomeDetailView {
+            outcome,
+            behaviors,
+            goals,
+        })
     }
 
     pub fn outcome_confirm(
@@ -444,12 +584,18 @@ impl<'a> RoEngine<'a> {
     ) -> Result<(OutcomeRecord, ApprovalReceipt), CoreError> {
         validate_safe_id("outcome_id", id)?;
         let path = self.store.ro_dir().join("outcomes").join(format!("{id}.json"));
-        if !path.is_file() {
-            return Err(CoreError::NotFound {
-                detail: format!("outcome {id:?} not found"),
+        let pre_rec: OutcomeRecord = {
+            let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+            read_json_record_exact(&path, "outcome", id, |r: &OutcomeRecord| r.id.as_str())?
+        };
+        if pre_rec.status != LifecycleStatus::Proposed {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "outcome {id:?} must be proposed before confirmation (status={:?})",
+                    pre_rec.status
+                ),
             });
         }
-        let mut rec: OutcomeRecord = read_json(&path)?;
         let action_digest = compute_action_digest("outcome.confirm", id, id.as_bytes());
         let req = ApprovalRequest {
             actor: actor.to_string(),
@@ -459,6 +605,17 @@ impl<'a> RoEngine<'a> {
             summary: format!("Confirm outcome {id}"),
         };
         let receipt = self.verify_human_action(&req, home_dir, approval)?;
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        let mut rec: OutcomeRecord =
+            read_json_record_exact(&path, "outcome", id, |r: &OutcomeRecord| r.id.as_str())?;
+        if rec.status != LifecycleStatus::Proposed {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "outcome {id:?} must be proposed before confirmation (status={:?})",
+                    rec.status
+                ),
+            });
+        }
         rec.status = LifecycleStatus::Confirmed;
         rec.updated_at = now_iso8601(self.clock);
         atomic_write_json(&path, &rec)?;
@@ -484,10 +641,10 @@ impl<'a> RoEngine<'a> {
             updated_at: now,
         };
         rec.validate()?;
-        atomic_write_json(
-            &self.store.ro_dir().join("ideas").join(format!("{}.json", rec.id)),
-            &rec,
-        )?;
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        let path = self.store.ro_dir().join("ideas").join(format!("{}.json", rec.id));
+        ensure_json_record_absent(&path, "idea", &rec.id)?;
+        atomic_write_json(&path, &rec)?;
         Ok(rec)
     }
 
@@ -497,13 +654,26 @@ impl<'a> RoEngine<'a> {
 
     pub fn idea_set_status(&self, id: &str, status: IdeaStatus) -> Result<IdeaRecord, CoreError> {
         validate_safe_id("idea_id", id)?;
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         let path = self.store.ro_dir().join("ideas").join(format!("{id}.json"));
-        if !path.is_file() {
-            return Err(CoreError::NotFound {
-                detail: format!("idea {id:?} not found"),
+        let mut rec: IdeaRecord =
+            read_json_record_exact(&path, "idea", id, |r: &IdeaRecord| r.id.as_str())?;
+        let allowed = matches!(
+            (rec.status, status),
+            (IdeaStatus::Active, IdeaStatus::Parked | IdeaStatus::Discarded | IdeaStatus::Promoted)
+                | (
+                    IdeaStatus::Parked,
+                    IdeaStatus::Active | IdeaStatus::Discarded | IdeaStatus::Promoted
+                )
+        );
+        if !allowed {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot transition idea {id:?} from {:?} to {:?}",
+                    rec.status, status
+                ),
             });
         }
-        let mut rec: IdeaRecord = read_json(&path)?;
         rec.status = status;
         rec.updated_at = now_iso8601(self.clock);
         atomic_write_json(&path, &rec)?;
@@ -530,10 +700,10 @@ impl<'a> RoEngine<'a> {
             updated_at: now,
         };
         rec.validate()?;
-        atomic_write_json(
-            &self.store.ro_dir().join("plans").join(format!("{}.json", rec.id)),
-            &rec,
-        )?;
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        let path = self.store.ro_dir().join("plans").join(format!("{}.json", rec.id));
+        ensure_json_record_absent(&path, "plan", &rec.id)?;
+        atomic_write_json(&path, &rec)?;
         Ok(rec)
     }
 
@@ -550,12 +720,18 @@ impl<'a> RoEngine<'a> {
     ) -> Result<(PlanRecord, ApprovalReceipt), CoreError> {
         validate_safe_id("plan_id", id)?;
         let path = self.store.ro_dir().join("plans").join(format!("{id}.json"));
-        if !path.is_file() {
-            return Err(CoreError::NotFound {
-                detail: format!("plan {id:?} not found"),
+        let pre_rec: PlanRecord = {
+            let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+            read_json_record_exact(&path, "plan", id, |r: &PlanRecord| r.id.as_str())?
+        };
+        if pre_rec.status != PlanStatus::Draft {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "plan {id:?} must be in draft status before approval (status={:?})",
+                    pre_rec.status
+                ),
             });
         }
-        let mut rec: PlanRecord = read_json(&path)?;
         let action_digest = compute_action_digest("plan.approve", id, id.as_bytes());
         let req = ApprovalRequest {
             actor: actor.to_string(),
@@ -565,6 +741,17 @@ impl<'a> RoEngine<'a> {
             summary: format!("Approve plan {id}"),
         };
         let receipt = self.verify_human_action(&req, home_dir, approval)?;
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        let mut rec: PlanRecord =
+            read_json_record_exact(&path, "plan", id, |r: &PlanRecord| r.id.as_str())?;
+        if rec.status != PlanStatus::Draft {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "plan {id:?} must be in draft status before approval (status={:?})",
+                    rec.status
+                ),
+            });
+        }
         rec.status = PlanStatus::Approved;
         rec.updated_at = now_iso8601(self.clock);
         atomic_write_json(&path, &rec)?;
@@ -577,13 +764,22 @@ impl<'a> RoEngine<'a> {
 
     fn plan_set_status(&self, id: &str, status: PlanStatus) -> Result<PlanRecord, CoreError> {
         validate_safe_id("plan_id", id)?;
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         let path = self.store.ro_dir().join("plans").join(format!("{id}.json"));
-        if !path.is_file() {
-            return Err(CoreError::NotFound {
-                detail: format!("plan {id:?} not found"),
+        let mut rec: PlanRecord =
+            read_json_record_exact(&path, "plan", id, |r: &PlanRecord| r.id.as_str())?;
+        let allowed = matches!(
+            (rec.status, status),
+            (PlanStatus::Draft, PlanStatus::Approved) | (PlanStatus::Approved, PlanStatus::Closed)
+        );
+        if !allowed {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot transition plan {id:?} from {:?} to {:?}",
+                    rec.status, status
+                ),
             });
         }
-        let mut rec: PlanRecord = read_json(&path)?;
         rec.status = status;
         rec.updated_at = now_iso8601(self.clock);
         atomic_write_json(&path, &rec)?;
@@ -752,7 +948,15 @@ impl<'a> RoEngine<'a> {
         actor: &str,
     ) -> Result<WorkItemRecord, CoreError> {
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
-        let _goal = self.store.read_goal(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot add work item to terminal goal {goal_id:?} (status={:?})",
+                    goal.status
+                ),
+            });
+        }
         let mut detail = self.read_goal_detail(goal_id)?;
         let now = now_iso8601(self.clock);
         let id = detail.next_id("WORK");
@@ -781,7 +985,15 @@ impl<'a> RoEngine<'a> {
         actor: &str,
     ) -> Result<WorkItemRecord, CoreError> {
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
-        let _goal = self.store.read_goal(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        if goal.status != GoalStatus::Active {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot start work item {work_id:?} on goal {goal_id:?} with status {:?}",
+                    goal.status
+                ),
+            });
+        }
         let mut detail = self.read_goal_detail(goal_id)?;
         let now = now_iso8601(self.clock);
         let item = detail
@@ -791,6 +1003,14 @@ impl<'a> RoEngine<'a> {
             .ok_or_else(|| CoreError::NotFound {
                 detail: format!("work item {work_id:?} not found in goal {goal_id:?}"),
             })?;
+        if item.status != WorkItemStatus::Ready {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "work item {work_id:?} must be ready before starting (status={:?})",
+                    item.status
+                ),
+            });
+        }
         item.status = WorkItemStatus::Active;
         item.updated_at = now;
         let updated = item.clone();
@@ -812,11 +1032,21 @@ impl<'a> RoEngine<'a> {
         claim: impl Into<String>,
         actor: &str,
     ) -> Result<WorkItemRecord, CoreError> {
+        let mut normalized_inputs = Vec::with_capacity(changed_paths.len());
         for rel in &changed_paths {
             ensure_rel_path_within_workspace(&self.workspace_root, rel)?;
+            normalized_inputs.push(normalize_relative_path(rel)?);
         }
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
-        let _goal = self.store.read_goal(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        if goal.status != GoalStatus::Active {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot complete work item {work_id:?} on goal {goal_id:?} with status {:?}",
+                    goal.status
+                ),
+            });
+        }
         let mut detail = self.read_goal_detail(goal_id)?;
         let now = now_iso8601(self.clock);
         let claim = claim.into();
@@ -827,8 +1057,32 @@ impl<'a> RoEngine<'a> {
             .ok_or_else(|| CoreError::NotFound {
                 detail: format!("work item {work_id:?} not found in goal {goal_id:?}"),
             })?;
+        if !matches!(
+            item.status,
+            WorkItemStatus::Ready | WorkItemStatus::Active | WorkItemStatus::Done
+        ) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot mark work item {work_id:?} done from status {:?}",
+                    item.status
+                ),
+            });
+        }
+        let mut merged_paths = Vec::with_capacity(item.changed_paths.len() + normalized_inputs.len());
+        let mut seen = BTreeSet::new();
+        for existing in &item.changed_paths {
+            let norm = normalize_relative_path(existing).unwrap_or_else(|_| existing.clone());
+            if seen.insert(norm.clone()) {
+                merged_paths.push(norm);
+            }
+        }
+        for added in normalized_inputs {
+            if seen.insert(added.clone()) {
+                merged_paths.push(added);
+            }
+        }
         item.status = WorkItemStatus::Done;
-        item.changed_paths = changed_paths.clone();
+        item.changed_paths = merged_paths.clone();
         item.claim = Some(claim.clone());
         item.updated_at = now;
         let updated = item.clone();
@@ -836,7 +1090,7 @@ impl<'a> RoEngine<'a> {
             &mut detail,
             "work.done",
             actor,
-            json!({ "work_id": work_id, "changed_paths": changed_paths, "claim": claim }),
+            json!({ "work_id": work_id, "changed_paths": merged_paths, "claim": claim }),
         )?;
         self.write_goal_detail(&detail)?;
         Ok(updated)
@@ -853,18 +1107,30 @@ impl<'a> RoEngine<'a> {
         statement: impl Into<String>,
         applies_to: Vec<String>,
     ) -> Result<BehaviorRecord, CoreError> {
+        for pat in &applies_to {
+            validate_applies_to_pattern(pat)?;
+        }
         let now = now_iso8601(self.clock);
         let rec = BehaviorRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
             behavior_id: behavior_id.into(),
             outcome_id: outcome_id.into(),
+            supports: Vec::new(),
             statement: statement.into(),
             status: BehaviorStatus::Active,
             applies_to,
             created_at: now.clone(),
             updated_at: now,
         };
-        self.store.write_behavior(&rec)?;
+        rec.validate()?;
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        let path = self
+            .store
+            .ro_dir()
+            .join("behaviors")
+            .join(format!("{}.json", rec.behavior_id));
+        ensure_json_record_absent(&path, "behavior", &rec.behavior_id)?;
+        self.store.write_behavior_locked(&rec)?;
         Ok(rec)
     }
 
@@ -889,10 +1155,20 @@ impl<'a> RoEngine<'a> {
     }
 
     pub fn behavior_retire(&self, behavior_id: &str) -> Result<BehaviorRecord, CoreError> {
+        validate_safe_id("behavior_id", behavior_id)?;
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         let mut rec = self.store.read_behavior(behavior_id)?;
+        if !matches!(rec.status, BehaviorStatus::Active | BehaviorStatus::Defect) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot retire behavior {behavior_id:?} from status {:?}",
+                    rec.status
+                ),
+            });
+        }
         rec.status = BehaviorStatus::Retired;
         rec.updated_at = now_iso8601(self.clock);
-        self.store.write_behavior(&rec)?;
+        self.store.write_behavior_locked(&rec)?;
         Ok(rec)
     }
 
@@ -908,14 +1184,60 @@ impl<'a> RoEngine<'a> {
         requires_human: bool,
         actor: &str,
     ) -> Result<DecisionRecord, CoreError> {
+        self.decide_request_with_id(goal_id, None, question, options, requires_human, actor)
+    }
+
+    pub fn decide_request_with_id(
+        &self,
+        goal_id: &str,
+        decision_id: Option<&str>,
+        question: impl Into<String>,
+        options: Vec<String>,
+        requires_human: bool,
+        actor: &str,
+    ) -> Result<DecisionRecord, CoreError> {
+        let question = question.into();
+        if question.trim().is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "decision question must not be empty".to_string(),
+            });
+        }
+        if let Some(raw_id) = decision_id {
+            validate_safe_id("decision_id", raw_id)?;
+        }
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
-        let _goal = self.store.read_goal(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot request decision on terminal goal {goal_id:?} (status={:?})",
+                    goal.status
+                ),
+            });
+        }
         let mut detail = self.read_goal_detail(goal_id)?;
         let now = now_iso8601(self.clock);
-        let id = detail.next_id("DEC");
+        let id = match decision_id {
+            Some(explicit) => {
+                if detail.decisions.iter().any(|d| d.id == explicit) {
+                    return Err(CoreError::InvalidStateTransition {
+                        detail: format!(
+                            "decision {explicit:?} already exists in goal {goal_id:?}"
+                        ),
+                    });
+                }
+                explicit.to_string()
+            }
+            None => loop {
+                let candidate = detail.next_id("DEC");
+                if !detail.decisions.iter().any(|d| d.id == candidate) {
+                    break candidate;
+                }
+            },
+        };
         let rec = DecisionRecord {
             id: id.clone(),
-            question: question.into(),
+            question,
             options,
             status: DecisionStatus::Pending,
             selected_option: None,
@@ -1158,7 +1480,20 @@ impl<'a> RoEngine<'a> {
         resolution: impl Into<String>,
         actor: &str,
     ) -> Result<FindingRecord, CoreError> {
-        self.update_finding(goal_id, finding_id, FindingStatus::Resolved, resolution.into(), actor)
+        let note = resolution.into();
+        let trimmed = note.trim();
+        if trimmed.is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "finding resolution must not be empty".to_string(),
+            });
+        }
+        self.update_finding(
+            goal_id,
+            finding_id,
+            FindingStatus::Resolved,
+            trimmed.to_string(),
+            actor,
+        )
     }
 
     pub fn finding_ignore(
@@ -1168,7 +1503,172 @@ impl<'a> RoEngine<'a> {
         why: impl Into<String>,
         actor: &str,
     ) -> Result<FindingRecord, CoreError> {
-        self.update_finding(goal_id, finding_id, FindingStatus::Ignored, why.into(), actor)
+        let note = why.into();
+        let trimmed = note.trim();
+        if trimmed.is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "finding ignore justification (--why) must not be empty".to_string(),
+            });
+        }
+        let pre_goal = self.store.read_goal(goal_id)?;
+        if matches!(pre_goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "goal {goal_id} cannot ignore finding in status {:?}",
+                    pre_goal.status
+                ),
+            });
+        }
+        let detail = self.read_goal_detail(goal_id)?;
+        let f = detail
+            .findings
+            .iter()
+            .find(|f| f.id == finding_id)
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("finding {finding_id:?} not found in goal {goal_id:?}"),
+            })?;
+        if f.severity == FindingSeverity::Blocking {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "ignoring blocking finding {finding_id} requires CON-01 human approval via finding_ignore_verified"
+                ),
+            });
+        }
+        self.update_finding(
+            goal_id,
+            finding_id,
+            FindingStatus::Ignored,
+            trimmed.to_string(),
+            actor,
+        )
+    }
+
+    /// Ignores an open finding with mandatory `CON-01` human approval whenever severity is `Blocking`.
+    pub fn finding_ignore_verified(
+        &self,
+        goal_id: &str,
+        finding_id: &str,
+        why: impl Into<String>,
+        actor: &str,
+        home_dir: &Path,
+        approval: Option<ApprovalSubmission>,
+    ) -> Result<(FindingRecord, Option<ApprovalReceipt>), CoreError> {
+        let note = why.into();
+        let trimmed = note.trim().to_string();
+        if trimmed.is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "finding ignore justification (--why) must not be empty".to_string(),
+            });
+        }
+        let pre_goal = self.store.read_goal(goal_id)?;
+        if matches!(pre_goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "goal {goal_id} cannot ignore finding in status {:?}",
+                    pre_goal.status
+                ),
+            });
+        }
+        let pre_detail = self.read_goal_detail(goal_id)?;
+        let pre_finding = pre_detail
+            .findings
+            .iter()
+            .find(|f| f.id == finding_id)
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("finding {finding_id:?} not found in goal {goal_id:?}"),
+            })?;
+        if pre_finding.status != FindingStatus::Open {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "finding {finding_id} cannot be ignored from status {:?}",
+                    pre_finding.status
+                ),
+            });
+        }
+
+        let receipt = if pre_finding.severity == FindingSeverity::Blocking {
+            let submission = approval.ok_or_else(|| CoreError::InvalidArgument {
+                detail: format!(
+                    "ignoring blocking finding {finding_id} requires CON-01 human approval"
+                ),
+            })?;
+            let payload = format!("{finding_id}:{trimmed}");
+            let action_digest =
+                compute_action_digest("finding.ignore", goal_id, payload.as_bytes());
+            let req = ApprovalRequest {
+                actor: actor.to_string(),
+                actor_role: None,
+                required_approver_role: None,
+                action_digest,
+                summary: format!("Ignore blocking finding {finding_id} on goal {goal_id}"),
+            };
+            Some(self.verify_human_action(&req, home_dir, submission)?)
+        } else {
+            None
+        };
+
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            let reason = format!(
+                "goal {goal_id} transitioned to {:?} before finding ignore could commit",
+                goal.status
+            );
+            if let Some(r) = &receipt {
+                self.record_stale_state_refusal(
+                    &mut detail,
+                    "finding.ignore",
+                    finding_id,
+                    &r.receipt_id,
+                    &reason,
+                    actor,
+                )?;
+            }
+            return Err(CoreError::InvalidStateTransition { detail: reason });
+        }
+        let idx = detail
+            .findings
+            .iter()
+            .position(|f| f.id == finding_id)
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("finding {finding_id:?} not found in goal {goal_id:?}"),
+            })?;
+        if detail.findings[idx].status != FindingStatus::Open {
+            let reason = format!(
+                "finding {finding_id} is no longer open before ignore commit (current: {:?})",
+                detail.findings[idx].status
+            );
+            if let Some(r) = &receipt {
+                self.record_stale_state_refusal(
+                    &mut detail,
+                    "finding.ignore",
+                    finding_id,
+                    &r.receipt_id,
+                    &reason,
+                    actor,
+                )?;
+            }
+            return Err(CoreError::InvalidStateTransition { detail: reason });
+        }
+        let now = now_iso8601(self.clock);
+        detail.findings[idx].status = FindingStatus::Ignored;
+        detail.findings[idx].resolution = Some(trimmed.clone());
+        detail.findings[idx].updated_at = now;
+        let updated = detail.findings[idx].clone();
+        self.emit_event(
+            &mut detail,
+            "finding.updated",
+            actor,
+            json!({
+                "finding_id": finding_id,
+                "status": FindingStatus::Ignored,
+                "resolution": trimmed,
+                "approval_receipt_id": receipt.as_ref().map(|r| r.receipt_id.clone()),
+            }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok((updated, receipt))
     }
 
     fn update_finding(
@@ -1180,7 +1680,15 @@ impl<'a> RoEngine<'a> {
         actor: &str,
     ) -> Result<FindingRecord, CoreError> {
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
-        let _goal = self.store.read_goal(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "goal {goal_id} cannot update finding in status {:?}",
+                    goal.status
+                ),
+            });
+        }
         let mut detail = self.read_goal_detail(goal_id)?;
         let now = now_iso8601(self.clock);
         let f = detail
@@ -1190,6 +1698,14 @@ impl<'a> RoEngine<'a> {
             .ok_or_else(|| CoreError::NotFound {
                 detail: format!("finding {finding_id:?} not found in goal {goal_id:?}"),
             })?;
+        if f.status != FindingStatus::Open {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "finding {finding_id} cannot transition to {status:?} from {:?}",
+                    f.status
+                ),
+            });
+        }
         f.status = status;
         f.resolution = Some(note.clone());
         f.updated_at = now;
@@ -1639,13 +2155,14 @@ impl<'a> RoEngine<'a> {
     }
 
     /// Audits `code -> behavior -> outcome` traceability, source anchors (`governs:`/`verifies:`),
-    /// open work items, blocking findings, and pending decisions for `goal_id`.
+    /// Audits `code -> behavior -> outcome` traceability, source anchors (`governs:`/`verifies:`),
+    /// open work items, blocking findings, evidence integrity, defect behaviors, and pending decisions for `goal_id`.
     pub fn audit(&self, goal_id: &str) -> Result<AuditReport, CoreError> {
         let goal = self.store.read_goal(goal_id)?;
         let detail = self.read_goal_detail(goal_id)?;
         let mut issues = Vec::new();
 
-        // 1. Outcome link check
+        // 1. Outcome link & confirmed-status check
         let outcomes: BTreeMap<String, OutcomeRecord> = self
             .outcome_list()?
             .into_iter()
@@ -1656,11 +2173,63 @@ impl<'a> RoEngine<'a> {
                 "goal {goal_id} outcome_id {:?} does not link to a recorded outcome in .ro/outcomes/",
                 goal.outcome_id
             ));
+        } else if outcomes[&goal.outcome_id].status != LifecycleStatus::Confirmed {
+            issues.push(format!(
+                "goal {goal_id} outcome {} has status {:?}; must be confirmed before close",
+                goal.outcome_id, outcomes[&goal.outcome_id].status
+            ));
+        }
+
+        // 1b. Evidence subject validation and latest verdict check per (subject_id, kind)
+        let all_behaviors = self.behavior_list(None, None, None)?;
+        let mut known_subjects = BTreeSet::new();
+        known_subjects.insert(goal.goal_id.clone());
+        if !goal.outcome_id.trim().is_empty() {
+            known_subjects.insert(goal.outcome_id.clone());
+        }
+        for w in &detail.work_items {
+            known_subjects.insert(w.id.clone());
+        }
+        for c in &detail.criteria {
+            known_subjects.insert(c.id.clone());
+        }
+        for (cid, _) in required_constraint_check_ids(&detail.constraints) {
+            known_subjects.insert(cid);
+        }
+        for f in &detail.findings {
+            known_subjects.insert(f.id.clone());
+        }
+        for d in &detail.decisions {
+            known_subjects.insert(d.id.clone());
+        }
+        for b in &all_behaviors {
+            known_subjects.insert(b.behavior_id.clone());
+        }
+        let mut latest_evidence: BTreeMap<(&str, EvidenceKind), &EvidenceRecord> = BTreeMap::new();
+        for ev in &detail.evidence {
+            if ev.subject_id.trim().is_empty() || !known_subjects.contains(ev.subject_id.as_str()) {
+                issues.push(format!(
+                    "evidence {} references unknown subject {:?}",
+                    ev.id, ev.subject_id
+                ));
+            }
+            latest_evidence.insert((ev.subject_id.as_str(), ev.kind), ev);
+        }
+        for ((subject_id, kind), ev) in latest_evidence {
+            if ev.verdict == EvidenceVerdict::Fail {
+                issues.push(format!(
+                    "latest {:?} evidence {} for subject {} failed: {}",
+                    kind, ev.id, subject_id, ev.summary
+                ));
+            }
         }
 
         // 2. Unfinished work items
         for w in &detail.work_items {
-            if !matches!(w.status, WorkItemStatus::Done | WorkItemStatus::Waived) {
+            if !matches!(
+                w.status,
+                WorkItemStatus::Done | WorkItemStatus::Waived | WorkItemStatus::Superseded
+            ) {
                 issues.push(format!("work item {} is still {:?}", w.id, w.status));
             }
         }
@@ -1679,8 +2248,11 @@ impl<'a> RoEngine<'a> {
             }
         }
 
-        // 5. code -> behavior -> outcome & source anchor checks
-        let active_behaviors = self.behavior_list(None, None, Some(BehaviorStatus::Active))?;
+        // 5. code -> behavior -> outcome, defect behavior & source anchor checks
+        let active_behaviors: Vec<&BehaviorRecord> = all_behaviors
+            .iter()
+            .filter(|b| b.status == BehaviorStatus::Active)
+            .collect();
         let mut checked_paths = BTreeSet::new();
         for w in &detail.work_items {
             for rel_path in &w.changed_paths {
@@ -1688,8 +2260,29 @@ impl<'a> RoEngine<'a> {
             }
         }
 
+        // Fail close gate if any relevant behavior is marked Defect.
+        for b in all_behaviors
+            .iter()
+            .filter(|b| b.status == BehaviorStatus::Defect)
+        {
+            let linked_outcome =
+                !goal.outcome_id.trim().is_empty() && b.supports_outcome(&goal.outcome_id);
+            let matches_changed = checked_paths
+                .iter()
+                .any(|rel| b.applies_to.iter().any(|p| path_matches_pattern(rel, p)));
+            if linked_outcome || matches_changed {
+                issues.push(format!(
+                    "behavior {} is marked defect: {}",
+                    b.behavior_id, b.statement
+                ));
+            }
+        }
+
         let mut all_governs = BTreeSet::new();
-        let mut all_verifies = BTreeSet::new();
+        let mut all_verifies = collect_workspace_test_verifies_anchors(
+            &self.workspace_root,
+            &detail.test_registry,
+        )?;
         let mut governed_behaviors_required = BTreeSet::new();
 
         for rel_path in &checked_paths {
@@ -1705,17 +2298,33 @@ impl<'a> RoEngine<'a> {
 
             let matching: Vec<&BehaviorRecord> = active_behaviors
                 .iter()
+                .copied()
                 .filter(|b| b.applies_to.iter().any(|p| path_matches_pattern(rel_path, p)))
                 .collect();
 
             for b in matching {
-                if governed_behaviors_required.insert(b.behavior_id.clone())
-                    && (b.outcome_id.trim().is_empty() || !outcomes.contains_key(&b.outcome_id))
-                {
-                    issues.push(format!(
-                        "behavior {} lacks valid outcome link (outcome_id={:?})",
-                        b.behavior_id, b.outcome_id
-                    ));
+                if governed_behaviors_required.insert(b.behavior_id.clone()) {
+                    let supported = b.supported_outcome_ids();
+                    if supported.is_empty() {
+                        issues.push(format!(
+                            "behavior {} lacks valid outcome link (outcome_id={:?})",
+                            b.behavior_id, b.outcome_id
+                        ));
+                    } else {
+                        for oid in supported {
+                            if oid.trim().is_empty() || !outcomes.contains_key(oid) {
+                                issues.push(format!(
+                                    "behavior {} lacks valid outcome link (outcome_id={:?})",
+                                    b.behavior_id, oid
+                                ));
+                            } else if outcomes[oid].status != LifecycleStatus::Confirmed {
+                                issues.push(format!(
+                                    "behavior {} links to unconfirmed outcome {} (status {:?})",
+                                    b.behavior_id, oid, outcomes[oid].status
+                                ));
+                            }
+                        }
+                    }
                 }
                 if !anchors.governs.contains(&b.behavior_id) {
                     issues.push(format!(
@@ -1726,16 +2335,11 @@ impl<'a> RoEngine<'a> {
             }
         }
 
-        // Every required governed behavior must be verified via `verifies: <B-id>` or covered by test registry
-        let registered_covered: BTreeSet<String> = detail
-            .test_registry
-            .iter()
-            .flat_map(|t| t.covers_behaviors.iter().cloned())
-            .collect();
+        // Every required governed behavior must be backed by a real `verifies: <B-id>` anchor on disk.
         for b_id in &governed_behaviors_required {
-            if !all_verifies.contains(b_id) && !registered_covered.contains(b_id) {
+            if !all_verifies.contains(b_id) {
                 issues.push(format!(
-                    "governed behavior {b_id} is missing a `verifies: {b_id}` anchor or test registry coverage"
+                    "governed behavior {b_id} is missing a `verifies: {b_id}` test anchor on disk"
                 ));
             }
         }
@@ -1747,6 +2351,69 @@ impl<'a> RoEngine<'a> {
             checked_paths: checked_paths.into_iter().collect(),
             governed_behaviors: all_governs.into_iter().collect(),
             verified_behaviors: all_verifies.into_iter().collect(),
+        })
+    }
+
+    /// Runs all deterministic close-readiness checks (`audit`, test run, certification, surfaces,
+    /// and git hygiene) for `goal_id` without mutating repository state.
+    pub fn preflight(
+        &self,
+        goal_id: &str,
+        git_dirty: bool,
+        head_commit: Option<String>,
+    ) -> Result<PreflightReport, CoreError> {
+        let goal = self.store.read_goal(goal_id)?;
+        let detail = self.read_goal_detail(goal_id)?;
+        let events = self.store.read_events(goal_id)?;
+        let audit = self.audit(goal_id)?;
+        let test_issues = latest_test_run_issues(&detail, &events);
+        let cert_issues = certification_issues(&detail, &events);
+        let surfaces = self.surfaces_check()?;
+
+        let mut issues = Vec::new();
+        if goal.status != GoalStatus::Active {
+            issues.push(format!(
+                "goal {goal_id} status is {:?}; must be active for preflight close readiness",
+                goal.status
+            ));
+        }
+        issues.extend(audit.issues.iter().cloned());
+        issues.extend(test_issues.iter().cloned());
+        issues.extend(cert_issues.iter().cloned());
+
+        let mut surfaces_issues = Vec::new();
+        let surfaces_ok = if surfaces.manifest_present {
+            for rel in &surfaces.drift {
+                surfaces_issues.push(format!("client surface drifted: {}", rel.path));
+            }
+            for rel in &surfaces.missing {
+                surfaces_issues.push(format!("client surface missing: {rel}"));
+            }
+            for rel in &surfaces.unowned {
+                surfaces_issues.push(format!("client surface unowned: {rel}"));
+            }
+            surfaces.ok
+        } else {
+            true
+        };
+        issues.extend(surfaces_issues.iter().cloned());
+
+        if git_dirty {
+            issues.push("working tree has uncommitted or untracked changes".to_string());
+        }
+
+        Ok(PreflightReport {
+            goal_id: goal_id.to_string(),
+            ok: issues.is_empty(),
+            status: goal.status,
+            audit,
+            test_issues,
+            certification_issues: cert_issues,
+            surfaces_ok,
+            surfaces_issues,
+            git_dirty,
+            head_commit,
+            issues,
         })
     }
 
@@ -1792,10 +2459,24 @@ impl<'a> RoEngine<'a> {
         Ok(GoalView { goal, detail })
     }
 
-    /// Accepts a satisfied goal (`Satisfied -> Accepted`) with mandatory `CON-01` proof.
+    /// Accepts a satisfied goal (`Satisfied -> Accepted`) with mandatory `CON-01` proof
+    /// bound to the current **Before you accept** report digest.
     pub fn goal_accept(
         &self,
         goal_id: &str,
+        actor: &str,
+        home_dir: &Path,
+        approval: ApprovalSubmission,
+    ) -> Result<(GoalView, ApprovalReceipt), CoreError> {
+        self.goal_accept_with_reviewed(goal_id, None, actor, home_dir, approval)
+    }
+
+    /// Accepts a satisfied goal (`Satisfied -> Accepted`) after optionally verifying `--reviewed`
+    /// matches `before_you_accept(goal_id).digest` and binding that digest into `action_digest`.
+    pub fn goal_accept_with_reviewed(
+        &self,
+        goal_id: &str,
+        reviewed_digest: Option<&str>,
         actor: &str,
         home_dir: &Path,
         approval: ApprovalSubmission,
@@ -1810,7 +2491,21 @@ impl<'a> RoEngine<'a> {
             });
         }
 
-        let action_digest = compute_action_digest("goal.accept", goal_id, goal_id.as_bytes());
+        let pre_report = self.before_you_accept(goal_id)?;
+        if let Some(expected) = reviewed_digest {
+            let trimmed = expected.trim();
+            if trimmed != pre_report.digest {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "reviewed digest mismatch for goal {goal_id}: expected {trimmed:?}, current {:?}",
+                        pre_report.digest
+                    ),
+                });
+            }
+        }
+
+        let bound_payload = format!("{goal_id}:{}", pre_report.digest);
+        let action_digest = compute_action_digest("goal.accept", goal_id, bound_payload.as_bytes());
         let req = ApprovalRequest {
             actor: actor.to_string(),
             actor_role: None,
@@ -1839,6 +2534,23 @@ impl<'a> RoEngine<'a> {
             return Err(CoreError::InvalidStateTransition { detail: reason });
         }
 
+        let current_report = self.before_you_accept(goal_id)?;
+        if current_report.digest != pre_report.digest {
+            let reason = format!(
+                "before_you_accept digest changed during approval for goal {goal_id}: approved {:?}, current {:?}",
+                pre_report.digest, current_report.digest
+            );
+            self.record_stale_state_refusal(
+                &mut detail,
+                "goal.accept",
+                goal_id,
+                &receipt.receipt_id,
+                &reason,
+                actor,
+            )?;
+            return Err(CoreError::InvalidStateTransition { detail: reason });
+        }
+
         let now = now_iso8601(self.clock);
         goal.status = GoalStatus::Accepted;
         goal.updated_at = now.clone();
@@ -1854,6 +2566,7 @@ impl<'a> RoEngine<'a> {
             json!({
                 "approved_by": receipt.approver_id,
                 "approval_receipt_id": receipt.receipt_id,
+                "before_you_accept_digest": pre_report.digest,
             }),
         )?;
         self.write_goal_detail(&detail)?;
@@ -1886,6 +2599,7 @@ impl<'a> RoEngine<'a> {
         };
         let receipt = self.verify_human_action(&req, home_dir, approval)?;
 
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         let pin_store_path = self.store.ro_dir().join("config-pins.json");
         let mut store = if pin_store_path.is_file() {
             ConfigPinStore::load_from_file(&pin_store_path)?
@@ -2154,6 +2868,53 @@ fn sanitize_repo_id(repo_name: &str) -> String {
     format!("repo-{}", slug.trim_matches('-'))
 }
 
+fn ensure_json_record_absent(path: &Path, kind: &str, id: &str) -> Result<(), CoreError> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() => Err(CoreError::PathOutsideWorkspace {
+            detail: format!("{kind} path for {id:?} is a symlink"),
+        }),
+        Ok(_) => Err(CoreError::InvalidStateTransition {
+            detail: format!("{kind} {id:?} already exists"),
+        }),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(CoreError::Io(err)),
+    }
+}
+
+fn read_json_record_exact<T: serde::de::DeserializeOwned>(
+    path: &Path,
+    kind: &str,
+    expected_id: &str,
+    extract_id: impl FnOnce(&T) -> &str,
+) -> Result<T, CoreError> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() => {
+            return Err(CoreError::PathOutsideWorkspace {
+                detail: format!("{kind} path for {expected_id:?} is a symlink"),
+            });
+        }
+        Ok(meta) if !meta.is_file() => {
+            return Err(CoreError::NotFound {
+                detail: format!("{kind} {expected_id:?} not found"),
+            });
+        }
+        Ok(_) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            return Err(CoreError::NotFound {
+                detail: format!("{kind} {expected_id:?} not found"),
+            });
+        }
+        Err(err) => return Err(CoreError::Io(err)),
+    }
+    let rec: T = read_json(path)?;
+    if extract_id(&rec) != expected_id {
+        return Err(CoreError::NotFound {
+            detail: format!("{kind} {expected_id:?} not found"),
+        });
+    }
+    Ok(rec)
+}
+
 fn read_json_dir<T: serde::de::DeserializeOwned>(dir: &Path) -> Result<Vec<T>, CoreError> {
     if !dir.is_dir() {
         return Ok(Vec::new());
@@ -2206,4 +2967,89 @@ impl InteractiveConfirmationReader for PlatformTtyReader {
             NonInteractiveReader.confirm(req, now_unix_secs)
         }
     }
+}
+
+fn is_ignored_scan_dir(name: &str) -> bool {
+    matches!(
+        name,
+        ".git" | ".ro" | ".gdd" | ".gdd-controller" | "target" | "node_modules" | ".worktrees"
+    )
+}
+
+fn is_candidate_test_file(rel: &str, test_registry: &[TestRegistryEntry]) -> bool {
+    if test_registry
+        .iter()
+        .any(|entry| !entry.pattern.trim().is_empty() && path_matches_pattern(rel, &entry.pattern))
+    {
+        return true;
+    }
+    let lower = rel.to_ascii_lowercase();
+    let in_test_dir = lower.starts_with("tests/")
+        || lower.starts_with("test/")
+        || lower.starts_with("spec/")
+        || lower.contains("/tests/")
+        || lower.contains("/test/")
+        || lower.contains("/spec/");
+    let file_name = lower.rsplit('/').next().unwrap_or("");
+    let is_test_name = file_name.ends_with(".test.rs")
+        || file_name.ends_with("_test.rs")
+        || file_name.ends_with(".test.ts")
+        || file_name.ends_with(".test.tsx")
+        || file_name.ends_with(".test.js")
+        || file_name.ends_with(".test.mjs")
+        || file_name.ends_with(".spec.ts")
+        || file_name.ends_with(".spec.js")
+        || file_name.starts_with("test_")
+        || file_name.ends_with("_test.py");
+    in_test_dir || is_test_name
+}
+
+fn collect_workspace_test_verifies_anchors(
+    workspace_root: &Path,
+    test_registry: &[TestRegistryEntry],
+) -> Result<BTreeSet<String>, CoreError> {
+    let mut out = BTreeSet::new();
+    let mut stack = vec![String::new()];
+    while let Some(rel_dir) = stack.pop() {
+        let abs_dir = if rel_dir.is_empty() {
+            workspace_root.to_path_buf()
+        } else {
+            workspace_root.join(&rel_dir)
+        };
+        let Ok(entries) = fs::read_dir(&abs_dir) else {
+            continue;
+        };
+        let mut names = Vec::new();
+        for entry in entries {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().to_string();
+            if is_ignored_scan_dir(&name) {
+                continue;
+            }
+            names.push(name);
+        }
+        names.sort();
+        for name in names {
+            let rel_path = if rel_dir.is_empty() {
+                name
+            } else {
+                format!("{rel_dir}/{name}")
+            };
+            let abs_path = workspace_root.join(&rel_path);
+            let Ok(meta) = fs::symlink_metadata(&abs_path) else {
+                continue;
+            };
+            if meta.file_type().is_symlink() {
+                continue;
+            }
+            if meta.is_dir() {
+                stack.push(rel_path);
+            } else if meta.is_file() && is_candidate_test_file(&rel_path, test_registry) {
+                if let Ok(anchors) = scan_anchors_in_file(workspace_root, &rel_path) {
+                    out.extend(anchors.verifies);
+                }
+            }
+        }
+    }
+    Ok(out)
 }

@@ -1,0 +1,223 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-parity-mcp-and-acp-runner",
+  "revision": 8,
+  "digest": "1074a4e59e1b5f303efd0f8abc8c12e9554913e5bf54629d12562993a24e3467",
+  "created_at": "2026-12-03T12:54:09.272Z",
+  "updated_at": "2026-12-03T14:22:09.743Z",
+  "initial_selection": {
+    "by": "agent",
+    "at": "2026-12-03T12:54:09.272Z",
+    "reason": null,
+    "imported_run_id": null,
+    "kind": "agent"
+  },
+  "entries": [
+    {
+      "entry_id": "T-c6bbd85e",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/src/lib.rs",
+          "crates/ro-cli/src/main.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/clock.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/error.rs",
+          "crates/ro-core/src/handoff.rs",
+          "crates/ro-core/src/lib.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-exec/src/config_pin.rs",
+          "crates/ro-exec/src/endpoint.rs",
+          "crates/ro-exec/src/env.rs",
+          "crates/ro-exec/src/error.rs",
+          "crates/ro-exec/src/lib.rs",
+          "crates/ro-exec/src/readonly.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-exec/src/scratch.rs",
+          "crates/ro-exec/src/url.rs",
+          "crates/ro-exec/src/windows_path.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/tests/con03_exec.rs",
+          "crates/ro-exec/tests/con04_pinning_and_endpoints.rs",
+          "crates/ro-integration-tests/src/bin/acp_stub_agent.rs",
+          "crates/ro-integration-tests/src/bin/adversarial_stub.rs",
+          "crates/ro-integration-tests/src/lib.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+          "crates/ro-integration-tests/tests/windows_fs.rs",
+          "crates/ro-mcp/src/error.rs",
+          "crates/ro-mcp/src/jail.rs",
+          "crates/ro-mcp/src/lib.rs",
+          "crates/ro-mcp/src/main.rs",
+          "crates/ro-mcp/src/registry.rs",
+          "crates/ro-mcp/src/server.rs",
+          "crates/ro-mcp/src/staging.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-surfaces/src/error.rs",
+          "crates/ro-surfaces/src/lib.rs",
+          "crates/ro-surfaces/src/manager.rs",
+          "crates/ro-surfaces/src/manifest.rs",
+          "crates/ro-surfaces/src/templates.rs",
+          "crates/ro-surfaces/tests/surface_manager.rs"
+        ],
+        "entry_pattern": "**/*.rs"
+      },
+      "status": "PASS",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "4f3362b1c7fc3a8cf1000975e3d2e6a14506033661308795f57e8ad69813c62c",
+      "history": [
+        {
+          "at": "2026-12-03T12:54:09.272Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-03T12:54:30.479Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261203T125430Z-8347189f",
+            "evidence_id": "EVD-0013",
+            "invocation_id": "RUN-20261203T125430Z-8347189f:inv-50",
+            "commit": "8347189f6e51518df179ea02f97511cba8332cc5",
+            "dirty": true,
+            "inputs_digest": "a9b3996fb7dbb2477a85a58a9094eb547af5ccf62f7e0ee734c2f542def0ea9a"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-03T13:14:12.415Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Rerun on clean HEAD 21314fd so test run record is non-dirty and authenticated",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-03T13:14:16.687Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261203T131416Z-14941e59",
+            "evidence_id": "EVD-0014",
+            "invocation_id": "RUN-20261203T131416Z-14941e59:inv-50",
+            "commit": "14941e59a156ce611a79ed16d2e0dcae8e2393b6",
+            "dirty": true,
+            "inputs_digest": "a9b3996fb7dbb2477a85a58a9094eb547af5ccf62f7e0ee734c2f542def0ea9a"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-03T13:55:34.606Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-run Slice 4 test suite on commit 32ab1dc after FIND-0001..FIND-0003 fixes",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-03T13:55:49.283Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261203T135549Z-d0e68a53",
+            "evidence_id": "EVD-0021",
+            "invocation_id": "RUN-20261203T135549Z-d0e68a53:inv-50",
+            "commit": "d0e68a53fc7cb6db12a8006a158e5bff77c945a0",
+            "dirty": false,
+            "inputs_digest": "0b68abb4a5f9aeca4ad4e23acbbcaecc588c863d76b46c7ada5cd16253235337"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-03T14:22:02.147Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-run Slice 4 test suite after FIND-0004 fix",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-03T14:22:09.743Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261203T142209Z-92bbce7f",
+            "evidence_id": "EVD-0026",
+            "invocation_id": "RUN-20261203T142209Z-92bbce7f:inv-50",
+            "commit": "92bbce7fa703da39e5fc69689c0648409090f024",
+            "dirty": false,
+            "inputs_digest": "b446f33777a313660a88b7f25b4f5a186fa076d5c0127d01032f4047fbb8fa5a"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        }
+      ]
+    }
+  ],
+  "removed": []
+}

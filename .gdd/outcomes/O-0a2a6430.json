@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "id": "O-0a2a6430",
+  "statement": "ro state commands and read views enforce unique IDs, closed transitions, additive work changed paths, effective-policy authority checks, and store locking across CLI and engine.",
+  "area_id": "AREA-delivery-engine",
+  "status": "confirmed",
+  "kind": "delivered",
+  "source": {"goal_ids":["GOAL-2026-12-ro-parity-state-machine-uniqueness"],"idea_ids":["IDEA-2026-12-ro-parity-hardening-batch-1"],"plans":[]},
+  "proposed_by": {
+    "actor": "controller",
+    "goal_id": null,
+    "at": "2026-12-03T03:58:57.497Z"
+  },
+  "amended_by": [],
+  "approvals": [
+    {
+      "action": "confirm",
+      "approved_by": "Rodney Willis",
+      "at": "2026-12-03T03:59:01.978Z"
+    }
+  ],
+  "history": [
+    {
+      "at": "2026-12-03T03:58:57.497Z",
+      "actor": "controller",
+      "action": "propose"
+    },
+    {
+      "at": "2026-12-03T03:59:01.978Z",
+      "actor": "controller",
+      "action": "confirm",
+      "approved_by": "Rodney Willis"
+    }
+  ],
+  "created_at": "2026-12-03T03:58:57.497Z",
+  "updated_at": "2026-12-03T04:00:56.847Z"
+}

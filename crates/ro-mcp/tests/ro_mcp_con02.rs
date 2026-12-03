@@ -996,3 +996,98 @@ fn slice2_mcp_finding_add_consequence_validation_and_ro_status_shape_preserved()
         Some("Throughput stays capped at 50 ops/sec until batching lands")
     );
 }
+
+// verifies: B-c85c32f6
+#[test]
+fn slice4_mcp_notifications_non_deadlock_solo_and_content_arrays() {
+    let clock = TestFixedClock(1_796_220_600);
+    let (ws, home, _) = setup_repo(&clock);
+    // Real stdio server has NO tty_reader attached (`None`).
+    let mut server = McpServer::new(ws.path(), home.path(), &clock).expect("server");
+
+    // 1. Notifications without `id` (cancelled, progress, custom) must emit zero responses over stdio
+    let stage = rpc_call_tool(
+        &mut server,
+        301,
+        "ro_finding_add",
+        json!({
+            "goal_id": "GOAL-mcp-1",
+            "summary": "Check MCP content array",
+            "why": "Slice 4 MCP parity",
+            "consequence": "No silent omission",
+            "blocking": false,
+            "actor": "mcp-agent"
+        }),
+    );
+    assert!(stage.get("error").is_none(), "stage failed: {stage}");
+    assert_eq!(stage["result"]["content"][0]["type"], "text");
+    assert_eq!(stage["result"]["structuredContent"]["staged"], true);
+    let env: StagedMutationEnvelope =
+        serde_json::from_value(stage["result"]["envelope"].clone()).expect("envelope");
+
+    let confirm_stage_req = json!({
+        "jsonrpc": "2.0",
+        "id": 302,
+        "method": "tools/call",
+        "params": {
+            "name": "ro_stage_confirm",
+            "arguments": {
+                "stage_id": env.stage_id,
+                "action_digest": env.action_digest,
+                "interactive_tty_approver_id": "solo-human"
+            }
+        }
+    });
+    let status_req = json!({
+        "jsonrpc": "2.0",
+        "id": 303,
+        "method": "tools/call",
+        "params": {
+            "name": "ro_status",
+            "arguments": { "goal_id": "GOAL-mcp-1" }
+        }
+    });
+    let stdin_payload = [
+        json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }).to_string(),
+        json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 999 } }).to_string(),
+        json!({ "jsonrpc": "2.0", "method": "notifications/progress", "params": { "progress": 1 } }).to_string(),
+        json!({ "jsonrpc": "2.0", "method": "notifications/custom_ping" }).to_string(),
+        confirm_stage_req.to_string(),
+        status_req.to_string(),
+    ]
+    .join("\n")
+        + "\n";
+
+    let mut out_buf = Vec::new();
+    server
+        .serve_stdio(std::io::Cursor::new(stdin_payload.as_bytes()), &mut out_buf)
+        .expect("serve_stdio cleanly exits on EOF");
+    let out_str = String::from_utf8(out_buf).expect("utf8 stdout");
+    let frames: Vec<Value> = out_str
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).expect("valid jsonrpc frame"))
+        .collect();
+    assert_eq!(
+        frames.len(),
+        2,
+        "expected only 2 responses (for id 302 and 303) and zero responses for notifications: {frames:?}"
+    );
+    assert_eq!(frames[0]["id"], 302);
+    assert_eq!(
+        frames[0]["error"]["data"]["code"],
+        "approval_out_of_band_required"
+    );
+    assert_eq!(frames[1]["id"], 303);
+    assert!(frames[1].get("error").is_none(), "ro_status failed: {:?}", frames[1]);
+    assert_eq!(frames[1]["result"]["tool"], "ro_status");
+    assert_eq!(frames[1]["result"]["content"][0]["type"], "text");
+    let decoded_content: Value = serde_json::from_str(
+        frames[1]["result"]["content"][0]["text"]
+            .as_str()
+            .expect("content text string"),
+    )
+    .expect("content text parses as json");
+    assert_eq!(decoded_content, frames[1]["result"]["structuredContent"]);
+    assert!(frames[1]["result"]["data"].get("before_you_accept").is_none());
+}

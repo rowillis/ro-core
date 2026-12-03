@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0",
+  "id": "B-74ab0d91",
+  "statement": "ro migrate-from-gdd deterministically converts .gdd/models.json (including custom described cli and acp providers), .gdd/tests.json, and .gdd/certification.json into valid .ro/ schemas, imports findings, decisions, evidence, reviews, certifications, goal authority, secondary outcomes, multi-outcome behavior supports (indexed and audited across BehaviorRecord and RoIndex), and superseded work items, promotes behavior defect metadata into BehaviorStatus::Defect with .ro/behavior-defects/<id>.json, and validates/accounts for checkpoints.json, ledger.json, autonomy.json, and authority.json without silent data loss.",
+  "status": "active",
+  "applies_to": ["crates/ro-store/src/store.rs","crates/ro-store/src/index.rs","crates/ro-core/src/types.rs","crates/ro-core/src/engine.rs","crates/ro-core/src/acceptance.rs","crates/ro-core/src/migrate.rs","crates/ro-cli/src/commands.rs","crates/ro-cli/src/acp.rs"],
+  "creation": {
+    "at": "2026-12-03T10:40:28.190Z",
+    "head_commit": "049366f8a5639a0f2d1c904a849cf5006f77b9eb",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:87d0b6825db84186c8ce202a00cd80ee39a2d9078862f8634b3cdcb56c509206",
+    "declarations": []
+  },
+  "supports": ["O-e7df118d"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-parity-lossless-migration"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-core/src/types.rs",
+      "why": "Add WorkItemStatus::Superseded, GoalDetail secondary_outcomes/authority/reviews, and MigrationReport lossless migration counters"
+    },
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Treat WorkItemStatus::Superseded as terminal in audit/close checks"
+    },
+    {
+      "path": "crates/ro-core/src/migrate.rs",
+      "why": "Schema conversion for models/tests/certification.json, full entity import, behavior defect promotion/preservation, and legacy artifact accounting"
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "Surface imported findings, decisions, evidence, and converted configs in ro migrate-from-gdd summary"
+    },
+    {
+      "path": "crates/ro-store/src/store.rs",
+      "why": "Add BehaviorRecord.supports with supported_outcome_ids, supports_outcome, and uniqueness/primary validation while keeping single-outcome JSON backward-compatible"
+    },
+    {
+      "path": "crates/ro-store/src/index.rs",
+      "why": "Add behavior_outcomes junction table synced on upsert/rebuild and queried by RoIndex::query_behaviors"
+    },
+    {
+      "path": "crates/ro-cli/src/acp.rs",
+      "why": "Add ModelRungConfig.provider, ModelsConfigFile.providers, closed schema validation, single-pass CLI substitution, and ACP config_options/deny-all runtime handling"
+    },
+    {
+      "path": "crates/ro-core/src/acceptance.rs",
+      "why": "Include all BehaviorRecord.supported_outcome_ids() and GoalDetail.secondary_outcomes in Before you accept report outcomes and unlinked-behavior checks"
+    }
+  ],
+  "created_at": "2026-12-03T10:40:28.190Z",
+  "updated_at": "2026-12-03T15:56:46.778Z",
+  "amended_by": [
+    "GOAL-2026-12-ro-parity-lossless-migration"
+  ],
+  "last_amended": {
+    "at": "2026-12-03T15:56:46.778Z",
+    "goal_id": "GOAL-2026-12-ro-parity-lossless-migration"
+  }
+}

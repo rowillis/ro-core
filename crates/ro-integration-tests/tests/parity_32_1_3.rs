@@ -612,7 +612,23 @@ fn gate_invariants_status_next_anchors_overlapping_behaviors_audit_tests_certify
         "init parity repo",
     );
 
-    let engine = RoEngine::open(ws, &clock).expect("open engine");
+    struct OkTty;
+    impl ro_core::ro_authority::tty::InteractiveConfirmationReader for OkTty {
+        fn confirm(
+            &self,
+            req: &ro_core::ro_authority::tty::TtyPromptRequest<'_>,
+            now_unix_secs: u64,
+        ) -> Result<ApprovalProof, ro_core::ro_authority::error::AuthorityError> {
+            Ok(ApprovalProof::TtyInteractiveAck {
+                approver_id: req.approver_id.to_string(),
+                ack_at: now_unix_secs,
+            })
+        }
+    }
+    let tty = OkTty;
+    let engine = RoEngine::open(ws, &clock)
+        .expect("open engine")
+        .with_tty_reader(&tty);
     engine
         .area_add("AREA-gates", "Gate Invariants", "Parity gate area")
         .expect("area_add");
@@ -624,6 +640,16 @@ fn gate_invariants_status_next_anchors_overlapping_behaviors_audit_tests_certify
             vec!["Zero gate bypasses".to_string()],
         )
         .expect("outcome_add");
+    engine
+        .outcome_confirm(
+            "O-gates",
+            "planner",
+            h,
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect("outcome_confirm");
     engine
         .goal_create(CreateGoalInput {
             goal_id: "GOAL-gates-1".to_string(),
@@ -1058,7 +1084,14 @@ fn gate_invariants_status_next_anchors_overlapping_behaviors_audit_tests_certify
 
     // 8b. Self-approval (`actor == approver_id`) -> refused with `approval_self_forbidden`.
     let now = clock.now_unix_secs();
-    let digest = compute_action_digest("goal.accept", "GOAL-gates-1", b"GOAL-gates-1");
+    let accept_rpt = engine
+        .before_you_accept("GOAL-gates-1")
+        .expect("before_you_accept");
+    let digest = compute_action_digest(
+        "goal.accept",
+        "GOAL-gates-1",
+        format!("GOAL-gates-1:{}", accept_rpt.digest).as_bytes(),
+    );
     let token = sign_person_token(
         &ks,
         "rodney",
@@ -1152,8 +1185,8 @@ fn gate_invariants_status_next_anchors_overlapping_behaviors_audit_tests_certify
     assert_eq!(accepted["receipt"]["approver_id"], "rodney");
 
     let receipts = read_approval_receipts(&ws.join(".ro")).expect("read receipts");
-    assert_eq!(receipts.len(), 1);
-    assert_eq!(receipts[0].action_digest, digest);
+    assert_eq!(receipts.len(), 2);
+    assert_eq!(receipts.last().unwrap().action_digest, digest);
 
     // 8d. Replaying the same nonce fails closed with `approval_nonce_replayed`.
     let verifier = AuthorityVerifier::from_home_dir(
@@ -1225,6 +1258,7 @@ fn pin_models_config(
         .expect("pin models.json");
 }
 
+// verifies: B-c85c32f6
 #[test]
 fn carried_32_1_3_security_invariants_acp_stdio_permission_tokenizer_brief_cap_and_clock_refusal() {
     let dir = TempDir::new().expect("ws");
@@ -1383,6 +1417,315 @@ fn carried_32_1_3_security_invariants_acp_stdio_permission_tokenizer_brief_cap_a
         "invalid_argument",
         "unrecognized rung protocol rejected",
     );
+
+    // Slice 4: Verify ACP `session/set_config_option`, standard `toolCall`/`options`, synthesized non-empty brief
+    // when `--brief` is omitted, empty `--brief` refusal, and non-zero child exit propagation.
+    pin_models_config(
+        ws,
+        h,
+        &clock,
+        &ks,
+        &json!({
+            "schema_version": "1.0.0",
+            "rungs": [
+                {
+                    "role": "advisor",
+                    "harness": "claude",
+                    "protocol": "acp-v1",
+                    "model": "claude-opus-5-5",
+                    "reasoning": "high",
+                    "command": [stub_exe_str]
+                },
+                {
+                    "role": "planner",
+                    "harness": "codex",
+                    "protocol": "exec",
+                    "brief_transport": "stdin",
+                    "command": [stub_exe_str, "--echo-stdin"]
+                }
+            ],
+        }),
+    );
+
+    let cfg_opt_out = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "run",
+                "--role",
+                "advisor",
+                "--harness",
+                "claude",
+                "--brief",
+                "VERIFY_STANDARD_TOOLCALL",
+                "--json",
+            ],
+        ),
+        "ro run acp-v1 config options + standard toolCall",
+    );
+    assert_eq!(
+        cfg_opt_out["config_updates"],
+        json!([
+            { "configId": "model", "value": "claude-opus-5-5" },
+            { "configId": "reasoning_effort", "value": "high" }
+        ])
+    );
+    assert_eq!(
+        cfg_opt_out["prompt_result"]["observedConfigUpdates"],
+        json!([
+            { "configId": "model", "value": "claude-opus-5-5" },
+            { "configId": "reasoning_effort", "value": "high" }
+        ])
+    );
+    assert_eq!(cfg_opt_out["permission_decisions"].as_array().unwrap().len(), 10);
+    assert_eq!(cfg_opt_out["permission_decisions"][9]["optionId"], "std-allow");
+    assert_eq!(
+        cfg_opt_out["prompt_result"]["observedClientFsCapabilities"],
+        json!({ "readTextFile": false, "writeTextFile": false })
+    );
+
+    // FIND-0001 regression: agent writing >128 KiB to stderr before prompt response must not deadlock
+    let large_stderr_out = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "run",
+                "--role",
+                "advisor",
+                "--harness",
+                "claude",
+                "--brief",
+                "EMIT_LARGE_STDERR",
+                "--json",
+            ],
+        ),
+        "ro run acp-v1 drains >128KiB stderr without deadlock",
+    );
+    assert_eq!(large_stderr_out["exit_code"], 0);
+    assert!(
+        large_stderr_out["stderr"].as_str().unwrap_or("").len() >= 131_072,
+        "expected captured >128 KiB stderr without truncation below 128 KiB"
+    );
+
+    // FIND-0002 regression: agent-to-client request colliding with prompt_id must fail closed (never fake ok=true)
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "run",
+                "--role",
+                "advisor",
+                "--harness",
+                "claude",
+                "--brief",
+                "COLLIDE_FS_REQUEST_ID",
+                "--json",
+            ],
+        ),
+        "invalid_argument",
+        "fs/read_text_file",
+    );
+
+    // Omitting --brief synthesizes a deterministic non-empty brief for both ACP v1 and Exec rungs
+    let synth_acp = assert_ok_json(
+        &run_ro(ws, h, &["run", "--role", "advisor", "--harness", "claude", "--json"]),
+        "ro run acp-v1 omitted brief synthesized",
+    );
+    let received_brief = synth_acp["prompt_result"]["receivedBrief"]
+        .as_str()
+        .expect("receivedBrief");
+    assert!(!received_brief.trim().is_empty() && received_brief.contains("Role: advisor"));
+
+    let synth_exec = assert_ok_json(
+        &run_ro(ws, h, &["run", "--role", "planner", "--harness", "codex", "--json"]),
+        "ro run exec omitted brief synthesized",
+    );
+    assert!(synth_exec["brief_bytes"].as_u64().unwrap() > 0);
+    assert!(
+        synth_exec["stdout"]
+            .as_str()
+            .unwrap()
+            .contains("Role: planner"),
+        "expected Exec rung to receive synthesized brief via stdin: {synth_exec}"
+    );
+    assert_eq!(synth_exec["exit_code"], 0);
+
+    // Real compiled `ro mcp serve --json` handles notifications, returns MCP content arrays, and exits silent on EOF
+    let mut mcp_child = Command::new(&compiled_bins().ro)
+        .args([
+            "--workspace",
+            &ws.display().to_string(),
+            "--home",
+            &h.display().to_string(),
+            "mcp",
+            "serve",
+            "--json",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn ro mcp serve");
+    {
+        let mut mcp_in = mcp_child.stdin.take().expect("mcp stdin");
+        let frames = [
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }),
+            json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+            json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 9 } }),
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": "ro_status", "arguments": {} } }),
+        ];
+        for f in frames {
+            writeln!(mcp_in, "{f}").expect("write mcp frame");
+        }
+    }
+    let mcp_out = mcp_child.wait_with_output().expect("wait ro mcp serve");
+    assert!(mcp_out.status.success());
+    assert!(mcp_out.stderr.is_empty(), "unexpected mcp stderr: {}", String::from_utf8_lossy(&mcp_out.stderr));
+    let mcp_lines: Vec<Value> = String::from_utf8(mcp_out.stdout)
+        .expect("utf8 mcp stdout")
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).expect("valid mcp rpc line"))
+        .collect();
+    assert_eq!(mcp_lines.len(), 2, "expected exact 2 responses (silent EOF, zero notification replies): {mcp_lines:?}");
+    assert_eq!(mcp_lines[1]["result"]["content"][0]["type"], "text");
+    assert_eq!(mcp_lines[1]["result"]["structuredContent"]["tool"], "ro_status");
+
+    // Explicit empty --brief fails closed (Rule 17)
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &["run", "--role", "advisor", "--harness", "claude", "--brief", "   ", "--json"],
+        ),
+        "invalid_argument",
+        "empty --brief refused",
+    );
+
+    // Child non-zero exit propagates as non-zero exit + ok=false without corrupting .ro/
+    let fail_res = run_ro(
+        ws,
+        h,
+        &[
+            "run",
+            "--role",
+            "advisor",
+            "--harness",
+            "claude",
+            "--brief",
+            "FORCE_NONZERO_EXIT",
+            "--json",
+        ],
+    );
+    assert_eq!(fail_res.status.code(), Some(7));
+    let fail_json: Value = serde_json::from_slice(&fail_res.stdout).expect("json failure stdout");
+    assert_eq!(fail_json["ok"], false);
+    assert_eq!(fail_json["success"], false);
+    assert_eq!(fail_json["exit_code"], 7);
+
+    // Slice 3 widened scope (verifies: B-74ab0d91): custom CLI + ACP providers run via pinned .ro/models.json
+    let mut reasoning_obj = serde_json::Map::new();
+    for lvl in ["none", "minimal", "low", "medium", "high", "xhigh", "max"] {
+        reasoning_obj.insert(lvl.to_string(), json!(["--effort", lvl]));
+    }
+    pin_models_config(
+        ws,
+        h,
+        &clock,
+        &ks,
+        &json!({
+            "schema_version": "1.0.0",
+            "providers": {
+                "custom-cli": {
+                    "protocol": "cli",
+                    "command": "echo",
+                    "launch": ["{permissions}", "--model={model}", "{reasoning}", "--ws={workspace}", "--prompt={prompt}"],
+                    "permissions": { "read_only": ["--ro"], "workspace_write": ["--write"] },
+                    "reasoning": reasoning_obj,
+                    "usage": "none"
+                },
+                "custom-acp": {
+                    "protocol": "acp",
+                    "command": "acp_stub_agent",
+                    "permissions": { "read_only": "deny-all", "workspace_write": "accept-edits" },
+                    "config_options": { "model": "model", "reasoning": null, "mode": "mode" },
+                    "usage": "acp"
+                }
+            },
+            "rungs": [
+                {
+                    "role": "coder",
+                    "harness": "acp",
+                    "provider": "custom-cli",
+                    "protocol": "exec",
+                    "model": "cli-m1",
+                    "reasoning": "high",
+                    "brief_transport": "stdin",
+                    "command": [stub_exe_str, "--echo-args", "--write", "--model=cli-m1", "--effort", "high", "--ws={workspace}", "--prompt={prompt}"]
+                },
+                {
+                    "role": "advisor",
+                    "harness": "acp",
+                    "provider": "custom-acp",
+                    "protocol": "acp-v1",
+                    "model": "acp-m1",
+                    "reasoning": "high",
+                    "brief_transport": "acp",
+                    "command": [stub_exe_str]
+                }
+            ]
+        }),
+    );
+    let custom_cli_out = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "run",
+                "--role",
+                "coder",
+                "--harness",
+                "acp",
+                "--brief",
+                "see {workspace} literally",
+                "--json",
+            ],
+        ),
+        "custom CLI provider single-pass execution",
+    );
+    let echoed_cmd: Vec<String> = serde_json::from_str(
+        custom_cli_out["stdout"]
+            .as_str()
+            .expect("custom CLI stdout string"),
+    )
+    .expect("custom CLI stdout JSON argv");
+    let ws_arg = echoed_cmd
+        .iter()
+        .find_map(|a| a.strip_prefix("--ws="))
+        .expect("custom CLI stdout missing --ws= arg");
+    assert_eq!(
+        fs::canonicalize(Path::new(ws_arg)).expect("canonicalize echoed --ws="),
+        fs::canonicalize(ws).expect("canonicalize tempdir ws"),
+        "echoed --ws= path must resolve to workspace root: {echoed_cmd:?}"
+    );
+    assert!(echoed_cmd.contains(&"--prompt=see {workspace} literally".to_string()));
+
+    let custom_acp_out = assert_ok_json(
+        &run_ro(ws, h, &["run", "--role", "advisor", "--harness", "acp", "--json"]),
+        "custom ACP provider config_options and deny-all",
+    );
+    assert_eq!(
+        custom_acp_out["config_updates"],
+        json!([{ "configId": "model", "value": "acp-m1" }])
+    );
+    let deny_all_decs = custom_acp_out["permission_decisions"].as_array().unwrap();
+    assert!(!deny_all_decs.is_empty());
+    assert!(deny_all_decs
+        .iter()
+        .all(|d| d["errorCode"] == "readonly_harness_violation"));
 
     // Verify shipped `ro_exec::readonly::ReadOnlyGate::authorize` tokenizer across all harnesses &
     // read-only roles for additional shell-metacharacter, redirection, and subcommand escapes.

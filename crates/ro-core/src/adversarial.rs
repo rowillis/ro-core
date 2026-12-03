@@ -374,7 +374,10 @@ pub fn assemble_adversarial_brief(
         for b in gov_behaviors {
             out.push_str(&format!(
                 "- `{}` (outcome=`{}`): {}\n  - applies_to: {:?}\n",
-                b.behavior_id, b.outcome_id, b.statement, b.applies_to
+                b.behavior_id,
+                b.supported_outcome_ids().join(", "),
+                b.statement,
+                b.applies_to
             ));
         }
         out.push('\n');
@@ -1165,6 +1168,7 @@ mod tests {
                 schema_version: "1.0".to_string(),
                 behavior_id: "B-auth01".to_string(),
                 outcome_id: "O-TEST".to_string(),
+                supports: Vec::new(),
                 statement: "Reject expired tokens".to_string(),
                 status: BehaviorStatus::Active,
                 applies_to: vec!["src/auth.rs".to_string()],
@@ -1175,6 +1179,7 @@ mod tests {
                 schema_version: "1.0".to_string(),
                 behavior_id: "B-other".to_string(),
                 outcome_id: "O-TEST".to_string(),
+                supports: Vec::new(),
                 statement: "Unrelated behavior".to_string(),
                 status: BehaviorStatus::Active,
                 applies_to: vec!["src/unrelated.rs".to_string()],
