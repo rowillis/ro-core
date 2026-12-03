@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-parity-mcp-and-acp-runner",
-  "revision": 1,
-  "digest": "d36e0a66cd01ccd94eddbb25b0b0695d3bf6a45a5d7a6c7ac2a814be32606012",
+  "revision": 2,
+  "digest": "a73fcb718a3a3d670d227bd5bbecef7eb9f3f6f76c89556591754917f4735b91",
   "created_at": "2026-12-03T12:54:09.272Z",
-  "updated_at": "2026-12-03T12:54:09.272Z",
+  "updated_at": "2026-12-03T12:54:30.479Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-03T12:54:09.272Z",
@@ -71,7 +71,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PENDING",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "4d87d1ffc8201947773150e5cb2e8d64fcd783f9015eca2ed780061d312f327d",
@@ -88,6 +88,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-03T12:54:30.479Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261203T125430Z-8347189f",
+            "evidence_id": "EVD-0013",
+            "invocation_id": "RUN-20261203T125430Z-8347189f:inv-50",
+            "commit": "8347189f6e51518df179ea02f97511cba8332cc5",
+            "dirty": true,
+            "inputs_digest": "a9b3996fb7dbb2477a85a58a9094eb547af5ccf62f7e0ee734c2f542def0ea9a"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
           }
         }
       ]
