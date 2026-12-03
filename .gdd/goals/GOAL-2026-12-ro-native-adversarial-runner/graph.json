@@ -61,12 +61,12 @@
       "id": "SC-0005",
       "type": "success_criterion",
       "title": "BeforeYouAcceptReport surfaces certification notes in Markdown under Tests and Certification, all existing ro certify run command-mode tests and 3-OS workspace tests pass offline (cargo test --offline --locked --workspace --quiet), and cross-platform E2E tests using a pure-Rust adversarial_stub binary verify rotation, fall-through, no verdict shopping, dishonest-pass override, workspace tamper rejection, finding/note persistence, and ACP v1 ReadOnlyGate enforcement.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "BeforeYouAcceptReport surfaces certification notes in Markdown under Tests and Certification, all existing ro certify run command-mode tests and 3-OS workspace tests pass offline (cargo test --offline --locked --workspace --quiet), and cross-platform E2E tests using a pure-Rust adversarial_stub binary verify rotation, fall-through, no verdict shopping, dishonest-pass override, workspace tamper rejection, finding/note persistence, and ACP v1 ReadOnlyGate enforcement."
       },
       "created_at": "2026-12-03T00:47:13.488Z",
-      "updated_at": "2026-12-03T00:47:13.488Z"
+      "updated_at": "2026-12-03T01:44:30.699Z"
     },
     {
       "id": "CON-0001",
@@ -514,6 +514,25 @@
       },
       "created_at": "2026-12-03T01:30:16.905Z",
       "updated_at": "2026-12-03T01:30:16.905Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "test pass for SC-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0005",
+        "fingerprint": "f8f962690de0cbcac6476c675d82a4e25edfcd82647837594ee9e350c74719c1",
+        "summary": "Live GitHub Actions 3-OS CI run 47013696596 on commit 37fbfb6 (goal/goal-2026-12-ro-native-adversarial-runner) passed: Test (ubuntu-latest)=success, Test (macos-latest)=success, Test (windows-latest)=success (cargo test --workspace --locked + windows_fs).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47013696596"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T01:44:30.699Z",
+      "updated_at": "2026-12-03T01:44:30.699Z"
     }
   ],
   "edges": [
@@ -678,11 +697,17 @@
       "target": "GOAL-2026-12-ro-native-adversarial-runner",
       "relation": "verifies",
       "created_at": "2026-12-03T01:30:16.905Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "SC-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-03T01:44:30.699Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 4,
+    "EVD": 5,
     "FIND": 3,
     "DEC": 1,
     "RISK": 1,
