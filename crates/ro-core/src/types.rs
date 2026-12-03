@@ -1,8 +1,9 @@
 //! Canonical `.ro/` domain records and reports.
+// governs: B-29645faa
 
 use std::collections::BTreeMap;
 
-use ro_store::store::{BehaviorRecord, GoalRecord, STORE_SCHEMA_VERSION};
+use ro_store::store::{BehaviorRecord, GoalRecord, GoalStatus, STORE_SCHEMA_VERSION};
 use serde::{Deserialize, Serialize};
 use suite_contracts::handoff::DeliverableHandoff;
 
@@ -265,7 +266,7 @@ pub struct WorkItemRecord {
     pub updated_at: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EvidenceKind {
     Test,
@@ -599,6 +600,22 @@ pub struct AuditReport {
     pub checked_paths: Vec<String>,
     pub governed_behaviors: Vec<String>,
     pub verified_behaviors: Vec<String>,
+}
+
+/// Deterministic close-readiness preflight summary for a goal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreflightReport {
+    pub goal_id: String,
+    pub ok: bool,
+    pub status: GoalStatus,
+    pub audit: AuditReport,
+    pub test_issues: Vec<String>,
+    pub certification_issues: Vec<String>,
+    pub surfaces_ok: bool,
+    pub surfaces_issues: Vec<String>,
+    pub git_dirty: bool,
+    pub head_commit: Option<String>,
+    pub issues: Vec<String>,
 }
 
 /// Summary of `ro migrate-from-gdd`.

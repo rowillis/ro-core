@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "id": "B-29645faa",
+  "statement": "RoStore::open auto-rebuilds missing ro-index.sqlite from canonical JSON; ro test/review/certify/preflight probe real git status and HEAD inside git repos; ro finding ignore enforces CON-01 human approval on blocking findings and rejects empty notes, non-Open state, and terminal goals; traceability scans comments only, handles connectors cleanly, and expands dir/**.ext globs; audit/goal_close/preflight verify confirmed outcomes, latest evidence subjects/verdicts, disk test verifies anchors, and defect behaviors (with ro behavior list --status defect); ro goal accept verifies --reviewed digests bound to BeforeYouAcceptReport; ro certify run --mode ladder verifies pinned certification.json when present; and ro surfaces check exits 1 on drift.",
+  "status": "active",
+  "applies_to": ["crates/ro-store/src/store.rs","crates/ro-core/src/traceability.rs","crates/ro-core/src/engine.rs","crates/ro-core/src/types.rs","crates/ro-core/src/lib.rs","crates/ro-cli/src/acp.rs","crates/ro-cli/src/args.rs","crates/ro-cli/src/commands.rs"],
+  "creation": {
+    "at": "2026-12-03T04:17:34.558Z",
+    "head_commit": "f6eadd5069dd5e4b84038f6ba22c1daf5b995419",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:c091312357620861a28953bd3cdeb525ec78067070c6c4f264e24a966ef64271",
+    "declarations": []
+  },
+  "supports": ["O-9391f951"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-store/src/store.rs",
+      "why": "Rust source module governed at file grain (GDD 32.1.3 declaration-level AST parser supports JS/TS only)"
+    },
+    {
+      "path": "crates/ro-core/src/traceability.rs",
+      "why": "Rust source module governed at file grain (GDD 32.1.3 declaration-level AST parser supports JS/TS only)"
+    },
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Rust source module governed at file grain (GDD 32.1.3 declaration-level AST parser supports JS/TS only)"
+    },
+    {
+      "path": "crates/ro-core/src/types.rs",
+      "why": "Rust source module governed at file grain (GDD 32.1.3 declaration-level AST parser supports JS/TS only)"
+    },
+    {
+      "path": "crates/ro-core/src/lib.rs",
+      "why": "Rust source module governed at file grain (GDD 32.1.3 declaration-level AST parser supports JS/TS only)"
+    },
+    {
+      "path": "crates/ro-cli/src/acp.rs",
+      "why": "Rust source module governed at file grain (GDD 32.1.3 declaration-level AST parser supports JS/TS only)"
+    },
+    {
+      "path": "crates/ro-cli/src/args.rs",
+      "why": "Rust source module governed at file grain (GDD 32.1.3 declaration-level AST parser supports JS/TS only)"
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "Rust source module governed at file grain (GDD 32.1.3 declaration-level AST parser supports JS/TS only)"
+    }
+  ],
+  "created_at": "2026-12-03T04:17:34.558Z",
+  "updated_at": "2026-12-03T04:17:34.558Z"
+}

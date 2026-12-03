@@ -907,3 +907,105 @@ fn models_check_rejects_invalid_rotate_forms_e2e() {
         assert_eq!(err_json["error"]["code"], "invalid_argument");
     }
 }
+
+// verifies: B-29645faa
+#[test]
+fn slice1_review_run_and_ladder_certify_probe_real_git_hygiene() {
+    let ws = TempDir::new().expect("ws");
+    let home = TempDir::new().expect("home");
+    setup_solo_goal(ws.path(), home.path(), "GOAL-GITREV");
+    let stub_exe = bins().stub.to_string_lossy().into_owned();
+
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Models,
+        ".ro/models.json",
+        &json!({
+            "schema_version": "1.0",
+            "rungs": [
+                {
+                    "id": "adv-0",
+                    "role": "advisor",
+                    "harness": "codex",
+                    "protocol": "exec",
+                    "brief_transport": "stdin",
+                    "command": [&stub_exe, "--mode", "pass", "--brief-source", "stdin"]
+                },
+                {
+                    "id": "cert-0",
+                    "role": "certifier",
+                    "harness": "claude",
+                    "protocol": "exec",
+                    "brief_transport": "stdin",
+                    "command": [&stub_exe, "--mode", "pass", "--brief-source", "stdin"]
+                }
+            ]
+        }),
+    );
+
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .current_dir(ws.path())
+            .args(args)
+            .output()
+            .expect("spawn git");
+        assert!(
+            out.status.success(),
+            "git {:?} failed: {}",
+            args,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+
+    git(&["init"]);
+    git(&["config", "user.name", "Test User"]);
+    git(&["config", "user.email", "test@example.com"]);
+    fs::write(
+        ws.path().join(".gitignore"),
+        ".ro/ro-index.sqlite*\n.ro/**/.store.lock\n.ro/.store.lock\n.ro/**/.goal.lock\n",
+    )
+    .unwrap();
+
+    // Dirty tree before initial commit/or with untracked file -> review run & certify ladder record dirty=true
+    git(&["add", "-A"]);
+    git(&["commit", "-m", "initial clean state"]);
+    let head1 = git(&["rev-parse", "HEAD"]);
+
+    // 1. Clean tree: review run records dirty=false and HEAD
+    let rev_clean = run_ro_json(ws.path(), home.path(), &["review", "run", "--goal", "GOAL-GITREV"]);
+    assert_eq!(rev_clean["evidence"]["dirty"], false);
+    assert_eq!(rev_clean["evidence"]["commit_sha"], head1);
+
+    git(&["add", "-A"]);
+    git(&["commit", "-m", "record clean review"]);
+    let head2 = git(&["rev-parse", "HEAD"]);
+
+    // 2. Clean tree: certify run --mode ladder records dirty=false and HEAD
+    let cert_clean = run_ro_json(
+        ws.path(),
+        home.path(),
+        &["certify", "run", "--goal", "GOAL-GITREV", "--mode", "ladder"],
+    );
+    assert_eq!(cert_clean["certification"]["dirty"], false);
+    assert_eq!(cert_clean["certification"]["commit_sha"], head2);
+
+    git(&["add", "-A"]);
+    git(&["commit", "-m", "record clean cert"]);
+    let head3 = git(&["rev-parse", "HEAD"]);
+
+    // 3. Create untracked file -> review run & certify run --mode ladder BOTH record dirty=true & HEAD without `--dirty`
+    fs::write(ws.path().join("untracked_dirty.txt"), "dirty\n").unwrap();
+    let rev_dirty = run_ro_json(ws.path(), home.path(), &["review", "run", "--goal", "GOAL-GITREV"]);
+    assert_eq!(rev_dirty["evidence"]["dirty"], true);
+    assert_eq!(rev_dirty["evidence"]["commit_sha"], head3);
+
+    let cert_dirty = run_ro_json(
+        ws.path(),
+        home.path(),
+        &["certify", "run", "--goal", "GOAL-GITREV", "--mode", "ladder"],
+    );
+    assert_eq!(cert_dirty["certification"]["dirty"], true);
+    assert_eq!(cert_dirty["certification"]["commit_sha"], head3);
+}

@@ -612,7 +612,23 @@ fn gate_invariants_status_next_anchors_overlapping_behaviors_audit_tests_certify
         "init parity repo",
     );
 
-    let engine = RoEngine::open(ws, &clock).expect("open engine");
+    struct OkTty;
+    impl ro_core::ro_authority::tty::InteractiveConfirmationReader for OkTty {
+        fn confirm(
+            &self,
+            req: &ro_core::ro_authority::tty::TtyPromptRequest<'_>,
+            now_unix_secs: u64,
+        ) -> Result<ApprovalProof, ro_core::ro_authority::error::AuthorityError> {
+            Ok(ApprovalProof::TtyInteractiveAck {
+                approver_id: req.approver_id.to_string(),
+                ack_at: now_unix_secs,
+            })
+        }
+    }
+    let tty = OkTty;
+    let engine = RoEngine::open(ws, &clock)
+        .expect("open engine")
+        .with_tty_reader(&tty);
     engine
         .area_add("AREA-gates", "Gate Invariants", "Parity gate area")
         .expect("area_add");
@@ -624,6 +640,16 @@ fn gate_invariants_status_next_anchors_overlapping_behaviors_audit_tests_certify
             vec!["Zero gate bypasses".to_string()],
         )
         .expect("outcome_add");
+    engine
+        .outcome_confirm(
+            "O-gates",
+            "planner",
+            h,
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect("outcome_confirm");
     engine
         .goal_create(CreateGoalInput {
             goal_id: "GOAL-gates-1".to_string(),
@@ -1058,7 +1084,14 @@ fn gate_invariants_status_next_anchors_overlapping_behaviors_audit_tests_certify
 
     // 8b. Self-approval (`actor == approver_id`) -> refused with `approval_self_forbidden`.
     let now = clock.now_unix_secs();
-    let digest = compute_action_digest("goal.accept", "GOAL-gates-1", b"GOAL-gates-1");
+    let accept_rpt = engine
+        .before_you_accept("GOAL-gates-1")
+        .expect("before_you_accept");
+    let digest = compute_action_digest(
+        "goal.accept",
+        "GOAL-gates-1",
+        format!("GOAL-gates-1:{}", accept_rpt.digest).as_bytes(),
+    );
     let token = sign_person_token(
         &ks,
         "rodney",
@@ -1152,8 +1185,8 @@ fn gate_invariants_status_next_anchors_overlapping_behaviors_audit_tests_certify
     assert_eq!(accepted["receipt"]["approver_id"], "rodney");
 
     let receipts = read_approval_receipts(&ws.join(".ro")).expect("read receipts");
-    assert_eq!(receipts.len(), 1);
-    assert_eq!(receipts[0].action_digest, digest);
+    assert_eq!(receipts.len(), 2);
+    assert_eq!(receipts.last().unwrap().action_digest, digest);
 
     // 8d. Replaying the same nonce fails closed with `approval_nonce_replayed`.
     let verifier = AuthorityVerifier::from_home_dir(

@@ -1,5 +1,6 @@
 //! Zero-dependency ergonomic CLI argument parser with `--json` anywhere and
 //! `CON-02` hard refusal of `--now` on compiled non-test `ro` binaries.
+// governs: B-29645faa
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -80,6 +81,7 @@ const KNOWN_OPTIONS: &[&str] = &[
     "reconciliation-ref",
     "repo-id",
     "resolution",
+    "reviewed",
     "role",
     "severity",
     "source",
