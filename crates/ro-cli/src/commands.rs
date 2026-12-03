@@ -1,5 +1,5 @@
 //! Command handlers for all Stream 1 `ro` CLI commands with human-readable and `--json` parity.
-// governs: B-29645faa, B-7e012129
+// governs: B-29645faa, B-7e012129, B-c85c32f6
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -2143,12 +2143,21 @@ fn cmd_run(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let role = AgentRole::parse(args.opt("role").unwrap_or("coder"))?;
     let harness = args.opt("harness").map(AgentHarness::parse).transpose()?;
     let brief = if let Some(b) = args.opt("brief") {
+        if b.trim().is_empty() {
+            return Err(CliError::invalid_argument("--brief must not be empty"));
+        }
         b.to_string()
     } else if let Some(bf) = args.opt("brief-file") {
-        fs::read_to_string(bf)
-            .map_err(|e| CliError::io(format!("failed to read --brief-file {bf:?}: {e}")))?
+        let content = fs::read_to_string(bf)
+            .map_err(|e| CliError::io(format!("failed to read --brief-file {bf:?}: {e}")))?;
+        if content.trim().is_empty() {
+            return Err(CliError::invalid_argument(format!(
+                "--brief-file {bf:?} must not be empty"
+            )));
+        }
+        content
     } else {
-        String::new()
+        synthesize_run_brief(&engine, role, args.opt("goal"), args.opt("node"))?
     };
 
     let params = AcpRunParams {
@@ -2167,9 +2176,8 @@ fn cmd_run(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     };
 
     let mut payload = execute_acp_run(&engine, &params)?;
-    let status = payload
-        .get("success")
-        .and_then(Value::as_bool)
+    let success_opt = payload.get("success").and_then(Value::as_bool);
+    let status = success_opt
         .map(|ok| if ok { "ok" } else { "failed" })
         .unwrap_or("dry-run")
         .to_string();
@@ -2186,16 +2194,61 @@ fn cmd_run(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     if let Some(obj) = payload.as_object_mut() {
         obj.insert("command".to_string(), json!("run"));
     }
-    Ok(CommandOutput::new(
-        format!(
-            "Run role={} harness={} status={} brief={}",
-            role.as_str(),
-            resolved_harness,
-            status,
-            brief_status
-        ),
-        payload,
-    ))
+    let human = format!(
+        "Run role={} harness={} status={} brief={}",
+        role.as_str(),
+        resolved_harness,
+        status,
+        brief_status
+    );
+    if !params.dry_run && success_opt == Some(false) {
+        let code = payload
+            .get("exit_code")
+            .and_then(Value::as_i64)
+            .filter(|&c| (1..=255).contains(&c))
+            .unwrap_or(1) as i32;
+        return Ok(CommandOutput::with_failure(human, payload, code));
+    }
+    Ok(CommandOutput::new(human, payload))
+}
+
+fn synthesize_run_brief(
+    engine: &RoEngine<'_>,
+    role: AgentRole,
+    goal_id: Option<&str>,
+    work_id: Option<&str>,
+) -> Result<String, CliError> {
+    if let Some(gid) = goal_id {
+        let gv = engine.goal_get(gid)?;
+        let mut lines = vec![
+            format!("Role: {}", role.as_str()),
+            format!("Goal: {} ({})", gv.goal.title, gv.goal.goal_id),
+            format!("Outcome ID: {}", gv.goal.outcome_id),
+        ];
+        if let Some(wid) = work_id {
+            if let Some(work) = gv.detail.work_items.iter().find(|w| w.id == wid) {
+                lines.push(format!(
+                    "Work item: {} ({}, capability={})",
+                    work.title, work.id, work.capability
+                ));
+            } else {
+                lines.push(format!("Node: {wid}"));
+            }
+        }
+        return Ok(lines.join("\n"));
+    }
+    let st = engine.status(None)?;
+    let mut text = format!(
+        "Role: {}\nRepository: {} ({})\nActive goals: {}",
+        role.as_str(),
+        st.repo_name,
+        st.repo_id,
+        st.active_goals.len()
+    );
+    if let Some(wid) = work_id {
+        text.push_str(&format!("\nNode: {wid}"));
+    }
+    Ok(text)
 }
 
 fn cmd_surfaces(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
