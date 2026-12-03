@@ -25,6 +25,11 @@ fn write_frame(stdout: &mut io::StdoutLock<'_>, frame: &Value) {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--echo-args") {
+        let args: Vec<String> = std::env::args().collect();
+        print!("{}", serde_json::to_string(&args).expect("encode argv"));
+        return;
+    }
     if std::env::args().nth(1).as_deref() == Some("--echo-stdin") {
         let mut buf = String::new();
         io::stdin()

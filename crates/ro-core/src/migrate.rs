@@ -594,7 +594,7 @@ fn stage_behaviors(dir: &Path, now: &str, staged: &mut StagedMigration) -> Resul
         let obj = read_json_object(&path)?;
         let id = req_str(&obj, "id", &path)?;
         let statement = req_str(&obj, "statement", &path)?;
-        let supports = str_vec(&obj, "supports");
+        let supports_vec = parse_strict_supports(&obj, &path, &id)?;
         let mut plumbing_protects: Option<String> = None;
         if let Some(plumbing_val) = obj.get("plumbing") {
             match plumbing_val {
@@ -625,9 +625,11 @@ fn stage_behaviors(dir: &Path, now: &str, staged: &mut StagedMigration) -> Resul
                 }
             }
         }
-        let outcome_id = opt_str_strict(&obj, "outcome_id", &path)?
-            .filter(|s| !s.trim().is_empty())
-            .or_else(|| supports.into_iter().find(|s| !s.trim().is_empty()))
+        let explicit_outcome = opt_str_strict(&obj, "outcome_id", &path)?
+            .filter(|s| !s.trim().is_empty());
+        let outcome_id = explicit_outcome
+            .clone()
+            .or_else(|| supports_vec.first().cloned())
             .or(plumbing_protects)
             .ok_or_else(|| CoreError::MigrationSourceInvalid {
                 detail: format!(
@@ -635,6 +637,21 @@ fn stage_behaviors(dir: &Path, now: &str, staged: &mut StagedMigration) -> Resul
                     path.display()
                 ),
             })?;
+        let mut merged_supports = Vec::with_capacity(1 + supports_vec.len());
+        let mut seen_supports = BTreeSet::new();
+        if seen_supports.insert(outcome_id.clone()) {
+            merged_supports.push(outcome_id.clone());
+        }
+        for s in supports_vec {
+            if seen_supports.insert(s.clone()) {
+                merged_supports.push(s);
+            }
+        }
+        let supports = if merged_supports.len() > 1 {
+            merged_supports
+        } else {
+            Vec::new()
+        };
         let mut status = match opt_str_strict(&obj, "status", &path)?.as_deref() {
             None | Some("active") => BehaviorStatus::Active,
             Some("retired") => BehaviorStatus::Retired,
@@ -707,6 +724,7 @@ fn stage_behaviors(dir: &Path, now: &str, staged: &mut StagedMigration) -> Resul
             schema_version: STORE_SCHEMA_VERSION.to_string(),
             behavior_id: id,
             outcome_id,
+            supports,
             statement,
             status,
             applies_to,
@@ -719,6 +737,48 @@ fn stage_behaviors(dir: &Path, now: &str, staged: &mut StagedMigration) -> Resul
         staged.behaviors.push(rec);
     }
     Ok(())
+}
+
+fn parse_strict_supports(
+    obj: &Map<String, Value>,
+    path: &Path,
+    behavior_id: &str,
+) -> Result<Vec<String>, CoreError> {
+    let Some(val) = obj.get("supports") else {
+        return Ok(Vec::new());
+    };
+    if val.is_null() {
+        return Ok(Vec::new());
+    }
+    let arr = val.as_array().ok_or_else(|| CoreError::MigrationSourceInvalid {
+        detail: format!(
+            "behavior {behavior_id:?} supports in {} must be an array of outcome IDs",
+            path.display()
+        ),
+    })?;
+    let mut out = Vec::with_capacity(arr.len());
+    let mut seen = BTreeSet::new();
+    for item in arr {
+        let s = item
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| CoreError::MigrationSourceInvalid {
+                detail: format!(
+                    "behavior {behavior_id:?} supports in {} contains non-string or empty outcome ID",
+                    path.display()
+                ),
+            })?;
+        if !seen.insert(s.to_string()) {
+            return Err(CoreError::MigrationSourceInvalid {
+                detail: format!(
+                    "behavior {behavior_id:?} supports in {} contains duplicate outcome ID {s:?}",
+                    path.display()
+                ),
+            });
+        }
+        out.push(s.to_string());
+    }
+    Ok(out)
 }
 
 fn stage_ideas(dir: &Path, now: &str, out: &mut Vec<IdeaRecord>) -> Result<(), CoreError> {
@@ -1262,6 +1322,15 @@ fn convert_gdd_models_json(bytes: &[u8], path: &Path) -> Result<Vec<u8>, CoreErr
         }
     }
 
+    let path_label = path.display().to_string();
+    let (providers_map, providers_out) = if let Some(prov_val) = obj.get("providers") {
+        let parsed = validate_models_providers_value(prov_val, &path_label)?;
+        let out_map = prov_val.as_object().cloned().unwrap_or_default();
+        (parsed, out_map)
+    } else {
+        (BTreeMap::new(), Map::new())
+    };
+
     let mut role_counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut rungs_out: Vec<Value> = Vec::new();
 
@@ -1332,6 +1401,22 @@ fn convert_gdd_models_json(bytes: &[u8], path: &Path) -> Result<Vec<u8>, CoreErr
             if let Some(cmd_val) = r_obj.get("command") {
                 let _ = parse_non_empty_string_array(cmd_val, "command", path)?;
             }
+            if let Some(p_name) = opt_str_strict(r_obj, "provider", path)? {
+                let desc = providers_map.get(&p_name).ok_or_else(|| {
+                    CoreError::MigrationSourceInvalid {
+                        detail: format!(
+                            "rung references undeclared provider {p_name:?} in {}",
+                            path.display()
+                        ),
+                    }
+                })?;
+                validate_provider_role_placement(&role, &p_name, desc, &path_label)?;
+                validate_provider_protocol_compat(effective_proto, &p_name, desc, &path_label)?;
+            } else if r_obj.get("provider").is_some_and(|v| !v.is_null()) {
+                return Err(CoreError::MigrationSourceInvalid {
+                    detail: format!("rung provider must be a string in {}", path.display()),
+                });
+            }
             *role_counts.entry(role).or_insert(0) += 1;
             rungs_out.push(rung_val.clone());
         }
@@ -1382,6 +1467,8 @@ fn convert_gdd_models_json(bytes: &[u8], path: &Path) -> Result<Vec<u8>, CoreErr
                 let reasoning = opt_str_strict(entry_obj, "reasoning", path)?;
                 let mut endpoint: Option<String> = None;
                 let mut api_key_env: Option<String> = None;
+                let mut custom_provider: Option<String> = None;
+                let mut custom_exec: Option<(&'static str, &'static str, Vec<String>)> = None;
                 let harness = match provider.as_str() {
                     "served" => {
                         let h = req_str(entry_obj, "harness", path)?;
@@ -1469,35 +1556,104 @@ fn convert_gdd_models_json(bytes: &[u8], path: &Path) -> Result<Vec<u8>, CoreErr
                         h
                     }
                     _ => {
-                        validate_closed_harness(&provider, path)?;
-                        if let Some(env_name) = opt_str_strict(entry_obj, "api_key_env", path)? {
-                            validate_api_key_env(&env_name, path)?;
-                            api_key_env = Some(env_name);
+                        if let Some(desc) = providers_map.get(&provider) {
+                            let model_str = model.as_deref().ok_or_else(|| {
+                                CoreError::MigrationSourceInvalid {
+                                    detail: format!(
+                                        "provider rung {provider:?} in roles.{role} missing required 'model' in {}",
+                                        path.display()
+                                    ),
+                                }
+                            })?;
+                            let reasoning_str = reasoning.as_deref().ok_or_else(|| {
+                                CoreError::MigrationSourceInvalid {
+                                    detail: format!(
+                                        "provider rung {provider:?} in roles.{role} missing required 'reasoning' in {}",
+                                        path.display()
+                                    ),
+                                }
+                            })?;
+                            if !CLOSED_REASONING_LEVELS.contains(&reasoning_str) {
+                                return Err(CoreError::MigrationSourceInvalid {
+                                    detail: format!(
+                                        "unrecognized reasoning level {reasoning_str:?} for provider {provider:?} in {}",
+                                        path.display()
+                                    ),
+                                });
+                            }
+                            validate_provider_role_placement(role, &provider, desc, &path_label)?;
+                            if let Some(env_name) = opt_str_strict(entry_obj, "api_key_env", path)? {
+                                validate_api_key_env(&env_name, path)?;
+                                api_key_env = Some(env_name);
+                            }
+                            if let Some(ep) = opt_str_strict(entry_obj, "endpoint", path)? {
+                                validate_ro_endpoint_url(&ep, api_key_env.is_some(), path)?;
+                                endpoint = Some(ep);
+                            }
+                            let (proto, bt, cmd) = match desc {
+                                ValidatedProviderDesc::Cli(cli_desc) => {
+                                    if api_key_env.is_none() {
+                                        api_key_env = cli_desc.api_key_env.clone();
+                                    }
+                                    let cmd = expand_cli_provider_rung_command(
+                                        cli_desc,
+                                        role,
+                                        model_str,
+                                        reasoning_str,
+                                    )?;
+                                    ("exec", "stdin", cmd)
+                                }
+                                ValidatedProviderDesc::Acp(acp_desc) => {
+                                    if api_key_env.is_none() {
+                                        api_key_env = acp_desc.api_key_env.clone();
+                                    }
+                                    let mut cmd = Vec::with_capacity(1 + acp_desc.args.len());
+                                    cmd.push(acp_desc.command.clone());
+                                    cmd.extend(acp_desc.args.iter().cloned());
+                                    ("acp-v1", "acp", cmd)
+                                }
+                            };
+                            custom_provider = Some(provider.clone());
+                            custom_exec = Some((proto, bt, cmd));
+                            "acp".to_string()
+                        } else {
+                            validate_closed_harness(&provider, path)?;
+                            if let Some(env_name) = opt_str_strict(entry_obj, "api_key_env", path)? {
+                                validate_api_key_env(&env_name, path)?;
+                                api_key_env = Some(env_name);
+                            }
+                            if let Some(ep) = opt_str_strict(entry_obj, "endpoint", path)? {
+                                validate_ro_endpoint_url(&ep, api_key_env.is_some(), path)?;
+                                endpoint = Some(ep);
+                            }
+                            provider
                         }
-                        if let Some(ep) = opt_str_strict(entry_obj, "endpoint", path)? {
-                            validate_ro_endpoint_url(&ep, api_key_env.is_some(), path)?;
-                            endpoint = Some(ep);
-                        }
-                        provider
                     }
                 };
-                let count = per_harness_seen.entry(harness.clone()).or_insert(0);
+                let id_stem = custom_provider.as_deref().unwrap_or(&harness).to_string();
+                let count = per_harness_seen.entry(id_stem.clone()).or_insert(0);
                 *count += 1;
                 let id = if *count == 1 {
-                    format!("{role}-{harness}")
+                    format!("{role}-{id_stem}")
                 } else {
-                    format!("{role}-{harness}-{}", *count)
+                    format!("{role}-{id_stem}-{}", *count)
                 };
-                let (protocol, brief_transport, command) = synthesize_ro_rung_command(
-                    role,
-                    &harness,
-                    model.as_deref(),
-                    reasoning.as_deref(),
-                );
+                let (protocol, brief_transport, command) = match custom_exec {
+                    Some(triple) => triple,
+                    None => synthesize_ro_rung_command(
+                        role,
+                        &harness,
+                        model.as_deref(),
+                        reasoning.as_deref(),
+                    ),
+                };
                 let mut rung_map = Map::new();
                 rung_map.insert("id".to_string(), Value::String(id));
                 rung_map.insert("role".to_string(), Value::String((*role).to_string()));
                 rung_map.insert("harness".to_string(), Value::String(harness));
+                if let Some(ref p_name) = custom_provider {
+                    rung_map.insert("provider".to_string(), Value::String(p_name.clone()));
+                }
                 rung_map.insert("protocol".to_string(), Value::String(protocol.to_string()));
                 if let Some(m) = model {
                     rung_map.insert("model".to_string(), Value::String(m));
@@ -1583,11 +1739,14 @@ fn convert_gdd_models_json(bytes: &[u8], path: &Path) -> Result<Vec<u8>, CoreErr
         }
     }
 
-    let converted = json!({
-        "schema_version": "1.0",
-        "rotate": Value::Object(rotate_out),
-        "rungs": Value::Array(rungs_out),
-    });
+    let mut root_out = Map::new();
+    root_out.insert("schema_version".to_string(), Value::String("1.0".to_string()));
+    if !providers_out.is_empty() {
+        root_out.insert("providers".to_string(), Value::Object(providers_out));
+    }
+    root_out.insert("rotate".to_string(), Value::Object(rotate_out));
+    root_out.insert("rungs".to_string(), Value::Array(rungs_out));
+    let converted = Value::Object(root_out);
     serde_json::to_vec_pretty(&converted).map_err(|err| CoreError::MigrationSourceInvalid {
         detail: format!("failed to serialize converted models.json: {err}"),
     })
@@ -2503,4 +2662,585 @@ fn parse_legacy_evidence_node(
         cert_opt,
         run_opt,
     ))
+}
+
+const RESERVED_PROVIDER_NAMES: &[&str] = &[
+    "codex", "claude", "grok", "gemini", "copilot", "served", "local",
+];
+const CLOSED_REASONING_LEVELS: &[&str] = &[
+    "none", "minimal", "low", "medium", "high", "xhigh", "max",
+];
+const CLI_USAGE_READERS: &[&str] = &["claude", "codex", "grok", "none"];
+const ACP_USAGE_READERS: &[&str] = &["acp", "claude", "codex", "grok", "gemini", "none"];
+
+/// Validated ACP `config_options` mapping from `.gdd-controller/schemas/models.schema.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ValidatedAcpConfigOptions {
+    pub model: Option<Option<String>>,
+    pub reasoning: Option<Option<String>>,
+    pub mode: Option<Option<String>>,
+}
+
+/// Validated CLI custom provider description (`protocol` omitted or `"cli"`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidatedCliProviderDesc {
+    pub command: String,
+    pub launch: Vec<String>,
+    pub read_only: Option<Vec<String>>,
+    pub workspace_write: Vec<String>,
+    pub reasoning: BTreeMap<String, Vec<String>>,
+    pub usage: String,
+    pub api_key_env: Option<String>,
+}
+
+/// Validated ACP custom provider description (`protocol: "acp"`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidatedAcpProviderDesc {
+    pub command: String,
+    pub args: Vec<String>,
+    pub read_only: Option<String>,
+    pub workspace_write: String,
+    pub config_options: ValidatedAcpConfigOptions,
+    pub usage: String,
+    pub api_key_env: Option<String>,
+}
+
+/// Closed discriminated union for custom described entries in `models.json` `providers`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ValidatedProviderDesc {
+    Cli(ValidatedCliProviderDesc),
+    Acp(ValidatedAcpProviderDesc),
+}
+
+/// Single-pass placeholder substitution (`{token}`) so substituted values are never re-scanned.
+// governs: B-74ab0d91
+pub fn substitute_tokens_one_pass(word: &str, replacements: &[(&str, &str)]) -> String {
+    let mut out = String::with_capacity(word.len());
+    let mut i = 0;
+    while i < word.len() {
+        let rest = &word[i..];
+        if rest.starts_with('{') {
+            if let Some(close_rel) = rest.find('}') {
+                let token = &rest[..=close_rel];
+                if let Some((_, val)) = replacements.iter().find(|(k, _)| *k == token) {
+                    out.push_str(val);
+                    i += token.len();
+                    continue;
+                }
+            }
+        }
+        let ch = rest.chars().next().expect("non-empty slice");
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+/// Validates every entry in a JSON `providers` object strictly against
+/// `.gdd-controller/schemas/models.schema.json`.
+// governs: B-74ab0d91
+pub fn validate_models_providers_value(
+    val: &Value,
+    path_label: &str,
+) -> Result<BTreeMap<String, ValidatedProviderDesc>, CoreError> {
+    let obj = val.as_object().ok_or_else(|| CoreError::MigrationSourceInvalid {
+        detail: format!("models.json providers must be a JSON object in {path_label}"),
+    })?;
+    let mut map = BTreeMap::new();
+    for (k, v) in obj {
+        map.insert(k.clone(), v.clone());
+    }
+    validate_models_providers_map(&map, path_label)
+}
+
+/// Validates every entry in a `BTreeMap<String, Value>` `providers` map strictly against
+/// `.gdd-controller/schemas/models.schema.json`.
+// governs: B-74ab0d91
+pub fn validate_models_providers_map(
+    providers: &BTreeMap<String, Value>,
+    path_label: &str,
+) -> Result<BTreeMap<String, ValidatedProviderDesc>, CoreError> {
+    let mut out = BTreeMap::new();
+    for (name, desc_val) in providers {
+        validate_provider_name(name, path_label)?;
+        let desc = parse_single_provider_desc(name, desc_val, path_label)?;
+        out.insert(name.clone(), desc);
+    }
+    Ok(out)
+}
+
+/// Enforces `permissions.read_only != null` when a custom provider is placed in a read-only role.
+// governs: B-74ab0d91
+pub fn validate_provider_role_placement(
+    role: &str,
+    provider_name: &str,
+    desc: &ValidatedProviderDesc,
+    path_label: &str,
+) -> Result<(), CoreError> {
+    let is_readonly = role != "coder";
+    if is_readonly {
+        let allows_ro = match desc {
+            ValidatedProviderDesc::Cli(c) => c.read_only.is_some(),
+            ValidatedProviderDesc::Acp(a) => a.read_only.is_some(),
+        };
+        if !allows_ro {
+            return Err(CoreError::MigrationSourceInvalid {
+                detail: format!(
+                    "provider {provider_name:?} has read_only=null and cannot be placed in read-only role {role:?} in {path_label}"
+                ),
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Verifies a rung's `protocol` matches the described provider kind.
+// governs: B-74ab0d91
+pub fn validate_provider_protocol_compat(
+    effective_proto: &str,
+    provider_name: &str,
+    desc: &ValidatedProviderDesc,
+    path_label: &str,
+) -> Result<(), CoreError> {
+    let valid = match (desc, effective_proto) {
+        (ValidatedProviderDesc::Cli(_), "exec") => true,
+        (ValidatedProviderDesc::Acp(_), "acp-v1") => true,
+        _ => false,
+    };
+    if !valid {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!(
+                "rung protocol {effective_proto:?} is incompatible with provider {provider_name:?} in {path_label}"
+            ),
+        });
+    }
+    Ok(())
+}
+
+fn validate_provider_name(name: &str, path_label: &str) -> Result<(), CoreError> {
+    let mut chars = name.chars();
+    let valid_chars = chars
+        .next()
+        .is_some_and(|c| c.is_ascii_lowercase())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    if !valid_chars || RESERVED_PROVIDER_NAMES.contains(&name) {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!(
+                "invalid custom provider name {name:?} in {path_label}: must match ^[a-z][a-z0-9-]*$ and not be reserved"
+            ),
+        });
+    }
+    Ok(())
+}
+
+fn validate_provider_command_name(cmd: &str, field: &str, path_label: &str) -> Result<(), CoreError> {
+    let mut chars = cmd.chars();
+    let valid = chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphanumeric())
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'));
+    if !valid {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!(
+                "provider {field} {cmd:?} in {path_label} must match ^[A-Za-z0-9][A-Za-z0-9._+-]*$"
+            ),
+        });
+    }
+    Ok(())
+}
+
+fn check_exact_object_keys(
+    obj: &Map<String, Value>,
+    field: &str,
+    required: &[&str],
+    optional: &[&str],
+    path_label: &str,
+) -> Result<(), CoreError> {
+    for key in obj.keys() {
+        if !required.contains(&key.as_str()) && !optional.contains(&key.as_str()) {
+            let label = if field.is_empty() {
+                key.clone()
+            } else {
+                format!("{field}.{key}")
+            };
+            return Err(CoreError::MigrationSourceInvalid {
+                detail: format!("unexpected field {label:?} in provider description in {path_label}"),
+            });
+        }
+    }
+    for req in required {
+        if !obj.contains_key(*req) {
+            let label = if field.is_empty() {
+                (*req).to_string()
+            } else {
+                format!("{field}.{req}")
+            };
+            return Err(CoreError::MigrationSourceInvalid {
+                detail: format!("missing required field {label:?} in provider description in {path_label}"),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn validate_provider_words_array(
+    val: &Value,
+    field: &str,
+    allowed_word_tokens: &[&str],
+    allow_list_tokens: bool,
+    path_label: &str,
+) -> Result<Vec<String>, CoreError> {
+    let arr = val.as_array().ok_or_else(|| CoreError::MigrationSourceInvalid {
+        detail: format!("provider {field} must be a list of strings in {path_label}"),
+    })?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let word = item.as_str().ok_or_else(|| CoreError::MigrationSourceInvalid {
+            detail: format!("provider {field} must contain only strings in {path_label}"),
+        })?;
+        if word.contains('\0') {
+            return Err(CoreError::MigrationSourceInvalid {
+                detail: format!("provider {field} contains NUL character in {path_label}"),
+            });
+        }
+        if allow_list_tokens && matches!(word, "{permissions}" | "{reasoning}") {
+            out.push(word.to_string());
+            continue;
+        }
+        let mut rest = word;
+        while let Some(open) = rest.find('{') {
+            let after_open = &rest[open..];
+            if let Some(close) = after_open.find('}') {
+                let inner = &after_open[1..close];
+                if !inner.contains('{') {
+                    let token = &after_open[..=close];
+                    if !allowed_word_tokens.contains(&token) {
+                        return Err(CoreError::MigrationSourceInvalid {
+                            detail: format!(
+                                "provider {field} references unsupported placeholder {token:?} in {path_label}"
+                            ),
+                        });
+                    }
+                    rest = &after_open[close + 1..];
+                    continue;
+                }
+            }
+            rest = &after_open[1..];
+        }
+        out.push(word.to_string());
+    }
+    Ok(out)
+}
+
+fn parse_single_provider_desc(
+    name: &str,
+    desc_val: &Value,
+    path_label: &str,
+) -> Result<ValidatedProviderDesc, CoreError> {
+    let obj = desc_val.as_object().ok_or_else(|| CoreError::MigrationSourceInvalid {
+        detail: format!("providers.{name} must be a JSON object in {path_label}"),
+    })?;
+    let scope = format!("providers.{name}");
+    let protocol = match obj.get("protocol") {
+        None => "cli",
+        Some(v) => v.as_str().ok_or_else(|| CoreError::MigrationSourceInvalid {
+            detail: format!("{scope}.protocol must be \"cli\" or \"acp\" in {path_label}"),
+        })?,
+    };
+    if protocol != "cli" && protocol != "acp" {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!("{scope}.protocol {protocol:?} must be \"cli\" or \"acp\" in {path_label}"),
+        });
+    }
+
+    let api_key_env = match obj.get("api_key_env") {
+        None => None,
+        Some(v) => {
+            let s = v.as_str().ok_or_else(|| CoreError::MigrationSourceInvalid {
+                detail: format!("{scope}.api_key_env must be a string in {path_label}"),
+            })?;
+            validate_api_key_env(s, Path::new(path_label))?;
+            Some(s.to_string())
+        }
+    };
+
+    if protocol == "acp" {
+        check_exact_object_keys(
+            obj,
+            &scope,
+            &["protocol", "command", "permissions", "usage"],
+            &["args", "config_options", "api_key_env"],
+            path_label,
+        )?;
+        let command = obj["command"]
+            .as_str()
+            .ok_or_else(|| CoreError::MigrationSourceInvalid {
+                detail: format!("{scope}.command must be a string in {path_label}"),
+            })?
+            .to_string();
+        validate_provider_command_name(&command, &format!("{scope}.command"), path_label)?;
+
+        let mut args = Vec::new();
+        if let Some(args_val) = obj.get("args") {
+            let arr = args_val.as_array().ok_or_else(|| CoreError::MigrationSourceInvalid {
+                detail: format!("{scope}.args must be a string array in {path_label}"),
+            })?;
+            for item in arr {
+                let s = item.as_str().ok_or_else(|| CoreError::MigrationSourceInvalid {
+                    detail: format!("{scope}.args elements must be strings in {path_label}"),
+                })?;
+                if s.is_empty() || s.bytes().any(|b| b == 0 || b == b'\r' || b == b'\n') {
+                    return Err(CoreError::MigrationSourceInvalid {
+                        detail: format!(
+                            "{scope}.args elements must be non-empty without NUL or newlines in {path_label}"
+                        ),
+                    });
+                }
+                args.push(s.to_string());
+            }
+        }
+
+        let perms_obj = obj["permissions"].as_object().ok_or_else(|| {
+            CoreError::MigrationSourceInvalid {
+                detail: format!("{scope}.permissions must be an object in {path_label}"),
+            }
+        })?;
+        check_exact_object_keys(
+            perms_obj,
+            &format!("{scope}.permissions"),
+            &["read_only", "workspace_write"],
+            &[],
+            path_label,
+        )?;
+        let read_only = match &perms_obj["read_only"] {
+            Value::Null => None,
+            Value::String(s) if matches!(s.as_str(), "plan" | "deny-all") => Some(s.clone()),
+            _ => {
+                return Err(CoreError::MigrationSourceInvalid {
+                    detail: format!(
+                        "{scope}.permissions.read_only must be null, \"plan\", or \"deny-all\" in {path_label}"
+                    ),
+                });
+            }
+        };
+        let workspace_write = perms_obj["workspace_write"]
+            .as_str()
+            .filter(|s| matches!(*s, "accept-edits" | "allow-all"))
+            .ok_or_else(|| CoreError::MigrationSourceInvalid {
+                detail: format!(
+                    "{scope}.permissions.workspace_write must be \"accept-edits\" or \"allow-all\" in {path_label}"
+                ),
+            })?
+            .to_string();
+
+        let mut config_options = ValidatedAcpConfigOptions::default();
+        if let Some(cfg_val) = obj.get("config_options") {
+            let cfg_obj = cfg_val.as_object().ok_or_else(|| {
+                CoreError::MigrationSourceInvalid {
+                    detail: format!("{scope}.config_options must be an object in {path_label}"),
+                }
+            })?;
+            check_exact_object_keys(
+                cfg_obj,
+                &format!("{scope}.config_options"),
+                &[],
+                &["model", "reasoning", "mode"],
+                path_label,
+            )?;
+            let parse_opt = |key: &str| -> Result<Option<Option<String>>, CoreError> {
+                match cfg_obj.get(key) {
+                    None => Ok(None),
+                    Some(Value::Null) => Ok(Some(None)),
+                    Some(Value::String(s))
+                        if !s.is_empty() && !s.bytes().any(|b| b == 0 || b == b'\r' || b == b'\n') =>
+                    {
+                        Ok(Some(Some(s.clone())))
+                    }
+                    _ => Err(CoreError::MigrationSourceInvalid {
+                        detail: format!(
+                            "{scope}.config_options.{key} must be null or a non-empty string without control chars in {path_label}"
+                        ),
+                    }),
+                }
+            };
+            config_options.model = parse_opt("model")?;
+            config_options.reasoning = parse_opt("reasoning")?;
+            config_options.mode = parse_opt("mode")?;
+        }
+
+        let usage = obj["usage"]
+            .as_str()
+            .filter(|s| ACP_USAGE_READERS.contains(s))
+            .ok_or_else(|| CoreError::MigrationSourceInvalid {
+                detail: format!("{scope}.usage is invalid in {path_label}"),
+            })?
+            .to_string();
+
+        return Ok(ValidatedProviderDesc::Acp(ValidatedAcpProviderDesc {
+            command,
+            args,
+            read_only,
+            workspace_write,
+            config_options,
+            usage,
+            api_key_env,
+        }));
+    }
+
+    // CLI provider description
+    check_exact_object_keys(
+        obj,
+        &scope,
+        &["command", "launch", "permissions", "reasoning", "usage"],
+        &["protocol", "api_key_env"],
+        path_label,
+    )?;
+    let command = obj["command"]
+        .as_str()
+        .ok_or_else(|| CoreError::MigrationSourceInvalid {
+            detail: format!("{scope}.command must be a string in {path_label}"),
+        })?
+        .to_string();
+    validate_provider_command_name(&command, &format!("{scope}.command"), path_label)?;
+
+    let mut allowed_launch_tokens = vec!["{model}", "{workspace}", "{prompt}"];
+    if api_key_env.is_some() {
+        allowed_launch_tokens.push("{api_key_env}");
+    }
+    let launch = validate_provider_words_array(
+        &obj["launch"],
+        &format!("{scope}.launch"),
+        &allowed_launch_tokens,
+        true,
+        path_label,
+    )?;
+    if launch.is_empty() {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!("{scope}.launch must not be empty in {path_label}"),
+        });
+    }
+    if !launch.iter().any(|w| w == "{permissions}") {
+        return Err(CoreError::MigrationSourceInvalid {
+            detail: format!("{scope}.launch must include whole word \"{{permissions}}\" in {path_label}"),
+        });
+    }
+    for required_tok in ["{model}", "{prompt}"] {
+        if !launch.iter().any(|w| w.contains(required_tok)) {
+            return Err(CoreError::MigrationSourceInvalid {
+                detail: format!("{scope}.launch must reference {required_tok} in {path_label}"),
+            });
+        }
+    }
+
+    let perms_obj = obj["permissions"].as_object().ok_or_else(|| {
+        CoreError::MigrationSourceInvalid {
+            detail: format!("{scope}.permissions must be an object in {path_label}"),
+        }
+    })?;
+    check_exact_object_keys(
+        perms_obj,
+        &format!("{scope}.permissions"),
+        &["read_only", "workspace_write"],
+        &[],
+        path_label,
+    )?;
+    let read_only = match &perms_obj["read_only"] {
+        Value::Null => None,
+        other => Some(validate_provider_words_array(
+            other,
+            &format!("{scope}.permissions.read_only"),
+            &["{model}", "{workspace}"],
+            false,
+            path_label,
+        )?),
+    };
+    let workspace_write = validate_provider_words_array(
+        &perms_obj["workspace_write"],
+        &format!("{scope}.permissions.workspace_write"),
+        &["{model}", "{workspace}"],
+        false,
+        path_label,
+    )?;
+
+    let reasoning_obj = obj["reasoning"].as_object().ok_or_else(|| {
+        CoreError::MigrationSourceInvalid {
+            detail: format!("{scope}.reasoning must be an object in {path_label}"),
+        }
+    })?;
+    check_exact_object_keys(
+        reasoning_obj,
+        &format!("{scope}.reasoning"),
+        CLOSED_REASONING_LEVELS,
+        &[],
+        path_label,
+    )?;
+    let mut reasoning = BTreeMap::new();
+    for lvl in CLOSED_REASONING_LEVELS {
+        let words = validate_provider_words_array(
+            &reasoning_obj[*lvl],
+            &format!("{scope}.reasoning.{lvl}"),
+            &["{model}", "{workspace}"],
+            false,
+            path_label,
+        )?;
+        reasoning.insert((*lvl).to_string(), words);
+    }
+
+    let usage = obj["usage"]
+        .as_str()
+        .filter(|s| CLI_USAGE_READERS.contains(s))
+        .ok_or_else(|| CoreError::MigrationSourceInvalid {
+            detail: format!("{scope}.usage is invalid in {path_label}"),
+        })?
+        .to_string();
+
+    Ok(ValidatedProviderDesc::Cli(ValidatedCliProviderDesc {
+        command,
+        launch,
+        read_only,
+        workspace_write,
+        reasoning,
+        usage,
+        api_key_env,
+    }))
+}
+
+fn expand_cli_provider_rung_command(
+    desc: &ValidatedCliProviderDesc,
+    role: &str,
+    model: &str,
+    reasoning: &str,
+) -> Result<Vec<String>, CoreError> {
+    let is_readonly = role != "coder";
+    let perm_words = if is_readonly {
+        desc.read_only.as_ref().ok_or_else(|| CoreError::MigrationSourceInvalid {
+            detail: format!(
+                "provider {:?} has read_only=null for read-only role {role:?}",
+                desc.command
+            ),
+        })?
+    } else {
+        &desc.workspace_write
+    };
+    let reasoning_words = &desc.reasoning[reasoning];
+    let mut tokens: Vec<(&str, &str)> = vec![("{model}", model)];
+    if let Some(ref env_name) = desc.api_key_env {
+        tokens.push(("{api_key_env}", env_name.as_str()));
+    }
+    let mut out = Vec::with_capacity(1 + desc.launch.len());
+    out.push(desc.command.clone());
+    for word in &desc.launch {
+        if word == "{permissions}" {
+            for pw in perm_words {
+                out.push(substitute_tokens_one_pass(pw, &tokens));
+            }
+        } else if word == "{reasoning}" {
+            for rw in reasoning_words {
+                out.push(substitute_tokens_one_pass(rw, &tokens));
+            }
+        } else {
+            out.push(substitute_tokens_one_pass(word, &tokens));
+        }
+    }
+    Ok(out)
 }

@@ -1,6 +1,6 @@
 //! `CON-03` zero-shell execution, `CON-04` pinned model/test/certify config validation,
 //! endpoint probing, and ACP runner orchestration.
-// governs: B-29645faa, B-c85c32f6
+// governs: B-29645faa, B-c85c32f6, B-74ab0d91
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -12,6 +12,10 @@ use ro_core::adversarial::{
     parse_and_validate_adversarial_report, AdversarialBrief, AdversarialRole, ReportParseOutcome,
 };
 use ro_core::engine::RoEngine;
+use ro_core::migrate::{
+    substitute_tokens_one_pass, validate_models_providers_map, validate_provider_protocol_compat,
+    validate_provider_role_placement, ValidatedAcpProviderDesc, ValidatedProviderDesc,
+};
 use ro_core::types::EvidenceVerdict;
 use ro_exec::config_pin::ConfigKind;
 use ro_exec::endpoint::{
@@ -238,6 +242,8 @@ pub struct ModelRungConfig {
     pub role: String,
     #[serde(default = "default_harness")]
     pub harness: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
     #[serde(default)]
     pub protocol: Option<String>,
     #[serde(default)]
@@ -289,6 +295,8 @@ pub struct ModelsConfigFile {
     pub rungs: Vec<ModelRungConfig>,
     #[serde(default)]
     pub rotate: BTreeMap<String, Vec<usize>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub providers: BTreeMap<String, Value>,
 }
 
 /// Executes a discrete executable + argv via `CON-03` `ZeroShellRunner` with an isolated
@@ -381,15 +389,29 @@ pub fn load_and_validate_models_config(
     Ok((cfg, verified.sha256))
 }
 
-/// Validates rungs, closed roles/harnesses/protocols/transports, endpoints, and `rotate` indices.
-// governs: B-19179964
+/// Validates rungs, closed roles/harnesses/protocols/transports, custom providers, endpoints, and `rotate` indices.
+// governs: B-19179964, B-74ab0d91
 pub fn validate_models_config_file(cfg: &ModelsConfigFile, rel_path: &str) -> Result<(), CliError> {
+    let providers_map = validate_models_providers_map(&cfg.providers, rel_path)
+        .map_err(|e| CliError::invalid_argument(e.to_string()))?;
     let mut role_counts: BTreeMap<String, usize> = BTreeMap::new();
     for rung in &cfg.rungs {
         AgentRole::parse(&rung.role)?;
         AgentHarness::parse(&rung.harness)?;
         let protocol = RungProtocol::parse(rung.protocol.as_deref())?;
         BriefTransport::parse(rung.brief_transport.as_deref(), protocol)?;
+        if let Some(ref p_name) = rung.provider {
+            let desc = providers_map.get(p_name).ok_or_else(|| {
+                CliError::invalid_argument(format!(
+                    "rung for role={} in {rel_path} references undeclared provider {p_name:?}",
+                    rung.role
+                ))
+            })?;
+            validate_provider_role_placement(&rung.role, p_name, desc, rel_path)
+                .map_err(|e| CliError::invalid_argument(e.to_string()))?;
+            validate_provider_protocol_compat(protocol.as_str(), p_name, desc, rel_path)
+                .map_err(|e| CliError::invalid_argument(e.to_string()))?;
+        }
         if let Some(ep) = &rung.endpoint {
             let parsed = ValidatedEndpointUrl::parse(ep)?;
             if rung.api_key_env.is_some() {
@@ -647,9 +669,15 @@ pub fn execute_acp_run(
         )?;
     }
 
-    let resolved_argv = rung.command.clone();
-    let resolved_api_key_env = rung.api_key_env.clone();
     let protocol = RungProtocol::parse(rung.protocol.as_deref())?;
+    let (resolved_api_key_env, resolved_argv, acp_provider_desc) = resolve_rung_runtime_context(
+        &models_cfg,
+        rung,
+        protocol,
+        engine.workspace_root(),
+        params.brief,
+        cfg_path,
+    )?;
 
     if resolved_argv.is_empty() {
         return Err(CliError::invalid_argument(format!(
@@ -713,7 +741,7 @@ pub fn execute_acp_run(
             }))
         }
         RungProtocol::AcpV1 => {
-            let acp_out = run_acp_v1_stdio_with_config(
+            let (acp_res, _) = run_acp_v1_stdio_with_partial_provider(
                 engine.workspace_root(),
                 params.role,
                 resolved_harness,
@@ -723,7 +751,9 @@ pub fn execute_acp_run(
                 params.brief,
                 rung.model.as_deref(),
                 rung.reasoning.as_deref(),
-            )?;
+                acp_provider_desc.as_ref(),
+            );
+            let acp_out = acp_res?;
             Ok(json!({
                 "role": params.role.as_str(),
                 "harness": resolved_harness.as_str(),
@@ -1287,6 +1317,33 @@ fn run_acp_v1_stdio_with_partial(
     model: Option<&str>,
     reasoning: Option<&str>,
 ) -> (Result<Value, CliError>, String) {
+    run_acp_v1_stdio_with_partial_provider(
+        workspace_root,
+        role,
+        harness,
+        argv,
+        api_key_env,
+        ro_vars,
+        brief,
+        model,
+        reasoning,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_acp_v1_stdio_with_partial_provider(
+    workspace_root: &Path,
+    role: AgentRole,
+    harness: AgentHarness,
+    argv: &[String],
+    api_key_env: Option<&str>,
+    ro_vars: &[(&str, String)],
+    brief: &str,
+    model: Option<&str>,
+    reasoning: Option<&str>,
+    acp_desc: Option<&ValidatedAcpProviderDesc>,
+) -> (Result<Value, CliError>, String) {
     if argv.is_empty() {
         return (
             Err(CliError::invalid_argument(
@@ -1429,23 +1486,50 @@ fn run_acp_v1_stdio_with_partial(
             .to_string();
 
         // 2b. session/set_config_option for configured model / reasoning / advertised read-only mode
+        let deny_all_ro = role.readonly_role().is_some()
+            && acp_desc.is_some_and(|d| d.read_only.as_deref() == Some("deny-all"));
         let mut config_updates_to_send: Vec<(String, String)> = Vec::new();
         if let Some(m) = model.map(str::trim).filter(|s| !s.is_empty()) {
-            let cid = resolve_acp_config_id(&new_result, "model", &["model"], "model");
-            config_updates_to_send.push((cid, m.to_string()));
+            match acp_desc.and_then(|d| d.config_options.model.as_ref()) {
+                Some(None) => {}
+                Some(Some(custom_cid)) => config_updates_to_send.push((custom_cid.clone(), m.to_string())),
+                None => {
+                    let cid = resolve_acp_config_id(&new_result, "model", &["model"], "model");
+                    config_updates_to_send.push((cid, m.to_string()));
+                }
+            }
         }
         if let Some(r) = reasoning.map(str::trim).filter(|s| !s.is_empty()) {
-            let cid = resolve_acp_config_id(
-                &new_result,
-                "thought_level",
-                &["reasoning_effort", "reasoning", "thought_level"],
-                "reasoning_effort",
-            );
-            config_updates_to_send.push((cid, r.to_string()));
+            match acp_desc.and_then(|d| d.config_options.reasoning.as_ref()) {
+                Some(None) => {}
+                Some(Some(custom_cid)) => config_updates_to_send.push((custom_cid.clone(), r.to_string())),
+                None => {
+                    let cid = resolve_acp_config_id(
+                        &new_result,
+                        "thought_level",
+                        &["reasoning_effort", "reasoning", "thought_level"],
+                        "reasoning_effort",
+                    );
+                    config_updates_to_send.push((cid, r.to_string()));
+                }
+            }
         }
-        if role.readonly_role().is_some() {
-            if let Some(mode_cid) = find_advertised_acp_mode_plan_config_id(&new_result) {
-                config_updates_to_send.push((mode_cid, "plan".to_string()));
+        if role.readonly_role().is_some() && !deny_all_ro {
+            match acp_desc.and_then(|d| d.config_options.mode.as_ref()) {
+                Some(None) => {}
+                Some(Some(custom_cid)) => {
+                    if let Some(mode_cid) = find_advertised_acp_mode_plan_config_id_for(
+                        &new_result,
+                        Some(custom_cid.as_str()),
+                    ) {
+                        config_updates_to_send.push((mode_cid, "plan".to_string()));
+                    }
+                }
+                None => {
+                    if let Some(mode_cid) = find_advertised_acp_mode_plan_config_id(&new_result) {
+                        config_updates_to_send.push((mode_cid, "plan".to_string()));
+                    }
+                }
             }
         }
 
@@ -1502,7 +1586,11 @@ fn run_acp_v1_stdio_with_partial(
             let msg = read_acp_json_line(&mut reader, "session/prompt")?;
             let method = msg.get("method").and_then(Value::as_str);
             if method == Some("session/request_permission") && msg.get("id").is_some() {
-                let resp = handle_acp_request_permission(role, harness, &msg);
+                let resp = if deny_all_ro {
+                    handle_acp_deny_all_permission(&msg)
+                } else {
+                    handle_acp_request_permission(role, harness, &msg)
+                };
                 write_acp_json_line(&mut stdin, &resp)?;
                 permission_decisions.push(json!({
                     "id": msg["id"],
@@ -1610,15 +1698,83 @@ fn option_entry_advertises_plan(entry: &Value) -> bool {
     }
 }
 
+fn handle_acp_deny_all_permission(rpc_req: &Value) -> Value {
+    let id = rpc_req.get("id").cloned().unwrap_or(Value::Null);
+    let params = rpc_req.get("params");
+    json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "result": {
+            "outcome": pick_acp_permission_outcome(params, false),
+            "errorCode": "readonly_harness_violation",
+            "reason": "ACP provider permissions.read_only is deny-all"
+        }
+    })
+}
+
+fn resolve_rung_runtime_context(
+    models_cfg: &ModelsConfigFile,
+    rung: &ModelRungConfig,
+    protocol: RungProtocol,
+    workspace_root: &Path,
+    brief: &str,
+    cfg_path: &str,
+) -> Result<(Option<String>, Vec<String>, Option<ValidatedAcpProviderDesc>), CliError> {
+    let providers_map = validate_models_providers_map(&models_cfg.providers, cfg_path)
+        .map_err(|e| CliError::invalid_argument(e.to_string()))?;
+    let mut resolved_api_key_env = rung.api_key_env.clone();
+    let mut resolved_argv = rung.command.clone();
+    let mut acp_desc: Option<ValidatedAcpProviderDesc> = None;
+
+    if let Some(ref p_name) = rung.provider {
+        let desc = providers_map.get(p_name).ok_or_else(|| {
+            CliError::invalid_argument(format!(
+                "rung for role={} in {cfg_path} references undeclared provider {p_name:?}",
+                rung.role
+            ))
+        })?;
+        match desc {
+            ValidatedProviderDesc::Cli(cli_desc) => {
+                if resolved_api_key_env.is_none() {
+                    resolved_api_key_env = cli_desc.api_key_env.clone();
+                }
+                if protocol == RungProtocol::Exec {
+                    let ws_str = workspace_root.to_string_lossy();
+                    let tokens = [
+                        ("{workspace}", ws_str.as_ref()),
+                        ("{prompt}", brief),
+                    ];
+                    resolved_argv = resolved_argv
+                        .into_iter()
+                        .map(|word| substitute_tokens_one_pass(&word, &tokens))
+                        .collect();
+                }
+            }
+            ValidatedProviderDesc::Acp(a) => {
+                if resolved_api_key_env.is_none() {
+                    resolved_api_key_env = a.api_key_env.clone();
+                }
+                acp_desc = Some(a.clone());
+            }
+        }
+    }
+
+    Ok((resolved_api_key_env, resolved_argv, acp_desc))
+}
+
 fn find_advertised_acp_mode_plan_config_id(new_result: &Value) -> Option<String> {
+    find_advertised_acp_mode_plan_config_id_for(new_result, None)
+}
+
+fn find_advertised_acp_mode_plan_config_id_for(
+    new_result: &Value,
+    target_id: Option<&str>,
+) -> Option<String> {
     let opts = new_result.get("configOptions").and_then(Value::as_array)?;
     for opt in opts {
         let Some(obj) = opt.as_object() else {
             continue;
         };
-        if obj.get("category").and_then(Value::as_str) != Some("mode") {
-            continue;
-        }
         let Some(id) = obj
             .get("id")
             .or_else(|| obj.get("configId"))
@@ -1627,6 +1783,13 @@ fn find_advertised_acp_mode_plan_config_id(new_result: &Value) -> Option<String>
         else {
             continue;
         };
+        let matched = match target_id {
+            Some(wanted) => id == wanted,
+            None => obj.get("category").and_then(Value::as_str) == Some("mode"),
+        };
+        if !matched {
+            continue;
+        }
         let has_plan = obj
             .get("options")
             .and_then(Value::as_array)
@@ -1938,11 +2101,19 @@ pub fn execute_adversarial_ladder(
             },
         }
 
+        let (resolved_api_key_env, resolved_argv, acp_provider_desc) = resolve_rung_runtime_context(
+            &models_cfg,
+            rung,
+            protocol,
+            engine.workspace_root(),
+            &brief.text,
+            params.models_config_path,
+        )?;
         let raw_res = match protocol {
             RungProtocol::Exec => match run_zero_shell_with_brief(
                 engine.workspace_root(),
-                &rung.command,
-                rung.api_key_env.as_deref(),
+                &resolved_argv,
+                resolved_api_key_env.as_deref(),
                 &ro_vars,
                 transport,
                 &brief.text,
@@ -1958,16 +2129,17 @@ pub fn execute_adversarial_ladder(
                 },
             },
             RungProtocol::AcpV1 => {
-                let (acp_res, partial_text) = run_acp_v1_stdio_with_partial(
+                let (acp_res, partial_text) = run_acp_v1_stdio_with_partial_provider(
                     engine.workspace_root(),
                     agent_role,
                     rung_harness,
-                    &rung.command,
-                    rung.api_key_env.as_deref(),
+                    &resolved_argv,
+                    resolved_api_key_env.as_deref(),
                     &ro_vars,
                     &brief.text,
                     rung.model.as_deref(),
                     rung.reasoning.as_deref(),
+                    acp_provider_desc.as_ref(),
                 );
                 match acp_res {
                     Ok(val) => RungRawResult::AcpOk(val),
@@ -2351,6 +2523,7 @@ mod tests {
                     id: Some("r0".to_string()),
                     role: "certifier".to_string(),
                     harness: "codex".to_string(),
+                    provider: None,
                     protocol: Some("exec".to_string()),
                     model: None,
                     reasoning: None,
@@ -2363,6 +2536,7 @@ mod tests {
                     id: Some("r1".to_string()),
                     role: "certifier".to_string(),
                     harness: "claude".to_string(),
+                    provider: None,
                     protocol: Some("exec".to_string()),
                     model: None,
                     reasoning: None,
@@ -2375,6 +2549,7 @@ mod tests {
                     id: Some("r2".to_string()),
                     role: "certifier".to_string(),
                     harness: "grok".to_string(),
+                    provider: None,
                     protocol: Some("acp-v1".to_string()),
                     model: None,
                     reasoning: None,
@@ -2385,6 +2560,7 @@ mod tests {
                 },
             ],
             rotate: BTreeMap::from([("certifier".to_string(), vec![0, 1])]),
+            providers: BTreeMap::new(),
         };
 
         let r1: Vec<usize> = select_rotated_rungs(&cfg, AgentRole::Certifier, 1, None)
@@ -2429,6 +2605,7 @@ mod tests {
             id: Some("r0".to_string()),
             role: "certifier".to_string(),
             harness: "codex".to_string(),
+            provider: None,
             protocol: Some("exec".to_string()),
             model: None,
             reasoning: None,
@@ -2442,6 +2619,7 @@ mod tests {
             schema_version: Some("1.0".to_string()),
             rungs: vec![base_rung.clone()],
             rotate: BTreeMap::from([("certifier".to_string(), vec![])]),
+            providers: BTreeMap::new(),
         };
         assert_eq!(
             validate_models_config_file(&empty_rot_cfg, ".ro/models.json")
@@ -2460,6 +2638,7 @@ mod tests {
             schema_version: Some("1.0".to_string()),
             rungs: vec![base_rung.clone()],
             rotate: BTreeMap::from([("certifier".to_string(), vec![0, 99])]),
+            providers: BTreeMap::new(),
         };
         assert_eq!(
             validate_models_config_file(&oob_rot_cfg, ".ro/models.json")
@@ -2478,6 +2657,7 @@ mod tests {
             schema_version: Some("1.0".to_string()),
             rungs: vec![base_rung],
             rotate: BTreeMap::from([("bogus".to_string(), vec![0])]),
+            providers: BTreeMap::new(),
         };
         assert_eq!(
             validate_models_config_file(&bogus_role_cfg, ".ro/models.json")
@@ -2848,6 +3028,110 @@ mod tests {
         assert_eq!(
             find_advertised_acp_mode_plan_config_id(&mode_grouped_plan).as_deref(),
             Some("grouped_mode")
+        );
+    }
+
+    // verifies: B-74ab0d91
+    #[test]
+    fn custom_providers_validation_single_pass_substitution_and_acp_options() {
+        // 1. Single-pass token replacement never re-expands tokens found inside prompt or workspace.
+        let substituted = substitute_tokens_one_pass(
+            "--ws={workspace} --prompt={prompt} --literal={other}",
+            &[
+                ("{workspace}", "/tmp/dir-{prompt}"),
+                ("{prompt}", "inspect {workspace} and {model}"),
+            ],
+        );
+        assert_eq!(
+            substituted,
+            "--ws=/tmp/dir-{prompt} --prompt=inspect {workspace} and {model} --literal={other}"
+        );
+
+        // 2. validate_models_config_file accepts valid custom providers and rejects invalid/dangling ones.
+        let acp_provider = json!({
+            "protocol": "acp",
+            "command": "custom-acp",
+            "args": ["--stdio"],
+            "permissions": { "read_only": "deny-all", "workspace_write": "accept-edits" },
+            "config_options": { "model": "m_id", "reasoning": null, "mode": "mode_id" },
+            "usage": "acp"
+        });
+        let valid_cfg = ModelsConfigFile {
+            schema_version: Some("1.0".to_string()),
+            rungs: vec![ModelRungConfig {
+                id: Some("adv-custom".to_string()),
+                role: "advisor".to_string(),
+                harness: "acp".to_string(),
+                provider: Some("my-acp".to_string()),
+                protocol: Some("acp-v1".to_string()),
+                model: Some("m1".to_string()),
+                reasoning: Some("high".to_string()),
+                brief_transport: Some("acp".to_string()),
+                endpoint: None,
+                api_key_env: None,
+                command: vec!["custom-acp".to_string(), "--stdio".to_string()],
+            }],
+            rotate: BTreeMap::new(),
+            providers: BTreeMap::from([("my-acp".to_string(), acp_provider.clone())]),
+        };
+        assert!(validate_models_config_file(&valid_cfg, ".ro/models.json").is_ok());
+
+        // Dangling provider reference fails closed
+        let mut dangling = valid_cfg.clone();
+        dangling.rungs[0].provider = Some("missing".to_string());
+        assert_eq!(
+            validate_models_config_file(&dangling, ".ro/models.json")
+                .unwrap_err()
+                .code_str(),
+            "invalid_argument"
+        );
+
+        // Protocol mismatch against described provider fails closed
+        let mut wrong_proto = valid_cfg.clone();
+        wrong_proto.rungs[0].protocol = Some("exec".to_string());
+        wrong_proto.rungs[0].brief_transport = Some("stdin".to_string());
+        assert_eq!(
+            validate_models_config_file(&wrong_proto, ".ro/models.json")
+                .unwrap_err()
+                .code_str(),
+            "invalid_argument"
+        );
+
+        // read_only=null on read-only role fails closed
+        let mut ro_null_cfg = valid_cfg.clone();
+        ro_null_cfg.providers.insert(
+            "my-acp".to_string(),
+            json!({
+                "protocol": "acp",
+                "command": "custom-acp",
+                "permissions": { "read_only": null, "workspace_write": "accept-edits" },
+                "usage": "acp"
+            }),
+        );
+        assert_eq!(
+            validate_models_config_file(&ro_null_cfg, ".ro/models.json")
+                .unwrap_err()
+                .code_str(),
+            "invalid_argument"
+        );
+
+        // 3. handle_acp_deny_all_permission always denies with readonly_harness_violation.
+        let deny_resp = handle_acp_deny_all_permission(&json!({
+            "jsonrpc": "2.0",
+            "id": 99,
+            "method": "session/request_permission",
+            "params": {
+                "toolCall": { "kind": "read", "toolName": "Read" },
+                "options": [
+                    { "optionId": "allow-1", "kind": "allow_once" },
+                    { "optionId": "deny-1", "kind": "reject_once" }
+                ]
+            }
+        }));
+        assert_eq!(deny_resp["result"]["outcome"]["optionId"], "deny-1");
+        assert_eq!(
+            deny_resp["result"]["errorCode"],
+            "readonly_harness_violation"
         );
     }
 }

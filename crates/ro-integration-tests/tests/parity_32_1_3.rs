@@ -1626,6 +1626,101 @@ fn carried_32_1_3_security_invariants_acp_stdio_permission_tokenizer_brief_cap_a
     assert_eq!(fail_json["success"], false);
     assert_eq!(fail_json["exit_code"], 7);
 
+    // Slice 3 widened scope (verifies: B-74ab0d91): custom CLI + ACP providers run via pinned .ro/models.json
+    let mut reasoning_obj = serde_json::Map::new();
+    for lvl in ["none", "minimal", "low", "medium", "high", "xhigh", "max"] {
+        reasoning_obj.insert(lvl.to_string(), json!(["--effort", lvl]));
+    }
+    pin_models_config(
+        ws,
+        h,
+        &clock,
+        &ks,
+        &json!({
+            "schema_version": "1.0.0",
+            "providers": {
+                "custom-cli": {
+                    "protocol": "cli",
+                    "command": "echo",
+                    "launch": ["{permissions}", "--model={model}", "{reasoning}", "--ws={workspace}", "--prompt={prompt}"],
+                    "permissions": { "read_only": ["--ro"], "workspace_write": ["--write"] },
+                    "reasoning": reasoning_obj,
+                    "usage": "none"
+                },
+                "custom-acp": {
+                    "protocol": "acp",
+                    "command": "acp_stub_agent",
+                    "permissions": { "read_only": "deny-all", "workspace_write": "accept-edits" },
+                    "config_options": { "model": "model", "reasoning": null, "mode": "mode" },
+                    "usage": "acp"
+                }
+            },
+            "rungs": [
+                {
+                    "role": "coder",
+                    "harness": "acp",
+                    "provider": "custom-cli",
+                    "protocol": "exec",
+                    "model": "cli-m1",
+                    "reasoning": "high",
+                    "brief_transport": "stdin",
+                    "command": [stub_exe_str, "--echo-args", "--write", "--model=cli-m1", "--effort", "high", "--ws={workspace}", "--prompt={prompt}"]
+                },
+                {
+                    "role": "advisor",
+                    "harness": "acp",
+                    "provider": "custom-acp",
+                    "protocol": "acp-v1",
+                    "model": "acp-m1",
+                    "reasoning": "high",
+                    "brief_transport": "acp",
+                    "command": [stub_exe_str]
+                }
+            ]
+        }),
+    );
+    let custom_cli_out = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "run",
+                "--role",
+                "coder",
+                "--harness",
+                "acp",
+                "--brief",
+                "see {workspace} literally",
+                "--json",
+            ],
+        ),
+        "custom CLI provider single-pass execution",
+    );
+    let ws_canon = fs::canonicalize(ws).unwrap_or_else(|_| ws.to_path_buf());
+    let expected_ws_arg = format!("--ws={}", ws_canon.display());
+    let echoed_cmd: Vec<String> = serde_json::from_str(
+        custom_cli_out["stdout"]
+            .as_str()
+            .expect("custom CLI stdout string"),
+    )
+    .expect("custom CLI stdout JSON argv");
+    assert!(echoed_cmd.contains(&expected_ws_arg));
+    assert!(echoed_cmd.contains(&"--prompt=see {workspace} literally".to_string()));
+
+    let custom_acp_out = assert_ok_json(
+        &run_ro(ws, h, &["run", "--role", "advisor", "--harness", "acp", "--json"]),
+        "custom ACP provider config_options and deny-all",
+    );
+    assert_eq!(
+        custom_acp_out["config_updates"],
+        json!([{ "configId": "model", "value": "acp-m1" }])
+    );
+    let deny_all_decs = custom_acp_out["permission_decisions"].as_array().unwrap();
+    assert!(!deny_all_decs.is_empty());
+    assert!(deny_all_decs
+        .iter()
+        .all(|d| d["errorCode"] == "readonly_harness_violation"));
+
     // Verify shipped `ro_exec::readonly::ReadOnlyGate::authorize` tokenizer across all harnesses &
     // read-only roles for additional shell-metacharacter, redirection, and subcommand escapes.
     let harnesses = [

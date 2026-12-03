@@ -3870,6 +3870,7 @@ fn slice1_close_gate_enforces_confirmed_outcome_latest_evidence_defect_and_verif
         schema_version: ro_store::store::STORE_SCHEMA_VERSION.to_string(),
         behavior_id: "B-DEFECT1".to_string(),
         outcome_id: "O-1".to_string(),
+        supports: Vec::new(),
         statement: "Broken behavior".to_string(),
         status: BehaviorStatus::Defect,
         applies_to: vec!["src/mod.rs".to_string()],
@@ -4315,6 +4316,7 @@ fn slice2_state_machine_uniqueness_locks_and_views() {
         schema_version: ro_store::store::STORE_SCHEMA_VERSION.to_string(),
         behavior_id: "B-DEF-2".to_string(),
         outcome_id: "O-1".to_string(),
+        supports: Vec::new(),
         statement: "Defect behavior".to_string(),
         status: BehaviorStatus::Defect,
         applies_to: vec!["src/defect.rs".to_string()],
@@ -5152,5 +5154,217 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
             "migration_source_invalid"
         );
         assert!(!bad_cfg.path().join(".ro").exists());
+    }
+}
+
+// verifies: B-74ab0d91
+#[test]
+fn migrate_from_gdd_preserves_multi_outcome_behaviors_and_custom_providers() {
+    let clock = TestClock(1_764_745_200);
+
+    // 1. Multi-outcome behavior (supports > 1) and custom CLI + ACP + unused providers
+    let dir = TempDir::new().unwrap();
+    let gdd = dir.path().join(".gdd");
+    fs::create_dir_all(gdd.join("areas")).unwrap();
+    fs::create_dir_all(gdd.join("outcomes")).unwrap();
+    fs::create_dir_all(gdd.join("behaviors")).unwrap();
+    fs::create_dir_all(gdd.join("goals/GOAL-M1")).unwrap();
+    fs::create_dir_all(dir.path().join("src")).unwrap();
+
+    fs::write(
+        dir.path().join("src/mod.rs"),
+        "// governs: B-MULTI\npub fn f() {}\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("src/mod_test.rs"),
+        "// verifies: B-MULTI\n#[test] fn t() {}\n",
+    )
+    .unwrap();
+
+    fs::write(
+        gdd.join("areas/AREA-1.json"),
+        r#"{"id":"AREA-1","name":"Area One","status":"confirmed","statement":"Area statement"}"#,
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("outcomes/O-1.json"),
+        r#"{"id":"O-1","area_id":"AREA-1","statement":"Outcome One","status":"confirmed"}"#,
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("outcomes/O-2.json"),
+        r#"{"id":"O-2","area_id":"AREA-1","statement":"Outcome Two","status":"proposed"}"#,
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("behaviors/B-MULTI.json"),
+        r#"{"id":"B-MULTI","statement":"Multi outcome behavior","status":"active","supports":["O-1","O-2"],"applies_to":["src/mod.rs"]}"#,
+    )
+    .unwrap();
+
+    let mut reasoning_map = serde_json::Map::new();
+    for lvl in ["none", "minimal", "low", "medium", "high", "xhigh", "max"] {
+        reasoning_map.insert(
+            lvl.to_string(),
+            serde_json::json!(["--effort", lvl]),
+        );
+    }
+    let models_json = serde_json::json!({
+        "schema_version": "1.0",
+        "providers": {
+            "unused-cli": {
+                "command": "unused-tool",
+                "launch": ["{permissions}", "--model={model}", "{reasoning}", "--ws={workspace}", "--prompt={prompt}"],
+                "permissions": { "read_only": null, "workspace_write": ["--write"] },
+                "reasoning": reasoning_map.clone(),
+                "usage": "none"
+            },
+            "my-cli": {
+                "protocol": "cli",
+                "command": "custom-cli-agent",
+                "launch": ["run", "{permissions}", "--key={api_key_env}", "--model={model}", "{reasoning}", "--ws={workspace}", "{prompt}"],
+                "permissions": { "read_only": ["--ro"], "workspace_write": ["--rw", "--ws={workspace}"] },
+                "reasoning": reasoning_map,
+                "usage": "codex",
+                "api_key_env": "MY_CLI_KEY"
+            },
+            "my-acp": {
+                "protocol": "acp",
+                "command": "custom-acp-agent",
+                "args": ["--stdio"],
+                "permissions": { "read_only": "plan", "workspace_write": "accept-edits" },
+                "config_options": { "model": "model_id", "reasoning": null, "mode": "session_mode" },
+                "usage": "acp",
+                "api_key_env": "MY_ACP_KEY"
+            }
+        },
+        "roles": {
+            "tasker": [{ "provider": "my-cli", "model": "fast-1", "reasoning": "low" }],
+            "coder": [{ "provider": "my-cli", "model": "coder-1", "reasoning": "high" }],
+            "planner": [{ "provider": "my-acp", "model": "plan-1", "reasoning": "high" }],
+            "advisor": [{ "provider": "my-acp", "model": "adv-1", "reasoning": "high" }],
+            "certifier": [{ "provider": "gemini", "model": "gemini-4-neon-high", "reasoning": "high" }]
+        }
+    });
+    fs::write(
+        gdd.join("models.json"),
+        serde_json::to_vec_pretty(&models_json).unwrap(),
+    )
+    .unwrap();
+
+    fs::write(
+        gdd.join("goals/GOAL-M1/goal.json"),
+        r#"{"id":"GOAL-M1","title":"Goal Multi","status":"active","outcomes":["O-1"],"area_id":"AREA-1"}"#,
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("goals/GOAL-M1/graph.json"),
+        serde_json::json!({
+            "schema_version": "1.0",
+            "goal_id": "GOAL-M1",
+            "nodes": [
+                { "id": "GOAL-M1", "type": "goal", "title": "Goal Multi", "status": "active", "attributes": { "outcome_id": "O-1" } },
+                { "id": "WORK-1", "type": "work_item", "title": "W1", "status": "done", "attributes": { "changed_paths": ["src/mod.rs"], "satisfied": true } }
+            ],
+            "edges": []
+        })
+        .to_string(),
+    )
+    .unwrap();
+    fs::write(gdd.join("goals/GOAL-M1/events.jsonl"), "").unwrap();
+
+    RoEngine::migrate_from_gdd(dir.path(), None, &clock).expect("migrate multi-outcome + providers");
+
+    let eng = RoEngine::open(dir.path(), &clock).unwrap();
+    let o1_behs = eng.behavior_list(None, Some("O-1"), None).unwrap();
+    let o2_behs = eng.behavior_list(None, Some("O-2"), None).unwrap();
+    assert_eq!(o1_behs.len(), 1);
+    assert_eq!(o2_behs.len(), 1);
+    assert_eq!(o2_behs[0].behavior_id, "B-MULTI");
+    assert_eq!(o2_behs[0].supports, vec!["O-1", "O-2"]);
+
+    // Audit fails because secondary outcome O-2 is still Draft, then passes once O-2 is confirmed.
+    let audit_before = eng.audit("GOAL-M1").unwrap();
+    assert!(!audit_before.ok);
+    assert!(audit_before
+        .issues
+        .iter()
+        .any(|i| i.contains("O-2") && i.contains("unconfirmed")));
+
+    let mut o2_json: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(dir.path().join(".ro/outcomes/O-2.json")).unwrap(),
+    )
+    .unwrap();
+    o2_json["status"] = serde_json::json!("confirmed");
+    fs::write(
+        dir.path().join(".ro/outcomes/O-2.json"),
+        serde_json::to_vec_pretty(&o2_json).unwrap(),
+    )
+    .unwrap();
+    // Create matching test file or update test verifies to confirm clean secondary check passes
+    let audit_after = eng.audit("GOAL-M1").unwrap();
+    assert!(
+        !audit_after.issues.iter().any(|i| i.contains("O-2")),
+        "unexpected O-2 issue after confirming O-2: {:?}",
+        audit_after.issues
+    );
+
+    // Verify converted .ro/models.json retains all providers (including unused-cli) and valid rungs
+    let ro_models: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(dir.path().join(".ro/models.json")).unwrap(),
+    )
+    .unwrap();
+    assert!(ro_models["providers"].get("unused-cli").is_some());
+    assert!(ro_models["providers"].get("my-cli").is_some());
+    assert!(ro_models["providers"].get("my-acp").is_some());
+    let rungs = ro_models["rungs"].as_array().unwrap();
+    let coder_rung = rungs.iter().find(|r| r["role"] == "coder").unwrap();
+    assert_eq!(coder_rung["provider"], "my-cli");
+    assert_eq!(coder_rung["harness"], "acp");
+    assert_eq!(coder_rung["protocol"], "exec");
+    assert_eq!(coder_rung["api_key_env"], "MY_CLI_KEY");
+    let coder_cmd = coder_rung["command"].as_array().unwrap();
+    assert_eq!(coder_cmd[0], "custom-cli-agent");
+    assert!(coder_cmd.contains(&serde_json::json!("--key=MY_CLI_KEY")));
+    assert!(coder_cmd.contains(&serde_json::json!("--model=coder-1")));
+    assert!(coder_cmd.contains(&serde_json::json!("--ws={workspace}")));
+    assert!(coder_cmd.contains(&serde_json::json!("{prompt}")));
+
+    let advisor_rung = rungs.iter().find(|r| r["role"] == "advisor").unwrap();
+    assert_eq!(advisor_rung["provider"], "my-acp");
+    assert_eq!(advisor_rung["harness"], "acp");
+    assert_eq!(advisor_rung["protocol"], "acp-v1");
+    assert_eq!(advisor_rung["api_key_env"], "MY_ACP_KEY");
+    assert_eq!(
+        advisor_rung["command"],
+        serde_json::json!(["custom-acp-agent", "--stdio"])
+    );
+
+    // 2. Negative Rule 17 validation checks for multi-outcome supports & custom providers
+    let neg_cases = vec![
+        ("behaviors/B-1.json", r#"{"id":"B-1","statement":"S","supports":"O-1"}"#),
+        ("behaviors/B-1.json", r#"{"id":"B-1","statement":"S","supports":["O-1",""]}"#),
+        ("behaviors/B-1.json", r#"{"id":"B-1","statement":"S","supports":["O-1","O-1"]}"#),
+        ("models.json", r#"{"schema_version":"1.0","providers":{"claude":{"command":"c","launch":["{permissions}","{model}","{prompt}"],"permissions":{"read_only":[],"workspace_write":[]},"reasoning":{"none":[],"minimal":[],"low":[],"medium":[],"high":[],"xhigh":[],"max":[]},"usage":"none"}},"roles":{"coder":[{"provider":"claude","model":"m","reasoning":"high"}]}}"#),
+        ("models.json", r#"{"schema_version":"1.0","providers":{"bad":{"protocol":"grpc","command":"c","permissions":{"read_only":"plan","workspace_write":"accept-edits"},"usage":"acp"}},"roles":{"coder":[{"provider":"bad","model":"m","reasoning":"high"}]}}"#),
+        ("models.json", r#"{"schema_version":"1.0","providers":{"bad":{"protocol":"acp","command":"c","permissions":{"read_only":"plan","workspace_write":"accept-edits"},"usage":"acp","extra":true}},"roles":{"coder":[{"provider":"bad","model":"m","reasoning":"high"}]}}"#),
+        ("models.json", r#"{"schema_version":"1.0","providers":{"bad":{"command":"c","launch":["{model}","{prompt}"],"permissions":{"read_only":[],"workspace_write":[]},"reasoning":{"none":[],"minimal":[],"low":[],"medium":[],"high":[],"xhigh":[],"max":[]},"usage":"none"}},"roles":{"coder":[{"provider":"bad","model":"m","reasoning":"high"}]}}"#),
+        ("models.json", r#"{"schema_version":"1.0","providers":{"bad":{"command":"c","launch":["{permissions}","{model}","{prompt}","{unknown}"],"permissions":{"read_only":[],"workspace_write":[]},"reasoning":{"none":[],"minimal":[],"low":[],"medium":[],"high":[],"xhigh":[],"max":[]},"usage":"none"}},"roles":{"coder":[{"provider":"bad","model":"m","reasoning":"high"}]}}"#),
+        ("models.json", r#"{"schema_version":"1.0","providers":{"wo-only":{"protocol":"acp","command":"c","permissions":{"read_only":null,"workspace_write":"accept-edits"},"usage":"acp"}},"roles":{"advisor":[{"provider":"wo-only","model":"m","reasoning":"high"}]}}"#),
+    ];
+    for (rel, body) in neg_cases {
+        let neg = TempDir::new().unwrap();
+        let target = neg.path().join(".gdd").join(rel);
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::write(&target, body).unwrap();
+        assert_eq!(
+            RoEngine::migrate_from_gdd(neg.path(), None, &clock)
+                .unwrap_err()
+                .code_str(),
+            "migration_source_invalid",
+            "expected migration_source_invalid for {rel}: {body}"
+        );
+        assert!(!neg.path().join(".ro").exists());
     }
 }

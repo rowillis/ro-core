@@ -1115,6 +1115,7 @@ impl<'a> RoEngine<'a> {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
             behavior_id: behavior_id.into(),
             outcome_id: outcome_id.into(),
+            supports: Vec::new(),
             statement: statement.into(),
             status: BehaviorStatus::Active,
             applies_to,
@@ -2264,7 +2265,8 @@ impl<'a> RoEngine<'a> {
             .iter()
             .filter(|b| b.status == BehaviorStatus::Defect)
         {
-            let linked_outcome = !goal.outcome_id.trim().is_empty() && b.outcome_id == goal.outcome_id;
+            let linked_outcome =
+                !goal.outcome_id.trim().is_empty() && b.supports_outcome(&goal.outcome_id);
             let matches_changed = checked_paths
                 .iter()
                 .any(|rel| b.applies_to.iter().any(|p| path_matches_pattern(rel, p)));
@@ -2302,16 +2304,26 @@ impl<'a> RoEngine<'a> {
 
             for b in matching {
                 if governed_behaviors_required.insert(b.behavior_id.clone()) {
-                    if b.outcome_id.trim().is_empty() || !outcomes.contains_key(&b.outcome_id) {
+                    let supported = b.supported_outcome_ids();
+                    if supported.is_empty() {
                         issues.push(format!(
                             "behavior {} lacks valid outcome link (outcome_id={:?})",
                             b.behavior_id, b.outcome_id
                         ));
-                    } else if outcomes[&b.outcome_id].status != LifecycleStatus::Confirmed {
-                        issues.push(format!(
-                            "behavior {} links to unconfirmed outcome {} (status {:?})",
-                            b.behavior_id, b.outcome_id, outcomes[&b.outcome_id].status
-                        ));
+                    } else {
+                        for oid in supported {
+                            if oid.trim().is_empty() || !outcomes.contains_key(oid) {
+                                issues.push(format!(
+                                    "behavior {} lacks valid outcome link (outcome_id={:?})",
+                                    b.behavior_id, oid
+                                ));
+                            } else if outcomes[oid].status != LifecycleStatus::Confirmed {
+                                issues.push(format!(
+                                    "behavior {} links to unconfirmed outcome {} (status {:?})",
+                                    b.behavior_id, oid, outcomes[oid].status
+                                ));
+                            }
+                        }
                     }
                 }
                 if !anchors.governs.contains(&b.behavior_id) {
