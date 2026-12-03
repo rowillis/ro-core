@@ -75,6 +75,37 @@ fn scan_anchors_with_mode(text: &str, mode: LangMode) -> FileAnchors {
     out
 }
 
+fn push_line_comment(segments: &mut Vec<String>, text: &str, i: &mut usize, prefix_len: usize) {
+    let bytes = text.as_bytes();
+    let start = *i + prefix_len;
+    let mut end = start;
+    while end < bytes.len() && bytes[end] != b'\n' {
+        end += 1;
+    }
+    segments.push(text[start..end].to_string());
+    *i = end;
+}
+
+fn push_delimited_comment(
+    segments: &mut Vec<String>,
+    text: &str,
+    i: &mut usize,
+    open_len: usize,
+    close_pat: &str,
+) {
+    let start = *i + open_len;
+    let end = text[start..]
+        .find(close_pat)
+        .map(|rel| start + rel)
+        .unwrap_or(text.len());
+    segments.push(text[start..end].to_string());
+    *i = if end < text.len() {
+        end + close_pat.len()
+    } else {
+        text.len()
+    };
+}
+
 fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String> {
     let bytes = text.as_bytes();
     let len = bytes.len();
@@ -104,19 +135,18 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
                 continue;
             }
             if bytes[i..].starts_with(b"<!--") {
-                let start = i + 4;
-                let end = text[start..]
-                    .find("-->")
-                    .map(|rel| start + rel)
-                    .unwrap_or(len);
-                segments.push(text[start..end].to_string());
-                i = if end < len { end + 3 } else { len };
+                push_delimited_comment(&mut segments, text, &mut i, 4, "-->");
                 continue;
             }
             i += utf8_char_width_at(text, i);
         }
         return segments;
     }
+
+    let ordinary_dquote_single_line = matches!(
+        mode,
+        LangMode::CStyleSingleQuote | LangMode::HashSingleQuote | LangMode::CStyleCharOnly
+    );
 
     while i < len {
         // 1. Python triple-quoted string literals (including optional r/u/f/b prefix):
@@ -176,14 +206,33 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
             }
         }
 
-        // 2. Double-quoted string literals "..."
+        // 1c. C# verbatim strings (@"...", @$"...", $@"...") and C++ raw strings (R"delim(...)delim")
+        if mode == LangMode::CStyleCharOnly {
+            if let Some(end) = match_csharp_verbatim_string_end(text, i) {
+                i = end;
+                continue;
+            }
+            if let Some(end) = match_cpp_raw_string_end(bytes, i) {
+                i = end;
+                continue;
+            }
+        }
+
+        // 2. Double-quoted string literals "..." (bounded to a line in single-line string modes).
         if bytes[i] == b'"' {
             i += 1;
             while i < len {
+                if bytes[i] == b'\n' && ordinary_dquote_single_line {
+                    break;
+                }
                 if bytes[i] == b'\\' {
                     i += 1;
                     if i < len {
-                        i += utf8_char_width_at(text, i);
+                        if bytes[i] == b'\r' && bytes.get(i + 1) == Some(&b'\n') {
+                            i += 2;
+                        } else {
+                            i += utf8_char_width_at(text, i);
+                        }
                     }
                     continue;
                 }
@@ -242,48 +291,34 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
             && bytes.get(i + 1) == Some(&b'/')
             && !matches!(mode, LangMode::HashSingleQuote | LangMode::Sql)
         {
-            let start = i + 2;
-            let mut end = start;
-            while end < len && bytes[end] != b'\n' {
-                end += 1;
-            }
-            segments.push(text[start..end].to_string());
-            i = end;
+            push_line_comment(&mut segments, text, &mut i, 2);
             continue;
         }
         if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'*') && mode != LangMode::HashSingleQuote
         {
-            let start = i + 2;
-            let end = if mode == LangMode::Rust {
-                find_nested_block_comment_end(bytes, start)
+            if mode == LangMode::Rust {
+                let start = i + 2;
+                let end = find_nested_block_comment_end(bytes, start);
+                segments.push(text[start..end].to_string());
+                i = if end < len { end + 2 } else { len };
             } else {
-                text[start..]
-                    .find("*/")
-                    .map(|rel| start + rel)
-                    .unwrap_or(len)
-            };
-            segments.push(text[start..end].to_string());
-            i = if end < len { end + 2 } else { len };
+                push_delimited_comment(&mut segments, text, &mut i, 2, "*/");
+            }
             continue;
         }
+        // 5b. JS/TS regex literals `/pattern/flags` (after checking `//` and `/*`)
+        if bytes[i] == b'/' && mode == LangMode::CStyleSingleQuote {
+            if let Some(end) = match_js_regex_literal_end(text, i) {
+                i = end;
+                continue;
+            }
+        }
         if bytes[i..].starts_with(b"<!--") && mode == LangMode::Auto {
-            let start = i + 4;
-            let end = text[start..]
-                .find("-->")
-                .map(|rel| start + rel)
-                .unwrap_or(len);
-            segments.push(text[start..end].to_string());
-            i = if end < len { end + 3 } else { len };
+            push_delimited_comment(&mut segments, text, &mut i, 4, "-->");
             continue;
         }
         if bytes[i] == b'-' && bytes.get(i + 1) == Some(&b'-') && mode == LangMode::Sql {
-            let start = i + 2;
-            let mut end = start;
-            while end < len && bytes[end] != b'\n' {
-                end += 1;
-            }
-            segments.push(text[start..end].to_string());
-            i = end;
+            push_line_comment(&mut segments, text, &mut i, 2);
             continue;
         }
         if bytes[i] == b'#' && matches!(mode, LangMode::HashSingleQuote | LangMode::Auto) {
@@ -295,13 +330,7 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
                 i += 1;
                 continue;
             }
-            let start = i + 1;
-            let mut end = start;
-            while end < len && bytes[end] != b'\n' {
-                end += 1;
-            }
-            segments.push(text[start..end].to_string());
-            i = end;
+            push_line_comment(&mut segments, text, &mut i, 1);
             continue;
         }
 
@@ -309,6 +338,156 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
     }
 
     segments
+}
+
+fn match_csharp_verbatim_string_end(text: &str, i: usize) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let quote_pos = if bytes[i..].starts_with(b"@\"") {
+        i + 1
+    } else if (bytes[i..].starts_with(b"@$\"") || bytes[i..].starts_with(b"$@\""))
+        && (i == 0 || !is_ident_continue(bytes[i - 1]))
+    {
+        i + 2
+    } else {
+        return None;
+    };
+    let mut scan = quote_pos + 1;
+    while scan < bytes.len() {
+        if bytes[scan] == b'"' {
+            if bytes.get(scan + 1) == Some(&b'"') {
+                scan += 2;
+                continue;
+            }
+            return Some(scan + 1);
+        }
+        scan += utf8_char_width_at(text, scan);
+    }
+    Some(bytes.len())
+}
+
+fn match_cpp_raw_string_end(bytes: &[u8], i: usize) -> Option<usize> {
+    if i > 0 && is_ident_continue(bytes[i - 1]) {
+        return None;
+    }
+    let r_pos = if bytes[i] == b'R' {
+        i
+    } else if matches!(bytes[i], b'u' | b'U' | b'L') && bytes.get(i + 1) == Some(&b'R') {
+        i + 1
+    } else if bytes[i..].starts_with(b"u8R") {
+        i + 2
+    } else {
+        return None;
+    };
+    if bytes.get(r_pos + 1) != Some(&b'"') {
+        return None;
+    }
+    let delim_start = r_pos + 2;
+    let mut d = delim_start;
+    while d < bytes.len() && d - delim_start <= 16 {
+        let b = bytes[d];
+        if b == b'(' {
+            let delim = &bytes[delim_start..d];
+            let mut scan = d + 1;
+            while scan < bytes.len() {
+                if bytes[scan] == b')'
+                    && bytes[scan + 1..].starts_with(delim)
+                    && bytes.get(scan + 1 + delim.len()) == Some(&b'"')
+                {
+                    return Some(advance_to_char_boundary(bytes, scan + 2 + delim.len()));
+                }
+                scan += 1;
+            }
+            return Some(bytes.len());
+        }
+        if b.is_ascii_whitespace() || matches!(b, b')' | b'\\') {
+            return None;
+        }
+        d += 1;
+    }
+    None
+}
+
+fn match_js_regex_literal_end(text: &str, i: usize) -> Option<usize> {
+    let bytes = text.as_bytes();
+    if bytes[i] != b'/' || matches!(bytes.get(i + 1), Some(b'/' | b'*')) {
+        return None;
+    }
+    if !js_slash_starts_regex(bytes, i) {
+        return None;
+    }
+    let mut scan = i + 1;
+    let mut in_class = false;
+    while scan < bytes.len() && bytes[scan] != b'\n' {
+        let b = bytes[scan];
+        if b == b'\\' {
+            scan += 1;
+            if scan >= bytes.len() || bytes[scan] == b'\n' {
+                return None;
+            }
+            scan += utf8_char_width_at(text, scan);
+            continue;
+        }
+        if b == b'[' {
+            in_class = true;
+        } else if b == b']' && in_class {
+            in_class = false;
+        } else if b == b'/' && !in_class {
+            let mut end = scan + 1;
+            while end < bytes.len() && bytes[end].is_ascii_alphabetic() {
+                end += 1;
+            }
+            return Some(end);
+        }
+        scan += utf8_char_width_at(text, scan);
+    }
+    None
+}
+
+fn js_slash_starts_regex(bytes: &[u8], i: usize) -> bool {
+    let mut back = i;
+    while back > 0 && bytes[back - 1].is_ascii_whitespace() {
+        back -= 1;
+    }
+    if back == 0 {
+        return true;
+    }
+    let prev = bytes[back - 1];
+    if matches!(prev, b'+' | b'-') && back >= 2 && bytes[back - 2] == prev {
+        // Postfix `a++ / b` or `a-- / b` is division, not a regex literal.
+        return false;
+    }
+    if matches!(
+        prev,
+        b'(' | b'[' | b'{' | b',' | b';' | b':' | b'=' | b'?' | b'!' | b'&' | b'|' | b'^' | b'~'
+            | b'+' | b'-' | b'*' | b'%' | b'<' | b'>' | b'/'
+    ) {
+        return true;
+    }
+    if is_ident_continue(prev) {
+        let mut word_start = back;
+        while word_start > 0 && is_ident_continue(bytes[word_start - 1]) {
+            word_start -= 1;
+        }
+        return matches!(
+            &bytes[word_start..back],
+            b"return"
+                | b"throw"
+                | b"case"
+                | b"default"
+                | b"delete"
+                | b"void"
+                | b"typeof"
+                | b"await"
+                | b"yield"
+                | b"in"
+                | b"instanceof"
+                | b"new"
+                | b"of"
+                | b"else"
+                | b"do"
+        );
+    }
+    false
 }
 
 fn find_nested_block_comment_end(bytes: &[u8], start: usize) -> usize {
@@ -1037,5 +1216,78 @@ mod tests {
             rs_auto.verifies.iter().map(String::as_str).collect::<Vec<_>>(),
             vec!["B-REAL_RS_DYN"]
         );
+    }
+
+    // verifies: B-29645faa
+    #[test]
+    fn contains_unpaired_dquotes_and_handles_js_regex_csharp_verbatim_and_cpp_raw_strings() {
+        // 1. JS regex containing `"` (`.replace(/"/g, '&quot;')`) followed by real and fake anchors
+        let js_regex_real = r#"
+            const safe = s.replace(/"/g, '&quot;');
+            const pat = /[/"/]/i;
+            // governs: B-REAL_JS_REGEX
+            /* verifies: B-REAL_JS_REGEX_V */
+        "#;
+        let js_real = scan_anchors_in_text_for_path("src/escape.ts", js_regex_real);
+        assert_eq!(
+            js_real.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_JS_REGEX"]
+        );
+        assert_eq!(
+            js_real.verifies.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_JS_REGEX_V"]
+        );
+
+        let js_regex_fake = r#"
+            const safe = s.replace(/"/g, '&quot;');
+            const fake = "// governs: B-FAKE_JS_REGEX";
+        "#;
+        let js_fake = scan_anchors_in_text_for_path("src/escape.js", js_regex_fake);
+        assert!(js_fake.governs.is_empty());
+        assert!(js_fake.verifies.is_empty());
+
+        // 2. Unpaired ordinary double quote stops at newline in JS/TS, C-family, and Python
+        let js_unpaired = "const broken = \"unclosed on this line\n// governs: B-REAL_NEXT_LINE\nconst fake = \"// verifies: B-FAKE_NEXT_LINE\";\n";
+        let js_unpaired_anchors = scan_anchors_in_text_for_path("src/broken.js", js_unpaired);
+        assert_eq!(
+            js_unpaired_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_NEXT_LINE"]
+        );
+        assert!(js_unpaired_anchors.verifies.is_empty());
+
+        let py_unpaired = "broken = \"unclosed line\n# governs: B-REAL_PY_NEXT\n";
+        let py_unpaired_anchors = scan_anchors_in_text_for_path("tests/test_broken.py", py_unpaired);
+        assert_eq!(
+            py_unpaired_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_PY_NEXT"]
+        );
+
+        // 3. C# verbatim strings `@"C:\temp\"` (`""` escape, no `\` escape)
+        let cs = concat!(
+            "var path = @\"C:\\temp\\\";\n",
+            "var quoted = @\"say \"\"hi\"\" // governs: B-FAKE_CS\";\n",
+            "// governs: B-REAL_CS\n",
+            "var fake = \"// verifies: B-FAKE_CS_AFTER\";\n",
+        );
+        let cs_anchors = scan_anchors_in_text_for_path("src/Program.cs", cs);
+        assert_eq!(
+            cs_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_CS"]
+        );
+        assert!(cs_anchors.verifies.is_empty());
+
+        // 4. C++ raw string literals `R"(say "hi)"` and `R"sep(...)sep"`
+        let cpp = concat!(
+            "const char* a = R\"(say \"hi)\";\n",
+            "const char* b = R\"sep(still )raw \" // governs: B-FAKE_CPP)sep\";\n",
+            "// governs: B-REAL_CPP\n",
+            "const char* c = \"// verifies: B-FAKE_CPP2\";\n",
+        );
+        let cpp_anchors = scan_anchors_in_text_for_path("src/main.cpp", cpp);
+        assert_eq!(
+            cpp_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_CPP"]
+        );
+        assert!(cpp_anchors.verifies.is_empty());
     }
 }
