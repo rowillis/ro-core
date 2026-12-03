@@ -1189,6 +1189,60 @@
       },
       "created_at": "2026-12-03T13:55:32.468Z",
       "updated_at": "2026-12-03T13:55:32.468Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "6727c294aa319ef7a3e5252f87d6c723c03fad3f934a1243066eef91fd77c21a",
+        "summary": "Refreshed preservation constraints after FIND-0001..FIND-0003 fixes; all workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:cc831f30a844e5eacdb25fe7a956c71fd420c3568f4d287e48e86628b7efd748"
+      },
+      "created_at": "2026-12-03T13:55:46.946Z",
+      "updated_at": "2026-12-03T13:55:46.946Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "ef3df31e5f6419a1b79146ab83e04cb6e9cf84cdd0d299ebe839597082fbcf5a",
+        "summary": "Refreshed preservation constraints after FIND-0001..FIND-0003 fixes; all workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:37fa2ddec9e4d4ee9051c7e52b88965f28683bc5cd50feeca766c5a968315672"
+      },
+      "created_at": "2026-12-03T13:55:46.946Z",
+      "updated_at": "2026-12-03T13:55:46.946Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "Refreshed preservation constraints after FIND-0001..FIND-0003 fixes; all workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:d1cf4f8010a3ed10147edaef48e3f60a561c853b7b3441e1ac5c7ab54b985510"
+      },
+      "created_at": "2026-12-03T13:55:46.946Z",
+      "updated_at": "2026-12-03T13:55:46.946Z"
     }
   ],
   "edges": [
@@ -1419,11 +1473,29 @@
       "target": "SC-0003",
       "relation": "verifies",
       "created_at": "2026-12-03T13:55:32.468Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T13:55:46.946Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T13:55:46.946Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-03T13:55:46.946Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 18,
+    "EVD": 21,
     "FIND": 4,
     "DEC": 1,
     "RISK": 1,
