@@ -5282,6 +5282,9 @@ fn slice3_cli_lossless_migration_config_parity() {
                 { "id": "WORK-0001", "type": "work_item", "title": "Superseded step", "status": "superseded" },
                 { "id": "WORK-0002", "type": "work_item", "title": "Done step", "status": "done" },
                 { "id": "FIND-0001", "type": "finding", "title": "Resolved note", "status": "resolved", "attributes": { "blocking": false, "resolution": "fixed" } },
+                { "id": "CON-0001", "type": "constraint", "title": "Preserve CLI behavior", "status": "verified", "attributes": { "behavior_id": "B-CLI-PRESERVE" } },
+                { "id": "SRC-0001", "type": "source_change", "title": "1 path", "status": "done", "attributes": { "paths": ["crates/ro-cli/src/commands.rs"] } },
+                { "id": "PROP-0001", "type": "specification", "title": "Proposal for DEC-0001", "status": "proposed", "attributes": { "decision_id": "DEC-0001" } },
                 { "id": "DEC-0001", "type": "decision", "title": "Decision", "status": "resolved", "attributes": { "question": "Proceed?", "options": ["Yes"], "choice": "Yes" } },
                 { "id": "EVD-0001", "type": "evidence", "title": "Review pass", "status": "verified", "attributes": { "kind": "independent_review", "verdict": "pass", "subject_id": "GOAL-CLI-MIG", "summary": "LGTM" } }
             ]
@@ -5295,6 +5298,8 @@ fn slice3_cli_lossless_migration_config_parity() {
     assert_eq!(mig["report"]["secondary_outcomes_imported"], 1);
     assert_eq!(mig["report"]["superseded_work_items_imported"], 1);
     assert_eq!(mig["report"]["defect_behaviors_imported"], 1);
+    assert_eq!(mig["report"]["source_changes_imported"], 1);
+    assert_eq!(mig["report"]["specifications_imported"], 1);
     assert_eq!(
         mig["report"]["converted_configs"],
         json!(["certification.json", "models.json", "tests.json"])
@@ -5381,7 +5386,7 @@ fn slice3_cli_lossless_migration_config_parity() {
     );
     assert_eq!(cert_brief["command"], "certify.brief");
 
-    // Unrecognized top-level .gdd certification mode fails closed with migration_source_invalid
+    // Unrecognized top-level .gdd certification mode and unknown graph node type fail closed with migration_source_invalid
     let bad = TempDir::new().unwrap();
     fs::create_dir_all(bad.path().join(".gdd")).unwrap();
     write_json(&bad.path().join(".gdd/certification.json"), &json!({ "mode": "bogus" }));
@@ -5389,5 +5394,27 @@ fn slice3_cli_lossless_migration_config_parity() {
         &run_ro(bad.path(), h, &["migrate-from-gdd", "--json"]),
         "migration_source_invalid",
         "bad certification mode refused",
+    );
+
+    let bad_node = TempDir::new().unwrap();
+    fs::create_dir_all(bad_node.path().join(".gdd/goals/GOAL-BAD")).unwrap();
+    write_json(
+        &bad_node.path().join(".gdd/goals/GOAL-BAD/goal.json"),
+        &json!({ "id": "GOAL-BAD", "status": "active", "outcomes": ["O-1"] }),
+    );
+    write_json(
+        &bad_node.path().join(".gdd/goals/GOAL-BAD/graph.json"),
+        &json!({
+            "goal_id": "GOAL-BAD",
+            "nodes": [
+                { "id": "GOAL-BAD", "type": "goal", "title": "Bad", "status": "active" },
+                { "id": "UNK-1", "type": "mystery_node", "title": "Unknown" }
+            ]
+        }),
+    );
+    assert_err_json(
+        &run_ro(bad_node.path(), h, &["migrate-from-gdd", "--json"]),
+        "migration_source_invalid",
+        "unknown graph node type refused",
     );
 }

@@ -524,6 +524,12 @@ pub struct GoalDetail {
     #[serde(default)]
     pub reviews: Vec<serde_json::Value>,
     #[serde(default)]
+    pub constraint_details: Vec<serde_json::Value>,
+    #[serde(default)]
+    pub source_changes: Vec<serde_json::Value>,
+    #[serde(default)]
+    pub specifications: Vec<serde_json::Value>,
+    #[serde(default)]
     pub next_sequences: BTreeMap<String, u64>,
 }
 
@@ -554,6 +560,9 @@ impl GoalDetail {
             secondary_outcomes: Vec::new(),
             authority: None,
             reviews: Vec::new(),
+            constraint_details: Vec::new(),
+            source_changes: Vec::new(),
+            specifications: Vec::new(),
             next_sequences,
         }
     }
@@ -667,6 +676,10 @@ pub struct MigrationReport {
     pub superseded_work_items_imported: usize,
     #[serde(default)]
     pub defect_behaviors_imported: usize,
+    #[serde(default)]
+    pub source_changes_imported: usize,
+    #[serde(default)]
+    pub specifications_imported: usize,
     #[serde(default)]
     pub converted_configs: Vec<String>,
     #[serde(default)]

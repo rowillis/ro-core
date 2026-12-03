@@ -495,6 +495,106 @@
       },
       "created_at": "2026-12-03T10:41:54.018Z",
       "updated_at": "2026-12-03T10:41:54.018Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "migrate-from-gdd silently drops goal graph nodes of unrecognized or unlisted types (source_change, specification, missing type) with no report accounting and no test of the default branch",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "migrate-from-gdd silently drops goal graph nodes of unrecognized or unlisted types (source_change, specification, missing type) with no report accounting and no test of the default branch",
+        "subject_id": "SC-0003",
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "crates/ro-core/src/migrate.rs stage_goals matches node type with a catch-all '_ => {}' (line 991): source_change and specification nodes, and any node whose type is missing or unknown, are discarded without an error, a report counter, or a preserved copy, and the raw graph.json is not retained in .ro/. This repository's own .gdd holds 27 source_change and 4 specification nodes, so migrating it loses them silently, contradicting the outcome 'without silent data loss' and SC-0003 'without silent drops', and violating code-quality rule 17 (unrecognized input must be refused or safely accounted, with a test feeding the default branch). Constraint nodes also lose attributes.behavior_id and are dropped when untitled. Fix: refuse unknown node types with migration_source_invalid, and import or explicitly account (report counter plus preserved artifact) source_change/specification nodes; add a test feeding an unknown node type.",
+          "stance": "blocking",
+          "computed": "non_blocking",
+          "agreement": "escalated",
+          "producer": {
+            "run_id": "EVT-000014",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-03T11:01:12.202Z",
+          "by": "controller"
+        },
+        "resolution": "Imported source_change and specification nodes, preserved constraint behavior_id and statement fallback in constraint_details, failed closed on missing/unrecognized graph node types and empty constraints, mapped finding status blocked to Open, and added Rule 17 + live .gdd probe coverage"
+      },
+      "created_at": "2026-12-03T11:01:12.202Z",
+      "updated_at": "2026-12-03T11:07:01.610Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "independent_review fail for GOAL-2026-12-ro-parity-lossless-migration",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "fingerprint": "78e48750a85b6be762aedcc3d24e59d49b09cf43130fb794c514d36d8df5d5e9",
+        "summary": "Review at 97d996f: SC-0001/SC-0002 met; new engine+CLI slice3 tests fail without the change. SC-0003 and outcome 'without silent data loss' not met: stage_goals drops source_change, specification and untyped graph nodes via silent catch-all, no accounting or test (FIND-0001). Gate T-c6bbd85e passed exit-only. Live probe on this repo's .gdd not run (build/copy not permitted here).",
+        "references": [
+          "FIND-0001",
+          "crates/ro-core/src/migrate.rs:991"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T11:01:21.118Z",
+      "updated_at": "2026-12-03T11:01:21.118Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "independent_review failure for GOAL-2026-12-ro-parity-lossless-migration",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Review at 97d996f: SC-0001/SC-0002 met; new engine+CLI slice3 tests fail without the change. SC-0003 and outcome 'without silent data loss' not met: stage_goals drops source_change, specification and untyped graph nodes via silent catch-all, no accounting or test (FIND-0001). Gate T-c6bbd85e passed exit-only. Live probe on this repo's .gdd not run (build/copy not permitted here).",
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "evidence_id": "EVD-0014",
+        "blocking": true,
+        "affected_node_ids": [
+          "GOAL-2026-12-ro-parity-lossless-migration"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T11:01:21.118Z",
+          "by": "controller"
+        },
+        "resolution": "Fixed underlying FIND-0001 defect; clean cargo test (161/161) and live temp-dir .gdd migration probe pass; independent review re-run next"
+      },
+      "created_at": "2026-12-03T11:01:21.118Z",
+      "updated_at": "2026-12-03T11:07:02.409Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "f1f6f83df74a484c3d88f31aff6998612caa68d448330c99372d3ea67937c79c",
+        "summary": "Fixed stage_goals node matching (source_change, specification, constraint_details with attributes.behavior_id and attributes.statement fallback, fail-closed on missing/unrecognized node types and empty constraints) and finding blocked status; cargo test --offline --quiet (161 passed) and live temp-dir ro migrate-from-gdd probe on repo .gdd (ok: true, 14 goals, 109 findings, 4 decisions, 335 evidence, 13 reviews, 13 certifications, 22 secondary_outcomes, 27 source_changes, 4 specifications)",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T11:07:00.843Z",
+      "updated_at": "2026-12-03T11:07:00.843Z"
     }
   ],
   "edges": [
@@ -683,12 +783,24 @@
       "target": "GOAL-2026-12-ro-parity-lossless-migration",
       "relation": "verifies",
       "created_at": "2026-12-03T10:41:54.018Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "GOAL-2026-12-ro-parity-lossless-migration",
+      "relation": "verifies",
+      "created_at": "2026-12-03T11:01:21.118Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T11:07:00.843Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 14,
-    "FIND": 1,
+    "EVD": 16,
+    "FIND": 3,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,

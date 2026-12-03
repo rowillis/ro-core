@@ -4766,6 +4766,45 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
                     }
                 },
                 {
+                    "id": "FIND-0002",
+                    "type": "finding",
+                    "title": "Blocked verification finding",
+                    "status": "blocked",
+                    "attributes": {
+                        "classification": "verification_failure",
+                        "blocking": true,
+                        "summary": "Blocked pending repair"
+                    }
+                },
+                {
+                    "id": "CON-0001",
+                    "type": "constraint",
+                    "title": "Preserve existing behavior B-MIG-1",
+                    "status": "verified",
+                    "attributes": { "behavior_id": "B-MIG-1" }
+                },
+                {
+                    "id": "CON-0002",
+                    "type": "constraint",
+                    "title": "",
+                    "status": "pending",
+                    "attributes": { "statement": "Statement fallback constraint", "behavior_id": "B-MIG-2" }
+                },
+                {
+                    "id": "SRC-0001",
+                    "type": "source_change",
+                    "title": "1 path",
+                    "status": "done",
+                    "attributes": { "paths": ["crates/ro-core/src/migrate.rs"] }
+                },
+                {
+                    "id": "PROP-0001",
+                    "type": "specification",
+                    "title": "Proposal for DEC-0001",
+                    "status": "proposed",
+                    "attributes": { "decision_id": "DEC-0001", "choice": "Yes" }
+                },
+                {
                     "id": "DEC-0001",
                     "type": "decision",
                     "title": "Keep scope",
@@ -4823,7 +4862,7 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
     let report = RoEngine::migrate_from_gdd(dir.path(), None, &clock)
         .expect("lossless migration must succeed");
 
-    assert_eq!(report.findings_imported, 1);
+    assert_eq!(report.findings_imported, 2);
     assert_eq!(report.decisions_imported, 1);
     assert_eq!(report.evidence_imported, 2);
     assert_eq!(report.reviews_imported, 1);
@@ -4831,6 +4870,8 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
     assert_eq!(report.secondary_outcomes_imported, 1);
     assert_eq!(report.superseded_work_items_imported, 1);
     assert_eq!(report.defect_behaviors_imported, 1);
+    assert_eq!(report.source_changes_imported, 1);
+    assert_eq!(report.specifications_imported, 1);
     assert_eq!(
         report.converted_configs,
         vec![
@@ -4879,10 +4920,25 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
     let gv = eng.goal_get("GOAL-MIG-1").unwrap();
     assert_eq!(gv.detail.secondary_outcomes, vec!["O-2".to_string()]);
     assert!(gv.detail.authority.is_some());
-    assert_eq!(gv.detail.findings.len(), 1);
+    assert_eq!(gv.detail.findings.len(), 2);
     assert_eq!(gv.detail.findings[0].severity, FindingSeverity::Blocking);
     assert_eq!(gv.detail.findings[0].status, FindingStatus::Open);
     assert_eq!(gv.detail.findings[0].consequence.as_deref(), Some("Allows invalid transition"));
+    assert_eq!(gv.detail.findings[1].status, FindingStatus::Open);
+    assert_eq!(
+        gv.detail.constraints,
+        vec![
+            "Preserve existing behavior B-MIG-1".to_string(),
+            "Statement fallback constraint".to_string(),
+        ]
+    );
+    assert_eq!(gv.detail.constraint_details.len(), 2);
+    assert_eq!(gv.detail.constraint_details[0]["attributes"]["behavior_id"], "B-MIG-1");
+    assert_eq!(gv.detail.constraint_details[1]["attributes"]["behavior_id"], "B-MIG-2");
+    assert_eq!(gv.detail.source_changes.len(), 1);
+    assert_eq!(gv.detail.source_changes[0]["id"], "SRC-0001");
+    assert_eq!(gv.detail.specifications.len(), 1);
+    assert_eq!(gv.detail.specifications[0]["id"], "PROP-0001");
     assert_eq!(gv.detail.decisions.len(), 1);
     assert_eq!(gv.detail.decisions[0].status, DecisionStatus::Resolved);
     assert_eq!(gv.detail.decisions[0].selected_option.as_deref(), Some("Yes"));
@@ -4922,4 +4978,38 @@ fn slice3_lossless_migration_configs_entities_and_accounting() {
             .code_str(),
         "migration_source_invalid"
     );
+
+    // Unrecognized graph node type, missing node type, and empty constraint fail closed (Rule 17)
+    for bad_node in [
+        json!({ "id": "UNK-1", "type": "mystery_node", "title": "Unexpected" }),
+        json!({ "id": "UNTYPED-1", "title": "Missing type" }),
+        json!({ "id": "CON-EMPTY", "type": "constraint", "title": "   " }),
+    ] {
+        let bad_graph = TempDir::new().unwrap();
+        fs::create_dir_all(bad_graph.path().join(".gdd/goals/GOAL-BAD")).unwrap();
+        fs::write(
+            bad_graph.path().join(".gdd/goals/GOAL-BAD/goal.json"),
+            r#"{"id":"GOAL-BAD","status":"active","outcomes":["O-1"]}"#,
+        )
+        .unwrap();
+        fs::write(
+            bad_graph.path().join(".gdd/goals/GOAL-BAD/graph.json"),
+            serde_json::to_vec(&json!({
+                "goal_id": "GOAL-BAD",
+                "nodes": [
+                    { "id": "GOAL-BAD", "type": "goal", "title": "Bad", "status": "active" },
+                    bad_node
+                ]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            RoEngine::migrate_from_gdd(bad_graph.path(), None, &clock)
+                .unwrap_err()
+                .code_str(),
+            "migration_source_invalid"
+        );
+        assert!(!bad_graph.path().join(".ro").exists());
+    }
 }

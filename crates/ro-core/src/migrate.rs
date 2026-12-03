@@ -109,6 +109,8 @@ struct StagedMigration {
     certifications_imported: usize,
     secondary_outcomes_imported: usize,
     superseded_work_items_imported: usize,
+    source_changes_imported: usize,
+    specifications_imported: usize,
     converted_configs: Vec<String>,
     accounted_legacy_artifacts: Vec<String>,
     passthrough_files: Vec<(String, Vec<u8>)>,
@@ -370,6 +372,8 @@ pub fn migrate_from_gdd(
         secondary_outcomes_imported: staged.secondary_outcomes_imported,
         superseded_work_items_imported: staged.superseded_work_items_imported,
         defect_behaviors_imported: staged.defect_behaviors_imported,
+        source_changes_imported: staged.source_changes_imported,
+        specifications_imported: staged.specifications_imported,
         converted_configs: staged.converted_configs,
         accounted_legacy_artifacts: staged.accounted_legacy_artifacts,
     })
@@ -876,7 +880,11 @@ fn stage_goals(dir: &Path, now: &str, staged: &mut StagedMigration) -> Result<()
                     detail: format!("non-object node in {}", graph_path.display()),
                 });
             };
-            let ntype = opt_str(node, "type").unwrap_or_default();
+            let ntype = opt_str_strict(node, "type", &graph_path)?.ok_or_else(|| {
+                CoreError::MigrationSourceInvalid {
+                    detail: format!("graph node missing type in {}", graph_path.display()),
+                }
+            })?;
             match ntype.as_str() {
                 "goal" => {
                     title = opt_str(node, "title").unwrap_or_else(|| goal_id.clone());
@@ -913,9 +921,22 @@ fn stage_goals(dir: &Path, now: &str, staged: &mut StagedMigration) -> Result<()
                     });
                 }
                 "constraint" => {
-                    if let Some(stmt) = opt_str(node, "title") {
-                        detail.constraints.push(stmt);
-                    }
+                    let attrs = node.get("attributes").and_then(Value::as_object);
+                    let stmt = opt_str(node, "title")
+                        .filter(|s| !s.trim().is_empty())
+                        .or_else(|| {
+                            attrs
+                                .and_then(|a| opt_str(a, "statement"))
+                                .filter(|s| !s.trim().is_empty())
+                        })
+                        .ok_or_else(|| CoreError::MigrationSourceInvalid {
+                            detail: format!(
+                                "constraint node missing title/statement in {}",
+                                graph_path.display()
+                            ),
+                        })?;
+                    detail.constraints.push(stmt);
+                    detail.constraint_details.push(node_val.clone());
                 }
                 "work_item" => {
                     let wid = opt_str(node, "id").unwrap_or_else(|| detail.next_id("WORK"));
@@ -988,7 +1009,22 @@ fn stage_goals(dir: &Path, now: &str, staged: &mut StagedMigration) -> Result<()
                     detail.review_rounds += 1;
                     staged.reviews_imported += 1;
                 }
-                _ => {}
+                "source_change" => {
+                    detail.source_changes.push(node_val.clone());
+                    staged.source_changes_imported += 1;
+                }
+                "specification" => {
+                    detail.specifications.push(node_val.clone());
+                    staged.specifications_imported += 1;
+                }
+                other => {
+                    return Err(CoreError::MigrationSourceInvalid {
+                        detail: format!(
+                            "unrecognized graph node type {other:?} in {}",
+                            graph_path.display()
+                        ),
+                    });
+                }
             }
         }
 
@@ -1724,7 +1760,11 @@ fn validate_and_format_legacy_json(
                 });
             }
         }
-        _ => {}
+        other => {
+            return Err(CoreError::MigrationSourceInvalid {
+                detail: format!("unsupported legacy json artifact {other:?} in {}", path.display()),
+            });
+        }
     }
     serde_json::to_vec_pretty(&val).map_err(|err| CoreError::MigrationSourceInvalid {
         detail: format!("failed to serialize {file_name}: {err}"),
@@ -1778,7 +1818,7 @@ fn parse_legacy_finding_node(
         }
     };
     let status = match opt_str_strict(node, "status", path)?.as_deref() {
-        None | Some("open") | Some("pending") => FindingStatus::Open,
+        None | Some("open") | Some("pending") | Some("blocked") => FindingStatus::Open,
         Some("resolved") | Some("fixed") | Some("closed") => FindingStatus::Resolved,
         Some("ignored") | Some("waived") | Some("carried") => FindingStatus::Ignored,
         Some(other) => {
