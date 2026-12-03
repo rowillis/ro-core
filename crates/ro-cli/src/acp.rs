@@ -1444,7 +1444,7 @@ fn run_acp_v1_stdio_with_partial(
             config_updates_to_send.push((cid, r.to_string()));
         }
         if role.readonly_role().is_some() {
-            if let Some(mode_cid) = find_advertised_acp_config_id(&new_result, "mode") {
+            if let Some(mode_cid) = find_advertised_acp_mode_plan_config_id(&new_result) {
                 config_updates_to_send.push((mode_cid, "plan".to_string()));
             }
         }
@@ -1595,21 +1595,43 @@ fn run_acp_v1_stdio_with_partial(
     }
 }
 
-fn find_advertised_acp_config_id(new_result: &Value, category: &str) -> Option<String> {
+fn option_entry_advertises_plan(entry: &Value) -> bool {
+    match entry {
+        Value::String(s) => s == "plan",
+        Value::Object(map) => {
+            if map.get("value").and_then(Value::as_str) == Some("plan") {
+                return true;
+            }
+            map.get("options")
+                .and_then(Value::as_array)
+                .is_some_and(|nested| nested.iter().any(option_entry_advertises_plan))
+        }
+        _ => false,
+    }
+}
+
+fn find_advertised_acp_mode_plan_config_id(new_result: &Value) -> Option<String> {
     let opts = new_result.get("configOptions").and_then(Value::as_array)?;
     for opt in opts {
         let Some(obj) = opt.as_object() else {
             continue;
         };
-        if obj.get("category").and_then(Value::as_str) != Some(category) {
+        if obj.get("category").and_then(Value::as_str) != Some("mode") {
             continue;
         }
-        if let Some(id) = obj
+        let Some(id) = obj
             .get("id")
             .or_else(|| obj.get("configId"))
             .and_then(Value::as_str)
             .filter(|s| !s.trim().is_empty())
-        {
+        else {
+            continue;
+        };
+        let has_plan = obj
+            .get("options")
+            .and_then(Value::as_array)
+            .is_some_and(|values| values.iter().any(option_entry_advertises_plan));
+        if has_plan {
             return Some(id.to_string());
         }
     }
@@ -2780,6 +2802,52 @@ mod tests {
         assert_eq!(
             bad_args_err["result"]["errorCode"],
             "readonly_harness_violation"
+        );
+
+        // 6. FIND-0004: Only send category="mode" value="plan" when configOptions[].options advertises "plan".
+        let mode_no_plan = json!({
+            "configOptions": [
+                { "id": "mode", "category": "mode", "options": [{ "value": "ask" }, { "value": "auto" }] }
+            ]
+        });
+        assert_eq!(find_advertised_acp_mode_plan_config_id(&mode_no_plan), None);
+
+        let mode_omitted_options = json!({
+            "configOptions": [
+                { "id": "mode", "category": "mode" },
+                { "id": "mode-empty", "category": "mode", "options": [] },
+                { "id": "mode-null", "category": "mode", "options": null }
+            ]
+        });
+        assert_eq!(
+            find_advertised_acp_mode_plan_config_id(&mode_omitted_options),
+            None
+        );
+
+        let mode_flat_plan = json!({
+            "configOptions": [
+                { "id": "session_mode", "category": "mode", "options": [{ "value": "ask" }, { "value": "plan" }] }
+            ]
+        });
+        assert_eq!(
+            find_advertised_acp_mode_plan_config_id(&mode_flat_plan).as_deref(),
+            Some("session_mode")
+        );
+
+        let mode_grouped_plan = json!({
+            "configOptions": [
+                {
+                    "configId": "grouped_mode",
+                    "category": "mode",
+                    "options": [
+                        { "group": "read", "options": ["plan", { "value": "read-only" }] }
+                    ]
+                }
+            ]
+        });
+        assert_eq!(
+            find_advertised_acp_mode_plan_config_id(&mode_grouped_plan).as_deref(),
+            Some("grouped_mode")
         );
     }
 }

@@ -67,7 +67,8 @@ fn main() {
                 "sessionId": "sess-acp-stub-001",
                 "configOptions": [
                     { "id": "model", "category": "model" },
-                    { "id": "reasoning_effort", "category": "thought_level" }
+                    { "id": "reasoning_effort", "category": "thought_level" },
+                    { "id": "mode", "category": "mode", "options": [{ "value": "ask" }, { "value": "auto" }] }
                 ]
             }
         }),
@@ -79,6 +80,20 @@ fn main() {
         let frame = read_frame(&mut reader);
         if frame["method"] == "session/set_config_option" {
             assert_eq!(frame["params"]["sessionId"], "sess-acp-stub-001");
+            if frame["params"]["configId"] == "mode" && frame["params"]["value"] == "plan" {
+                write_frame(
+                    &mut writer,
+                    &json!({
+                        "jsonrpc": "2.0",
+                        "id": frame["id"],
+                        "error": {
+                            "code": -32602,
+                            "message": "unadvertised mode option: plan"
+                        }
+                    }),
+                );
+                return;
+            }
             config_updates.push(json!({
                 "configId": frame["params"]["configId"],
                 "value": frame["params"]["value"],
