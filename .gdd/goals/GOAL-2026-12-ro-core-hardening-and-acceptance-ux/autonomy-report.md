@@ -3,7 +3,7 @@ Autonomy report: Ro-core-hardening-and-acceptance-ux: Resolve All 14 Stream 1 No
 
 > Grant: Description unavailable (AUT-0001) in Ro-core-hardening-and-acceptance-ux: Resolve All 14 Stream 1 Non-Blocking Findings with Narrow Outcomes and Behaviors (GOAL-2026-12-ro-core-hardening-and-acceptance-ux) — goal.json authority: no usable description recorded, started 2026-12-02T20:35:09.082Z by Rodney Willis
 > Plan: Ro-core-hardening-and-acceptance-ux (.gdd/plans/2026-12-ro-core-hardening-and-acceptance-ux.md), approved by Rodney Willis
-> Generated from the goal's events and graph at 2026-12-02T22:01:19.390Z. Never edited; regenerated at close and at acceptance.
+> Generated from the goal's events and graph at 2026-12-03T00:14:47.982Z. Never edited; regenerated at close and at acceptance.
 
 ## Decisions the agent made (0)
 
