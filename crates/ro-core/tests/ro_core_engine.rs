@@ -3261,3 +3261,137 @@ fn before_you_accept_report_consequences_uncovered_paths_and_unlinked_behaviors(
     assert!(report_accepted_1.unlinked_behaviors.is_empty());
     assert_eq!(report_accepted_1.digest, report_accepted_2.digest);
 }
+
+#[test]
+fn before_you_accept_surfaces_ignored_blocking_findings_with_rationale_and_consequence() {
+    let dir = TempDir::new().expect("tempdir");
+    let clock = TestClock(1_733_020_000);
+    let eng = RoEngine::init(
+        dir.path(),
+        "ignored-blocking-repo",
+        Some("repo-ignored-block".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+
+    eng.area_add("AREA-UX", "UX", "UX").expect("area_add");
+    eng.outcome_add(
+        "O-IGN",
+        "Ignored blocking findings are surfaced in acceptance reports",
+        Some("AREA-UX".to_string()),
+        vec!["Ignored blocking section renders".to_string()],
+    )
+    .expect("outcome_add");
+    eng.goal_create(CreateGoalInput {
+        goal_id: "GOAL-IGN".to_string(),
+        title: "Verify Ignored Blocking Findings".to_string(),
+        outcome_id: "O-IGN".to_string(),
+        provenance: GoalProvenance {
+            kind: GoalProvenanceKind::Unlinked,
+            deliverable_ref: None,
+            tracker_ref: None,
+            accountable_owner: "rodney".to_string(),
+            break_glass_reason: Some("ignored blocking test".to_string()),
+            reconciliation_ref: None,
+        },
+        handoff: None,
+        criteria: vec!["Ignored blockers appear".to_string()],
+        constraints: vec![],
+        actor: "agent".to_string(),
+    })
+    .expect("goal_create");
+
+    let b1 = eng
+        .finding_add_with_consequence(
+            "GOAL-IGN",
+            "Ignored blocker with consequence",
+            FindingSeverity::Blocking,
+            "Needs follow-up hardening",
+            Some("Leaves fallback path single-threaded until next sprint".to_string()),
+            "reviewer",
+        )
+        .unwrap();
+    eng.finding_ignore(
+        "GOAL-IGN",
+        &b1.id,
+        "Tracked in backlog after perf sign-off",
+        "lead",
+    )
+    .unwrap();
+
+    let b2 = eng
+        .finding_add_with_consequence(
+            "GOAL-IGN",
+            "Ignored blocker without consequence",
+            FindingSeverity::Blocking,
+            "Skipped edge check",
+            None,
+            "reviewer",
+        )
+        .unwrap();
+    eng.finding_ignore("GOAL-IGN", &b2.id, "Accepted risk for preview", "lead")
+        .unwrap();
+
+    let b3 = eng
+        .finding_add_with_consequence(
+            "GOAL-IGN",
+            "Resolved blocker",
+            FindingSeverity::Blocking,
+            "Fixed before close",
+            Some("Would crash if unresolved".to_string()),
+            "reviewer",
+        )
+        .unwrap();
+    eng.finding_resolve("GOAL-IGN", &b3.id, "Fixed cleanly", "coder")
+        .unwrap();
+
+    let r1 = eng.before_you_accept("GOAL-IGN").expect("report 1");
+    let r2 = eng.before_you_accept("GOAL-IGN").expect("report 2");
+    assert_eq!(r1.digest, r2.digest);
+    assert!(r1.non_blocking_findings.is_empty());
+    assert_eq!(r1.ignored_blocking_findings.len(), 2);
+
+    assert_eq!(r1.ignored_blocking_findings[0].id, b1.id);
+    assert_eq!(
+        r1.ignored_blocking_findings[0].resolution.as_deref(),
+        Some("Tracked in backlog after perf sign-off")
+    );
+    assert_eq!(
+        r1.ignored_blocking_findings[0].consequence.as_deref(),
+        Some("Leaves fallback path single-threaded until next sprint")
+    );
+    assert!(!r1.ignored_blocking_findings[0].consequence_missing);
+
+    assert_eq!(r1.ignored_blocking_findings[1].id, b2.id);
+    assert_eq!(
+        r1.ignored_blocking_findings[1].resolution.as_deref(),
+        Some("Accepted risk for preview")
+    );
+    assert!(r1.ignored_blocking_findings[1].consequence.is_none());
+    assert!(r1.ignored_blocking_findings[1].consequence_missing);
+
+    assert!(r1
+        .markdown
+        .contains("| Open Blocking Findings | 0 |\n| Ignored Blocking Findings | 2 (1 missing consequence) |"));
+    let idx_non_blocking = r1
+        .markdown
+        .find("## Non-Blocking Findings & Unresolved Consequences")
+        .expect("non-blocking heading");
+    let idx_ignored_blocking = r1
+        .markdown
+        .find("## Ignored Blocking Findings")
+        .expect("ignored blocking heading");
+    assert!(
+        idx_ignored_blocking > idx_non_blocking,
+        "Ignored Blocking Findings must follow Non-Blocking Findings"
+    );
+    assert!(r1.markdown.contains("Tracked in backlog after perf sign-off"));
+    assert!(r1
+        .markdown
+        .contains("Leaves fallback path single-threaded until next sprint"));
+    assert!(r1.markdown.contains("Accepted risk for preview"));
+    assert!(r1.markdown.contains("**MISSING CONSEQUENCE**"));
+    assert!(!r1.markdown.contains(&b3.id));
+    assert!(!r1.markdown.contains("Resolved blocker"));
+}
