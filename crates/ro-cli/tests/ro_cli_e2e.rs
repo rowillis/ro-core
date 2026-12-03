@@ -5434,3 +5434,394 @@ fn slice3_cli_lossless_migration_config_parity() {
         "malformed certification command array refused",
     );
 }
+
+// verifies: B-945b55cd, B-e329adf1
+#[test]
+fn batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e() {
+    let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let ws = dir.path();
+    let h = home.path();
+
+    // Non-git workspace first: initialize repo, confirm AREA-1 and O-1/O-2, add B-1, check non-git acknowledge refusal.
+    fs::create_dir_all(ws.join("src")).unwrap();
+    fs::write(ws.join("src/a.rs"), "// governs: B-1\npub fn a() {}\n").unwrap();
+    fs::write(ws.join("src/b.rs"), "// verifies: B-1, B-2\n// governs: B-2\npub fn b() {}\n").unwrap();
+
+    assert_ok_json(&run_ro(ws, h, &["init", "--name", "s1-e2e", "--json"]), "init");
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "keygen",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "keygen",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "enable-regulated",
+                "--approver-id",
+                "rodney",
+                "--role",
+                "lead",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "enable regulated",
+    );
+
+    let sign_con01 = |action: &str, subject: &str, payload: &str| -> String {
+        let sig = assert_ok_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "authority",
+                    "sign-action",
+                    "--action",
+                    action,
+                    "--subject",
+                    subject,
+                    "--payload",
+                    payload,
+                    "--key-id",
+                    "rodney",
+                    "--approver",
+                    "rodney",
+                    "--role",
+                    "lead",
+                    "--passphrase-env",
+                    "RO_TEST_PASS",
+                    "--json",
+                ],
+                &[("RO_TEST_PASS", "test-pass-123")],
+            ),
+            &format!("sign {action}"),
+        );
+        serde_json::to_string(&sig["proof"]).unwrap()
+    };
+
+    assert_ok_json(
+        &run_ro(ws, h, &["area", "add", "--id", "AREA-1", "--name", "Core", "--description", "Core", "--json"]),
+        "area add",
+    );
+    let area_proof = sign_con01("area.confirm", "AREA-1", "AREA-1");
+    assert_ok_json(
+        &run_ro(ws, h, &["area", "confirm", "--id", "AREA-1", "--actor", "agent", "--proof-json", &area_proof, "--json"]),
+        "area confirm",
+    );
+
+    for oid in ["O-1", "O-2"] {
+        assert_ok_json(
+            &run_ro(ws, h, &["outcome", "add", "--id", oid, "--area", "AREA-1", "--statement", &format!("Outcome {oid}"), "--json"]),
+            "outcome add",
+        );
+        let op = sign_con01("outcome.confirm", oid, oid);
+        assert_ok_json(
+            &run_ro(ws, h, &["outcome", "confirm", "--id", oid, "--actor", "agent", "--proof-json", &op, "--json"]),
+            "outcome confirm",
+        );
+    }
+    assert_ok_json(
+        &run_ro(ws, h, &["outcome", "add", "--id", "O-UNCONF", "--area", "AREA-1", "--statement", "Proposed only", "--json"]),
+        "outcome add proposed",
+    );
+
+    assert_ok_json(
+        &run_ro(ws, h, &["behavior", "add", "--id", "B-1", "--outcome", "O-1", "--statement", "Original rule", "--applies-to", "src/a.rs", "--json"]),
+        "behavior add B-1",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["behavior", "add", "--id", "B-2", "--outcome", "O-2", "--statement", "Second rule", "--applies-to", "src/b.rs", "--json"]),
+        "behavior add B-2",
+    );
+
+    // Non-git acknowledge fails closed with invalid_state_transition; empty why fails invalid_argument
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "acknowledge", "--id", "B-1", "--why", "re-anchored", "--json"]),
+        "invalid_state_transition",
+        "non-git acknowledge refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "acknowledge", "--id", "B-1", "--why", "  ", "--json"]),
+        "invalid_argument",
+        "empty acknowledge why refused",
+    );
+
+    // Initialize git repo and commit cleanly
+    let run_git = |args: &[&str]| -> String {
+        let out = Command::new("git")
+            .args(args)
+            .current_dir(ws)
+            .output()
+            .expect("git");
+        assert!(
+            out.status.success(),
+            "git {:?} failed: {}",
+            args,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+    run_git(&["init"]);
+    run_git(&["config", "user.email", "tester@example.com"]);
+    run_git(&["config", "user.name", "E2E Tester"]);
+    run_git(&["add", "-A"]);
+    run_git(&["commit", "-m", "initial"]);
+    let head = run_git(&["rev-parse", "--verify", "HEAD"]);
+
+    // Git-backed acknowledge succeeds and records exact HEAD SHA
+    let ack_out = assert_ok_json(
+        &run_ro(ws, h, &["behavior", "acknowledge", "--id", "B-1", "--why", "checked against src/a.rs", "--json"]),
+        "behavior acknowledge",
+    );
+    assert_eq!(ack_out["behavior"]["last_acknowledged"]["commit_sha"], head);
+    assert_eq!(
+        ack_out["behavior"]["last_acknowledged"]["reason"],
+        "checked against src/a.rs"
+    );
+
+    // Amend B-1 multi-outcome supports & statement, verifying ro behavior list --outcome O-2 returns B-1
+    let amend_out = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "behavior",
+                "amend",
+                "--id",
+                "B-1",
+                "--statement",
+                "Amended rule",
+                "--supports",
+                "O-1",
+                "--supports",
+                "O-2",
+                "--applies-to",
+                "src/a.rs",
+                "--json",
+            ],
+        ),
+        "behavior amend",
+    );
+    assert_eq!(amend_out["behavior"]["statement"], "Amended rule");
+    assert_eq!(amend_out["behavior"]["supports"], json!(["O-1", "O-2"]));
+    let list_o2 = assert_ok_json(
+        &run_ro(ws, h, &["behavior", "list", "--outcome", "O-2", "--json"]),
+        "behavior list --outcome O-2",
+    );
+    assert_eq!(list_o2["behaviors"].as_array().unwrap().len(), 2);
+
+    // Amend error contracts (not_found, invalid_argument on unconfirmed/dropped primary/unknown conflict, path_outside_workspace)
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "amend", "--id", "B-MISSING", "--statement", "x", "--json"]),
+        "not_found",
+        "amend missing",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "amend", "--id", "B-1", "--supports", "O-1", "--supports", "O-UNCONF", "--json"]),
+        "invalid_argument",
+        "amend unconfirmed outcome refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "amend", "--id", "B-1", "--supports", "O-2", "--json"]),
+        "invalid_argument",
+        "amend dropping primary outcome refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "amend", "--id", "B-1", "--resolves-conflict", "CONF-9999", "--json"]),
+        "invalid_argument",
+        "amend unknown conflict refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "amend", "--id", "B-1", "--applies-to", "{src/a.rs,../escape.rs}", "--json"]),
+        "path_outside_workspace",
+        "amend brace escape refused",
+    );
+
+    // Relocate B-1: zero-match & escaping refused; valid glob succeeds
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "relocate", "--id", "B-1", "--to", "src/nonexistent.rs", "--json"]),
+        "invalid_argument",
+        "relocate zero-match refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "relocate", "--id", "B-1", "--to", "../escape.rs", "--json"]),
+        "path_outside_workspace",
+        "relocate escape refused",
+    );
+    let reloc_out = assert_ok_json(
+        &run_ro(ws, h, &["behavior", "relocate", "--id", "B-1", "--to", "src/a.rs", "--json"]),
+        "behavior relocate",
+    );
+    assert_eq!(reloc_out["behavior"]["applies_to"], json!(["src/a.rs"]));
+
+    // Rule 17 unrecognized subcommand and conflict kind
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "bogus", "--json"]),
+        "invalid_argument",
+        "unrecognized behavior subcommand",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "report-conflict", "--id", "B-1", "--against", "B-2", "--kind", "overlap", "--why", "bad kind", "--json"]),
+        "invalid_argument",
+        "unrecognized conflict kind",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "report-conflict", "--id", "B-1", "--against", "B-1", "--kind", "duplicate", "--why", "self", "--json"]),
+        "invalid_argument",
+        "self conflict refused",
+    );
+
+    // Create goal, complete anchored work, record clean test + certification
+    assert_ok_json(
+        &run_ro(ws, h, &["goal", "create", "--id", "GOAL-E2E-C", "--title", "Conflict E2E", "--outcome", "O-1", "--provenance", "unlinked", "--owner", "rodney", "--break-glass-reason", "e2e", "--json"]),
+        "goal create",
+    );
+    let w_out = assert_ok_json(
+        &run_ro(ws, h, &["work", "add", "--goal", "GOAL-E2E-C", "--title", "Impl", "--path", "src/a.rs", "--json"]),
+        "work add",
+    );
+    let wid = w_out["work"]["id"].as_str().unwrap().to_string();
+    assert_ok_json(
+        &run_ro(ws, h, &["work", "start", "--goal", "GOAL-E2E-C", "--node", &wid, "--json"]),
+        "work start",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["work", "done", "--goal", "GOAL-E2E-C", "--node", &wid, "--changed", "src/a.rs", "--changed", "src/b.rs", "--json"]),
+        "work done",
+    );
+    // Pin .ro/tests.json before clean git commit for ro test run
+    let ro_cmd_exe = staged_ro_bin(h).to_string_lossy().to_string();
+    write_json(
+        &ws.join(".ro/tests.json"),
+        &json!({
+            "schema_version": "1.0",
+            "command": [ro_cmd_exe, "version"]
+        }),
+    );
+    let digest_resp = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["config", "digest", "--kind", "tests", "--path", ".ro/tests.json", "--json"],
+        ),
+        "config digest tests",
+    );
+    let pin_proof = sign_con01("config.pin", "tests", digest_resp["sha256"].as_str().unwrap());
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["config", "pin", "--kind", "tests", "--path", ".ro/tests.json", "--actor", "agent", "--proof-json", &pin_proof, "--json"],
+        ),
+        "config pin tests",
+    );
+    fs::write(
+        ws.join(".gitignore"),
+        ".ro/ro-index.sqlite*\n.ro/**/.store.lock\n.ro/.store.lock\n.ro/**/.goal.lock\n",
+    )
+    .unwrap();
+    run_git(&["add", "-A"]);
+    run_git(&["commit", "-m", "goal created"]);
+    assert_ok_json(
+        &run_ro(ws, h, &["test", "run", "--goal", "GOAL-E2E-C", "--json"]),
+        "test run",
+    );
+    run_git(&["add", "-A"]);
+    run_git(&["commit", "-m", "record test run"]);
+    let cert_proof = sign_con01("certify.record", "GOAL-E2E-C", "Pass:clean");
+    assert_ok_json(
+        &run_ro(ws, h, &["certify", "record", "--goal", "GOAL-E2E-C", "--verdict", "pass", "--summary", "clean", "--actor", "certifier", "--proof-json", &cert_proof, "--json"]),
+        "certify record",
+    );
+
+    // Report conflict: visible in behavior list & acceptance report, blocks audit and close
+    let conf_out = assert_ok_json(
+        &run_ro(ws, h, &["behavior", "report-conflict", "--id", "B-1", "--against", "B-2", "--kind", "contradiction", "--why", "Clashing specs", "--json"]),
+        "report-conflict",
+    );
+    let conf_id = conf_out["conflict"]["id"].as_str().unwrap().to_string();
+    let blist = assert_ok_json(&run_ro(ws, h, &["behavior", "list", "--json"]), "behavior list conflict");
+    assert_eq!(blist["active_conflicts"].as_array().unwrap().len(), 1);
+    assert_ok_human(
+        &run_ro(ws, h, &["behavior", "list"]),
+        &["Active conflicts:", &conf_id],
+        "behavior list conflict human",
+    );
+
+    let acc_out = assert_ok_json(
+        &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-E2E-C", "--json"]),
+        "acceptance-report during conflict",
+    );
+    assert!(acc_out["report"]["markdown"]
+        .as_str()
+        .unwrap()
+        .contains("## Active Behavior Conflicts"));
+
+    let audit_fail = assert_err_json(
+        &run_ro(ws, h, &["audit", "--goal", "GOAL-E2E-C", "--json"]),
+        "audit_failed",
+        "audit during conflict",
+    );
+    assert!(audit_fail["error"]["reasons"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r.as_str().unwrap_or("").contains(&conf_id)));
+    assert_err_json(
+        &run_ro(ws, h, &["goal", "close", "--goal", "GOAL-E2E-C", "--json"]),
+        "close_gate_refused",
+        "goal close refused during conflict",
+    );
+
+    // Resolve conflict via amend, verify goal closes cleanly
+    assert_ok_json(
+        &run_ro(ws, h, &["behavior", "amend", "--id", "B-2", "--resolves-conflict", &conf_id, "--json"]),
+        "amend resolves conflict",
+    );
+    let blist_clear = assert_ok_json(&run_ro(ws, h, &["behavior", "list", "--json"]), "behavior list cleared");
+    assert!(blist_clear["active_conflicts"].as_array().unwrap().is_empty());
+    assert_ok_json(&run_ro(ws, h, &["goal", "close", "--goal", "GOAL-E2E-C", "--json"]), "goal close after conflict resolve");
+
+    // Retired behavior refuses amend, relocate, acknowledge, report-conflict
+    assert_ok_json(&run_ro(ws, h, &["behavior", "retire", "--id", "B-2", "--json"]), "retire B-2");
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "amend", "--id", "B-2", "--statement", "no", "--json"]),
+        "invalid_state_transition",
+        "amend retired refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "relocate", "--id", "B-2", "--to", "src/b.rs", "--json"]),
+        "invalid_state_transition",
+        "relocate retired refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "acknowledge", "--id", "B-2", "--why", "no", "--json"]),
+        "invalid_state_transition",
+        "acknowledge retired refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "report-conflict", "--id", "B-1", "--against", "B-2", "--kind", "duplicate", "--why", "no", "--json"]),
+        "invalid_state_transition",
+        "report-conflict against retired refused",
+    );
+}

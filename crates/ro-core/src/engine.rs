@@ -1,5 +1,5 @@
 //! Core `.ro/` offline delivery engine (`RoEngine`).
-// governs: B-29645faa, B-7e012129, B-74ab0d91
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -13,12 +13,17 @@ use ro_exec::config_pin::{
     compute_sha256_digest, verify_config_bytes, ConfigKind, ConfigPinRecord, ConfigPinStore,
     VerifiedConfig,
 };
+use ro_exec::env::EnvAllowlist;
+use ro_exec::runner::{CommandSpec, ZeroShellRunner};
+use ro_exec::scratch::ScratchDir;
 use ro_store::atomic::{atomic_write_json, read_json};
 use ro_store::lock::{LockGuard, OsLockHandle, DEFAULT_LOCK_TIMEOUT};
-use ro_store::safe_fs::normalize_relative_path;
+use ro_store::safe_fs::{
+    normalize_relative_path, scan_workspace_files, ReparsePointPolicy, SkipRules,
+};
 use ro_store::store::{
-    BehaviorFilter, BehaviorRecord, BehaviorStatus, EventRecord, GoalFilter, GoalRecord,
-    GoalStatus, RoStore, STORE_SCHEMA_VERSION,
+    BehaviorAcknowledgment, BehaviorFilter, BehaviorRecord, BehaviorStatus, EventRecord,
+    GoalFilter, GoalRecord, GoalStatus, RoStore, STORE_SCHEMA_VERSION,
 };
 use ro_surfaces::{CheckReport, SurfaceManager, SyncReport};
 use serde_json::json;
@@ -41,7 +46,8 @@ use crate::traceability::{
     resolve_rel_path_within_workspace, scan_anchors_in_file, validate_applies_to_pattern,
 };
 use crate::types::{
-    validate_optional_consequence, validate_safe_id, AreaRecord, AuditReport, CertificationRecord,
+    validate_optional_consequence, validate_safe_id, AreaRecord, AuditReport,
+    BehaviorConflictKind, BehaviorConflictRecord, BehaviorConflictStatus, CertificationRecord,
     CriterionRecord, DecisionRecord, DecisionStatus, EvidenceKind, EvidenceRecord, EvidenceVerdict,
     FindingRecord, FindingSeverity, FindingStatus, GoalDetail, GoalView, IdeaRecord, IdeaStatus,
     LifecycleStatus, MigrationReport, NextAction, OutcomeDetailView, OutcomeRecord, PlanRecord,
@@ -1119,6 +1125,7 @@ impl<'a> RoEngine<'a> {
             statement: statement.into(),
             status: BehaviorStatus::Active,
             applies_to,
+            last_acknowledged: None,
             created_at: now.clone(),
             updated_at: now,
         };
@@ -1157,7 +1164,7 @@ impl<'a> RoEngine<'a> {
     pub fn behavior_retire(&self, behavior_id: &str) -> Result<BehaviorRecord, CoreError> {
         validate_safe_id("behavior_id", behavior_id)?;
         let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
-        let mut rec = self.store.read_behavior(behavior_id)?;
+        let mut rec = self.read_behavior_exact(behavior_id)?;
         if !matches!(rec.status, BehaviorStatus::Active | BehaviorStatus::Defect) {
             return Err(CoreError::InvalidStateTransition {
                 detail: format!(
@@ -1166,10 +1173,348 @@ impl<'a> RoEngine<'a> {
                 ),
             });
         }
+        let now = now_iso8601(self.clock);
         rec.status = BehaviorStatus::Retired;
+        rec.updated_at = now.clone();
+        self.store.write_behavior_locked(&rec)?;
+        self.clear_conflicts_for_retired_behavior_locked(behavior_id, &now)?;
+        Ok(rec)
+    }
+
+    pub fn behavior_amend(
+        &self,
+        behavior_id: &str,
+        statement: Option<String>,
+        supports: Option<Vec<String>>,
+        applies_to: Option<Vec<String>>,
+        resolves_conflict: Option<&str>,
+    ) -> Result<BehaviorRecord, CoreError> {
+        validate_safe_id("behavior_id", behavior_id)?;
+        if statement.is_none()
+            && supports.is_none()
+            && applies_to.is_none()
+            && resolves_conflict.is_none()
+        {
+            return Err(CoreError::InvalidArgument {
+                detail: "behavior amend requires at least one of statement, supports, applies_to, or resolves_conflict".to_string(),
+            });
+        }
+        if let Some(ref text) = statement {
+            if text.trim().is_empty() {
+                return Err(CoreError::InvalidArgument {
+                    detail: "behavior statement must not be empty".to_string(),
+                });
+            }
+        }
+        if let Some(ref patterns) = applies_to {
+            if patterns.is_empty() {
+                return Err(CoreError::InvalidArgument {
+                    detail: "behavior applies_to must contain at least one pattern".to_string(),
+                });
+            }
+            for pat in patterns {
+                validate_applies_to_pattern(pat)?;
+            }
+        }
+        if let Some(cid) = resolves_conflict {
+            validate_safe_id("conflict_id", cid)?;
+        }
+
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        let mut rec = self.read_behavior_exact(behavior_id)?;
+        if !matches!(rec.status, BehaviorStatus::Active | BehaviorStatus::Defect) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot amend behavior {behavior_id:?} from status {:?}",
+                    rec.status
+                ),
+            });
+        }
+
+        if let Some(oids) = supports {
+            if oids.is_empty() {
+                return Err(CoreError::InvalidArgument {
+                    detail: "behavior supports list must not be empty".to_string(),
+                });
+            }
+            let outcomes_map: BTreeMap<String, OutcomeRecord> = self
+                .outcome_list()?
+                .into_iter()
+                .map(|o| (o.id.clone(), o))
+                .collect();
+            let mut seen = BTreeSet::new();
+            for oid in &oids {
+                validate_safe_id("outcome_id", oid)?;
+                if !seen.insert(oid.as_str()) {
+                    return Err(CoreError::InvalidArgument {
+                        detail: format!("duplicate outcome_id {oid:?} in behavior supports"),
+                    });
+                }
+                let Some(outcome) = outcomes_map.get(oid) else {
+                    return Err(CoreError::InvalidArgument {
+                        detail: format!("unknown outcome {oid:?} in behavior supports"),
+                    });
+                };
+                if outcome.status != LifecycleStatus::Confirmed {
+                    return Err(CoreError::InvalidArgument {
+                        detail: format!(
+                            "outcome {oid:?} has status {:?}; must be confirmed before linking behavior",
+                            outcome.status
+                        ),
+                    });
+                }
+            }
+            if !oids.iter().any(|oid| oid == &rec.outcome_id) {
+                return Err(CoreError::InvalidArgument {
+                    detail: format!(
+                        "behavior {behavior_id:?} supports list must preserve primary outcome_id {:?}",
+                        rec.outcome_id
+                    ),
+                });
+            }
+            rec.supports = oids;
+        }
+
+        let mut conflict_to_write: Option<BehaviorConflictRecord> = None;
+        let now = now_iso8601(self.clock);
+        if let Some(cid) = resolves_conflict {
+            let conflict_path = self.behavior_conflict_path(cid);
+            if !conflict_path.exists() {
+                return Err(CoreError::InvalidArgument {
+                    detail: format!("unknown behavior conflict {cid:?}"),
+                });
+            }
+            let mut conflict = self.read_behavior_conflict_exact(cid)?;
+            if conflict.behavior_id != behavior_id && conflict.against_behavior_id != behavior_id {
+                return Err(CoreError::InvalidArgument {
+                    detail: format!(
+                        "conflict {cid:?} links {:?} and {:?}, not {:?}",
+                        conflict.behavior_id, conflict.against_behavior_id, behavior_id
+                    ),
+                });
+            }
+            if conflict.status != BehaviorConflictStatus::Active {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "conflict {cid:?} cannot be resolved from status {:?}",
+                        conflict.status
+                    ),
+                });
+            }
+            conflict.status = BehaviorConflictStatus::Resolved;
+            conflict.resolved_at = Some(now.clone());
+            conflict.resolved_by_behavior_id = Some(behavior_id.to_string());
+            conflict.resolution_reason =
+                Some(format!("resolved by amending behavior {behavior_id}"));
+            conflict.validate()?;
+            conflict_to_write = Some(conflict);
+        }
+
+        if let Some(text) = statement {
+            rec.statement = text.trim().to_string();
+        }
+        if let Some(patterns) = applies_to {
+            rec.applies_to = patterns;
+        }
+        rec.updated_at = now;
+        rec.validate()?;
+
+        if let Some(conflict) = conflict_to_write {
+            atomic_write_json(&self.behavior_conflict_path(&conflict.id), &conflict)?;
+        }
+        self.store.write_behavior_locked(&rec)?;
+        Ok(rec)
+    }
+
+    pub fn behavior_relocate(
+        &self,
+        behavior_id: &str,
+        to_globs: Vec<String>,
+    ) -> Result<BehaviorRecord, CoreError> {
+        validate_safe_id("behavior_id", behavior_id)?;
+        if to_globs.is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "behavior relocate requires at least one --to glob".to_string(),
+            });
+        }
+        for pat in &to_globs {
+            validate_applies_to_pattern(pat)?;
+        }
+
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        let mut rec = self.read_behavior_exact(behavior_id)?;
+        if !matches!(rec.status, BehaviorStatus::Active | BehaviorStatus::Defect) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot relocate behavior {behavior_id:?} from status {:?}",
+                    rec.status
+                ),
+            });
+        }
+
+        let skip_rules =
+            SkipRules::new([".git", ".ro", ".gdd", ".ds_store", "thumbs.db", "desktop.ini"]);
+        let files = scan_workspace_files(
+            &self.workspace_root,
+            &skip_rules,
+            ReparsePointPolicy::Skip,
+        )?;
+        for pat in &to_globs {
+            if !files.iter().any(|rel| path_matches_pattern(rel, pat)) {
+                return Err(CoreError::InvalidArgument {
+                    detail: format!(
+                        "relocate pattern {pat:?} matched zero regular workspace files"
+                    ),
+                });
+            }
+        }
+
+        rec.applies_to = to_globs;
         rec.updated_at = now_iso8601(self.clock);
         self.store.write_behavior_locked(&rec)?;
         Ok(rec)
+    }
+
+    pub fn behavior_acknowledge(
+        &self,
+        behavior_id: &str,
+        why: impl Into<String>,
+    ) -> Result<BehaviorRecord, CoreError> {
+        validate_safe_id("behavior_id", behavior_id)?;
+        let why = why.into();
+        let trimmed_why = why.trim();
+        if trimmed_why.is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "behavior acknowledge --why must not be empty".to_string(),
+            });
+        }
+
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        let mut rec = self.read_behavior_exact(behavior_id)?;
+        if !matches!(rec.status, BehaviorStatus::Active | BehaviorStatus::Defect) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot acknowledge behavior {behavior_id:?} from status {:?}",
+                    rec.status
+                ),
+            });
+        }
+
+        let Some(commit_sha) = detect_git_head_sha(&self.workspace_root) else {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot acknowledge behavior {behavior_id:?} outside a git repository with a valid HEAD commit"
+                ),
+            });
+        };
+
+        let now = now_iso8601(self.clock);
+        rec.last_acknowledged = Some(BehaviorAcknowledgment {
+            commit_sha,
+            acknowledged_at: now.clone(),
+            reason: trimmed_why.to_string(),
+        });
+        rec.updated_at = now;
+        self.store.write_behavior_locked(&rec)?;
+        Ok(rec)
+    }
+
+    pub fn behavior_report_conflict(
+        &self,
+        behavior_id: &str,
+        against_behavior_id: &str,
+        kind: BehaviorConflictKind,
+        why: impl Into<String>,
+    ) -> Result<BehaviorConflictRecord, CoreError> {
+        validate_safe_id("behavior_id", behavior_id)?;
+        validate_safe_id("against_behavior_id", against_behavior_id)?;
+        if behavior_id == against_behavior_id {
+            return Err(CoreError::InvalidArgument {
+                detail: format!(
+                    "cannot report a behavior conflict against self ({behavior_id:?})"
+                ),
+            });
+        }
+        let why = why.into();
+        let trimmed_why = why.trim();
+        if trimmed_why.is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "behavior report-conflict --why must not be empty".to_string(),
+            });
+        }
+
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        let primary = self.read_behavior_exact(behavior_id)?;
+        let against = self.read_behavior_exact(against_behavior_id)?;
+        if !matches!(primary.status, BehaviorStatus::Active | BehaviorStatus::Defect) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot report conflict for retired behavior {behavior_id:?}"
+                ),
+            });
+        }
+        if !matches!(against.status, BehaviorStatus::Active | BehaviorStatus::Defect) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot report conflict against retired behavior {against_behavior_id:?}"
+                ),
+            });
+        }
+
+        fs::create_dir_all(self.behavior_conflict_dir())?;
+        let conf_id = self.next_conflict_id_locked()?;
+        let path = self.behavior_conflict_path(&conf_id);
+        ensure_json_record_absent(&path, "behavior conflict", &conf_id)?;
+
+        let rec = BehaviorConflictRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            id: conf_id,
+            behavior_id: behavior_id.to_string(),
+            against_behavior_id: against_behavior_id.to_string(),
+            kind,
+            status: BehaviorConflictStatus::Active,
+            why: trimmed_why.to_string(),
+            reported_at: now_iso8601(self.clock),
+            resolved_at: None,
+            resolved_by_behavior_id: None,
+            resolution_reason: None,
+        };
+        rec.validate()?;
+        atomic_write_json(&path, &rec)?;
+        Ok(rec)
+    }
+
+    pub fn behavior_conflict_list(
+        &self,
+        status: Option<BehaviorConflictStatus>,
+    ) -> Result<Vec<BehaviorConflictRecord>, CoreError> {
+        let mut records: Vec<BehaviorConflictRecord> =
+            read_json_dir(&self.behavior_conflict_dir())?;
+        for rec in &records {
+            rec.validate()?;
+        }
+        if let Some(wanted) = status {
+            records.retain(|r| r.status == wanted);
+        }
+        records.sort_by(|a, b| a.id.cmp(&b.id));
+        Ok(records)
+    }
+
+    pub fn live_active_behavior_conflicts(&self) -> Result<Vec<BehaviorConflictRecord>, CoreError> {
+        let all_behaviors = self.behavior_list(None, None, None)?;
+        let non_retired: BTreeSet<&str> = all_behaviors
+            .iter()
+            .filter(|b| b.status != BehaviorStatus::Retired)
+            .map(|b| b.behavior_id.as_str())
+            .collect();
+        let active = self.behavior_conflict_list(Some(BehaviorConflictStatus::Active))?;
+        Ok(active
+            .into_iter()
+            .filter(|c| {
+                non_retired.contains(c.behavior_id.as_str())
+                    && non_retired.contains(c.against_behavior_id.as_str())
+            })
+            .collect())
     }
 
     // -----------------------------------------------------------------------
@@ -2137,7 +2482,19 @@ impl<'a> RoEngine<'a> {
         let goal = self.store.read_goal(goal_id)?;
         let detail = self.read_goal_detail(goal_id)?;
         let outcomes = self.outcome_list()?;
-        let active_behaviors = self.behavior_list(None, None, Some(BehaviorStatus::Active))?;
+        let all_behaviors = self.behavior_list(None, None, None)?;
+        let active_behaviors: Vec<BehaviorRecord> = all_behaviors
+            .iter()
+            .filter(|b| b.status == BehaviorStatus::Active)
+            .cloned()
+            .collect();
+        let checked_paths: BTreeSet<String> = detail
+            .work_items
+            .iter()
+            .flat_map(|w| w.changed_paths.iter().cloned())
+            .collect();
+        let active_conflicts =
+            self.goal_relevant_active_conflicts(&goal, &detail, &all_behaviors, &checked_paths)?;
         let audit = self.audit(goal_id)?;
         let events = self.store.read_events(goal_id)?;
         let test_issues = latest_test_run_issues(&detail, &events);
@@ -2147,6 +2504,7 @@ impl<'a> RoEngine<'a> {
             &detail,
             &outcomes,
             &active_behaviors,
+            &active_conflicts,
             &audit,
             &events,
             test_issues,
@@ -2276,6 +2634,20 @@ impl<'a> RoEngine<'a> {
                     b.behavior_id, b.statement
                 ));
             }
+        }
+
+        // Fail close gate if any live active behavior conflict touches this goal's outcomes or changed paths.
+        for conflict in
+            self.goal_relevant_active_conflicts(&goal, &detail, &all_behaviors, &checked_paths)?
+        {
+            issues.push(format!(
+                "active behavior conflict {} ({}) between {} and {}: {}",
+                conflict.id,
+                conflict.kind.as_str(),
+                conflict.behavior_id,
+                conflict.against_behavior_id,
+                conflict.why
+            ));
         }
 
         let mut all_governs = BTreeSet::new();
@@ -2770,6 +3142,147 @@ impl<'a> RoEngine<'a> {
         self.store.append_event(&event)?;
         Ok(event)
     }
+
+    fn behavior_json_path(&self, behavior_id: &str) -> PathBuf {
+        self.store
+            .ro_dir()
+            .join("behaviors")
+            .join(format!("{behavior_id}.json"))
+    }
+
+    fn behavior_conflict_dir(&self) -> PathBuf {
+        self.store.ro_dir().join("behavior-conflicts")
+    }
+
+    fn behavior_conflict_path(&self, conflict_id: &str) -> PathBuf {
+        self.behavior_conflict_dir()
+            .join(format!("{conflict_id}.json"))
+    }
+
+    fn read_behavior_exact(&self, behavior_id: &str) -> Result<BehaviorRecord, CoreError> {
+        validate_safe_id("behavior_id", behavior_id)?;
+        let path = self.behavior_json_path(behavior_id);
+        let rec: BehaviorRecord =
+            read_json_record_exact(&path, "behavior", behavior_id, |b: &BehaviorRecord| {
+                b.behavior_id.as_str()
+            })?;
+        rec.validate()?;
+        Ok(rec)
+    }
+
+    fn read_behavior_conflict_exact(
+        &self,
+        conflict_id: &str,
+    ) -> Result<BehaviorConflictRecord, CoreError> {
+        validate_safe_id("conflict_id", conflict_id)?;
+        let path = self.behavior_conflict_path(conflict_id);
+        let rec: BehaviorConflictRecord = read_json_record_exact(
+            &path,
+            "behavior conflict",
+            conflict_id,
+            |c: &BehaviorConflictRecord| c.id.as_str(),
+        )?;
+        rec.validate()?;
+        Ok(rec)
+    }
+
+    fn next_conflict_id_locked(&self) -> Result<String, CoreError> {
+        let dir = self.behavior_conflict_dir();
+        if !dir.is_dir() {
+            return Ok("CONF-0001".to_string());
+        }
+        let mut max_num = 0u64;
+        for entry in fs::read_dir(&dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+                if let Some(num) = stem
+                    .strip_prefix("CONF-")
+                    .and_then(|rest| rest.parse::<u64>().ok())
+                {
+                    max_num = max_num.max(num);
+                }
+            }
+        }
+        Ok(format!("CONF-{:04}", max_num + 1))
+    }
+
+    fn clear_conflicts_for_retired_behavior_locked(
+        &self,
+        behavior_id: &str,
+        now: &str,
+    ) -> Result<(), CoreError> {
+        for mut conflict in self.behavior_conflict_list(Some(BehaviorConflictStatus::Active))? {
+            if conflict.behavior_id == behavior_id || conflict.against_behavior_id == behavior_id {
+                conflict.status = BehaviorConflictStatus::Resolved;
+                conflict.resolved_at = Some(now.to_string());
+                conflict.resolved_by_behavior_id = Some(behavior_id.to_string());
+                conflict.resolution_reason =
+                    Some(format!("cleared by retiring behavior {behavior_id}"));
+                conflict.validate()?;
+                atomic_write_json(&self.behavior_conflict_path(&conflict.id), &conflict)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn goal_relevant_active_conflicts(
+        &self,
+        goal: &GoalRecord,
+        detail: &GoalDetail,
+        all_behaviors: &[BehaviorRecord],
+        checked_paths: &BTreeSet<String>,
+    ) -> Result<Vec<BehaviorConflictRecord>, CoreError> {
+        let active_conflicts =
+            self.behavior_conflict_list(Some(BehaviorConflictStatus::Active))?;
+        if active_conflicts.is_empty() {
+            return Ok(Vec::new());
+        }
+        let behaviors_by_id: BTreeMap<&str, &BehaviorRecord> = all_behaviors
+            .iter()
+            .map(|b| (b.behavior_id.as_str(), b))
+            .collect();
+        let mut goal_outcomes: BTreeSet<&str> = BTreeSet::new();
+        if !goal.outcome_id.trim().is_empty() {
+            goal_outcomes.insert(goal.outcome_id.as_str());
+        }
+        for oid in &detail.secondary_outcomes {
+            if !oid.trim().is_empty() {
+                goal_outcomes.insert(oid.as_str());
+            }
+        }
+        let touches_goal = |b: &BehaviorRecord| -> bool {
+            let outcome_match = b
+                .supported_outcome_ids()
+                .into_iter()
+                .any(|oid| goal_outcomes.contains(oid));
+            let path_match = checked_paths
+                .iter()
+                .any(|rel| b.applies_to.iter().any(|p| path_matches_pattern(rel, p)));
+            outcome_match || path_match
+        };
+        let mut matched = Vec::new();
+        for conflict in active_conflicts {
+            let Some(primary) = behaviors_by_id.get(conflict.behavior_id.as_str()) else {
+                continue;
+            };
+            let Some(against) = behaviors_by_id.get(conflict.against_behavior_id.as_str()) else {
+                continue;
+            };
+            if primary.status == BehaviorStatus::Retired
+                || against.status == BehaviorStatus::Retired
+            {
+                continue;
+            }
+            if touches_goal(primary) || touches_goal(against) {
+                matched.push(conflict);
+            }
+        }
+        Ok(matched)
+    }
 }
 
 fn latest_work_event_index(events: &[EventRecord]) -> Option<usize> {
@@ -2852,6 +3365,47 @@ fn certification_issues(detail: &GoalDetail, events: &[EventRecord]) -> Vec<Stri
         issues.push("certification is stale relative to latest work item update".to_string());
     }
     issues
+}
+
+fn detect_git_head_sha(workspace_root: &Path) -> Option<String> {
+    if !workspace_root.exists() {
+        return None;
+    }
+    let scratch = ScratchDir::new("ro-core-git-head").ok()?;
+    let env = EnvAllowlist::new(scratch.path());
+    let inside = CommandSpec::new(
+        "git",
+        vec![
+            "--no-optional-locks".to_string(),
+            "rev-parse".to_string(),
+            "--is-inside-work-tree".to_string(),
+        ],
+    )
+    .with_cwd(workspace_root);
+    let inside_out = ZeroShellRunner::run(&inside, &env).ok()?;
+    if !inside_out.success || inside_out.stdout.trim() != "true" {
+        return None;
+    }
+    let head = CommandSpec::new(
+        "git",
+        vec![
+            "--no-optional-locks".to_string(),
+            "rev-parse".to_string(),
+            "--verify".to_string(),
+            "HEAD".to_string(),
+        ],
+    )
+    .with_cwd(workspace_root);
+    let head_out = ZeroShellRunner::run(&head, &env).ok()?;
+    if !head_out.success {
+        return None;
+    }
+    let sha = head_out.stdout.trim();
+    if sha.is_empty() {
+        None
+    } else {
+        Some(sha.to_string())
+    }
 }
 
 fn sanitize_repo_id(repo_name: &str) -> String {

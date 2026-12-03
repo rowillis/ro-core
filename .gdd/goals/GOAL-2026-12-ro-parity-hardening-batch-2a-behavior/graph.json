@@ -323,7 +323,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement behavior amend, relocate, acknowledge, and report-conflict with conflict close-gating, strict glob confinement, acceptance conflict display, and implicit-invariant proof matrix (`docs/invariants/batch-2a-slice-1.md`)",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -342,16 +342,23 @@
           "crates/ro-cli/src/commands.rs",
           "docs/invariants/batch-2a-slice-1.md"
         ],
-        "plan_row": 152
+        "plan_row": 152,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented ro behavior amend/relocate/acknowledge/report-conflict, strict brace-expanded glob confinement, conflict close-gating across audit/before_you_accept/goal_close, live conflict display, and implicit-invariant proof matrix docs/invariants/batch-2a-slice-1.md (B-945b55cd, amended B-e329adf1).",
+          "scope": "in",
+          "at": "2026-12-03T21:13:11.047Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T21:13:11.047Z"
     },
     {
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify Slice 1 behavior governance, conflict close-gating, bug-to-property regressions, and invariant proofs/counterexamples",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -364,10 +371,61 @@
           "crates/ro-core/tests/**",
           "crates/ro-cli/tests/**"
         ],
-        "plan_row": 153
+        "plan_row": 153,
+        "criterion_claim": {
+          "criterion": "SC-0004",
+          "claim": "Verified Slice 1 offline seeded property tests (batch_2a_slice_1_properties: 4 passed), store contracts (21 passed), core engine (28 passed), and compiled CLI E2E suite (ro_cli_e2e: 14 passed) with zero regressions.",
+          "scope": "in",
+          "at": "2026-12-03T21:13:12.511Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T21:13:12.511Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "14 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "crates/ro-cli/Cargo.toml",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-core/Cargo.toml",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-store/Cargo.toml",
+          "crates/ro-store/src/store.rs",
+          "docs/invariants/batch-2a-slice-1.md"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-03T21:13:11.047Z",
+      "updated_at": "2026-12-03T21:13:11.047Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "4 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-03T21:13:12.511Z",
+      "updated_at": "2026-12-03T21:13:12.511Z"
     }
   ],
   "edges": [
@@ -538,6 +596,30 @@
       "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
       "relation": "derived_from",
       "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-03T21:13:11.047Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-03T21:13:11.047Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-03T21:13:12.511Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-03T21:13:12.511Z"
     }
   ],
   "next_sequences": {
@@ -550,7 +632,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 3,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,

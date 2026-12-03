@@ -1,6 +1,6 @@
 //! Zero-dependency ergonomic CLI argument parser with `--json` anywhere and
 //! `CON-02` hard refusal of `--now` on compiled non-test `ro` binaries.
-// governs: B-29645faa
+// governs: B-29645faa, B-945b55cd
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -24,6 +24,7 @@ const BOOL_FLAGS: &[&str] = &[
 const KNOWN_OPTIONS: &[&str] = &[
     "action",
     "actor",
+    "against",
     "api-key-env",
     "applies-to",
     "approver",
@@ -81,6 +82,7 @@ const KNOWN_OPTIONS: &[&str] = &[
     "reconciliation-ref",
     "repo-id",
     "resolution",
+    "resolves-conflict",
     "reviewed",
     "role",
     "severity",
@@ -89,9 +91,11 @@ const KNOWN_OPTIONS: &[&str] = &[
     "status",
     "subject",
     "summary",
+    "supports",
     "tag",
     "timeout",
     "title",
+    "to",
     "tracker",
     "ttl",
     "verdict",

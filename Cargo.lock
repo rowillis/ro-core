@@ -666,6 +666,7 @@ dependencies = [
 name = "ro-cli"
 version = "0.1.0"
 dependencies = [
+ "rand",
  "ro-authority",
  "ro-core",
  "ro-exec",
@@ -682,6 +683,7 @@ name = "ro-core"
 version = "0.1.0"
 dependencies = [
  "hex",
+ "rand",
  "ro-authority",
  "ro-exec",
  "ro-store",
@@ -746,6 +748,7 @@ version = "0.1.0"
 dependencies = [
  "hex",
  "libc",
+ "rand",
  "rusqlite",
  "serde",
  "serde_json",
