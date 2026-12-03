@@ -3799,7 +3799,7 @@
       "id": "FIND-0012",
       "type": "finding",
       "title": "A custom CLI provider whose permissions.read_only is an empty word list is accepted on the certifier ladder by ro migrate-from-gdd (migrate.rs:2263-2284) and by validate_models_config_file (acp.rs:410-411). GDD's providerPlacementErrors (.gdd-controller/lib/models.mjs:290-291) refuses this because nothing would keep the certifier read-only. ro then runs the certifier with no read-only permission words. Real use: the input is schema-valid per models.schema.json (read_only is array|null with no minItems), so it falls inside the Input form, which promises fail-closed refusal for weakened read-only safety. Outcome impact: the converted model ladder silently loosens a safety rule GDD enforces.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -3842,16 +3842,26 @@
           "producer": null,
           "at": "2026-12-03T15:50:48.448Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Updated validate_provider_role_placement and expand_cli_provider_rung_command (crates/ro-core/src/migrate.rs) to refuse custom CLI providers whose permissions.read_only is empty [] on the certifier role, enforced in both ro migrate-from-gdd and validate_models_config_file (crates/ro-cli/src/acp.rs), with regression tests in ro_core_engine.rs and acp.rs.",
+          "evidence": [
+            "EVD-0039"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T15:57:13.476Z"
+        },
+        "resolution": "Updated validate_provider_role_placement and expand_cli_provider_rung_command (crates/ro-core/src/migrate.rs) to refuse custom CLI providers whose permissions.read_only is empty [] on the certifier role, enforced in both ro migrate-from-gdd and validate_models_config_file (crates/ro-cli/src/acp.rs), with regression tests in ro_core_engine.rs and acp.rs."
       },
       "created_at": "2026-12-03T15:50:48.448Z",
-      "updated_at": "2026-12-03T15:50:48.448Z"
+      "updated_at": "2026-12-03T15:57:13.476Z"
     },
     {
       "id": "FIND-0013",
       "type": "finding",
       "title": "Rung model values are not validated against models.schema.json's model pattern (migrate.rs:1466, acp.rs:394-443). For a custom CLI provider, migration substitutes {model} into the launch words (migrate.rs:2715-2732). At run time ro substitutes {workspace} and {prompt} again over those words (acp.rs:1741-1750). A model value containing {prompt} or {workspace} is therefore expanded a second time, putting the brief or the workspace path into the model argument. GDD substitutes in one pass and refuses such a model value. This is out-of-scope input (schema-invalid model) that is accepted silently instead of refused.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -3893,16 +3903,26 @@
           "producer": null,
           "at": "2026-12-03T15:50:48.448Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Added validate_model_name enforcing models.schema.json pattern ^[A-Za-z0-9@][A-Za-z0-9._:/+@-]*$ in convert_gdd_models_json (both roles and rungs paths), expand_cli_provider_rung_command, and validate_models_config_file (crates/ro-cli/src/acp.rs), refusing placeholder strings like m{prompt} or m{workspace} with regression tests.",
+          "evidence": [
+            "EVD-0040"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T15:57:14.006Z"
+        },
+        "resolution": "Added validate_model_name enforcing models.schema.json pattern ^[A-Za-z0-9@][A-Za-z0-9._:/+@-]*$ in convert_gdd_models_json (both roles and rungs paths), expand_cli_provider_rung_command, and validate_models_config_file (crates/ro-cli/src/acp.rs), refusing placeholder strings like m{prompt} or m{workspace} with regression tests."
       },
       "created_at": "2026-12-03T15:50:48.448Z",
-      "updated_at": "2026-12-03T15:50:48.448Z"
+      "updated_at": "2026-12-03T15:57:14.006Z"
     },
     {
       "id": "FIND-0014",
       "type": "finding",
       "title": "build_before_you_accept_report (crates/ro-core/src/acceptance.rs:192-208,260-280) keeps its own copy of the behavior-to-outcome link rule that reads only BehaviorRecord.outcome_id. This goal moved the close gate and audit (engine.rs:2304-2330) and RoIndex to supported_outcome_ids(), but left this copy unchanged. For a migrated behavior with supports [O-1, O-2], the Before you accept outcomes table omits O-2. The Unlinked Active Behaviors section says every behavior links cleanly even when O-2 is unconfirmed, while ro audit reports it. This is structural debt (a second copy of the rule). Real use: GDD behaviors carry supports arrays, and a multi-outcome one is the input form this goal widened to. Outcome impact: the person accepting a goal is shown fewer outcome links than the migrated record holds.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -3942,10 +3962,86 @@
           "producer": null,
           "at": "2026-12-03T15:50:48.448Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Updated build_before_you_accept_report (crates/ro-core/src/acceptance.rs) with // governs: B-74ab0d91 to iterate b.supported_outcome_ids() and detail.secondary_outcomes for acceptance outcomes and unlinked-behavior checks, plus adversarial.rs and commands.rs displays, with regression test custom_cli_coder_empty_read_only_allowed_and_before_you_accept_includes_secondary_supports.",
+          "evidence": [
+            "EVD-0041"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T15:57:14.522Z"
+        },
+        "resolution": "Updated build_before_you_accept_report (crates/ro-core/src/acceptance.rs) with // governs: B-74ab0d91 to iterate b.supported_outcome_ids() and detail.secondary_outcomes for acceptance outcomes and unlinked-behavior checks, plus adversarial.rs and commands.rs displays, with regression test custom_cli_coder_empty_read_only_allowed_and_before_you_accept_includes_secondary_supports."
       },
       "created_at": "2026-12-03T15:50:48.448Z",
-      "updated_at": "2026-12-03T15:50:48.448Z"
+      "updated_at": "2026-12-03T15:57:14.522Z"
+    },
+    {
+      "id": "EVD-0039",
+      "type": "evidence",
+      "title": "test pass for FIND-0012",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0012",
+        "fingerprint": "a17fb36454226bf89578141f275b93e14f226b44bd1e7066ab2b492195c98ae9",
+        "summary": "Fixed REV-0002 findings FIND-0012, FIND-0013, and FIND-0014 in commit 39344af and verified all workspace tests pass via cargo test --offline --quiet (11+11+13+17+28+3+14+7+8+7+6+8+1+21+12 tests).",
+        "references": [
+          "commit:39344af",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-core/src/acceptance.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T15:57:01.464Z",
+      "updated_at": "2026-12-03T15:57:01.464Z"
+    },
+    {
+      "id": "EVD-0040",
+      "type": "evidence",
+      "title": "test pass for FIND-0013",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0013",
+        "fingerprint": "f400d32dc97bfb47cf09be20a63ae2e194eb6d8edb0e27efa91b49aee4cf3d08",
+        "summary": "Fixed REV-0002 findings FIND-0012, FIND-0013, and FIND-0014 in commit 39344af and verified all workspace tests pass via cargo test --offline --quiet (11+11+13+17+28+3+14+7+8+7+6+8+1+21+12 tests).",
+        "references": [
+          "commit:39344af",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-core/src/acceptance.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T15:57:01.464Z",
+      "updated_at": "2026-12-03T15:57:01.464Z"
+    },
+    {
+      "id": "EVD-0041",
+      "type": "evidence",
+      "title": "test pass for FIND-0014",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0014",
+        "fingerprint": "0e123a03f50b9fc6d04287589093e437cb61ddf01c5a707ac63b4d6d0fb39671",
+        "summary": "Fixed REV-0002 findings FIND-0012, FIND-0013, and FIND-0014 in commit 39344af and verified all workspace tests pass via cargo test --offline --quiet (11+11+13+17+28+3+14+7+8+7+6+8+1+21+12 tests).",
+        "references": [
+          "commit:39344af",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-core/src/acceptance.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T15:57:01.464Z",
+      "updated_at": "2026-12-03T15:57:01.464Z"
     }
   ],
   "edges": [
@@ -4356,11 +4452,29 @@
       "target": "REV-0002",
       "relation": "derived_from",
       "created_at": "2026-12-03T15:50:48.448Z"
+    },
+    {
+      "source": "EVD-0039",
+      "target": "FIND-0012",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:57:01.464Z"
+    },
+    {
+      "source": "EVD-0040",
+      "target": "FIND-0013",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:57:01.464Z"
+    },
+    {
+      "source": "EVD-0041",
+      "target": "FIND-0014",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:57:01.464Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 39,
+    "EVD": 42,
     "FIND": 15,
     "DEC": 4,
     "RISK": 1,

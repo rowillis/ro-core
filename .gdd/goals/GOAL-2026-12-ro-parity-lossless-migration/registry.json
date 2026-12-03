@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-parity-lossless-migration",
-  "revision": 8,
-  "digest": "27212b833b5fe8c778106316aced5ebb8b203ab28cb3c2f6c89871437fab0f20",
+  "revision": 9,
+  "digest": "bad80784d2cea88c814dc1eb70e5b8e1832aae9e4656450e48e7930e662d3bc4",
   "created_at": "2026-12-03T10:40:59.610Z",
-  "updated_at": "2026-12-03T15:28:44.624Z",
+  "updated_at": "2026-12-03T15:57:15.044Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-03T10:40:59.610Z",
@@ -71,7 +71,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "4172d2067f398e084c4c685609c9d89fce9cbc19616e9409f77382651e241a1b",
@@ -402,6 +402,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-03T15:57:15.044Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-run Slice 3 suite after resolving REV-0002 findings FIND-0012..FIND-0014",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]
