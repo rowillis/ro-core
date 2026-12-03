@@ -2166,6 +2166,46 @@
       },
       "created_at": "2026-12-03T05:51:52.392Z",
       "updated_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "id": "EVD-0041",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+        "fingerprint": "sha256:a304095484b948e228941a06e1a4f8774fc34322cbea416178714d0f6c791bb2",
+        "commit": "38f90a1e39c96796e7c56cb2e237661e29d981c3",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 827928,
+        "run_id": "RUN-20261203T055207Z-38f90a1e",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 6,
+        "registry_digest": "9df25ca7e476a74dc9d7656f8095132b52daa9e3359dd2c233906c6dced7f25a",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T055207Z-38f90a1e.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "2f8fe193b54bf9a1b21e18070fd6864963db9646df8884e191e1570509e414d9"
+      },
+      "created_at": "2026-12-03T05:52:07.633Z",
+      "updated_at": "2026-12-03T05:52:07.633Z"
     }
   ],
   "edges": [
@@ -2564,11 +2604,17 @@
       "target": "CON-0009",
       "relation": "verifies",
       "created_at": "2026-12-03T05:51:52.392Z"
+    },
+    {
+      "source": "EVD-0041",
+      "target": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+      "relation": "verifies",
+      "created_at": "2026-12-03T05:52:07.633Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 41,
+    "EVD": 42,
     "FIND": 11,
     "DEC": 1,
     "RISK": 1,
