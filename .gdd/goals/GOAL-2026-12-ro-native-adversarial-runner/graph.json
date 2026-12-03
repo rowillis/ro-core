@@ -1071,6 +1071,48 @@
       },
       "created_at": "2026-12-03T02:11:46.014Z",
       "updated_at": "2026-12-03T02:11:46.014Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "Refreshed preservation evidence for B-0bf8e637 and B-c9e94d51 against committed HEAD after FIND-0003/0004/0005 fixes: full workspace cargo test passed (0 failures, 0 warnings), 3-OS GitHub Actions CI run 47015380976 passed, and clean-HEAD registry run RUN-20261203T015422Z-37709be0 passed.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47015380976",
+          "RUN-20261203T015422Z-37709be0"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:490c991162e3af0c77fc47a75ae6e107a0d9fbb77b14229e1697723e22f1232c"
+      },
+      "created_at": "2026-12-03T02:13:47.990Z",
+      "updated_at": "2026-12-03T02:13:47.990Z"
+    },
+    {
+      "id": "EVD-0022",
+      "type": "evidence",
+      "title": "test pass for CON-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0010",
+        "fingerprint": "6727c294aa319ef7a3e5252f87d6c723c03fad3f934a1243066eef91fd77c21a",
+        "summary": "Refreshed preservation evidence for B-0bf8e637 and B-c9e94d51 against committed HEAD after FIND-0003/0004/0005 fixes: full workspace cargo test passed (0 failures, 0 warnings), 3-OS GitHub Actions CI run 47015380976 passed, and clean-HEAD registry run RUN-20261203T015422Z-37709be0 passed.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47015380976",
+          "RUN-20261203T015422Z-37709be0"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:7e4f7b17857396320cb95e152f4b3d1be5bb6cd43dd5b2525e82291904921aff"
+      },
+      "created_at": "2026-12-03T02:13:47.990Z",
+      "updated_at": "2026-12-03T02:13:47.990Z"
     }
   ],
   "edges": [
@@ -1337,11 +1379,23 @@
       "target": "SC-0004",
       "relation": "verifies",
       "created_at": "2026-12-03T02:11:46.014Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-03T02:13:47.990Z"
+    },
+    {
+      "source": "EVD-0022",
+      "target": "CON-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-03T02:13:47.990Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 21,
+    "EVD": 23,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,
