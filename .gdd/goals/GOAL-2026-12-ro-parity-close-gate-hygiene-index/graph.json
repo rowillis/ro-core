@@ -719,7 +719,7 @@
       "id": "FIND-0002",
       "type": "finding",
       "title": "independent_review failure for GOAL-2026-12-ro-parity-close-gate-hygiene-index",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "Review of 7422e92 at 500f913: SC-0001, SC-0003, SC-0004, SC-0005, SC-0006 each have targeted tests that depend on the new behavior. SC-0002 fails: only ro test run has a test that fails without its git probe; ro review run, ro certify run, ro certify record do not (blocking finding filed). Gate: exit-only group test T-c6bbd85e passed at b4d8fd6.",
@@ -737,10 +737,11 @@
           "producer": null,
           "at": "2026-12-03T04:49:30.596Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Resolved FIND-0001 with dirty and clean git hygiene assertions across all four commands (ro test run, ro review run, ro certify run, ro certify record) verified by EVD-0019; ready for fresh independent advisor review."
       },
       "created_at": "2026-12-03T04:49:30.596Z",
-      "updated_at": "2026-12-03T04:49:30.596Z"
+      "updated_at": "2026-12-03T04:52:18.801Z"
     },
     {
       "id": "EVD-0019",
@@ -993,12 +994,6 @@
       "source": "EVD-0018",
       "target": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
       "relation": "verifies",
-      "created_at": "2026-12-03T04:49:30.596Z"
-    },
-    {
-      "source": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
       "created_at": "2026-12-03T04:49:30.596Z"
     },
     {
