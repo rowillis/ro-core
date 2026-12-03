@@ -1,4 +1,5 @@
 //! Command handlers for all Stream 1 `ro` CLI commands with human-readable and `--json` parity.
+// governs: B-29645faa
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -31,7 +32,7 @@ use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
 use suite_contracts::CONTRACT_SCHEMA_VERSION;
 
 use crate::acp::{
-    detect_git_head_commit, execute_acp_run, execute_adversarial_ladder,
+    detect_git_head_commit, detect_git_hygiene, execute_acp_run, execute_adversarial_ladder,
     load_and_validate_models_config, load_pinned_certification_config, load_pinned_command_config,
     probe_endpoint, run_zero_shell, AcpRunParams, AdversarialRunParams, AgentHarness, AgentRole,
     CertifyMode,
@@ -82,6 +83,7 @@ pub fn dispatch(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         "review" => cmd_review(args),
         "certify" => cmd_certify(args),
         "audit" => cmd_audit(args),
+        "preflight" => cmd_preflight(args),
         "close" => cmd_close(args),
         "models" => cmd_models(args),
         "run" => cmd_run(args),
@@ -128,6 +130,7 @@ COMMANDS:
   review             Assemble briefs or run independent read-only advisor reviews
   certify            Assemble briefs, run rotated/command certification, or record results
   audit              Audit code -> behavior -> outcome traceability and anchors
+  preflight          Run deterministic close-readiness preflight checks for a goal
   close              Close an active goal (alias for `goal close`)
   models             List, check, and probe configured model endpoints (CON-04)
   run                Execute a zero-shell ACP/agent rung (CON-03/CON-04)
@@ -710,15 +713,17 @@ fn cmd_goal(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             args.validate(
                 "goal accept",
                 2,
-                &["goal", "actor", "approver", "proof", "proof-json"],
+                &["goal", "actor", "approver", "proof", "proof-json", "reviewed"],
                 &[],
                 false,
             )?;
             let goal_id = args.req_opt("goal")?;
             let actor = args.opt("actor").unwrap_or("agent");
+            let reviewed = args.opt("reviewed");
             let home = args.resolve_home()?;
             let submission = parse_approval_submission(args)?;
-            let (view, receipt) = engine.goal_accept(goal_id, actor, &home, submission)?;
+            let (view, receipt) =
+                engine.goal_accept_with_reviewed(goal_id, reviewed, actor, &home, submission)?;
             Ok(CommandOutput::new(
                 format!(
                     "Goal {} accepted by {} (receipt={})",
@@ -954,9 +959,10 @@ fn cmd_behavior(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             let status = match args.opt("status") {
                 Some("active") => Some(BehaviorStatus::Active),
                 Some("retired") => Some(BehaviorStatus::Retired),
+                Some("defect") => Some(BehaviorStatus::Defect),
                 Some(other) => {
                     return Err(CliError::invalid_argument(format!(
-                        "unrecognized behavior status {other:?}; expected active or retired"
+                        "unrecognized behavior status {other:?}; expected active, retired, or defect"
                     )));
                 }
                 None => None,
@@ -1488,15 +1494,24 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some("ignore") => {
-            args.validate("finding ignore", 2, &["goal", "id", "why", "actor"], &[], false)?;
+            args.validate(
+                "finding ignore",
+                2,
+                &["goal", "id", "why", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
             let goal_id = args.req_opt("goal")?;
             let id = args.req_opt("id")?;
             let why = args.req_opt("why")?;
             let actor = args.opt("actor").unwrap_or("cli");
-            let rec = engine.finding_ignore(goal_id, id, why, actor)?;
+            let home = args.resolve_home()?;
+            let approval = parse_approval_submission(args)?;
+            let (rec, receipt) =
+                engine.finding_ignore_verified(goal_id, id, why, actor, &home, Some(approval))?;
             Ok(CommandOutput::new(
                 format!("Finding {} ignored: {}", rec.id, rec.title),
-                json!({ "command": "finding.ignore", "finding": rec }),
+                json!({ "command": "finding.ignore", "finding": rec, "receipt": receipt }),
             ))
         }
         Some("list") | None => {
@@ -1591,8 +1606,9 @@ fn cmd_test(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             )?;
             let goal_id = args.req_opt("goal")?;
             let actor = args.opt("actor").unwrap_or("cli");
-            let dirty = args.has_flag("dirty");
-            let commit_sha = args.opt("commit").map(str::to_string);
+            let git = detect_git_hygiene(engine.workspace_root());
+            let dirty = args.has_flag("dirty") || git.dirty;
+            let commit_sha = args.opt("commit").map(str::to_string).or(git.head_commit);
 
             if !args.passthrough.is_empty() {
                 return Err(CliError::Core(ro_core::error::CoreError::Exec(
@@ -1699,8 +1715,9 @@ fn cmd_review(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             let goal_id = args.req_opt("goal")?;
             let explicit_harness = args.opt("harness").map(AgentHarness::parse).transpose()?;
             let models_config_path = args.opt("models-config").unwrap_or(".ro/models.json");
-            let commit_sha = args.opt("commit").map(str::to_string);
-            let dirty = args.has_flag("dirty");
+            let git = detect_git_hygiene(engine.workspace_root());
+            let commit_sha = args.opt("commit").map(str::to_string).or(git.head_commit);
+            let dirty = args.has_flag("dirty") || git.dirty;
             execute_adversarial_ladder(
                 &engine,
                 &AdversarialRunParams {
@@ -1748,8 +1765,9 @@ fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             let goal_id = args.req_opt("goal")?;
             let verdict = EvidenceVerdict::parse(args.req_opt("verdict")?)?;
             let summary = args.req_opt("summary")?;
-            let dirty = args.has_flag("dirty");
-            let commit_sha = args.opt("commit").map(str::to_string);
+            let git = detect_git_hygiene(engine.workspace_root());
+            let dirty = args.has_flag("dirty") || git.dirty;
+            let commit_sha = args.opt("commit").map(str::to_string).or(git.head_commit);
             let actor = args.opt("actor").unwrap_or("certifier");
             let home = args.resolve_home()?;
             let approval = parse_approval_submission(args)?;
@@ -1792,8 +1810,9 @@ fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 true,
             )?;
             let goal_id = args.req_opt("goal")?;
-            let dirty = args.has_flag("dirty");
-            let commit_sha = args.opt("commit").map(str::to_string);
+            let git = detect_git_hygiene(engine.workspace_root());
+            let dirty = args.has_flag("dirty") || git.dirty;
+            let commit_sha = args.opt("commit").map(str::to_string).or(git.head_commit);
             let actor = args.opt("actor").unwrap_or("certifier");
             let explicit_mode = args
                 .opt("mode")
@@ -1810,8 +1829,17 @@ fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             }
 
             let cfg_path = args.opt("config").unwrap_or(".ro/certification.json");
+            let cfg_exists = engine.workspace_root().join(cfg_path).exists();
             let (mode, cfg_opt) = match explicit_mode {
-                Some(CertifyMode::Ladder) => (CertifyMode::Ladder, None),
+                Some(CertifyMode::Ladder) => {
+                    let cfg_opt = if args.opt("config").is_some() || cfg_exists {
+                        let (cfg, _) = load_pinned_certification_config(&engine, cfg_path)?;
+                        Some(cfg)
+                    } else {
+                        None
+                    };
+                    (CertifyMode::Ladder, cfg_opt)
+                }
                 Some(CertifyMode::Command) => {
                     let (cfg, _) = load_pinned_certification_config(&engine, cfg_path)?;
                     if cfg.command.is_empty() {
@@ -1920,6 +1948,45 @@ fn cmd_audit(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         ),
         json!({ "command": "audit", "report": report }),
     ))
+}
+
+fn cmd_preflight(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("preflight", 1, &["goal"], &[], false)?;
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    let goal_id = args.req_opt("goal")?;
+    let git = detect_git_hygiene(engine.workspace_root());
+    let report = engine.preflight(goal_id, git.dirty, git.head_commit)?;
+    let human = if report.ok {
+        format!(
+            "Preflight for {} pass (checked_paths={}, git_dirty={}, surfaces_ok={})",
+            report.goal_id,
+            report.audit.checked_paths.len(),
+            report.git_dirty,
+            report.surfaces_ok
+        )
+    } else {
+        format!(
+            "Preflight for {} failed ({} issue(s)):\n{}",
+            report.goal_id,
+            report.issues.len(),
+            report
+                .issues
+                .iter()
+                .map(|i| format!("  - {i}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        )
+    };
+    let payload = json!({
+        "command": "preflight",
+        "report": report,
+    });
+    if report.ok {
+        Ok(CommandOutput::new(human, payload))
+    } else {
+        Ok(CommandOutput::with_failure(human, payload, 1))
+    }
 }
 
 fn cmd_models(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
@@ -2090,23 +2157,26 @@ fn cmd_surfaces(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         Some("check") | None => {
             args.validate("surfaces check", 2, &[], &[], false)?;
             let report = engine.surfaces_check()?;
-            Ok(CommandOutput::new(
-                format!(
-                    "Surfaces check: drift={} missing={} ok={}",
-                    report.drift.len(),
-                    report.missing.len(),
-                    report.ok
-                ),
-                json!({
-                    "command": "surfaces.check",
-                    "clean": report.ok,
-                    "manifest_present": report.manifest_present,
-                    "checked": report.checked,
-                    "drift": report.drift,
-                    "missing": report.missing,
-                    "unowned": report.unowned,
-                }),
-            ))
+            let human = format!(
+                "Surfaces check: drift={} missing={} ok={}",
+                report.drift.len(),
+                report.missing.len(),
+                report.ok
+            );
+            let payload = json!({
+                "command": "surfaces.check",
+                "clean": report.ok,
+                "manifest_present": report.manifest_present,
+                "checked": report.checked,
+                "drift": report.drift,
+                "missing": report.missing,
+                "unowned": report.unowned,
+            });
+            if report.ok {
+                Ok(CommandOutput::new(human, payload))
+            } else {
+                Ok(CommandOutput::with_failure(human, payload, 1))
+            }
         }
         Some("sync") => {
             args.validate("surfaces sync", 2, &[], &[], false)?;

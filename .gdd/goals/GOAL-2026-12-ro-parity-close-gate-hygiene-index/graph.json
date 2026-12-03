@@ -191,7 +191,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Fix auto-rebuild, git hygiene, finding-ignore CON-01, traceability, close-gate audit/preflight, accept digest, and surfaces exit code",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -207,16 +207,23 @@
           "crates/ro-cli/src/args.rs",
           "crates/ro-cli/src/commands.rs"
         ],
-        "plan_row": 77
+        "plan_row": 77,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented auto index rebuild, real git hygiene probing, CON-01 blocking finding ignore gating, comment-only traceability, hardened audit/close gates, ro preflight, --reviewed digest binding, ladder certification pin checks, and surfaces check exit 1 on drift.",
+          "scope": "in",
+          "at": "2026-12-03T04:19:00.192Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:19:00.192Z"
     },
     {
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify Slice 1 close-gate invariants and CLI/engine regressions",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -229,10 +236,55 @@
           "crates/ro-core/tests/**",
           "crates/ro-cli/tests/**"
         ],
-        "plan_row": 78
+        "plan_row": 78,
+        "criterion_claim": {
+          "criterion": "SC-0002",
+          "claim": "Verified all Slice 1 close-gate, git hygiene, index auto-rebuild, traceability, preflight, digest-binding, and surface exit code regressions across the full Cargo workspace.",
+          "scope": "in",
+          "at": "2026-12-03T04:19:15.383Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-03T04:00:55.032Z",
-      "updated_at": "2026-12-03T04:00:55.032Z"
+      "updated_at": "2026-12-03T04:19:15.383Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "8 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/lib.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-store/src/store.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-03T04:19:00.192Z",
+      "updated_at": "2026-12-03T04:19:00.192Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "4 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-03T04:19:15.383Z",
+      "updated_at": "2026-12-03T04:19:15.383Z"
     }
   ],
   "edges": [
@@ -337,6 +389,30 @@
       "target": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
       "relation": "derived_from",
       "created_at": "2026-12-03T04:00:55.032Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-03T04:19:00.192Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-03T04:19:00.192Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-03T04:19:15.383Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-03T04:19:15.383Z"
     }
   ],
   "next_sequences": {
@@ -349,7 +425,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 3,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,

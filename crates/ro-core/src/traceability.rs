@@ -1,5 +1,6 @@
 //! `code -> behavior -> outcome` traceability, source anchor scanning (`governs:`/`verifies:`),
 //! workspace path confinement, and glob/prefix path matching.
+// governs: B-29645faa
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -15,15 +16,211 @@ pub struct FileAnchors {
     pub verifies: BTreeSet<String>,
 }
 
-/// Scans UTF-8 source text for `governs: <B-id>` and `verifies: <B-id>` anchors.
-/// Supports `//`, `/* ... */`, `<!-- ... -->`, `#`, and comma/whitespace-separated behavior IDs.
+/// Scans UTF-8 source text for `governs: <B-id>` and `verifies: <B-id>` anchors inside comments.
+/// Supports `//`, `/* ... */`, `<!-- ... -->`, and `#` comments, while ignoring anchors inside
+/// string literals (`"..."`, `r#*"..."#*`, `` `...` ``, single-quoted strings) and parsing multiple
+/// comma/whitespace/connector-separated behavior IDs per marker.
 pub fn scan_anchors_in_text(text: &str) -> FileAnchors {
     let mut out = FileAnchors::default();
-    for line in text.lines() {
-        extract_anchor_ids(line, "governs:", &mut out.governs);
-        extract_anchor_ids(line, "verifies:", &mut out.verifies);
+    for comment in extract_comment_segments(text) {
+        for line in comment.lines() {
+            extract_anchor_ids(line, "governs:", &mut out.governs);
+            extract_anchor_ids(line, "verifies:", &mut out.verifies);
+        }
     }
     out
+}
+
+fn extract_comment_segments(text: &str) -> Vec<String> {
+    let bytes = text.as_bytes();
+    let len = bytes.len();
+    let mut i = 0usize;
+    let mut segments = Vec::new();
+
+    while i < len {
+        // 1. Rust raw string literals: r"...", r#"..."#, br#"..."#, cr#"..."#
+        if (bytes[i] == b'r' || ((bytes[i] == b'b' || bytes[i] == b'c') && bytes.get(i + 1) == Some(&b'r')))
+            && (i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_'))
+        {
+            let r_pos = if bytes[i] == b'r' { i } else { i + 1 };
+            let mut j = r_pos + 1;
+            let mut hashes = 0usize;
+            while j < len && bytes[j] == b'#' {
+                hashes += 1;
+                j += 1;
+            }
+            if j < len && bytes[j] == b'"' {
+                j += 1;
+                while j < len {
+                    if bytes[j] == b'"' {
+                        let mut k = 0usize;
+                        while k < hashes && j + 1 + k < len && bytes[j + 1 + k] == b'#' {
+                            k += 1;
+                        }
+                        if k == hashes {
+                            j += 1 + hashes;
+                            break;
+                        }
+                    }
+                    j += 1;
+                }
+                i = j;
+                continue;
+            }
+        }
+
+        // 2. Double-quoted string literals "..."
+        if bytes[i] == b'"' {
+            i += 1;
+            while i < len {
+                if bytes[i] == b'\\' {
+                    i += 2;
+                    continue;
+                }
+                if bytes[i] == b'"' {
+                    i += 1;
+                    break;
+                }
+                i += 1;
+            }
+            continue;
+        }
+
+        // 3. Backtick template/inline literals `...`
+        if bytes[i] == b'`' {
+            i += 1;
+            while i < len {
+                if bytes[i] == b'\\' {
+                    i += 2;
+                    continue;
+                }
+                if bytes[i] == b'`' {
+                    i += 1;
+                    break;
+                }
+                i += 1;
+            }
+            continue;
+        }
+
+        // 4. Single-quoted char/string literals on the same line (ignoring Rust lifetimes like `'a`, `'static`).
+        if bytes[i] == b'\'' {
+            if let Some(end) = match_single_quoted_literal_end(text, i) {
+                i = end;
+                continue;
+            }
+            i += 1;
+            continue;
+        }
+
+        // 5. Comments outside strings: `// ...`, `/* ... */`, `<!-- ... -->`, `# ...` (not Rust attributes `#[` / `#![`).
+        if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'/') {
+            let start = i + 2;
+            let mut end = start;
+            while end < len && bytes[end] != b'\n' {
+                end += 1;
+            }
+            segments.push(text[start..end].to_string());
+            i = end;
+            continue;
+        }
+        if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'*') {
+            let start = i + 2;
+            let end = text[start..]
+                .find("*/")
+                .map(|rel| start + rel)
+                .unwrap_or(len);
+            segments.push(text[start..end].to_string());
+            i = if end < len { end + 2 } else { len };
+            continue;
+        }
+        if text[i..].starts_with("<!--") {
+            let start = i + 4;
+            let end = text[start..]
+                .find("-->")
+                .map(|rel| start + rel)
+                .unwrap_or(len);
+            segments.push(text[start..end].to_string());
+            i = if end < len { end + 3 } else { len };
+            continue;
+        }
+        if bytes[i] == b'#' {
+            let is_rust_attr = bytes.get(i + 1) == Some(&b'[')
+                || (bytes.get(i + 1) == Some(&b'!') && bytes.get(i + 2) == Some(&b'['));
+            if is_rust_attr {
+                i += 1;
+                continue;
+            }
+            let start = i + 1;
+            let mut end = start;
+            while end < len && bytes[end] != b'\n' {
+                end += 1;
+            }
+            segments.push(text[start..end].to_string());
+            i = end;
+            continue;
+        }
+
+        i += 1;
+    }
+
+    segments
+}
+
+fn match_single_quoted_literal_end(text: &str, start: usize) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let len = bytes.len();
+    let mut j = start + 1;
+    if j >= len {
+        return None;
+    }
+    // Escaped char literal `'\''` / `'\n'`
+    if bytes[j] == b'\\' {
+        let mut k = j + 2;
+        while k < len && bytes[k] != b'\n' {
+            if bytes[k] == b'\\' {
+                k += 2;
+                continue;
+            }
+            if bytes[k] == b'\'' {
+                return Some(k + 1);
+            }
+            k += 1;
+        }
+        return None;
+    }
+    // Single-character literal `'x'`
+    if let Some(ch) = text[j..].chars().next() {
+        let next = j + ch.len_utf8();
+        if bytes.get(next) == Some(&b'\'') {
+            return Some(next + 1);
+        }
+    }
+    // Do not treat Rust lifetimes (`'a`, `'static`, `'_`) as opening string quotes.
+    if (bytes[j].is_ascii_alphabetic() || bytes[j] == b'_')
+        && !text[j..].starts_with("governs:")
+        && !text[j..].starts_with("verifies:")
+    {
+        let mut ident_end = j + 1;
+        while ident_end < len && (bytes[ident_end].is_ascii_alphanumeric() || bytes[ident_end] == b'_') {
+            ident_end += 1;
+        }
+        if bytes.get(ident_end) != Some(&b'\'') {
+            return None;
+        }
+    }
+    // Single-line single-quoted string (`'// governs: B-1'`, `'foo bar'`)
+    while j < len && bytes[j] != b'\n' {
+        if bytes[j] == b'\\' {
+            j += 2;
+            continue;
+        }
+        if bytes[j] == b'\'' {
+            return Some(j + 1);
+        }
+        j += 1;
+    }
+    None
 }
 
 fn extract_anchor_ids(line: &str, marker: &str, dest: &mut BTreeSet<String>) {
@@ -42,13 +239,23 @@ fn extract_anchor_ids(line: &str, marker: &str, dest: &mut BTreeSet<String>) {
         let boundary = ["governs:", "verifies:", "-->", "*/", ";"]
             .iter()
             .filter_map(|stop| after.find(stop))
+            .chain(after.find(". ").into_iter())
             .min()
             .unwrap_or(after.len());
         let segment = &after[..boundary];
 
-        for raw_token in segment.split(|c: char| c.is_whitespace() || c == ',') {
+        for raw_token in segment.split(|c: char| c.is_whitespace() || c == ',' || c == '|') {
+            if raw_token.is_empty() {
+                continue;
+            }
+            if matches!(raw_token, "and" | "&" | "+") {
+                continue;
+            }
             let trimmed = raw_token.trim_matches(|c: char| {
-                matches!(c, '(' | ')' | '[' | ']' | '{' | '}' | '"' | '\'' | '`')
+                matches!(
+                    c,
+                    '(' | ')' | '[' | ']' | '{' | '}' | '"' | '\'' | '`' | '.' | ':'
+                )
             });
             if trimmed.is_empty() {
                 continue;
@@ -145,11 +352,37 @@ pub fn path_matches_pattern(rel_path: &str, pattern: &str) -> bool {
     }
 
     let path_segs: Vec<&str> = norm_path.split('/').filter(|s| !s.is_empty()).collect();
-    let pat_segs: Vec<&str> = norm_pat.split('/').filter(|s| !s.is_empty()).collect();
+    let pat_segs = normalize_glob_segments(&norm_pat);
     if path_segs.is_empty() || pat_segs.is_empty() {
         return false;
     }
-    glob_segments_match(&path_segs, &pat_segs)
+    let pat_refs: Vec<&str> = pat_segs.iter().map(String::as_str).collect();
+    glob_segments_match(&path_segs, &pat_refs)
+}
+
+fn normalize_glob_segments(norm_pat: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for seg in norm_pat.split('/').filter(|s| !s.is_empty()) {
+        if seg == "**" || !seg.contains("**") {
+            out.push(seg.to_string());
+            continue;
+        }
+        // Expand compound `**` segments like `**.rs` -> `["**", "*.rs"]` or `src**` -> `["src*", "**"]`
+        let parts: Vec<&str> = seg.split("**").collect();
+        for (idx, part) in parts.iter().enumerate() {
+            if !part.is_empty() {
+                if idx == 0 {
+                    out.push(format!("{part}*"));
+                } else {
+                    out.push(format!("*{part}"));
+                }
+            }
+            if idx + 1 < parts.len() {
+                out.push("**".to_string());
+            }
+        }
+    }
+    out
 }
 
 fn glob_segments_match(path_segs: &[&str], pat_segs: &[&str]) -> bool {
@@ -194,4 +427,52 @@ fn wildcard_segment_match(seg: &str, pat: &str) -> bool {
         pi += 1;
     }
     pi == p.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{path_matches_pattern, scan_anchors_in_text};
+
+    // verifies: B-29645faa
+    #[test]
+    fn scans_anchors_only_in_comments_with_multi_ids_and_connectors() {
+        let src = r####"
+            pub fn example<'a>(input: &'a str) -> &'static str {
+                let s1 = "// governs: B-FAKE1 verifies: B-FAKE2";
+                let s2 = r#"/* governs: B-FAKE3 */"#;
+                let s3 = '`<!-- governs: B-FAKE4 -->`';
+                let s4 = '// governs: B-FAKE5';
+                let _ = (s1, s2, s3, s4, input);
+                // don't break on apostrophe! governs: B-1 and B-2 | B-3; proves parity
+                /* verifies: B-10, B-11 + B-12 */
+                // governs: B-20 verifies: B-21
+                "<!-- governs: B-FAKE6 -->"
+            }
+            # governs: B-30 verifies: B-31
+            #[test]
+            fn attr_ignored() {}
+        "####;
+        let anchors = scan_anchors_in_text(src);
+        let governs: Vec<&str> = anchors.governs.iter().map(String::as_str).collect();
+        let verifies: Vec<&str> = anchors.verifies.iter().map(String::as_str).collect();
+        assert_eq!(governs, vec!["B-1", "B-2", "B-20", "B-3", "B-30"]);
+        assert_eq!(verifies, vec!["B-10", "B-11", "B-12", "B-21", "B-31"]);
+    }
+
+    #[test]
+    fn scans_html_comments_in_markdown() {
+        let md = "Prose governs: B-FAKE should ignore\n<!-- governs: B-100, B-101 -->\n";
+        let anchors = scan_anchors_in_text(md);
+        let governs: Vec<&str> = anchors.governs.iter().map(String::as_str).collect();
+        assert_eq!(governs, vec!["B-100", "B-101"]);
+    }
+
+    #[test]
+    fn path_matches_double_star_with_extension_globs() {
+        assert!(path_matches_pattern("crates/ro-core/tests/foo.rs", "crates/ro-core/tests/**.rs"));
+        assert!(path_matches_pattern("crates/ro-core/tests/sub/bar.rs", "crates/ro-core/tests/**.rs"));
+        assert!(!path_matches_pattern("crates/ro-core/tests/foo.txt", "crates/ro-core/tests/**.rs"));
+        assert!(path_matches_pattern("a/b/c.ts", "**.ts"));
+        assert!(path_matches_pattern("c.ts", "**.ts"));
+    }
 }

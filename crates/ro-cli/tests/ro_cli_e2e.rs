@@ -3949,6 +3949,93 @@ fn ignored_blocking_findings_cli_acceptance_report_and_status() {
         "add blocking 1",
     );
     let f1_id = f_with["finding"]["id"].as_str().unwrap().to_string();
+
+    // Ignoring a blocking finding without CON-01 proof must fail closed when non-interactive.
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "ignore",
+                "--goal",
+                "GOAL-IGN",
+                "--id",
+                &f1_id,
+                "--why",
+                "Deferred by architecture waiver",
+                "--json",
+            ],
+        ),
+        "approval_out_of_band_required",
+        "blocking finding ignore without proof must fail closed",
+    );
+
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "keygen",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "keygen for finding ignore",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "enable-regulated",
+                "--approver-id",
+                "rodney",
+                "--role",
+                "lead",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "enable-regulated for finding ignore",
+    );
+
+    let p1 = assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "sign-action",
+                "--action",
+                "finding.ignore",
+                "--subject",
+                "GOAL-IGN",
+                "--payload",
+                &format!("{f1_id}:Deferred by architecture waiver"),
+                "--key-id",
+                "rodney",
+                "--approver",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "sign finding ignore 1",
+    );
+    let p1_json = serde_json::to_string(&p1["proof"]).unwrap();
     assert_ok_json(
         &run_ro(
             ws,
@@ -3962,6 +4049,8 @@ fn ignored_blocking_findings_cli_acceptance_report_and_status() {
                 &f1_id,
                 "--why",
                 "Deferred by architecture waiver",
+                "--proof-json",
+                &p1_json,
                 "--json",
             ],
         ),
@@ -3989,6 +4078,32 @@ fn ignored_blocking_findings_cli_acceptance_report_and_status() {
         "add blocking 2",
     );
     let f2_id = f_no_cons["finding"]["id"].as_str().unwrap().to_string();
+    let p2 = assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "sign-action",
+                "--action",
+                "finding.ignore",
+                "--subject",
+                "GOAL-IGN",
+                "--payload",
+                &format!("{f2_id}:Accepted for beta"),
+                "--key-id",
+                "rodney",
+                "--approver",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "sign finding ignore 2",
+    );
+    let p2_json = serde_json::to_string(&p2["proof"]).unwrap();
     assert_ok_json(
         &run_ro(
             ws,
@@ -4002,6 +4117,8 @@ fn ignored_blocking_findings_cli_acceptance_report_and_status() {
                 &f2_id,
                 "--why",
                 "Accepted for beta",
+                "--proof-json",
+                &p2_json,
                 "--json",
             ],
         ),
@@ -4094,5 +4211,423 @@ fn ignored_blocking_findings_cli_acceptance_report_and_status() {
             .unwrap()
             .len(),
         2
+    );
+}
+
+// verifies: B-29645faa
+#[test]
+fn slice1_git_hygiene_preflight_behavior_defect_ladder_pin_and_surfaces_exit_code() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let ws = dir.path();
+    let h = home.path();
+    let ro_exe = staged_ro_bin(h).to_string_lossy().to_string();
+
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .current_dir(ws)
+            .args(args)
+            .output()
+            .expect("spawn git");
+        assert!(
+            out.status.success(),
+            "git {:?} failed: {}",
+            args,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+
+    git(&["init"]);
+    git(&["config", "user.name", "Test User"]);
+    git(&["config", "user.email", "test@example.com"]);
+    fs::create_dir_all(ws.join("src")).unwrap();
+    fs::write(ws.join("src/lib.rs"), "// governs: B-GIT1\n// verifies: B-GIT1\npub fn x() {}\n")
+        .unwrap();
+    git(&["add", "src/lib.rs"]);
+    git(&["commit", "-m", "init"]);
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "git-s1", "--repo-id", "repo-git-s1", "--json"]),
+        "init",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["area", "add", "--id", "AREA-1", "--name", "Core", "--json"]),
+        "area add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "add",
+                "--id",
+                "O-1",
+                "--statement",
+                "Git hygiene and close preflight work",
+                "--area",
+                "AREA-1",
+                "--json",
+            ],
+        ),
+        "outcome add",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "keygen",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "keygen",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "enable-regulated",
+                "--approver-id",
+                "rodney",
+                "--role",
+                "lead",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "enable-regulated",
+    );
+
+    let sign = |action: &str, subject: &str, payload: &str| {
+        let out = assert_ok_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "authority",
+                    "sign-action",
+                    "--action",
+                    action,
+                    "--subject",
+                    subject,
+                    "--payload",
+                    payload,
+                    "--key-id",
+                    "rodney",
+                    "--approver",
+                    "rodney",
+                    "--passphrase-env",
+                    "RO_TEST_PASS",
+                    "--json",
+                ],
+                &[("RO_TEST_PASS", "pw")],
+            ),
+            action,
+        );
+        serde_json::to_string(&out["proof"]).unwrap()
+    };
+
+    let o_proof = sign("outcome.confirm", "O-1", "O-1");
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "confirm",
+                "--id",
+                "O-1",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &o_proof,
+                "--json",
+            ],
+        ),
+        "outcome confirm",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "behavior",
+                "add",
+                "--id",
+                "B-GIT1",
+                "--outcome",
+                "O-1",
+                "--statement",
+                "Real git hygiene checks run",
+                "--applies-to",
+                "src/**",
+                "--json",
+            ],
+        ),
+        "behavior add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-GIT",
+                "--title",
+                "Git Hygiene Goal",
+                "--outcome",
+                "O-1",
+                "--provenance",
+                "unlinked",
+                "--owner",
+                "rodney",
+                "--break-glass-reason",
+                "e2e slice1",
+                "--json",
+            ],
+        ),
+        "goal create",
+    );
+
+    // Pin tests.json & certification.json
+    write_json(
+        &ws.join(".ro/tests.json"),
+        &json!({ "schema_version": "1.0", "command": [&ro_exe, "version"] }),
+    );
+    let td = assert_ok_json(
+        &run_ro(ws, h, &["config", "digest", "--kind", "tests", "--path", ".ro/tests.json", "--json"]),
+        "digest tests",
+    );
+    let tp = sign("config.pin", "tests", td["sha256"].as_str().unwrap());
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "pin",
+                "--kind",
+                "tests",
+                "--path",
+                ".ro/tests.json",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &tp,
+                "--json",
+            ],
+        ),
+        "pin tests",
+    );
+
+    // Deliberately leave an unpinned .ro/certification.json -> `--mode ladder` must refuse!
+    write_json(
+        &ws.join(".ro/certification.json"),
+        &json!({ "schema_version": "1.0", "mode": "ladder", "models_config": ".ro/models.json" }),
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["certify", "run", "--goal", "GOAL-GIT", "--mode", "ladder", "--json"]),
+        "config_unapproved",
+        "ladder mode must verify pinned certification.json when present",
+    );
+
+    // Replace with pinned command certification.json
+    write_json(
+        &ws.join(".ro/certification.json"),
+        &json!({ "schema_version": "1.0", "command": [&ro_exe, "version"] }),
+    );
+    let cd = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["config", "digest", "--kind", "certification", "--path", ".ro/certification.json", "--json"],
+        ),
+        "digest cert",
+    );
+    let cp = sign("config.pin", "certification", cd["sha256"].as_str().unwrap());
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "pin",
+                "--kind",
+                "certification",
+                "--path",
+                ".ro/certification.json",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &cp,
+                "--json",
+            ],
+        ),
+        "pin cert",
+    );
+
+    // Workspace currently has untracked .ro/ files -> `ro test run` WITHOUT `--dirty` must record dirty=true & HEAD SHA!
+    let head = git(&["rev-parse", "HEAD"]);
+    let dirty_test = assert_ok_json(
+        &run_ro(ws, h, &["test", "run", "--goal", "GOAL-GIT", "--json"]),
+        "dirty test run",
+    );
+    assert_eq!(dirty_test["run"]["dirty"], true);
+    assert_eq!(dirty_test["run"]["commit_sha"], head);
+
+    // Commit everything cleanly (ignore runtime sqlite files so tree stays clean)
+    fs::write(ws.join(".gitignore"), ".ro/ro-index.sqlite*\n.ro/**/.store.lock\n.ro/.store.lock\n.ro/**/.goal.lock\n").unwrap();
+    git(&["add", "-A"]);
+    git(&["commit", "-m", "clean state"]);
+    let clean_head = git(&["rev-parse", "HEAD"]);
+
+    // Now preflight fails before clean test/certify, then passes once clean test & cert run!
+    let pre_fail = run_ro(ws, h, &["preflight", "--goal", "GOAL-GIT", "--json"]);
+    assert_ne!(pre_fail.status.code(), Some(0));
+    let pre_fail_json: serde_json::Value = serde_json::from_slice(&pre_fail.stdout).unwrap();
+    assert_eq!(pre_fail_json["ok"], false);
+
+    // Note: test run writes detail.json & events.jsonl, so commit or verify dirty=false before modifying,
+    // wait: running test run inside an untracked/ignored? `detail.json` IS inside `.ro/goals/GOAL-GIT/`,
+    // so clean tree before test run means pre-command `git status` is clean!
+    let clean_test = assert_ok_json(
+        &run_ro(ws, h, &["test", "run", "--goal", "GOAL-GIT", "--json"]),
+        "clean test run",
+    );
+    assert_eq!(clean_test["run"]["dirty"], false);
+    assert_eq!(clean_test["run"]["commit_sha"], clean_head);
+
+    // Commit updated goal detail/events so tree stays clean for certify run!
+    git(&["add", "-A"]);
+    git(&["commit", "-m", "record test run"]);
+    assert_ok_json(
+        &run_ro(ws, h, &["certify", "run", "--goal", "GOAL-GIT", "--json"]),
+        "clean certify run",
+    );
+    git(&["add", "-A"]);
+    git(&["commit", "-m", "record cert run"]);
+
+    // Verify surfaces drift exits 1 with ok=false and surfaces sync restores exit 0
+    let sync_resp = assert_ok_json(&run_ro(ws, h, &["surfaces", "sync", "--json"]), "surfaces sync");
+    let first_rel = sync_resp["created"]
+        .as_array()
+        .and_then(|arr| arr.first())
+        .and_then(|v| v.as_str())
+        .expect("surfaces sync must create at least one managed surface");
+    let orig_surface = fs::read_to_string(ws.join(first_rel)).unwrap();
+    fs::write(ws.join(first_rel), "drifted content\n").unwrap();
+    let drift_out = run_ro(ws, h, &["surfaces", "check", "--json"]);
+    assert_eq!(drift_out.status.code(), Some(1), "drifted surfaces check must exit 1");
+    let drift_json: serde_json::Value = serde_json::from_slice(&drift_out.stdout).unwrap();
+    assert_eq!(drift_json["ok"], false);
+    assert_eq!(drift_json["clean"], false);
+    fs::write(ws.join(first_rel), orig_surface).unwrap();
+    assert_ok_json(&run_ro(ws, h, &["surfaces", "check", "--json"]), "surfaces restored clean");
+    git(&["add", "-A"]);
+    git(&["commit", "-m", "clean before preflight"]);
+
+    let pre_ok = assert_ok_json(
+        &run_ro(ws, h, &["preflight", "--goal", "GOAL-GIT", "--json"]),
+        "preflight clean",
+    );
+    assert_eq!(pre_ok["report"]["ok"], true);
+    assert_eq!(pre_ok["report"]["git_dirty"], false);
+
+    // Defect behavior appears in `ro behavior list --status defect` (also exercises CLI auto-rebuild)
+    let clear_sqlite = || {
+        for suffix in ["ro-index.sqlite", "ro-index.sqlite-wal", "ro-index.sqlite-shm"] {
+            let p = ws.join(".ro").join(suffix);
+            if p.exists() {
+                fs::remove_file(p).unwrap();
+            }
+        }
+    };
+    let mut b_val: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(ws.join(".ro/behaviors/B-GIT1.json")).unwrap())
+            .unwrap();
+    b_val["status"] = json!("defect");
+    fs::write(
+        ws.join(".ro/behaviors/B-GIT1.json"),
+        serde_json::to_string_pretty(&b_val).unwrap(),
+    )
+    .unwrap();
+    clear_sqlite();
+    let defects = assert_ok_json(
+        &run_ro(ws, h, &["behavior", "list", "--status", "defect", "--json"]),
+        "behavior list --status defect",
+    );
+    assert_eq!(defects["behaviors"].as_array().unwrap().len(), 1);
+
+    // Restore active status, close, test `--reviewed` mismatch & match
+    b_val["status"] = json!("active");
+    fs::write(
+        ws.join(".ro/behaviors/B-GIT1.json"),
+        serde_json::to_string_pretty(&b_val).unwrap(),
+    )
+    .unwrap();
+    clear_sqlite();
+    assert_ok_json(&run_ro(ws, h, &["close", "--goal", "GOAL-GIT", "--json"]), "close goal");
+    let rpt = assert_ok_json(
+        &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-GIT", "--json"]),
+        "acceptance-report",
+    );
+    let rpt_digest = rpt["report"]["digest"].as_str().unwrap();
+    let acc_proof = sign("goal.accept", "GOAL-GIT", &format!("GOAL-GIT:{rpt_digest}"));
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "accept",
+                "--goal",
+                "GOAL-GIT",
+                "--actor",
+                "agent",
+                "--reviewed",
+                "sha256:bad",
+                "--proof-json",
+                &acc_proof,
+                "--json",
+            ],
+        ),
+        "invalid_state_transition",
+        "--reviewed mismatch must refuse",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "accept",
+                "--goal",
+                "GOAL-GIT",
+                "--actor",
+                "agent",
+                "--reviewed",
+                rpt_digest,
+                "--proof-json",
+                &acc_proof,
+                "--json",
+            ],
+        ),
+        "goal accept with --reviewed digest",
     );
 }

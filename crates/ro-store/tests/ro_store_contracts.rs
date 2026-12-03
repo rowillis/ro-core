@@ -1581,3 +1581,77 @@ fn os_lock_handles_duration_max_shared_concurrency_and_locked_index_rebuild() {
         2
     );
 }
+
+// verifies: B-29645faa
+#[test]
+fn ro_store_open_auto_rebuilds_missing_sqlite_index_from_canonical_files() {
+    let tmp = TempDir::new().expect("tempdir");
+    let store = RoStore::open(tmp.path()).expect("open fresh store");
+    let g1 = GoalRecord {
+        schema_version: STORE_SCHEMA_VERSION.to_string(),
+        goal_id: "GOAL-REBUILD-1".to_string(),
+        title: "First canonical goal".to_string(),
+        status: GoalStatus::Active,
+        outcome_id: "O-1".to_string(),
+        provenance: None,
+        created_at: "2026-12-01T00:00:00Z".to_string(),
+        updated_at: "2026-12-01T00:00:00Z".to_string(),
+    };
+    store.write_goal(&g1).expect("write goal");
+    let b1 = BehaviorRecord {
+        schema_version: STORE_SCHEMA_VERSION.to_string(),
+        behavior_id: "B-REBUILD-1".to_string(),
+        outcome_id: "O-1".to_string(),
+        statement: "Index rebuild restores behaviors automatically".to_string(),
+        status: BehaviorStatus::Active,
+        applies_to: vec!["crates/ro-store/**".to_string()],
+        created_at: "2026-12-01T00:00:00Z".to_string(),
+        updated_at: "2026-12-01T00:00:00Z".to_string(),
+    };
+    store.write_behavior(&b1).expect("write behavior");
+    let ev = EventRecord {
+        schema_version: STORE_SCHEMA_VERSION.to_string(),
+        event_id: "EVT-0001".to_string(),
+        goal_id: "GOAL-REBUILD-1".to_string(),
+        event_type: "goal.created".to_string(),
+        actor: "tester".to_string(),
+        timestamp: "2026-12-01T00:00:00Z".to_string(),
+        payload: serde_json::json!({}),
+    };
+    store.append_event(&ev).expect("append event");
+    drop(store);
+
+    // Delete disposable SQLite index files (simulating fresh git clone where ro-index.sqlite* is gitignored)
+    let ro_dir = tmp.path().join(".ro");
+    for suffix in ["ro-index.sqlite", "ro-index.sqlite-wal", "ro-index.sqlite-shm"] {
+        let p = ro_dir.join(suffix);
+        if p.exists() {
+            fs::remove_file(&p).expect("remove sqlite file");
+        }
+    }
+
+    let reopened = RoStore::open(tmp.path()).expect("reopen store with missing index");
+    let goals = reopened
+        .index()
+        .query_goals(&GoalFilter::default())
+        .expect("query goals after auto-rebuild");
+    assert_eq!(goals.len(), 1);
+    assert_eq!(goals[0].goal_id, "GOAL-REBUILD-1");
+
+    let behaviors = reopened
+        .index()
+        .query_behaviors(&BehaviorFilter::default())
+        .expect("query behaviors after auto-rebuild");
+    assert_eq!(behaviors.len(), 1);
+    assert_eq!(behaviors[0].behavior_id, "B-REBUILD-1");
+
+    let events = reopened
+        .index()
+        .query_events(&EventFilter {
+            goal_id: Some("GOAL-REBUILD-1".to_string()),
+            ..Default::default()
+        })
+        .expect("query events after auto-rebuild");
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].event_id, "EVT-0001");
+}

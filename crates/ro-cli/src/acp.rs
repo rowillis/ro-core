@@ -1,5 +1,6 @@
 //! `CON-03` zero-shell execution, `CON-04` pinned model/test/certify config validation,
 //! endpoint probing, and ACP runner orchestration.
+// governs: B-29645faa
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -1238,6 +1239,52 @@ pub fn detect_git_head_commit(workspace_root: &Path) -> Option<String> {
         }
     }
     None
+}
+
+/// Real git repository hygiene snapshot for test, review, certify, and preflight gates.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GitHygiene {
+    pub is_git_repo: bool,
+    pub head_commit: Option<String>,
+    pub dirty: bool,
+}
+
+/// Probes git cleanliness and `HEAD` SHA inside git repositories, falling back cleanly
+/// (`is_git_repo: false, dirty: false`) for isolated non-git workspaces.
+pub fn detect_git_hygiene(workspace_root: &Path) -> GitHygiene {
+    if !workspace_root.join(".git").exists() {
+        return GitHygiene {
+            is_git_repo: false,
+            head_commit: None,
+            dirty: false,
+        };
+    }
+    let head_commit = detect_git_head_commit(workspace_root);
+    let dirty = match ScratchDir::new("ro-git-status") {
+        Ok(scratch) => {
+            let env = EnvAllowlist::new(scratch.path());
+            let spec = CommandSpec::new(
+                "git",
+                vec![
+                    "--no-optional-locks".to_string(),
+                    "status".to_string(),
+                    "--porcelain=v1".to_string(),
+                    "--untracked-files=all".to_string(),
+                ],
+            )
+            .with_cwd(workspace_root);
+            match ZeroShellRunner::run(&spec, &env) {
+                Ok(out) if out.success => !out.stdout.trim().is_empty(),
+                _ => true,
+            }
+        }
+        Err(_) => true,
+    };
+    GitHygiene {
+        is_git_repo: true,
+        head_commit,
+        dirty,
+    }
 }
 
 fn run_zero_shell_with_brief(

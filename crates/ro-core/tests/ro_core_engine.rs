@@ -47,6 +47,20 @@ impl Clock for TestClock {
     }
 }
 
+struct OkTtyReader;
+impl ro_authority::tty::InteractiveConfirmationReader for OkTtyReader {
+    fn confirm(
+        &self,
+        req: &ro_authority::tty::TtyPromptRequest<'_>,
+        now_unix_secs: u64,
+    ) -> Result<ApprovalProof, ro_authority::error::AuthorityError> {
+        Ok(ApprovalProof::TtyInteractiveAck {
+            approver_id: req.approver_id.to_string(),
+            ack_at: now_unix_secs,
+        })
+    }
+}
+
 fn sample_handoff(target_repo: &str) -> DeliverableHandoff {
     DeliverableHandoff {
         schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
@@ -342,8 +356,15 @@ fn full_offline_delivery_lifecycle_traceability_and_close_gates() {
     let closed = engine.goal_close("GOAL-1", "controller").expect("goal_close");
     assert_eq!(closed.goal.status, GoalStatus::Satisfied);
 
-    // Accept goal with CON-01 Regulated Ed25519 proof
-    let action_digest = compute_action_digest("goal.accept", "GOAL-1", b"GOAL-1");
+    // Accept goal with CON-01 Regulated Ed25519 proof bound to BeforeYouAcceptReport digest
+    let pre_accept_report = engine
+        .before_you_accept("GOAL-1")
+        .expect("before_you_accept");
+    let action_digest = compute_action_digest(
+        "goal.accept",
+        "GOAL-1",
+        format!("GOAL-1:{}", pre_accept_report.digest).as_bytes(),
+    );
     let token = sign_person_token(
         &approver_ks,
         "rodney",
@@ -1354,6 +1375,7 @@ fn find0009_engine_solo_tty_reader_and_regulated_area_outcome_plan_gates() {
 fn find0010_audit_scans_verifies_anchors_in_separate_test_files() {
     let dir = TempDir::new().expect("tempdir");
     let clock = TestClock(1_796_226_000);
+    let tty = OkTtyReader;
     let engine = RoEngine::init(
         dir.path(),
         "ro-core-find0010",
@@ -1361,7 +1383,8 @@ fn find0010_audit_scans_verifies_anchors_in_separate_test_files() {
         RepoCapabilities::default(),
         &clock,
     )
-    .expect("init");
+    .expect("init")
+    .with_tty_reader(&tty);
 
     engine
         .area_add("AREA-1", "Area 1", "desc")
@@ -1369,6 +1392,16 @@ fn find0010_audit_scans_verifies_anchors_in_separate_test_files() {
     engine
         .outcome_add("O-1", "Outcome 1", Some("AREA-1".to_string()), vec![])
         .expect("outcome_add");
+    engine
+        .outcome_confirm(
+            "O-1",
+            "agent",
+            dir.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect("outcome_confirm");
     engine
         .behavior_add(
             "B-1",
@@ -1540,6 +1573,7 @@ fn find0010_extract_anchor_ids_does_not_bleed_across_markers_or_comments() {
 fn goal_close_and_next_require_latest_clean_non_stale_test_run_and_cert() {
     let dir = TempDir::new().expect("tempdir");
     let clock = TestClock(1_796_220_930);
+    let tty = OkTtyReader;
     let engine = RoEngine::init(
         dir.path(),
         "close-gate-latest-test",
@@ -1547,7 +1581,8 @@ fn goal_close_and_next_require_latest_clean_non_stale_test_run_and_cert() {
         RepoCapabilities::default(),
         &clock,
     )
-    .expect("init");
+    .expect("init")
+    .with_tty_reader(&tty);
     engine
         .area_add("AREA-core", "Core", "Core engine")
         .expect("area_add");
@@ -1559,6 +1594,16 @@ fn goal_close_and_next_require_latest_clean_non_stale_test_run_and_cert() {
             vec!["latest test run is clean and non-stale".to_string()],
         )
         .expect("outcome_add");
+    engine
+        .outcome_confirm(
+            "O-1",
+            "agent",
+            dir.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect("outcome_confirm");
     engine
         .behavior_add(
             "B-1",
@@ -3235,12 +3280,17 @@ fn before_you_accept_report_consequences_uncovered_paths_and_unlinked_behaviors(
     assert!(!ro_core::acceptance::is_metadata_rel_path("reports/accept.md"));
 
     // 7. Accept the goal via CON-01 proof and verify before_you_accept succeeds deterministically on Accepted.
+    let pre_accept = eng.before_you_accept("GOAL-ACCEPT").expect("before_you_accept");
     let accept_tok = sign_person_token(
         &ks,
         "rodney",
         "rodney",
         "lead",
-        compute_action_digest("goal.accept", "GOAL-ACCEPT", b"GOAL-ACCEPT"),
+        compute_action_digest(
+            "goal.accept",
+            "GOAL-ACCEPT",
+            format!("GOAL-ACCEPT:{}", pre_accept.digest).as_bytes(),
+        ),
         1_733_010_000,
         1_733_010_300,
         "c1c2c3d4e5f60718293a4b5c6d7e8f04",
@@ -3265,7 +3315,9 @@ fn before_you_accept_report_consequences_uncovered_paths_and_unlinked_behaviors(
 #[test]
 fn before_you_accept_surfaces_ignored_blocking_findings_with_rationale_and_consequence() {
     let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
     let clock = TestClock(1_733_020_000);
+    let tty = OkTtyReader;
     let eng = RoEngine::init(
         dir.path(),
         "ignored-blocking-repo",
@@ -3273,7 +3325,8 @@ fn before_you_accept_surfaces_ignored_blocking_findings_with_rationale_and_conse
         RepoCapabilities::default(),
         &clock,
     )
-    .expect("init");
+    .expect("init")
+    .with_tty_reader(&tty);
 
     eng.area_add("AREA-UX", "UX", "UX").expect("area_add");
     eng.outcome_add(
@@ -3312,11 +3365,19 @@ fn before_you_accept_surfaces_ignored_blocking_findings_with_rationale_and_conse
             "reviewer",
         )
         .unwrap();
-    eng.finding_ignore(
+    // Unverified finding_ignore on a blocking finding must refuse
+    assert!(eng
+        .finding_ignore("GOAL-IGN", &b1.id, "Bypass check", "lead")
+        .is_err());
+    eng.finding_ignore_verified(
         "GOAL-IGN",
         &b1.id,
         "Tracked in backlog after perf sign-off",
         "lead",
+        home.path(),
+        Some(ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        }),
     )
     .unwrap();
 
@@ -3330,8 +3391,17 @@ fn before_you_accept_surfaces_ignored_blocking_findings_with_rationale_and_conse
             "reviewer",
         )
         .unwrap();
-    eng.finding_ignore("GOAL-IGN", &b2.id, "Accepted risk for preview", "lead")
-        .unwrap();
+    eng.finding_ignore_verified(
+        "GOAL-IGN",
+        &b2.id,
+        "Accepted risk for preview",
+        "lead",
+        home.path(),
+        Some(ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        }),
+    )
+    .unwrap();
 
     let b3 = eng
         .finding_add_with_consequence(
@@ -3562,4 +3632,294 @@ fn adversarial_brief_ingestion_and_acceptance_notes_work_end_to_end() {
         .markdown
         .contains("Coverage note: Regression test covers unrecognized input"));
     assert!(accept_rpt.markdown.contains("Slightly longer CLI help"));
+}
+
+// verifies: B-29645faa
+#[test]
+fn slice1_close_gate_enforces_confirmed_outcome_latest_evidence_defect_and_verifies_anchors() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let clock = TestClock(1_733_050_000);
+    let tty = OkTtyReader;
+    let eng = RoEngine::init(
+        dir.path(),
+        "slice1-gates",
+        Some("repo-slice1".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init")
+    .with_tty_reader(&tty);
+
+    eng.area_add("AREA-1", "Core", "Core area").expect("area_add");
+    eng.outcome_add(
+        "O-1",
+        "All Slice 1 close gates enforce invariants",
+        Some("AREA-1".to_string()),
+        vec!["gates fail closed".to_string()],
+    )
+    .expect("outcome_add");
+    eng.behavior_add(
+        "B-SLICE1",
+        "O-1",
+        "Slice 1 behavior verified on disk",
+        vec!["src/mod.rs".to_string()],
+    )
+    .expect("behavior_add");
+    eng.goal_create(CreateGoalInput {
+        goal_id: "GOAL-S1".to_string(),
+        title: "Slice 1 gates".to_string(),
+        outcome_id: "O-1".to_string(),
+        provenance: GoalProvenance {
+            kind: GoalProvenanceKind::Unlinked,
+            deliverable_ref: None,
+            tracker_ref: None,
+            accountable_owner: "rodney".to_string(),
+            break_glass_reason: Some("slice1 test".to_string()),
+            reconciliation_ref: None,
+        },
+        handoff: None,
+        criteria: vec!["Slice 1 passes".to_string()],
+        constraints: vec![],
+        actor: "agent".to_string(),
+    })
+    .expect("goal_create");
+
+    let work = eng
+        .work_add(
+            "GOAL-S1",
+            "Implement slice 1 test module",
+            "engineering",
+            "implement",
+            vec!["src/mod.rs".to_string()],
+            "agent",
+        )
+        .expect("work_add");
+    eng.work_start("GOAL-S1", &work.id, "agent").expect("work_start");
+    fs::create_dir_all(dir.path().join("src")).expect("mkdir src");
+    fs::write(
+        dir.path().join("src/mod.rs"),
+        "// governs: B-SLICE1\npub fn f() {}\n",
+    )
+    .expect("write src/mod.rs");
+    eng.work_done(
+        "GOAL-S1",
+        &work.id,
+        vec!["src/mod.rs".to_string()],
+        "Implemented",
+        "agent",
+    )
+    .expect("work_done");
+
+    // 1. Register test entry claiming covers B-SLICE1 without an actual verifies: file on disk.
+    eng.test_register(
+        "GOAL-S1",
+        "tests/**.rs",
+        vec!["echo".to_string()],
+        vec!["B-SLICE1".to_string()],
+        "agent",
+    )
+    .expect("test_register");
+
+    // Audit must fail for BOTH unconfirmed outcome AND missing on-disk verifies: anchor.
+    let audit_unconfirmed = eng.audit("GOAL-S1").expect("audit");
+    assert!(!audit_unconfirmed.ok);
+    assert!(audit_unconfirmed
+        .issues
+        .iter()
+        .any(|i| i.contains("must be confirmed before close")));
+    assert!(audit_unconfirmed
+        .issues
+        .iter()
+        .any(|i| i.contains("missing a `verifies: B-SLICE1` test anchor on disk")));
+
+    // Confirm outcome and write separate test file with verifies: B-SLICE1.
+    eng.outcome_confirm(
+        "O-1",
+        "agent",
+        home.path(),
+        ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        },
+    )
+    .expect("outcome_confirm");
+    fs::create_dir_all(dir.path().join("tests")).expect("mkdir tests");
+    fs::write(
+        dir.path().join("tests/slice1_test.rs"),
+        "// verifies: B-SLICE1\n#[test] fn ok() {}\n",
+    )
+    .expect("write test");
+    assert!(eng.audit("GOAL-S1").expect("audit clean").ok);
+
+    // 2. Failing latest evidence and unknown evidence subject must fail audit; newer pass clears failure.
+    let bad_sub = eng
+        .evidence_record(
+            "GOAL-S1",
+            "UNKNOWN-SUBJECT",
+            EvidenceKind::Test,
+            EvidenceVerdict::Pass,
+            "bogus subject",
+            "coder",
+            None,
+            false,
+        )
+        .expect("evidence_record");
+    assert_eq!(bad_sub.subject_id, "UNKNOWN-SUBJECT");
+    let audit_bad_sub = eng.audit("GOAL-S1").expect("audit unknown subject");
+    assert!(!audit_bad_sub.ok);
+    assert!(audit_bad_sub
+        .issues
+        .iter()
+        .any(|i| i.contains("unknown subject")));
+
+    // Start fresh goal for evidence fail -> pass & finding transitions
+    eng.goal_create(CreateGoalInput {
+        goal_id: "GOAL-S2".to_string(),
+        title: "Slice 1 gates 2".to_string(),
+        outcome_id: "O-1".to_string(),
+        provenance: GoalProvenance {
+            kind: GoalProvenanceKind::Unlinked,
+            deliverable_ref: None,
+            tracker_ref: None,
+            accountable_owner: "rodney".to_string(),
+            break_glass_reason: Some("slice1 test 2".to_string()),
+            reconciliation_ref: None,
+        },
+        handoff: None,
+        criteria: vec!["Slice 1 evidence passes".to_string()],
+        constraints: vec![],
+        actor: "agent".to_string(),
+    })
+    .expect("goal_create s2");
+    eng.evidence_record(
+        "GOAL-S2",
+        "GOAL-S2",
+        EvidenceKind::Manual,
+        EvidenceVerdict::Fail,
+        "broken manual verification",
+        "reviewer",
+        None,
+        false,
+    )
+    .expect("fail evidence");
+    let audit_fail_ev = eng.audit("GOAL-S2").expect("audit fail ev");
+    assert!(!audit_fail_ev.ok);
+    assert!(audit_fail_ev.issues.iter().any(|i| i.contains("failed")));
+
+    eng.evidence_record(
+        "GOAL-S2",
+        "GOAL-S2",
+        EvidenceKind::Manual,
+        EvidenceVerdict::Pass,
+        "fixed manual verification",
+        "reviewer",
+        None,
+        false,
+    )
+    .expect("pass evidence");
+    assert!(eng.audit("GOAL-S2").expect("audit recovered").ok);
+
+    // 3. Finding guards: empty note, non-Open transition, non-blocking without TTY, terminal goal.
+    let nb = eng
+        .finding_add(
+            "GOAL-S2",
+            "Minor doc nit",
+            FindingSeverity::Advisory,
+            "Needs polish",
+            "reviewer",
+        )
+        .expect("add nb");
+    assert_eq!(
+        eng.finding_ignore("GOAL-S2", &nb.id, "   ", "lead")
+            .unwrap_err()
+            .code_str(),
+        "invalid_argument"
+    );
+    let (ignored_nb, rcpt) = eng
+        .finding_ignore_verified("GOAL-S2", &nb.id, "Acceptable nit", "lead", home.path(), None)
+        .expect("non-blocking ignore without approval");
+    assert!(rcpt.is_none());
+    assert_eq!(ignored_nb.status, ro_core::types::FindingStatus::Ignored);
+    assert_eq!(
+        eng.finding_resolve("GOAL-S2", &nb.id, "Late resolve", "coder")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+
+    // 4. Defect behavior blocks audit and goal_accept_with_reviewed rejects wrong digest.
+    let defect_b = ro_store::store::BehaviorRecord {
+        schema_version: ro_store::store::STORE_SCHEMA_VERSION.to_string(),
+        behavior_id: "B-DEFECT1".to_string(),
+        outcome_id: "O-1".to_string(),
+        statement: "Broken behavior".to_string(),
+        status: BehaviorStatus::Defect,
+        applies_to: vec!["src/mod.rs".to_string()],
+        created_at: "2026-12-01T00:00:00Z".to_string(),
+        updated_at: "2026-12-01T00:00:00Z".to_string(),
+    };
+    eng.store().write_behavior(&defect_b).expect("write defect behavior");
+    let audit_defect = eng.audit("GOAL-S2").expect("audit defect");
+    assert!(!audit_defect.ok);
+    assert!(audit_defect
+        .issues
+        .iter()
+        .any(|i| i.contains("marked defect")));
+
+    // Clear defect behavior by retiring it, close GOAL-S2 cleanly, test reviewed digest mismatch vs match
+    eng.behavior_retire("B-DEFECT1").expect("retire defect");
+    eng.test_record_run("GOAL-S2", true, false, Some("abc".to_string()), "ok", "coder")
+        .expect("test run");
+    eng.certify_record(
+        "GOAL-S2",
+        EvidenceVerdict::Pass,
+        false,
+        Some("abc".to_string()),
+        "ok",
+        "certifier",
+    )
+    .expect("certify");
+    eng.goal_close("GOAL-S2", "agent").expect("close GOAL-S2");
+    let rpt = eng.before_you_accept("GOAL-S2").expect("report");
+    let wrong_err = eng
+        .goal_accept_with_reviewed(
+            "GOAL-S2",
+            Some("sha256:0000000000000000000000000000000000000000000000000000000000000000"),
+            "agent",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .unwrap_err();
+    assert_eq!(wrong_err.code_str(), "invalid_state_transition");
+    let (accepted_view, _) = eng
+        .goal_accept_with_reviewed(
+            "GOAL-S2",
+            Some(&rpt.digest),
+            "agent",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect("accept with matching reviewed digest");
+    assert_eq!(accepted_view.goal.status, GoalStatus::Accepted);
+
+    // Terminal goal refuses finding ignore
+    let open_after_close = eng
+        .finding_add(
+            "GOAL-S2",
+            "Post accept note",
+            FindingSeverity::Advisory,
+            "Later",
+            "reviewer",
+        )
+        .expect("finding_add");
+    assert_eq!(
+        eng.finding_ignore("GOAL-S2", &open_after_close.id, "Ignored", "lead")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
 }
