@@ -1045,4 +1045,46 @@ mod tests {
             other => panic!("expected Valid with Fail override, got {other:?}"),
         }
     }
+
+    #[test]
+    fn validator_overrides_dishonest_pass_on_not_met_without_blocking_finding() {
+        let (goal, detail, outcomes, audit) = sample_goal_and_detail();
+        let brief = assemble_adversarial_brief(
+            &goal,
+            &detail,
+            &outcomes,
+            &[],
+            &audit,
+            &[],
+            AdversarialRole::Certifier,
+            None,
+            "2026-12-03T00:01:00Z",
+        );
+
+        let not_met_only = format!(
+            "{REPORT_BEGIN_MARKER}\n{}\n{REPORT_END_MARKER}\n",
+            serde_json::json!({
+                "protocol": ADVERSARIAL_PROTOCOL_V1,
+                "request_id": brief.request_id,
+                "goal_id": "GOAL-ADV",
+                "role": "certifier",
+                "complete": true,
+                "coverage": [
+                    { "check_id": "SC-0001", "status": "not_met", "rationale": "Fails check alone" },
+                    { "check_id": "CON-03", "status": "met", "rationale": "Zero shell checked" },
+                    { "check_id": "CON-0002", "status": "met", "rationale": "Deterministic" }
+                ],
+                "findings": [],
+                "proposed_verdict": "pass"
+            })
+        );
+
+        match parse_and_validate_adversarial_report(&not_met_only, &brief) {
+            ReportParseOutcome::Valid(v) => {
+                assert_eq!(v.blocking_count, 0);
+                assert_eq!(v.effective_verdict, EvidenceVerdict::Fail);
+            }
+            other => panic!("expected Valid with Fail override on not_met-only report, got {other:?}"),
+        }
+    }
 }

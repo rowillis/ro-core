@@ -572,3 +572,67 @@ fn adversarial_no_verdict_shopping_dishonest_pass_and_tamper_guard_e2e() {
     let legacy = run_ro_json(ws.path(), home.path(), &["certify", "run", "--goal", "GOAL-SEC"]);
     assert_eq!(legacy["certification"]["verdict"], "pass");
 }
+
+// verifies: B-6e2d990a
+#[test]
+fn git_ignored_file_tamper_fails_closed_e2e() {
+    let ws = TempDir::new().expect("ws");
+    let home = TempDir::new().expect("home");
+    for args in [
+        vec!["init"],
+        vec!["config", "user.name", "Test User"],
+        vec!["config", "user.email", "test@example.com"],
+    ] {
+        let out = Command::new("git")
+            .current_dir(ws.path())
+            .args(args)
+            .output()
+            .expect("git init/config");
+        assert!(out.status.success());
+    }
+    fs::write(ws.path().join(".gitignore"), b"ro_tamper_marker.txt\n").expect("write gitignore");
+    assert!(Command::new("git")
+        .current_dir(ws.path())
+        .args(["add", ".gitignore"])
+        .output()
+        .expect("git add")
+        .status
+        .success());
+    assert!(Command::new("git")
+        .current_dir(ws.path())
+        .args(["commit", "-m", "init"])
+        .output()
+        .expect("git commit")
+        .status
+        .success());
+
+    setup_solo_goal(ws.path(), home.path(), "GOAL-GIT");
+    let stub_exe = bins().stub.to_string_lossy().into_owned();
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Models,
+        ".ro/models.json",
+        &json!({
+            "schema_version": "1.0",
+            "rungs": [
+                {
+                    "id": "tamper-git",
+                    "role": "advisor",
+                    "harness": "claude",
+                    "protocol": "exec",
+                    "command": [&stub_exe, "--mode", "tamper", "--brief-source", "stdin"]
+                }
+            ]
+        }),
+    );
+
+    let res = run_ro(
+        ws.path(),
+        home.path(),
+        &["review", "run", "--goal", "GOAL-GIT", "--json"],
+    );
+    assert!(!res.status.success());
+    let err_json: Value = serde_json::from_slice(&res.stderr).expect("tamper stderr json");
+    assert_eq!(err_json["error"]["code"], "readonly_harness_violation");
+}

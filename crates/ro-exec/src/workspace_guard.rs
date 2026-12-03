@@ -111,12 +111,8 @@ impl WorkspaceSnapshot {
             "status",
         )?;
         let status_z_sha256 = sha256_bytes(status_out.stdout.as_bytes());
-        let status_paths = parse_git_status_z_paths(&status_out.stdout);
         let mut status_entries = BTreeMap::new();
-        for rel in status_paths {
-            let full = workspace_root.join(&rel);
-            status_entries.insert(rel, digest_entry_non_following(&full)?);
-        }
+        walk_dir_digests(workspace_root, workspace_root, true, &mut status_entries)?;
 
         let unstaged_out = run_git_required(
             workspace_root,
@@ -148,7 +144,7 @@ impl WorkspaceSnapshot {
         let git_hooks_dir = resolve_git_path(workspace_root, &env, "hooks")?;
         let mut git_hooks = BTreeMap::new();
         if git_hooks_dir.is_dir() {
-            walk_dir_digests(&git_hooks_dir, &git_hooks_dir, &mut git_hooks)?;
+            walk_dir_digests(&git_hooks_dir, &git_hooks_dir, false, &mut git_hooks)?;
         }
 
         Ok(Self::Git {
@@ -166,7 +162,7 @@ impl WorkspaceSnapshot {
 
     fn capture_tree(workspace_root: &Path) -> Result<Self, ExecError> {
         let mut entries = BTreeMap::new();
-        walk_dir_digests(workspace_root, workspace_root, &mut entries)?;
+        walk_dir_digests(workspace_root, workspace_root, false, &mut entries)?;
         Ok(Self::Tree { entries })
     }
 
@@ -310,35 +306,10 @@ fn resolve_git_path(
     }
 }
 
-fn parse_git_status_z_paths(raw: &str) -> Vec<String> {
-    let mut parts = raw.split('\0').filter(|p| !p.is_empty());
-    let mut paths = Vec::new();
-    while let Some(entry) = parts.next() {
-        if entry.len() < 4 {
-            continue;
-        }
-        let code = &entry[..2];
-        let path = &entry[3..];
-        paths.push(path.to_string());
-        // Rename ('R') and Copy ('C') emit a second NUL-terminated source path.
-        if code.starts_with('R')
-            || code.starts_with('C')
-            || code.ends_with('R')
-            || code.ends_with('C')
-        {
-            if let Some(orig) = parts.next() {
-                paths.push(orig.to_string());
-            }
-        }
-    }
-    paths.sort();
-    paths.dedup();
-    paths
-}
-
 fn walk_dir_digests(
     root: &Path,
     dir: &Path,
+    skip_root_dot_git: bool,
     out: &mut BTreeMap<String, String>,
 ) -> Result<(), ExecError> {
     let mut children: Vec<PathBuf> = fs::read_dir(dir)?
@@ -356,13 +327,16 @@ fn walk_dir_digests(
             .map(|c| c.as_os_str().to_string_lossy().into_owned())
             .collect::<Vec<_>>()
             .join("/");
+        if skip_root_dot_git && rel_str == ".git" {
+            continue;
+        }
         let meta = fs::symlink_metadata(&path)?;
         if meta.file_type().is_symlink() {
             let target = fs::read_link(&path)?;
             out.insert(rel_str, format!("symlink:{}", target.to_string_lossy()));
         } else if meta.is_dir() {
             out.insert(rel_str, "dir".to_string());
-            walk_dir_digests(root, &path, out)?;
+            walk_dir_digests(root, &path, false, out)?;
         } else {
             let bytes = fs::read(&path)?;
             out.insert(
@@ -536,6 +510,36 @@ mod tests {
         let after_ref = WorkspaceSnapshot::capture(dir.path()).expect("after ref");
         assert_eq!(
             pre.verify_unchanged(&after_ref).unwrap_err().code().as_str(),
+            "readonly_harness_violation"
+        );
+
+        // Gitignored file & ignored directory mutations must ALSO fail closed (FIND-0001)
+        fs::write(dir.path().join(".gitignore"), b".env\ntarget/\n").expect("write gitignore");
+        fs::write(dir.path().join(".env"), b"SECRET=1\n").expect("write .env");
+        fs::create_dir_all(dir.path().join("target")).expect("mkdir target");
+        fs::write(dir.path().join("target/cache.bin"), b"initial").expect("write target file");
+        let pre_ignored = WorkspaceSnapshot::capture(dir.path()).expect("pre ignored");
+
+        fs::write(dir.path().join(".env"), b"SECRET=2\n").expect("mutate .env");
+        let after_env = WorkspaceSnapshot::capture(dir.path()).expect("after .env");
+        assert_eq!(
+            pre_ignored
+                .verify_unchanged(&after_env)
+                .unwrap_err()
+                .code()
+                .as_str(),
+            "readonly_harness_violation"
+        );
+        fs::write(dir.path().join(".env"), b"SECRET=1\n").expect("restore .env");
+
+        fs::write(dir.path().join("target/cache.bin"), b"tamperd").expect("mutate target file");
+        let after_target = WorkspaceSnapshot::capture(dir.path()).expect("after target");
+        assert_eq!(
+            pre_ignored
+                .verify_unchanged(&after_target)
+                .unwrap_err()
+                .code()
+                .as_str(),
             "readonly_harness_violation"
         );
     }
