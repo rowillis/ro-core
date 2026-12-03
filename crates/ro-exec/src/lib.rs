@@ -12,3 +12,5 @@ pub mod runner;
 pub mod scratch;
 pub mod url;
 pub mod windows_path;
+// governs: B-6e2d990a
+pub mod workspace_guard;

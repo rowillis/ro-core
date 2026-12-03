@@ -8,6 +8,7 @@ pub use ro_surfaces;
 pub use suite_contracts;
 
 pub mod acceptance;
+pub mod adversarial;
 pub mod clock;
 pub mod engine;
 pub mod error;

@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0",
+  "id": "B-a0f76f7c",
+  "statement": "parse_and_validate_adversarial_report enforces single-frame ro-adversarial/1 syntax and identity, overrides dishonest proposed_verdict pass on any blocker or not_met check, and persists findings with consequences and notes.",
+  "status": "active",
+  "applies_to": ["crates/ro-core/src/adversarial.rs","crates/ro-core/src/engine.rs","crates/ro-core/src/types.rs"],
+  "creation": {
+    "at": "2026-12-03T00:58:26.142Z",
+    "head_commit": "62c7aa54b213dfa699c8f5615248f41e69272736",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:606f6ef8dd5b683db1be7dd405dabad44b47ec9788c0c2625c1bf304a146273c",
+    "declarations": []
+  },
+  "supports": ["O-2c6a2a6e"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-native-adversarial-runner"
+  },
+  "created_at": "2026-12-03T00:58:26.142Z",
+  "updated_at": "2026-12-03T00:59:44.142Z",
+  "file_grain": [
+    {
+      "path": "crates/ro-core/src/adversarial.rs",
+      "why": "Rust source module governed at file grain (GDD 32.1.3 declaration-level AST parser supports JS/TS only)"
+    },
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Rust source module governed at file grain (GDD 32.1.3 declaration-level AST parser supports JS/TS only)"
+    },
+    {
+      "path": "crates/ro-core/src/types.rs",
+      "why": "Rust source module governed at file grain (GDD 32.1.3 declaration-level AST parser supports JS/TS only)"
+    }
+  ],
+  "amended_by": [
+    "GOAL-2026-12-ro-native-adversarial-runner"
+  ],
+  "last_amended": {
+    "at": "2026-12-03T00:59:44.142Z",
+    "goal_id": "GOAL-2026-12-ro-native-adversarial-runner"
+  }
+}

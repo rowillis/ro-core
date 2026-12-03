@@ -3395,3 +3395,171 @@ fn before_you_accept_surfaces_ignored_blocking_findings_with_rationale_and_conse
     assert!(!r1.markdown.contains(&b3.id));
     assert!(!r1.markdown.contains("Resolved blocker"));
 }
+
+// verifies: B-bc9951a2, B-a0f76f7c, B-362d9391
+#[test]
+fn adversarial_brief_ingestion_and_acceptance_notes_work_end_to_end() {
+    use ro_core::adversarial::{
+        parse_and_validate_adversarial_report, AdversarialRole, ReportParseOutcome,
+        ADVERSARIAL_PROTOCOL_V1, REPORT_BEGIN_MARKER, REPORT_END_MARKER,
+    };
+
+    let dir = TempDir::new().expect("tempdir");
+    let clock = TestClock(1_733_020_000);
+    let eng = RoEngine::init(
+        dir.path(),
+        "adv-core-repo",
+        Some("repo-adv-core".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .expect("init");
+
+    eng.goal_create(CreateGoalInput {
+        goal_id: "GOAL-ADV-ENG".to_string(),
+        title: "Native adversarial verification".to_string(),
+        outcome_id: "O-ADV".to_string(),
+        provenance: GoalProvenance {
+            kind: GoalProvenanceKind::Planned,
+            deliverable_ref: Some("DEL-02@v1".to_string()),
+            tracker_ref: None,
+            accountable_owner: "rodney".to_string(),
+            break_glass_reason: None,
+            reconciliation_ref: None,
+        },
+        handoff: None,
+        criteria: vec!["Criterion one holds".to_string()],
+        constraints: vec!["Zero shell execution".to_string()],
+        actor: "tester".to_string(),
+    })
+    .expect("goal_create");
+
+    // 1. Advisor review fails on dishonest pass with blocking + minor findings + note
+    let adv_brief = eng
+        .assemble_adversarial_brief(
+            "GOAL-ADV-ENG",
+            AdversarialRole::Advisor,
+            Some("abc123".to_string()),
+        )
+        .expect("advisor brief");
+    assert!(adv_brief.text.starts_with("Advisor review brief: GOAL-ADV-ENG\n"));
+    assert_eq!(adv_brief.round, 1);
+
+    let adv_raw = format!(
+        "{REPORT_BEGIN_MARKER}\n{}\n{REPORT_END_MARKER}\n",
+        serde_json::json!({
+            "protocol": ADVERSARIAL_PROTOCOL_V1,
+            "request_id": adv_brief.request_id,
+            "goal_id": "GOAL-ADV-ENG",
+            "role": "advisor",
+            "complete": true,
+            "coverage": [
+                { "check_id": "SC-0001", "status": "met", "rationale": "Mostly ok" },
+                { "check_id": "CON-0001", "status": "met", "rationale": "Zero shell" }
+            ],
+            "findings": [
+                {
+                    "severity": "blocking",
+                    "title": "Unchecked parser branch",
+                    "description": "Accepts unrecognized value",
+                    "consequence": "Silent wrong decision"
+                },
+                {
+                    "severity": "minor",
+                    "title": "Verbose help line",
+                    "description": "Could be tighter",
+                    "consequence": "Slightly longer CLI help"
+                },
+                {
+                    "severity": "note",
+                    "title": "Advisor observation",
+                    "description": "Good test layout"
+                }
+            ],
+            "proposed_verdict": "pass"
+        })
+    );
+    let adv_val = match parse_and_validate_adversarial_report(&adv_raw, &adv_brief) {
+        ReportParseOutcome::Valid(v) => v,
+        other => panic!("expected Valid, got {other:?}"),
+    };
+    assert_eq!(adv_val.effective_verdict, EvidenceVerdict::Fail);
+
+    let adv_res = eng
+        .record_adversarial_result(
+            "GOAL-ADV-ENG",
+            &adv_brief,
+            &adv_val,
+            "claude:acp",
+            false,
+            Some("abc123".to_string()),
+        )
+        .expect("record advisor");
+    assert_eq!(adv_res.round, 1);
+    assert_eq!(adv_res.finding_ids.len(), 2);
+    assert!(adv_res.evidence.is_some());
+    assert!(adv_res.certification.is_none());
+
+    // Resolve blocking finding so certifier pass succeeds and check round=2 brief sees prior history
+    eng.finding_resolve("GOAL-ADV-ENG", &adv_res.finding_ids[0], "Added closed match", "coder")
+        .unwrap();
+
+    let cert_brief = eng
+        .assemble_adversarial_brief(
+            "GOAL-ADV-ENG",
+            AdversarialRole::Certifier,
+            Some("def456".to_string()),
+        )
+        .expect("cert brief");
+    assert!(cert_brief.text.starts_with("Certification brief: GOAL-ADV-ENG\n"));
+    assert!(cert_brief.text.contains("Unchecked parser branch"));
+
+    let cert_raw = format!(
+        "{REPORT_BEGIN_MARKER}\n{}\n{REPORT_END_MARKER}\n",
+        serde_json::json!({
+            "protocol": ADVERSARIAL_PROTOCOL_V1,
+            "request_id": cert_brief.request_id,
+            "goal_id": "GOAL-ADV-ENG",
+            "role": "certifier",
+            "complete": true,
+            "coverage": [
+                { "check_id": "SC-0001", "status": "met", "rationale": "Verified fixed parser" },
+                { "check_id": "CON-0001", "status": "met", "rationale": "Zero shell confirmed" }
+            ],
+            "findings": [
+                {
+                    "severity": "note",
+                    "title": "Coverage note",
+                    "description": "Regression test covers unrecognized input"
+                }
+            ],
+            "proposed_verdict": "pass"
+        })
+    );
+    let cert_val = match parse_and_validate_adversarial_report(&cert_raw, &cert_brief) {
+        ReportParseOutcome::Valid(v) => v,
+        other => panic!("expected Valid, got {other:?}"),
+    };
+    assert_eq!(cert_val.effective_verdict, EvidenceVerdict::Pass);
+
+    let cert_res = eng
+        .record_adversarial_result(
+            "GOAL-ADV-ENG",
+            &cert_brief,
+            &cert_val,
+            "codex:exec",
+            false,
+            Some("def456".to_string()),
+        )
+        .expect("record cert");
+    assert_eq!(cert_res.round, 1);
+    assert!(cert_res.certification.is_some());
+    assert_eq!(cert_res.notes, vec!["Coverage note: Regression test covers unrecognized input"]);
+
+    let accept_rpt = eng.before_you_accept("GOAL-ADV-ENG").expect("before_you_accept");
+    assert!(accept_rpt.markdown.contains("### Certification Notes"));
+    assert!(accept_rpt
+        .markdown
+        .contains("Coverage note: Regression test covers unrecognized input"));
+    assert!(accept_rpt.markdown.contains("Slightly longer CLI help"));
+}

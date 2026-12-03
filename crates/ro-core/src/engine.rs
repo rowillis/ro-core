@@ -25,6 +25,11 @@ use suite_contracts::handoff::DeliverableHandoff;
 use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
 
 use crate::acceptance::{build_before_you_accept_report, BeforeYouAcceptReport};
+use crate::adversarial::{
+    assemble_adversarial_brief as build_adversarial_brief, format_finding_why,
+    map_finding_severity, AdversarialBrief, AdversarialFindingSeverity, AdversarialRecordOutcome,
+    AdversarialRole, ValidatedAdversarialReport,
+};
 use crate::clock::{now_iso8601, Clock};
 use crate::error::CoreError;
 use crate::handoff::{validate_handoff_against_repo, validate_provenance};
@@ -1302,6 +1307,12 @@ impl<'a> RoEngine<'a> {
             dirty,
             summary: summary.into(),
             certified_at: now_iso8601(self.clock),
+            round: None,
+            rung: None,
+            request_id: None,
+            brief_sha256: None,
+            transcript_sha256: None,
+            notes: Vec::new(),
         };
         detail.certification = Some(rec.clone());
         self.emit_event(
@@ -1369,6 +1380,229 @@ impl<'a> RoEngine<'a> {
         }
         let rec = self.certify_record_unlocked(goal_id, verdict, dirty, commit_sha, summary, actor)?;
         Ok((rec, receipt))
+    }
+
+    /// Assembles a controller-owned adversarial brief for an independent `Advisor` review or
+    /// `Certifier` pass on `goal_id`.
+    // governs: B-bc9951a2
+    pub fn assemble_adversarial_brief(
+        &self,
+        goal_id: &str,
+        role: AdversarialRole,
+        head_commit: Option<String>,
+    ) -> Result<AdversarialBrief, CoreError> {
+        validate_safe_id("goal_id", goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        let detail = self.read_goal_detail(goal_id)?;
+        let outcomes = self.outcome_list()?;
+        let active_behaviors = self.behavior_list(None, None, Some(BehaviorStatus::Active))?;
+        let audit = self.audit(goal_id)?;
+        let events = self.store.read_events(goal_id)?;
+        let timestamp = now_iso8601(self.clock);
+        Ok(build_adversarial_brief(
+            &goal,
+            &detail,
+            &outcomes,
+            &active_behaviors,
+            &audit,
+            &events,
+            role,
+            head_commit,
+            &timestamp,
+        ))
+    }
+
+    /// Persists a validated `ro-adversarial/1` report under `.goal.lock`: records blocking and
+    /// advisory findings with consequences, collects notes, and updates `certification` or adds
+    /// a `Review` evidence record. Refuses accepted or cancelled goals.
+    // governs: B-a0f76f7c
+    pub fn record_adversarial_result(
+        &self,
+        goal_id: &str,
+        brief: &AdversarialBrief,
+        validated: &ValidatedAdversarialReport,
+        rung_label: &str,
+        dirty: bool,
+        commit_sha: Option<String>,
+    ) -> Result<AdversarialRecordOutcome, CoreError> {
+        validate_safe_id("goal_id", goal_id)?;
+        if brief.goal_id != goal_id
+            || validated.report.goal_id != goal_id
+            || validated.report.role != brief.role
+            || validated.report.request_id != brief.request_id
+        {
+            return Err(CoreError::InvalidArgument {
+                detail: "validated adversarial report does not match goal_id or brief".to_string(),
+            });
+        }
+
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "goal {goal_id} cannot record adversarial result in status {:?}",
+                    goal.status
+                ),
+            });
+        }
+
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let now = now_iso8601(self.clock);
+        let actor = format!("{}:{}", brief.role.as_str(), rung_label);
+        let mut finding_ids = Vec::new();
+        let mut notes = Vec::new();
+
+        for f in &validated.report.findings {
+            if f.severity == AdversarialFindingSeverity::Note {
+                notes.push(format!("{}: {}", f.title.trim(), f.description.trim()));
+                continue;
+            }
+            let Some(severity) = map_finding_severity(f.severity) else {
+                continue;
+            };
+            let consequence = validate_optional_consequence(f.consequence.as_deref())
+                .map_err(|detail| CoreError::InvalidArgument { detail })?;
+            let id = detail.next_id("FIND");
+            let rec = FindingRecord {
+                id: id.clone(),
+                title: f.title.trim().to_string(),
+                severity,
+                status: FindingStatus::Open,
+                why: format_finding_why(f),
+                consequence: consequence.clone(),
+                resolution: None,
+                actor: actor.clone(),
+                created_at: now.clone(),
+                updated_at: now.clone(),
+            };
+            detail.findings.push(rec);
+            self.emit_event(
+                &mut detail,
+                "finding.added",
+                &actor,
+                json!({
+                    "finding_id": id,
+                    "severity": severity,
+                    "consequence": consequence,
+                    "source": brief.role.as_str(),
+                    "request_id": brief.request_id,
+                }),
+            )?;
+            finding_ids.push(id);
+        }
+
+        let round = match brief.role {
+            AdversarialRole::Certifier => {
+                detail.certification_rounds = detail.certification_rounds.saturating_add(1);
+                detail.certification_rounds
+            }
+            AdversarialRole::Advisor => {
+                detail.review_rounds = detail.review_rounds.saturating_add(1);
+                detail.review_rounds
+            }
+        };
+
+        let summary = format!(
+            "round={} rung={} verdict={:?} blocking={} minor={} notes={}",
+            round,
+            rung_label,
+            validated.effective_verdict,
+            validated.blocking_count,
+            validated.minor_count,
+            notes.len()
+        );
+
+        let (certification, evidence) = match brief.role {
+            AdversarialRole::Certifier => {
+                let cert_id = detail.next_id("CERT");
+                let cert = CertificationRecord {
+                    cert_id: cert_id.clone(),
+                    verdict: validated.effective_verdict,
+                    actor: actor.clone(),
+                    commit_sha,
+                    dirty,
+                    summary: summary.clone(),
+                    certified_at: now,
+                    round: Some(round),
+                    rung: Some(rung_label.to_string()),
+                    request_id: Some(brief.request_id.clone()),
+                    brief_sha256: Some(brief.brief_sha256.clone()),
+                    transcript_sha256: Some(validated.transcript_sha256.clone()),
+                    notes: notes.clone(),
+                };
+                detail.certification = Some(cert.clone());
+                self.emit_event(
+                    &mut detail,
+                    "certification.recorded",
+                    &actor,
+                    json!({
+                        "cert_id": cert_id,
+                        "verdict": validated.effective_verdict,
+                        "dirty": dirty,
+                        "round": round,
+                        "rung": rung_label,
+                        "request_id": brief.request_id,
+                        "brief_sha256": brief.brief_sha256,
+                        "transcript_sha256": validated.transcript_sha256,
+                    }),
+                )?;
+                (Some(cert), None)
+            }
+            AdversarialRole::Advisor => {
+                let ev_id = detail.next_id("EVD");
+                let ev = EvidenceRecord {
+                    id: ev_id.clone(),
+                    subject_id: goal_id.to_string(),
+                    kind: EvidenceKind::Review,
+                    verdict: validated.effective_verdict,
+                    summary: summary.clone(),
+                    actor: actor.clone(),
+                    commit_sha,
+                    dirty,
+                    created_at: now,
+                };
+                detail.evidence.push(ev.clone());
+                self.emit_event(
+                    &mut detail,
+                    "evidence.recorded",
+                    &actor,
+                    json!({
+                        "evidence_id": ev_id,
+                        "subject_id": goal_id,
+                        "verdict": validated.effective_verdict,
+                    }),
+                )?;
+                self.emit_event(
+                    &mut detail,
+                    "review.recorded",
+                    &actor,
+                    json!({
+                        "evidence_id": ev_id,
+                        "verdict": validated.effective_verdict,
+                        "dirty": dirty,
+                        "round": round,
+                        "rung": rung_label,
+                        "request_id": brief.request_id,
+                        "brief_sha256": brief.brief_sha256,
+                        "transcript_sha256": validated.transcript_sha256,
+                        "notes": notes,
+                    }),
+                )?;
+                (None, Some(ev))
+            }
+        };
+
+        self.write_goal_detail(&detail)?;
+        Ok(AdversarialRecordOutcome {
+            role: brief.role,
+            round,
+            effective_verdict: validated.effective_verdict,
+            finding_ids,
+            notes,
+            certification,
+            evidence,
+        })
     }
 
     // -----------------------------------------------------------------------

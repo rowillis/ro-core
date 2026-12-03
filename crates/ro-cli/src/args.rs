@@ -19,6 +19,7 @@ const BOOL_FLAGS: &[&str] = &[
 
 /// Closed set of recognized value-taking long options across all Stream 1 `ro` commands.
 /// Global options (`--workspace`, `--home`) and boolean flags (`BOOL_FLAGS`) are handled separately.
+// governs: B-362d9391
 const KNOWN_OPTIONS: &[&str] = &[
     "action",
     "actor",
@@ -57,6 +58,8 @@ const KNOWN_OPTIONS: &[&str] = &[
     "kind",
     "max-bytes",
     "metric",
+    "mode",
+    "models-config",
     "name",
     "node",
     "option",

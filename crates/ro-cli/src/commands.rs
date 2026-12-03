@@ -1,4 +1,4 @@
-//! Command handlers for all 25 Stream 1 `ro` CLI commands with human-readable and `--json` parity.
+//! Command handlers for all Stream 1 `ro` CLI commands with human-readable and `--json` parity.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -11,6 +11,7 @@ use ro_authority::keystore::{
 use ro_authority::trust_root::{read_authority_history, read_host_trust_root};
 use ro_authority::verifier::{ApprovalSubmission, AuthorityVerifier};
 use ro_core::acceptance::is_metadata_rel_path;
+use ro_core::adversarial::AdversarialRole;
 use ro_core::clock::{Clock, SystemClock};
 use ro_core::engine::{CreateGoalInput, RoEngine};
 use ro_core::handoff::parse_handoff_json;
@@ -30,8 +31,10 @@ use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
 use suite_contracts::CONTRACT_SCHEMA_VERSION;
 
 use crate::acp::{
-    execute_acp_run, load_and_validate_models_config, load_pinned_command_config, probe_endpoint,
-    run_zero_shell, AcpRunParams, AgentHarness, AgentRole,
+    detect_git_head_commit, execute_acp_run, execute_adversarial_ladder,
+    load_and_validate_models_config, load_pinned_certification_config, load_pinned_command_config,
+    probe_endpoint, run_zero_shell, AcpRunParams, AdversarialRunParams, AgentHarness, AgentRole,
+    CertifyMode,
 };
 use crate::args::ParsedArgs;
 use crate::{CliError, CommandOutput};
@@ -76,6 +79,7 @@ pub fn dispatch(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         "evidence" => cmd_evidence(args),
         "finding" => cmd_finding(args),
         "test" => cmd_test(args),
+        "review" => cmd_review(args),
         "certify" => cmd_certify(args),
         "audit" => cmd_audit(args),
         "close" => cmd_close(args),
@@ -121,7 +125,8 @@ COMMANDS:
   evidence           Record and list verification evidence
   finding            Add, resolve, ignore, and list findings
   test               Register, list, and run zero-shell targeted tests
-  certify            Run or record independent certification
+  review             Assemble briefs or run independent read-only advisor reviews
+  certify            Assemble briefs, run rotated/command certification, or record results
   audit              Audit code -> behavior -> outcome traceability and anchors
   close              Close an active goal (alias for `goal close`)
   models             List, check, and probe configured model endpoints (CON-04)
@@ -1642,10 +1647,87 @@ fn cmd_test(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     }
 }
 
+// governs: B-bc9951a2, B-362d9391
+fn cmd_adversarial_brief(
+    engine: &RoEngine<'_>,
+    args: &ParsedArgs,
+    role: AdversarialRole,
+) -> Result<CommandOutput, CliError> {
+    let goal_id = args.req_opt("goal")?;
+    let head_commit = args
+        .opt("commit")
+        .map(str::to_string)
+        .or_else(|| detect_git_head_commit(engine.workspace_root()));
+    let brief = engine.assemble_adversarial_brief(goal_id, role, head_commit)?;
+    let cmd_name = match role {
+        AdversarialRole::Advisor => "review.brief",
+        AdversarialRole::Certifier => "certify.brief",
+    };
+    Ok(CommandOutput::new(
+        brief.text.clone(),
+        json!({
+            "command": cmd_name,
+            "brief": brief,
+        }),
+    ))
+}
+
+// governs: B-362d9391
+fn cmd_review(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("brief") => {
+            args.validate("review brief", 2, &["goal", "commit"], &[], false)?;
+            cmd_adversarial_brief(&engine, args, AdversarialRole::Advisor)
+        }
+        Some("run") | None => {
+            args.validate(
+                "review run",
+                2,
+                &["goal", "harness", "models-config", "commit"],
+                &["dirty"],
+                true,
+            )?;
+            if !args.passthrough.is_empty() {
+                return Err(CliError::Core(ro_core::error::CoreError::Exec(
+                    ro_exec::error::ExecError::ConfigUnapproved {
+                        detail: "unpinned passthrough arguments after `--` are forbidden on `ro review run`; run from a digest-pinned models config".to_string(),
+                    },
+                )));
+            }
+            let goal_id = args.req_opt("goal")?;
+            let explicit_harness = args.opt("harness").map(AgentHarness::parse).transpose()?;
+            let models_config_path = args.opt("models-config").unwrap_or(".ro/models.json");
+            let commit_sha = args.opt("commit").map(str::to_string);
+            let dirty = args.has_flag("dirty");
+            execute_adversarial_ladder(
+                &engine,
+                &AdversarialRunParams {
+                    role: AdversarialRole::Advisor,
+                    goal_id,
+                    explicit_harness,
+                    models_config_path,
+                    commit_sha,
+                    dirty,
+                },
+            )
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized review subcommand {other:?}; expected brief, run"
+        ))),
+    }
+}
+
+// governs: B-362d9391
 fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let clock = SystemClock;
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
+        Some("brief") => {
+            args.validate("certify brief", 2, &["goal", "commit"], &[], false)?;
+            cmd_adversarial_brief(&engine, args, AdversarialRole::Certifier)
+        }
         Some("record") => {
             args.validate(
                 "certify record",
@@ -1697,7 +1779,15 @@ fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             args.validate(
                 "certify run",
                 2,
-                &["goal", "commit", "actor", "config"],
+                &[
+                    "goal",
+                    "commit",
+                    "actor",
+                    "config",
+                    "mode",
+                    "harness",
+                    "models-config",
+                ],
                 &["dirty"],
                 true,
             )?;
@@ -1705,6 +1795,11 @@ fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             let dirty = args.has_flag("dirty");
             let commit_sha = args.opt("commit").map(str::to_string);
             let actor = args.opt("actor").unwrap_or("certifier");
+            let explicit_mode = args
+                .opt("mode")
+                .map(|m| CertifyMode::parse(Some(m)))
+                .transpose()?;
+            let explicit_harness = args.opt("harness").map(AgentHarness::parse).transpose()?;
 
             if !args.passthrough.is_empty() {
                 return Err(CliError::Core(ro_core::error::CoreError::Exec(
@@ -1713,8 +1808,49 @@ fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                     },
                 )));
             }
+
             let cfg_path = args.opt("config").unwrap_or(".ro/certification.json");
-            let cfg = load_pinned_command_config(&engine, ConfigKind::Certification, cfg_path)?;
+            let (mode, cfg_opt) = match explicit_mode {
+                Some(CertifyMode::Ladder) => (CertifyMode::Ladder, None),
+                Some(CertifyMode::Command) => {
+                    let (cfg, _) = load_pinned_certification_config(&engine, cfg_path)?;
+                    if cfg.command.is_empty() {
+                        return Err(CliError::invalid_argument(format!(
+                            "pinned certification config at {cfg_path} must declare a non-empty command array in command mode"
+                        )));
+                    }
+                    (CertifyMode::Command, Some(cfg))
+                }
+                None => {
+                    let (cfg, cfg_mode) = load_pinned_certification_config(&engine, cfg_path)?;
+                    (cfg_mode, Some(cfg))
+                }
+            };
+
+            if mode == CertifyMode::Ladder {
+                let models_config_path = args
+                    .opt("models-config")
+                    .or_else(|| cfg_opt.as_ref().and_then(|c| c.models_config.as_deref()))
+                    .unwrap_or(".ro/models.json");
+                return execute_adversarial_ladder(
+                    &engine,
+                    &AdversarialRunParams {
+                        role: AdversarialRole::Certifier,
+                        goal_id,
+                        explicit_harness,
+                        models_config_path,
+                        commit_sha,
+                        dirty,
+                    },
+                );
+            }
+
+            if explicit_harness.is_some() {
+                return Err(CliError::invalid_argument(
+                    "--harness on `ro certify run` is only valid in ladder mode (`--mode ladder`)",
+                ));
+            }
+            let cfg = cfg_opt.expect("command mode loads pinned certification config");
             let (argv, api_key_env) = (cfg.command, cfg.api_key_env);
 
             let out = run_zero_shell(
@@ -1754,7 +1890,7 @@ fn cmd_certify(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             }
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized certify subcommand {other:?}; expected run, record"
+            "unrecognized certify subcommand {other:?}; expected brief, run, record"
         ))),
     }
 }
