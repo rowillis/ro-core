@@ -1,0 +1,322 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+  "nodes": [
+    {
+      "id": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "type": "goal",
+      "title": "Slice 2: State Machine, Uniqueness, Locks & Read Views",
+      "status": "active",
+      "attributes": {
+        "outcome": "ro state commands and read views enforce unique IDs, closed transitions, additive work changed paths, effective-policy authority checks, and store locking across CLI and engine."
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "area add, behavior add, and decide request reject duplicate identifiers.",
+      "status": "pending",
+      "attributes": {
+        "statement": "area add, behavior add, and decide request reject duplicate identifiers."
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "id": "SC-0002",
+      "type": "success_criterion",
+      "title": "idea_set_status, plan_approve, plan_close, behavior_retire, work_done, and work_start enforce closed transitions and goal preconditions.",
+      "status": "pending",
+      "attributes": {
+        "statement": "idea_set_status, plan_approve, plan_close, behavior_retire, work_done, and work_start enforce closed transitions and goal preconditions."
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "id": "SC-0003",
+      "type": "success_criterion",
+      "title": "work_done merges and deduplicates changed_paths cumulatively without wiping prior modified paths.",
+      "status": "pending",
+      "attributes": {
+        "statement": "work_done merges and deduplicates changed_paths cumulatively without wiping prior modified paths."
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "id": "SC-0004",
+      "type": "success_criterion",
+      "title": "status and next validate goal filters and surface terminal/blocking next actions accurately; outcome show, authority status, and config_pin lock cleanly.",
+      "status": "pending",
+      "attributes": {
+        "statement": "status and next validate goal filters and surface terminal/blocking next actions accurately; outcome show, authority status, and config_pin lock cleanly."
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
+      "status": "pending",
+      "attributes": {
+        "statement": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
+        "behavior_id": "B-0bf8e637"
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "id": "CON-0002",
+      "type": "constraint",
+      "title": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+        "behavior_id": "B-b36e6199"
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "id": "CON-0003",
+      "type": "constraint",
+      "title": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
+        "behavior_id": "B-4c6f9b78"
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "id": "CON-0004",
+      "type": "constraint",
+      "title": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
+      "status": "pending",
+      "attributes": {
+        "statement": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
+        "behavior_id": "B-1c3cce70"
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "id": "CON-0005",
+      "type": "constraint",
+      "title": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
+        "behavior_id": "B-bc9951a2"
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "id": "CON-0006",
+      "type": "constraint",
+      "title": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
+      "status": "pending",
+      "attributes": {
+        "statement": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
+        "behavior_id": "B-e329adf1"
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "id": "CON-0007",
+      "type": "constraint",
+      "title": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
+        "behavior_id": "B-362d9391"
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "id": "CON-0008",
+      "type": "constraint",
+      "title": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+        "behavior_id": "B-c9e94d51"
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "id": "CON-0009",
+      "type": "constraint",
+      "title": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
+        "behavior_id": "B-0d3e225c"
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "id": "WORK-0001",
+      "type": "work_item",
+      "title": "Fix state uniqueness, transition guards, additive work changed paths, effective-policy authority, read views, and config_pin locking",
+      "status": "ready",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/store_helpers.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/src/args.rs"
+        ],
+        "plan_row": 82
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "id": "WORK-0002",
+      "type": "work_item",
+      "title": "Verify Slice 2 state-machine and read-view tests",
+      "status": "ready",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "verify",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "crates/ro-core/tests/**",
+          "crates/ro-cli/tests/**"
+        ],
+        "plan_row": 83
+      },
+      "created_at": "2026-12-03T04:00:56.847Z",
+      "updated_at": "2026-12-03T04:00:56.847Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "source": "CON-0004",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "source": "CON-0005",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "source": "CON-0006",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "source": "CON-0007",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "source": "CON-0008",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "source": "CON-0009",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T04:00:56.847Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T04:00:56.847Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 3,
+    "EVD": 1,
+    "FIND": 1,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 1,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 5,
+    "CON": 10
+  }
+}

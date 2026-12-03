@@ -1,0 +1,151 @@
+{
+  "schema_version": "1.0",
+  "id": "GOAL-2026-12-ro-parity-mcp-and-acp-runner",
+  "title": "Slice 4: MCP Stdio & ACP v1 Runner Hardening",
+  "outcome": "ro mcp serve and ro run execute stdio JSON-RPC handshakes and ACP v1 runner sessions cleanly without deadlocks, dropped briefs, or schema mismatches.",
+  "success": [
+    {
+      "id": "SC-0001",
+      "statement": "ro mcp serve handles notifications without errors, avoids stdio deadlocks, and returns MCP content arrays in tool results."
+    },
+    {
+      "id": "SC-0002",
+      "statement": "ro run delivers non-empty task briefs end-to-end without corrupting workspace state or configuration."
+    },
+    {
+      "id": "SC-0003",
+      "statement": "ACP v1 sessions send session/set_config_option and parse standard toolCall/options permission payloads accurately."
+    }
+  ],
+  "constraints": [
+    {
+      "statement": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
+      "behavior_id": "B-0bf8e637",
+      "id": "CON-0001"
+    },
+    {
+      "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+      "behavior_id": "B-b36e6199",
+      "id": "CON-0002"
+    },
+    {
+      "statement": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
+      "behavior_id": "B-4c6f9b78",
+      "id": "CON-0003"
+    },
+    {
+      "statement": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
+      "behavior_id": "B-1c3cce70",
+      "id": "CON-0004"
+    },
+    {
+      "statement": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
+      "behavior_id": "B-bc9951a2",
+      "id": "CON-0005"
+    },
+    {
+      "statement": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
+      "behavior_id": "B-e329adf1",
+      "id": "CON-0006"
+    },
+    {
+      "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
+      "behavior_id": "B-362d9391",
+      "id": "CON-0007"
+    },
+    {
+      "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+      "behavior_id": "B-c9e94d51",
+      "id": "CON-0008"
+    },
+    {
+      "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
+      "behavior_id": "B-0d3e225c",
+      "id": "CON-0009"
+    }
+  ],
+  "scope": {
+    "in": [],
+    "out": []
+  },
+  "risk": {
+    "level": "lightweight",
+    "triggers": [
+      "authority_expansion_or_external_commitment"
+    ]
+  },
+  "authority": {
+    "autonomous_repairs": true,
+    "scope_change": "human",
+    "preauthorized_actions": [],
+    "autonomous": {
+      "id": "AUT-0001",
+      "granted_by": "Rodney Willis",
+      "repository_grant": null,
+      "plan": ".gdd/plans/2026-12-ro-parity-hardening-batch-1.md",
+      "plan_approved_by": "Rodney Willis",
+      "plan_digest": "sha256:caa154f8acb2d93d5b6aaa89cdf526d4f5960847bb3db41a85b2f8abd1a301d9",
+      "covers": [
+        "behavior amend",
+        "behavior remove",
+        "behavior report-defect",
+        "behavior capture --defect",
+        "work add --kind defect",
+        "finding waive",
+        "goal amend (criteria, constraints, promises)"
+      ],
+      "at": "2026-12-03T04:01:00.555Z"
+    }
+  },
+  "base_commit": "13341df2392f017db45ee4921edd741f12de93a1",
+  "priority": {
+    "band": "next",
+    "rank": 2,
+    "source": "read-time-default"
+  },
+  "status": "active",
+  "branch": "goal/goal-2026-12-ro-parity-mcp-and-acp-runner",
+  "integration_branch": "release/rel-2026-12-ro-parity-hardening-batch-1",
+  "created_at": "2026-12-03T04:01:00.555Z",
+  "updated_at": "2026-12-03T04:01:00.555Z",
+  "origin": {
+    "idea_id": "IDEA-2026-12-ro-parity-hardening-batch-1",
+    "plan": ".gdd/plans/2026-12-ro-parity-hardening-batch-1.md",
+    "plan_digest": "sha256:caa154f8acb2d93d5b6aaa89cdf526d4f5960847bb3db41a85b2f8abd1a301d9"
+  },
+  "certification_required": true,
+  "test_registry_required": true,
+  "input_forms": [
+    {
+      "input": "CLI flags (`ro preflight`, `ro goal accept --reviewed`, `ro finding ignore`, `ro behavior list --status`)",
+      "usage": "closed enum/string/digest CLI flags",
+      "accepts": "exact declared option names, `sha256:<hex>` digests, and closed status enums (`active|retired|defect|all`)",
+      "because": "arbitrary CLI tokens cannot invent relaxed checks",
+      "otherwise": "`invalid_arguments` / closed parse refusal."
+    },
+    {
+      "input": "Canonical `.ro/` JSON & `.gdd/` migration artifacts",
+      "usage": "schema-validated JSON records",
+      "accepts": "closed enums for finding/work/outcome/behavior/plan/idea states and valid GDD migration manifests",
+      "because": "corrupted or unrecognized variants must fail closed rather than silently coerce",
+      "otherwise": "schema/migration refusal error."
+    },
+    {
+      "input": "Source & test files scanned for traceability anchors",
+      "usage": "UTF-8 source/test text",
+      "accepts": "`governs:` and `verifies:` tokens inside recognized comment syntax with comma/whitespace-separated `B-*` IDs and glob patterns including `dir/**.ext`",
+      "because": "string literals and multi-ID lists must not cause false links or silent truncation",
+      "otherwise": "unanchored declarations flagged deterministically by `audit`."
+    },
+    {
+      "input": "JSON-RPC stdio & ACP v1 frames",
+      "usage": "newline-delimited JSON-RPC messages",
+      "accepts": "requests (with `id`), notifications (without `id`), and structured `toolCall` / `options` permission requests",
+      "because": "protocol mismatches hang or mis-deny legitimate tool calls",
+      "otherwise": "clean JSON-RPC error or closed protocol refusal."
+    }
+  ],
+  "outcomes": [
+    "O-22f913de"
+  ]
+}
