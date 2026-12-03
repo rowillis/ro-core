@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
-  "revision": 2,
-  "digest": "1d0382557afc323f274e851fa7bc0e77fb3912ecb6516477cdfc902bc2493e74",
+  "revision": 3,
+  "digest": "e363544e69666ee2e4ac7a513b1e868851b7751731a688f29f5d490794165111",
   "created_at": "2026-12-03T04:19:51.198Z",
-  "updated_at": "2026-12-03T04:20:00.988Z",
+  "updated_at": "2026-12-03T04:34:24.523Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-03T04:19:51.198Z",
@@ -71,7 +71,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PENDING",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "6be258440d75e2b1d76506dbf09477f10344a349a7e89b91ee75b50913dbf27a",
@@ -109,6 +109,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": "none"
+          }
+        },
+        {
+          "at": "2026-12-03T04:34:24.523Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261203T043424Z-b4d8fd63",
+            "evidence_id": "EVD-0017",
+            "invocation_id": "RUN-20261203T043424Z-b4d8fd63:inv-50",
+            "commit": "b4d8fd63746cc069012068dfd827799f73b6f94d",
+            "dirty": false,
+            "inputs_digest": "d7dd1b7d7378c1a107fcad0dcd6503d86e9321790c82e11bc6a1742a42a956c9"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
           }
         }
       ]
