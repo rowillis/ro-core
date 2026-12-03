@@ -958,6 +958,65 @@
       },
       "created_at": "2026-12-03T01:51:49.117Z",
       "updated_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-native-adversarial-runner",
+        "fingerprint": "sha256:a304095484b948e228941a06e1a4f8774fc34322cbea416178714d0f6c791bb2",
+        "commit": "37709be06e4744dd43e5644e8c4b97ef42ef4986",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 711584,
+        "run_id": "RUN-20261203T015422Z-37709be0",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 5,
+        "registry_digest": "cb2e66744a686648fa50d565dbf361ab17104727800eddf02782b6729da0f374",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T015422Z-37709be0.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "a9bfd76648a36c177367593c49d37e87e5224191031a242cb505f9b551d152ba"
+      },
+      "created_at": "2026-12-03T01:54:22.440Z",
+      "updated_at": "2026-12-03T01:54:22.440Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "test pass for SC-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0005",
+        "fingerprint": "f8f962690de0cbcac6476c675d82a4e25edfcd82647837594ee9e350c74719c1",
+        "summary": "Live GitHub Actions 3-OS CI run 47015380976 on commit 37709be (goal/goal-2026-12-ro-native-adversarial-runner) passed: Test (ubuntu-latest)=success, Test (macos-latest)=success, Test (windows-latest)=success (cargo test --workspace --locked + windows_fs).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47015380976"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T02:06:40.265Z",
+      "updated_at": "2026-12-03T02:06:40.265Z"
     }
   ],
   "edges": [
@@ -1200,11 +1259,23 @@
       "target": "CON-0010",
       "relation": "verifies",
       "created_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "verifies",
+      "created_at": "2026-12-03T01:54:22.440Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "SC-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-03T02:06:40.265Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 17,
+    "EVD": 19,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,
