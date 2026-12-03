@@ -808,31 +808,21 @@ fn brief_includes_matching_applies_to_behaviors_without_governs_anchor_e2e() {
 fn acp_v1_unreachable_rung_falls_through_including_broken_pipe_e2e() {
     let ws = TempDir::new().expect("ws");
     let home = TempDir::new().expect("home");
-    run_ro_json(ws.path(), home.path(), &["init", "--name", "acp-fallthrough"]);
-    // >128 KiB criterion statement guarantees session/prompt write triggers BrokenPipe when rung 0 exits immediately.
-    let huge_criterion = format!("All checks pass {}", "x".repeat(160 * 1024));
-    run_ro_json(
-        ws.path(),
-        home.path(),
-        &[
-            "goal",
-            "create",
-            "--id",
+    setup_solo_goal(ws.path(), home.path(), "GOAL-PIPE");
+    // >128 KiB brief payload added in-process guarantees session/prompt triggers BrokenPipe
+    // when rung 0 exits immediately, without exceeding Linux/Windows CLI argv limits.
+    let clock = SystemClock;
+    let engine = RoEngine::open(ws.path(), &clock).expect("open engine");
+    engine
+        .work_add(
             "GOAL-PIPE",
-            "--title",
-            "ACP BrokenPipe Fallthrough",
-            "--outcome",
-            "O-PIPE",
-            "--provenance",
-            "planned",
-            "--deliverable",
-            "DEL-02@v1",
-            "--owner",
+            format!("Large payload {}", "x".repeat(160 * 1024)),
+            "code",
+            "implement",
+            vec![],
             "rodney",
-            "--criterion",
-            &huge_criterion,
-        ],
-    );
+        )
+        .expect("add large work item");
 
     let stub_exe = bins().stub.to_string_lossy().into_owned();
     pin_config(
