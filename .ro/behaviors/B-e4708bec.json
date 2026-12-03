@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-e4708bec",
+  "outcome_id": "O-454ce1de",
+  "statement": "parity_32_1_3 builds fresh workspace ro, ro-mcp, and acp_stub_agent binaries via cargo build --offline --locked before running checks.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-integration-tests/tests/parity_32_1_3.rs"
+  ],
+  "created_at": "2026-12-02T21:18:50.256Z",
+  "updated_at": "2026-12-02T21:18:50.256Z"
+}

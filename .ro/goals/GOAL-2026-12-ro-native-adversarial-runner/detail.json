@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-native-adversarial-runner",
+  "criteria": [
+    {
+      "id": "SC-0001",
+      "statement": "ro review brief and ro certify brief assemble deterministic controller-owned briefs with unambiguous first-line headers, bound request_id, brief_sha256, required SC-*/CON-* check IDs, governing behaviors, traceability gaps, test state, and prior findings/rounds.",
+      "satisfied": true
+    },
+    {
+      "id": "SC-0002",
+      "statement": "ro-core::adversarial strictly parses single-frame RO_REPORT_BEGIN..RO_REPORT_END ro-adversarial/1 reports, rejects malformed/truncated/duplicate/mismatched/incomplete/inconsistent reports with sorted diagnostics, overrides dishonest proposed_verdict pass whenever any check is not_met or any blocking finding is present, and automatically persists blocking and advisory findings with consequences plus certification notes.",
+      "satisfied": true
+    },
+    {
+      "id": "SC-0003",
+      "statement": "ro-exec adds zero-shell piped stdin support (CommandSpec::with_stdin) and a cross-platform WorkspaceSnapshot read-only integrity guard that fails closed (readonly_harness_violation) if any read-only advisor or certifier rung modifies, adds, or deletes workspace files, symlinks, or git state.",
+      "satisfied": true
+    },
+    {
+      "id": "SC-0004",
+      "statement": "ro-cli supports rotated pinned model ladders (rotate in .ro/models.json), unreachable-only rung fall-through (never falling through after RO_REPORT_BEGIN or on exit-0 incomplete output), explicit --harness non-fallback preservation (B-c9e94d51), ACP v1 session/update agent_message_chunk text extraction, and ro review brief|run + ro certify brief|run (--mode ladder|command and .ro/certification.json mode ladder).",
+      "satisfied": true
+    },
+    {
+      "id": "SC-0005",
+      "statement": "BeforeYouAcceptReport surfaces certification notes in Markdown under Tests and Certification, all existing ro certify run command-mode tests and 3-OS workspace tests pass offline (cargo test --offline --locked --workspace --quiet), and cross-platform E2E tests using a pure-Rust adversarial_stub binary verify rotation, fall-through, no verdict shopping, dishonest-pass override, workspace tamper rejection, finding/note persistence, and ACP v1 ReadOnlyGate enforcement.",
+      "satisfied": true
+    }
+  ],
+  "constraints": [
+    "CON-03 & CON-04 preservation: zero shell wrappers, env_clear() allowlist with isolated scratch HOME, digest-pinned .ro/models.json and .ro/certification.json with no unpinned -- passthrough arguments, and unified ReadOnlyGate enforcement across all harnesses.",
+    "Bootstrap isolation & Rule 17 closed-form parsing: never overwrite repo-root GDD 32.1.3 surfaces or .gdd-controller/; keep all ro tests inside tempfile::TempDir; refuse unrecognized enum/config values cleanly with explicit tests; keep .ro/ JSON structs backwards-compatible via #[serde(default)].",
+    "ro-exec spawns processes strictly via Command::new(exe).args(argv) refusing shell wrappers and env bypasses (shell_invocation_forbidden), enforces 6 KiB soft / 64 KiB hard brief bounds, rejects relative Windows PATH entries, and resolves .cmd/.bat shims without cmd.exe.",
+    "ro-exec isolates child environments with env_clear() and an explicit allowlist (PATH, isolated HOME, single api_key_env, RO_*), creates POSIX 0700/0600 tempfile scratch storage, and restricts URL launches strictly to https:// hosts.",
+    "validate_env_name rejects reserved HOME, PATH, USERPROFILE, and PATHEXT names case-insensitively as api_key_env.",
+    "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+    "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+    "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
+    "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
+    "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json."
+  ],
+  "work_items": [
+    {
+      "id": "WORK-0001",
+      "title": "Implement ro-exec stdin and WorkspaceSnapshot tamper guard",
+      "kind": "engineering",
+      "capability": "implement",
+      "status": "done",
+      "paths": [
+        "crates/ro-exec/src/**",
+        "crates/ro-exec/tests/**"
+      ],
+      "changed_paths": [],
+      "claim": null,
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T01:00:11.933Z"
+    },
+    {
+      "id": "WORK-0002",
+      "title": "Implement ro-core adversarial protocol, engine ingestion, and acceptance notes",
+      "kind": "engineering",
+      "capability": "implement",
+      "status": "done",
+      "paths": [
+        "crates/ro-core/src/**",
+        "crates/ro-core/tests/**"
+      ],
+      "changed_paths": [],
+      "claim": null,
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T01:00:34.813Z"
+    },
+    {
+      "id": "WORK-0003",
+      "title": "Implement ro-cli rotated ladder dispatch, review/certify subcommands, and E2E tests",
+      "kind": "engineering",
+      "capability": "implement",
+      "status": "done",
+      "paths": [
+        "crates/ro-cli/src/**",
+        "crates/ro-integration-tests/**"
+      ],
+      "changed_paths": [],
+      "claim": null,
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T01:00:35.478Z"
+    }
+  ],
+  "evidence": [],
+  "findings": [],
+  "decisions": [],
+  "handoff": null,
+  "test_registry": [],
+  "test_runs": [],
+  "certification": null,
+  "certification_rounds": 0,
+  "review_rounds": 0,
+  "acceptance_receipt_id": null,
+  "accepted_by": null,
+  "accepted_at": null,
+  "next_sequences": {
+    "ARCH": 1,
+    "CON": 11,
+    "DEC": 1,
+    "EVD": 31,
+    "FIND": 10,
+    "HYP": 1,
+    "PAU": 1,
+    "REQ": 1,
+    "REV": 2,
+    "RISK": 1,
+    "SC": 6,
+    "SPEC": 1,
+    "SRC": 4,
+    "TEST": 1,
+    "WORK": 4
+  }
+}

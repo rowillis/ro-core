@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-21f4df25",
+  "outcome_id": "O-c4c044ec",
+  "statement": "RoEngine manages canonical .ro/ delivery state offline with SystemClock (FixedClock strictly #[cfg(test)]-gated), serializes goal mutators via .ro/.goals-create.lock -> .goal.lock with pre/post-lock precondition checks emitting human_action.stale_state_refused on stale races and rejecting duplicate goal_create with goal_already_exists, matches **/*.rs globs across behavior_list and audit, enforces SDEC-08 goal provenance (planned | tracked-unplanned | emergency-hotfix with emergency_hotfix.break_glass event | unlinked) and DEL-*@vN Handoff capability validation (handoff_capability_mismatch), delegates workspace path confinement and anchor reading to ro_store::safe_fs, scans all changed files for governs:/verifies: anchors without cross-marker bleeding, enforces CON-01 approvals (and PlatformTtyReader Solo TTY confirmation) on area/outcome/plan/decide/config/accept/certify_record_verified, requires the latest non-stale clean test run and certification at goal_close, exposes RoEngine::before_you_accept across all goal statuses, and validates optional FindingRecord.consequence via finding_add_with_consequence.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-core/Cargo.toml",
+    "crates/ro-core/src/lib.rs",
+    "crates/ro-core/src/clock.rs",
+    "crates/ro-core/src/error.rs",
+    "crates/ro-core/src/types.rs",
+    "crates/ro-core/src/handoff.rs",
+    "crates/ro-core/src/traceability.rs",
+    "crates/ro-core/src/engine.rs"
+  ],
+  "created_at": "2026-12-02T15:29:29.406Z",
+  "updated_at": "2026-12-02T22:27:58.942Z"
+}

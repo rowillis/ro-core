@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-a0f76f7c",
+  "outcome_id": "O-2c6a2a6e",
+  "statement": "parse_and_validate_adversarial_report enforces single-frame ro-adversarial/1 syntax and identity, overrides dishonest proposed_verdict pass on any blocker or not_met check, and persists findings with consequences and notes.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-core/src/adversarial.rs",
+    "crates/ro-core/src/engine.rs",
+    "crates/ro-core/src/types.rs"
+  ],
+  "created_at": "2026-12-03T00:58:26.142Z",
+  "updated_at": "2026-12-03T00:59:44.142Z"
+}

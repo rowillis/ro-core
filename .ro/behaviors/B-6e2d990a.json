@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-6e2d990a",
+  "outcome_id": "O-79c951b8",
+  "statement": "ZeroShellRunner supports piped stdin via CommandSpec::with_stdin without shells, and WorkspaceSnapshot fails closed with readonly_harness_violation on any read-only rung workspace mutation.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-exec/src/runner.rs",
+    "crates/ro-exec/src/workspace_guard.rs",
+    "crates/ro-exec/src/lib.rs"
+  ],
+  "created_at": "2026-12-03T00:58:26.579Z",
+  "updated_at": "2026-12-03T00:59:44.328Z"
+}

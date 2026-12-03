@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-362d9391",
+  "outcome_id": "O-f223c597",
+  "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-cli/src/commands.rs",
+    "crates/ro-cli/src/lib.rs",
+    "crates/ro-cli/src/args.rs",
+    "crates/ro-core/src/acceptance.rs"
+  ],
+  "created_at": "2026-12-03T00:58:27.421Z",
+  "updated_at": "2026-12-03T00:59:44.698Z"
+}

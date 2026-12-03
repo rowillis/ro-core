@@ -1,0 +1,92 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-out-of",
+  "criteria": [
+    {
+      "id": "SC-0001",
+      "statement": "`cargo test -p ro-authority` verifies Ed25519 key generation/loading via `KeyStore`, `PersonSignedToken` and `SuiteSessionToken` canonical claim signing/verification bound to `action_digest`, `expires_at`, and single-use `nonce`, refusing forged signatures/unknown keys or tampered `.ro/authority-policy.json` mirrors with `approval_token_invalid`, expired tokens with `approval_token_expired`, and reused nonces with `approval_token_replayed`.",
+      "satisfied": true
+    },
+    {
+      "id": "SC-0002",
+      "statement": "`cargo test -p ro-authority` verifies `Solo` mode accepts an interactive confirmation bound to `action_digest` on a live POSIX PTY fixture (and via the trait-abstracted `CONIN$` confirmation reader for `windows-latest` live testing in Slice 4) and refuses non-TTY/piped input without a valid cryptographic token using `approval_out_of_band_required`.",
+      "satisfied": true
+    },
+    {
+      "id": "SC-0003",
+      "statement": "`cargo test -p ro-authority` verifies `Regulated` mode strictly rejects TTY-only confirmations (`approval_out_of_band_required`), fails closed if the host trust root (`$HOME/.config/ro/authority/<repo-id>.json`) is missing or unreadable once `Regulated` is recorded in `.ro/authority-history.jsonl` (`approval_trust_root_missing`), enforces `approved_by != actor` (`approval_self_forbidden`), enforces Four-Eyes persona/role separation (`sod_four_eyes_violation`), and refuses any downgrade from `Regulated` to `Solo` or public-key modification without a valid existing `Regulated` `CON-01` proof.",
+      "satisfied": true
+    },
+    {
+      "id": "SC-0004",
+      "statement": "`cargo test -p ro-authority` verifies every accepted confirmation records its consumed nonce in `.ro/approval-nonces.jsonl` and persists an immutable `ApprovalReceipt` record in `.ro/` via `ro-store`, leaving canonical state untouched on every refusal.",
+      "satisfied": true
+    }
+  ],
+  "constraints": [
+    "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0).",
+    "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0).",
+    "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0)."
+  ],
+  "work_items": [
+    {
+      "id": "WORK-0001",
+      "title": "Implement CON-01 Ed25519 KeyStore SuiteSessionToken host trust root nonce replay guard Solo TTY and Regulated SoD verifier in ro-authority",
+      "kind": "engineering",
+      "capability": "implement",
+      "status": "done",
+      "paths": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "crates/ro-authority/**"
+      ],
+      "changed_paths": [],
+      "claim": null,
+      "created_at": "2026-12-02T05:09:44.376Z",
+      "updated_at": "2026-12-02T06:31:49.336Z"
+    },
+    {
+      "id": "WORK-0002",
+      "title": "Verify ro-authority out-of-band proofs trust-root fail-closed nonce replay and ApprovalReceipt persistence",
+      "kind": "engineering",
+      "capability": "verify",
+      "status": "done",
+      "paths": [
+        "crates/ro-authority/**"
+      ],
+      "changed_paths": [],
+      "claim": null,
+      "created_at": "2026-12-02T05:09:44.376Z",
+      "updated_at": "2026-12-02T07:19:00.607Z"
+    }
+  ],
+  "evidence": [],
+  "findings": [],
+  "decisions": [],
+  "handoff": null,
+  "test_registry": [],
+  "test_runs": [],
+  "certification": null,
+  "certification_rounds": 0,
+  "review_rounds": 0,
+  "acceptance_receipt_id": null,
+  "accepted_by": null,
+  "accepted_at": null,
+  "next_sequences": {
+    "ARCH": 1,
+    "CON": 4,
+    "DEC": 1,
+    "EVD": 21,
+    "FIND": 10,
+    "HYP": 1,
+    "PAU": 1,
+    "REQ": 1,
+    "REV": 1,
+    "RISK": 1,
+    "SC": 5,
+    "SPEC": 1,
+    "SRC": 2,
+    "TEST": 1,
+    "WORK": 3
+  }
+}

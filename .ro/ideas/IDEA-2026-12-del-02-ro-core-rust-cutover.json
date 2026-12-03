@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "id": "IDEA-2026-12-del-02-ro-core-rust-cutover",
+  "title": "ro-core native Rust cutover and hardening baseline (DEL-02)",
+  "description": "Replace the Node.js GDD 32.1.3 controller with a standalone, offline-capable, zero-Node.js Rust ro-core binary and workspace (DEL-02) that natively designs out all eight SDEC-10 audited security and reliability failure classes (CON-01 through CON-06, CMP-01 through CMP-06), shares CON-01/CON-02/SDEC-08 schemas via ../ro-suite/crates/suite-contracts, owns canonical .ro/ state with one-time ro migrate-from-gdd import, provides clean ergonomic ro CLI/JSON output with gdd-v2 32.1.3 gate-invariant and code -> behavior -> outcome traceability parity, and executes across two batches separated by Checkpoint 2 (Slices 1-3 then GitHub push/pin then Slices 4-6) while keeping GDD 32.1.3 repo-root governance isolated during bootstrap.\n\nUser experience: Solo developers, regulated team engineers/QA/architects/POs, and AI coding/review agents interact with a single fast offline ro binary (or capability-scoped ro mcp server) that operates on .ro/ canonical state and SQLite WAL ro-index. Triggers include ro init or ro migrate-from-gdd for brownfield repos, daily delivery commands (ro status, ro next, ro work, ro behavior, ro test, ro certify, ro close), human-gated actions (Solo /dev/tty or CONIN$ prompt vs Regulated Ed25519 person-signed or SuiteSessionToken verification with approved_by != actor and Four-Eyes SoD), and MCP staged diff previews with confirm tokens. All commands emit clean human or JSON output, enforce deterministic pre-checks before agent runs, and fail closed with explicit refusal codes and recovery commands on unpinned configs, missing proofs, traversal/symlink hazards, or unlinked traceability gaps.",
+  "status": "active",
+  "tags": [
+    "del-02",
+    "rust-cutover",
+    "hardening",
+    "stream-1"
+  ],
+  "created_at": "2026-12-02T04:12:49.418Z",
+  "updated_at": "2026-12-02T12:11:06.805Z"
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-8c960fe6",
+  "outcome_id": "O-9efc0e5c",
+  "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-core/src/acceptance.rs",
+    "crates/ro-core/tests/ro_core_engine.rs",
+    "crates/ro-cli/tests/ro_cli_e2e.rs"
+  ],
+  "created_at": "2026-12-03T00:00:11.178Z",
+  "updated_at": "2026-12-03T00:00:11.178Z"
+}

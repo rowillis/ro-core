@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-bc9951a2",
+  "outcome_id": "O-171539fd",
+  "statement": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-core/src/adversarial.rs",
+    "crates/ro-core/src/engine.rs",
+    "crates/ro-cli/src/commands.rs"
+  ],
+  "created_at": "2026-12-03T00:58:25.710Z",
+  "updated_at": "2026-12-03T00:59:43.956Z"
+}

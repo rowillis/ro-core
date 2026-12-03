@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-e329adf1",
+  "outcome_id": "O-0cbe7977",
+  "statement": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-core/src/acceptance.rs",
+    "crates/ro-core/src/lib.rs",
+    "crates/ro-core/src/engine.rs",
+    "crates/ro-cli/src/args.rs",
+    "crates/ro-cli/src/commands.rs",
+    "crates/ro-core/tests/ro_core_engine.rs",
+    "crates/ro-cli/tests/ro_cli_e2e.rs"
+  ],
+  "created_at": "2026-12-02T22:27:36.488Z",
+  "updated_at": "2026-12-02T22:27:36.488Z"
+}

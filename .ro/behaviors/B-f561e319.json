@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-f561e319",
+  "outcome_id": "O-b63b768f",
+  "statement": "ro-exec isolates child environments with env_clear() and an explicit allowlist (PATH, isolated HOME, single api_key_env, RO_*), creates POSIX 0700/0600 tempfile scratch storage, and restricts URL launches strictly to https:// hosts.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-exec/src/env.rs",
+    "crates/ro-exec/src/scratch.rs",
+    "crates/ro-exec/src/url.rs"
+  ],
+  "created_at": "2026-12-02T08:38:38.920Z",
+  "updated_at": "2026-12-02T08:38:38.920Z"
+}

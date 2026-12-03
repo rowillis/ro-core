@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-33d7a639",
+  "outcome_id": "O-58b43fb9",
+  "statement": "ro-store enforces mutual exclusion via OS kernel file-descriptor locks behind OsLockHandle, returns lock_contention_timeout on contended handles, releases locks on abrupt child exit, and creates zero PID lockfiles.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-store/src/lock.rs",
+    "crates/ro-store/src/error.rs"
+  ],
+  "created_at": "2026-12-02T05:42:34.314Z",
+  "updated_at": "2026-12-02T05:42:34.314Z"
+}

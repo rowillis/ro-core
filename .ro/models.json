@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0",
+  "rotate": {
+    "advisor": [0, 1],
+    "certifier": [0, 1]
+  },
+  "rungs": [
+    {
+      "id": "advisor-gemini",
+      "role": "advisor",
+      "harness": "gemini",
+      "protocol": "acp-v1",
+      "model": "gemini-4-neon-high",
+      "reasoning": "high",
+      "brief_transport": "acp",
+      "command": [
+        "agy",
+        "acp",
+        "--sandbox"
+      ]
+    },
+    {
+      "id": "advisor-claude",
+      "role": "advisor",
+      "harness": "claude",
+      "protocol": "exec",
+      "model": "claude-opus-5-5",
+      "reasoning": "high",
+      "brief_transport": "stdin",
+      "command": [
+        "claude",
+        "--print",
+        "--model",
+        "claude-opus-5-5",
+        "--effort",
+        "high",
+        "--permission-mode",
+        "plan",
+        "--disallowedTools",
+        "Edit,Write,NotebookEdit"
+      ]
+    },
+    {
+      "id": "advisor-grok",
+      "role": "advisor",
+      "harness": "grok",
+      "protocol": "acp-v1",
+      "model": "grok-4.7",
+      "reasoning": "high",
+      "brief_transport": "acp",
+      "command": [
+        "grok",
+        "--permission-mode",
+        "plan",
+        "agent",
+        "--no-leader",
+        "stdio"
+      ]
+    },
+    {
+      "id": "certifier-gemini",
+      "role": "certifier",
+      "harness": "gemini",
+      "protocol": "acp-v1",
+      "model": "gemini-4-neon-high",
+      "reasoning": "high",
+      "brief_transport": "acp",
+      "command": [
+        "agy",
+        "acp",
+        "--sandbox"
+      ]
+    },
+    {
+      "id": "certifier-claude",
+      "role": "certifier",
+      "harness": "claude",
+      "protocol": "exec",
+      "model": "claude-opus-5-5",
+      "reasoning": "high",
+      "brief_transport": "stdin",
+      "command": [
+        "claude",
+        "--print",
+        "--model",
+        "claude-opus-5-5",
+        "--effort",
+        "high",
+        "--permission-mode",
+        "plan",
+        "--disallowedTools",
+        "Edit,Write,NotebookEdit"
+      ]
+    },
+    {
+      "id": "certifier-grok",
+      "role": "certifier",
+      "harness": "grok",
+      "protocol": "acp-v1",
+      "model": "grok-4.7",
+      "reasoning": "high",
+      "brief_transport": "acp",
+      "command": [
+        "grok",
+        "--permission-mode",
+        "plan",
+        "agent",
+        "--no-leader",
+        "stdio"
+      ]
+    }
+  ]
+}

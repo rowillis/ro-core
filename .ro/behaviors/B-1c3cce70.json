@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-1c3cce70",
+  "outcome_id": "O-5821c6aa",
+  "statement": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-core/src/types.rs",
+    "crates/ro-core/src/acceptance.rs",
+    "crates/ro-core/src/lib.rs",
+    "crates/ro-core/src/engine.rs",
+    "crates/ro-cli/src/args.rs",
+    "crates/ro-cli/src/commands.rs",
+    "crates/ro-mcp/src/registry.rs",
+    "crates/ro-mcp/src/staging.rs",
+    "crates/ro-mcp/src/server.rs",
+    "crates/ro-core/tests/ro_core_engine.rs",
+    "crates/ro-cli/tests/ro_cli_e2e.rs",
+    "crates/ro-mcp/tests/ro_mcp_con02.rs",
+    "crates/ro-integration-tests/tests/parity_32_1_3.rs"
+  ],
+  "created_at": "2026-12-02T22:27:36.865Z",
+  "updated_at": "2026-12-02T22:27:36.865Z"
+}

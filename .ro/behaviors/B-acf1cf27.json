@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-acf1cf27",
+  "outcome_id": "O-44c2d0e7",
+  "statement": "In Regulated mode, AuthorityVerifier enforces out-of-repo host trust-root fail-closed checks, cryptographic-only proofs (refusing TTY), approved_by != actor with Four-Eyes SoD, and anti-replay monotonic authority-history verification blocking forged or replayed downgrades and key-revocation rollbacks.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-authority/src/trust_root.rs",
+    "crates/ro-authority/src/verifier.rs"
+  ],
+  "created_at": "2026-12-02T07:25:44.035Z",
+  "updated_at": "2026-12-02T07:25:44.035Z"
+}

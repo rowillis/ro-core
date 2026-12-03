@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-0bf8e637",
+  "outcome_id": "O-c4c044ec",
+  "statement": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
+  "status": "active",
+  "applies_to": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/ro-cli/Cargo.toml",
+    "crates/ro-cli/src/main.rs",
+    "crates/ro-cli/src/lib.rs",
+    "crates/ro-cli/src/args.rs",
+    "crates/ro-cli/src/commands.rs",
+    "crates/ro-cli/src/acp.rs"
+  ],
+  "created_at": "2026-12-02T15:29:30.983Z",
+  "updated_at": "2026-12-02T22:27:59.133Z"
+}

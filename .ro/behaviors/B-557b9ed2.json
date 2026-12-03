@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-557b9ed2",
+  "outcome_id": "O-44c2d0e7",
+  "statement": "AuthorityVerifier rejects replayed nonces across .ro/approval-nonces.jsonl, appends immutable ApprovalReceipt entries to .ro/approval-receipts.jsonl under RoStore lock, and leaves audit files untouched on any refusal.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-authority/src/verifier.rs"
+  ],
+  "created_at": "2026-12-02T07:25:45.019Z",
+  "updated_at": "2026-12-02T07:25:45.019Z"
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-c022dbe9",
+  "outcome_id": "O-0c7b6d6f",
+  "statement": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-core/src/engine.rs",
+    "crates/ro-authority/src/verifier.rs"
+  ],
+  "created_at": "2026-12-02T21:18:44.077Z",
+  "updated_at": "2026-12-02T21:18:44.077Z"
+}

@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-8f569804",
+  "outcome_id": "O-b63b768f",
+  "statement": "ro-exec spawns processes strictly via Command::new(exe).args(argv) refusing shell wrappers and env bypasses (shell_invocation_forbidden), enforces 6 KiB soft / 64 KiB hard brief bounds, rejects relative Windows PATH entries, and resolves .cmd/.bat shims without cmd.exe.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-exec/Cargo.toml",
+    "crates/ro-exec/src/lib.rs",
+    "crates/ro-exec/src/error.rs",
+    "crates/ro-exec/src/runner.rs",
+    "crates/ro-exec/src/windows_path.rs"
+  ],
+  "created_at": "2026-12-02T08:38:36.352Z",
+  "updated_at": "2026-12-02T08:38:36.352Z"
+}

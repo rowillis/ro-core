@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-d348840a",
+  "outcome_id": "O-58b43fb9",
+  "statement": "ro-store validates every zip archive entry before extracting payload bytes, rejecting path traversal, symlinks and special modes, .git/ paths, case-folded collisions, and digest mismatches.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-store/src/archive.rs",
+    "crates/ro-store/src/unicode_nfd.rs"
+  ],
+  "created_at": "2026-12-02T05:42:35.880Z",
+  "updated_at": "2026-12-02T06:12:28.248Z"
+}

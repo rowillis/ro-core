@@ -1,0 +1,70 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+  "criteria": [
+    {
+      "id": "SC-0001",
+      "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with each finding's ignore rationale (resolution) and consequence/consequence_missing flag, without including resolved blocking findings or mixing them into non_blocking_findings.",
+      "satisfied": true
+    },
+    {
+      "id": "SC-0002",
+      "statement": "The rendered Before you accept Markdown includes an Ignored Blocking Findings count in the Summary table and a dedicated Ignored Blocking Findings table after Non-Blocking Findings & Unresolved Consequences showing ID, Title, Why, Ignore Rationale, and Consequence if Left Unresolved (**MISSING CONSEQUENCE** when absent), with deterministic LF SHA-256 digest.",
+      "satisfied": true
+    },
+    {
+      "id": "SC-0003",
+      "statement": "Unit and CLI E2E tests verify ignored blocking findings (with and without consequence) appear in both JSON and Markdown output across ro goal acceptance-report and ro status --goal --json, while resolved blocking findings do not.",
+      "satisfied": true
+    }
+  ],
+  "constraints": [
+    "Bootstrap isolation: never overwrite repo-root GDD 32.1.3 surfaces or .gdd-controller/; keep all ro tests inside tempfile::TempDir.",
+    "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
+    "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
+    "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id."
+  ],
+  "work_items": [
+    {
+      "id": "WORK-0001",
+      "title": "Add ignored_blocking_findings to BeforeYouAcceptReport and regression tests",
+      "kind": "engineering",
+      "capability": "implement",
+      "status": "done",
+      "paths": [],
+      "changed_paths": [],
+      "claim": null,
+      "created_at": "2026-12-02T23:49:42.764Z",
+      "updated_at": "2026-12-03T00:00:21.132Z"
+    }
+  ],
+  "evidence": [],
+  "findings": [],
+  "decisions": [],
+  "handoff": null,
+  "test_registry": [],
+  "test_runs": [],
+  "certification": null,
+  "certification_rounds": 0,
+  "review_rounds": 0,
+  "acceptance_receipt_id": null,
+  "accepted_by": null,
+  "accepted_at": null,
+  "next_sequences": {
+    "ARCH": 1,
+    "CON": 5,
+    "DEC": 1,
+    "EVD": 10,
+    "FIND": 1,
+    "HYP": 1,
+    "PAU": 1,
+    "REQ": 1,
+    "REV": 1,
+    "RISK": 1,
+    "SC": 4,
+    "SPEC": 1,
+    "SRC": 2,
+    "TEST": 1,
+    "WORK": 2
+  }
+}

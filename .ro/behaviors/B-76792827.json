@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-76792827",
+  "outcome_id": "O-58b43fb9",
+  "statement": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-store/src/atomic.rs",
+    "crates/ro-store/src/store.rs",
+    "crates/ro-store/src/index.rs"
+  ],
+  "created_at": "2026-12-02T05:42:35.096Z",
+  "updated_at": "2026-12-02T05:42:35.096Z"
+}

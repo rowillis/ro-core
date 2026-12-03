@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-0d3e225c",
+  "outcome_id": "O-5232aef8",
+  "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-cli/src/commands.rs",
+    "crates/ro-cli/src/lib.rs"
+  ],
+  "created_at": "2026-12-02T21:18:49.907Z",
+  "updated_at": "2026-12-02T21:18:49.907Z"
+}

@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-974d9aa0",
+  "outcome_id": "O-b63b768f",
+  "statement": "ReadOnlyGate enforces a single closed allowlist of read-only tools and read-only git/controller subcommands identically across Claude, Codex, Gemini, and Grok, refusing path-prefixed binary spoofing, mutating git verbs, and state-mutating controller commands like evidence.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-exec/src/readonly.rs"
+  ],
+  "created_at": "2026-12-02T08:38:41.544Z",
+  "updated_at": "2026-12-02T08:38:41.544Z"
+}

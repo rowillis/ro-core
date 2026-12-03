@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0",
+  "grant": {
+    "id": "RAG-0001",
+    "approved_by": "Rodney Willis",
+    "at": "2026-12-02T05:09:20.631Z",
+    "limits": [],
+    "covers": [
+      "goal start --autonomous"
+    ]
+  },
+  "history": [],
+  "merge_grant": null,
+  "merge_history": [],
+  "scoped_merge_grants": [
+    {
+      "schema_version": "1.0",
+      "id": "SMG-0001",
+      "scope_kind": "batch",
+      "target_id": "REL-2026-12-ro-core-stream-1-batch-1-slices-1-3",
+      "tier": "integration_only",
+      "integration_branch": "release/rel-2026-12-ro-core-stream-1-batch-1-slices-1-3",
+      "target_branch": "release/rel-2026-12-ro-core-stream-1-batch-1-slices-1-3",
+      "remote": null,
+      "force_push": false,
+      "requires_passing_gates": [
+        "close-check",
+        "release verify"
+      ],
+      "approved_by": "Rodney Willis",
+      "actor": "controller",
+      "at": "2026-12-02T05:09:54.880Z",
+      "land_commit": null,
+      "status": "active"
+    },
+    {
+      "schema_version": "1.0",
+      "id": "SMG-0002",
+      "scope_kind": "batch",
+      "target_id": "REL-2026-12-ro-core-stream-1-batch-2-slices-4-6",
+      "tier": "integration_only",
+      "integration_branch": "release/rel-2026-12-ro-core-stream-1-batch-2-slices-4-6",
+      "target_branch": "release/rel-2026-12-ro-core-stream-1-batch-2-slices-4-6",
+      "remote": null,
+      "force_push": false,
+      "requires_passing_gates": [
+        "close-check",
+        "release verify"
+      ],
+      "approved_by": "Rodney Willis",
+      "actor": "controller",
+      "at": "2026-12-02T12:11:34.985Z",
+      "land_commit": null,
+      "status": "active"
+    }
+  ],
+  "scoped_merge_history": []
+}

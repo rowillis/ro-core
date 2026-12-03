@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-25f0e11d",
+  "outcome_id": "O-44c2d0e7",
+  "statement": "ro-authority derives deterministic repo_ids and canonical action digests, verifies Ed25519 PersonSignedToken and SuiteSessionToken proofs against the injected Clock, and maps failures to closed CON-01 ApprovalErrorCode refusals.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-authority/Cargo.toml",
+    "crates/ro-authority/src/lib.rs",
+    "crates/ro-authority/src/clock.rs",
+    "crates/ro-authority/src/digest.rs",
+    "crates/ro-authority/src/error.rs",
+    "crates/ro-authority/src/keystore.rs"
+  ],
+  "created_at": "2026-12-02T07:25:42.015Z",
+  "updated_at": "2026-12-02T07:25:42.015Z"
+}

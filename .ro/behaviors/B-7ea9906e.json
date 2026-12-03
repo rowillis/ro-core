@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-7ea9906e",
+  "outcome_id": "O-923bb115",
+  "statement": "OsLockHandle::acquire uses checked_add and saturating millisecond bounds so Duration::MAX never overflows.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-store/src/lock.rs"
+  ],
+  "created_at": "2026-12-02T21:18:47.646Z",
+  "updated_at": "2026-12-02T21:18:47.646Z"
+}

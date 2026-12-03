@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-69609a91",
+  "outcome_id": "O-b63b768f",
+  "statement": "ro-exec verifies tests, models, and certification configs against approved SHA-256 pins (config_unapproved/config_digest_mismatch) and restricts endpoint probes and secret transmission to HTTPS or explicit loopback targets within a 10s/1 MiB cap.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-exec/src/config_pin.rs",
+    "crates/ro-exec/src/endpoint.rs"
+  ],
+  "created_at": "2026-12-02T08:38:44.224Z",
+  "updated_at": "2026-12-02T08:38:44.224Z"
+}

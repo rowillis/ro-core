@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "behavior_id": "B-5347bd4e",
+  "outcome_id": "O-9d60abad",
+  "statement": "validate_env_name rejects reserved HOME, PATH, USERPROFILE, and PATHEXT names case-insensitively as api_key_env.",
+  "status": "active",
+  "applies_to": [
+    "crates/ro-exec/src/env.rs"
+  ],
+  "created_at": "2026-12-02T21:18:48.821Z",
+  "updated_at": "2026-12-02T21:18:48.821Z"
+}

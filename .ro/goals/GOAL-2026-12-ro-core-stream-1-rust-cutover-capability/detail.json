@@ -1,0 +1,127 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+  "criteria": [
+    {
+      "id": "SC-0001",
+      "statement": "`cargo test -p ro-mcp` verifies the MCP server admits only static allowlisted tools, rejects unlisted or shell-like tool names with `tool_not_allowlisted`, rejects arbitrary `--certification-config` overrides with `unpinned_config_path_forbidden`, and rejects traversal or out-of-workspace symlink paths with `path_outside_workspace`.",
+      "satisfied": true
+    },
+    {
+      "id": "SC-0002",
+      "statement": "`cargo test -p ro-mcp` verifies read tools return workspace-scoped JSON directly while mutating tools return only a staged diff preview and `action_digest` confirmation request, committing to `.ro/` exclusively after `CON-01` verification (`approved_by != actor`).",
+      "satisfied": true
+    },
+    {
+      "id": "SC-0003",
+      "statement": "Compiled non-test `ro` CLI binaries reject `--now`/`--now=...` with `test_clock_unavailable_in_release_build` and non-test `ro mcp` binaries reject `--now`/`--now=...` and any synthetic `now`/clock field with `test_clock_unavailable_in_release_build`, while production crates compile `Clock`/`SystemClock` only and `FixedClock` exists strictly in `#[cfg(test)]` modules and `crates/ro-integration-tests` (verified by `fixed_clock_strictly_gated_to_cfg_test_and_integration_tests`).",
+      "satisfied": true
+    },
+    {
+      "id": "SC-0004",
+      "statement": "`cargo test -p ro-integration-tests --test parity_32_1_3` imports the vendored `crates/ro-integration-tests/fixtures/gdd-v2-167f238/` snapshot offline via `ro migrate-from-gdd` (including deferred/OS entries and an explicit unrecognized-entry negative fixture refusing `migration_source_invalid`), verifies enumerated gate invariants (`ro status --json`/`ro next --json` counts, `ro goal close` refusal on missing anchors or unverified overlapping behaviors, `ro audit` failure on missing `code -> behavior -> outcome` links or blocking findings, `ro goal close` refusal on dirty/missing tests or stale certification, and `ro goal accept` refusal on self-approval or missing `CON-01` proof), and verifies carried `gdd-v2` `32.1.3` security invariants (ACP v1 stdio lifecycle, client-side `session/request_permission` plan/reject-all + closed non-chained read-only command tokenizer, `6 KiB`/`64 KiB` brief cap `run_brief_too_long`, and synthetic clock refusal) alongside native `CON-01`–`CON-04` replacements.",
+      "satisfied": true
+    }
+  ],
+  "constraints": [
+    "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0).",
+    "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0).",
+    "[CON-05] OS file locks, durable storage, and strict archive integrity (CMP-04, CON-05): kernel flock/LockFileEx FD locks (zero PID lockfiles), temp-file + fsync (file + parent dir) + atomic rename writers, atomic event appends, disposable SQLite WAL ro-index, and Rust zip crate validation rejecting path traversal, symlinks, .git/ paths, duplicate/case-folded collisions, and content_digest mismatches (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-05, commit 5580228).",
+    "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0).",
+    "[CON-03] Zero-shell subprocess execution, child env allowlist, safe temp dirs, and uniform read-only rungs (CMP-01, CON-03): Command::new(exe).args(argv) with structured per-arg placeholder binding (zero /bin/sh -c, cmd /c, shell: true, or string interpolation), env_clear() child env allowlist, Windows relative-PATH rejection and shell-free .cmd/.bat resolution, https://-only OS-native URL launcher, tempfile 0700/0600 temp dirs, and uniform read-only rung allowlist banning bare node, rg, git diff, and git log write escapes (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-03, commit 5580228).",
+    "[CON-04] Digest-pinned execution configs and served-endpoint trust (CMP-01, CON-04): verify SHA-256 / CON-01 approved digests before loading test, model, or certification configs; enforce HTTPS on all non-loopback endpoints (127.0.0.1/[::1]/localhost exempt) with strict response-size caps and timeouts; never transmit api_key_env secrets to unapproved or cleartext targets (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-04, commit 5580228).",
+    "[CON-02] Capability-scoped MCP server and test-only clock injection (CMP-03, CON-02, SDEC-03): explicit static allowlist MCP tool registry with zero arbitrary shell execution and zero arbitrary --certification-config paths; canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks; mutating tools stage diff preview + CON-01 confirm token only; Clock trait with SystemClock in production and FixedClock strictly behind #[cfg(test)] or test-only integration crate, --now omitted from all compiled non-test ro binaries, and ro-mcp rejecting synthetic clock fields with test_clock_unavailable_in_release_build (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-02, commit 5580228).",
+    "[SDEC-08-SCOPE] Stream 1 self-hosting MVP scope boundary (SDEC-08, handoff §4 #2): include init, status, next, repo/version, idea, plan, area, outcome, goal (with SDEC-08 provenance planned|tracked-unplanned|emergency-hotfix|unlinked and Deliverable Handoff intake), work, behavior (code -> behavior -> outcome traceability and source anchors), decide, config, authority (trust-root and key enrollment), evidence, finding, test registry+runner, certify, audit/close, models, run, surfaces, mcp, and migrate-from-gdd; explicitly defer release/SDEC-09 branch-and-flag governance, usage/prices cost ledger, and .gdd-app web UI parity (source: docs/ro-core-cutover-handoff.md §4 #2, commit 5e38dc0; ro-planning/architecture/decisions.md SDEC-08/SDEC-09, commit 5580228)."
+  ],
+  "work_items": [
+    {
+      "id": "WORK-0001",
+      "title": "Implement capability-scoped workspace-jailed MCP server in ro-mcp",
+      "kind": "engineering",
+      "capability": "implement",
+      "status": "done",
+      "paths": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "crates/ro-mcp/**"
+      ],
+      "changed_paths": [],
+      "claim": null,
+      "created_at": "2026-12-02T12:11:06.805Z",
+      "updated_at": "2026-12-02T17:00:39.351Z"
+    },
+    {
+      "id": "WORK-0002",
+      "title": "Implement gdd-v2 32.1.3 migration round-trip, gate-invariant, and security parity integration tests in ro-integration-tests",
+      "kind": "engineering",
+      "capability": "implement",
+      "status": "done",
+      "paths": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "crates/ro-integration-tests/**"
+      ],
+      "changed_paths": [],
+      "claim": null,
+      "created_at": "2026-12-02T12:11:06.805Z",
+      "updated_at": "2026-12-02T17:11:31.459Z"
+    },
+    {
+      "id": "WORK-0003",
+      "title": "Verify ro-mcp allowlist staged diff confirm flow and vendored gdd-v2 32.1.3 migration and parity suite",
+      "kind": "engineering",
+      "capability": "verify",
+      "status": "done",
+      "paths": [
+        "crates/ro-mcp/**",
+        "crates/ro-integration-tests/**"
+      ],
+      "changed_paths": [],
+      "claim": null,
+      "created_at": "2026-12-02T12:11:06.805Z",
+      "updated_at": "2026-12-02T17:46:08.314Z"
+    },
+    {
+      "id": "WORK-0004",
+      "title": "Document Slice 6 CLI behavior amendment deviation for B-0bf8e637",
+      "kind": "documentation",
+      "capability": "document",
+      "status": "done",
+      "paths": [],
+      "changed_paths": [],
+      "claim": null,
+      "created_at": "2026-12-02T17:50:51.784Z",
+      "updated_at": "2026-12-02T17:51:18.524Z"
+    }
+  ],
+  "evidence": [],
+  "findings": [],
+  "decisions": [],
+  "handoff": null,
+  "test_registry": [],
+  "test_runs": [],
+  "certification": null,
+  "certification_rounds": 0,
+  "review_rounds": 0,
+  "acceptance_receipt_id": null,
+  "accepted_by": null,
+  "accepted_at": null,
+  "next_sequences": {
+    "ARCH": 1,
+    "CON": 9,
+    "DEC": 2,
+    "EVD": 23,
+    "FIND": 7,
+    "HYP": 1,
+    "PAU": 1,
+    "PROP": 2,
+    "REQ": 1,
+    "REV": 2,
+    "RISK": 1,
+    "SC": 5,
+    "SPEC": 1,
+    "SRC": 3,
+    "TEST": 1,
+    "WORK": 5
+  }
+}
