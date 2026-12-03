@@ -11,7 +11,7 @@
         "outcome": "ro migrate-from-gdd preserves GDD models, test-suite, certification, findings, decisions, evidence, reviews, certifications, authority, secondary outcomes, and superseded/defect states without silent data loss."
       },
       "created_at": "2026-12-03T04:00:58.675Z",
-      "updated_at": "2026-12-03T04:00:58.675Z"
+      "updated_at": "2026-12-03T14:55:38.860Z"
     },
     {
       "id": "SC-0001",
@@ -2397,7 +2397,7 @@
       "id": "DEC-0003",
       "type": "decision",
       "title": "The certifier listed a scope gap: \"GDD `models.json` `providers` custom provider descriptions (`.gdd-controller/schemas/models.schema.json:34-38`) and multi-outcome behavior `supports: [\"O-1\", \"O-2\"]` (`.gdd-controller/schemas/behavior.schema.json:9`, where `BehaviorRecord` only holds one `outcome_id`) are outside the single-outcome/built-in-provider scope stated in the brief's Input forms.\". Does the scope the goal's Input forms state stand?",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "question": "The certifier listed a scope gap: \"GDD `models.json` `providers` custom provider descriptions (`.gdd-controller/schemas/models.schema.json:34-38`) and multi-outcome behavior `supports: [\"O-1\", \"O-2\"]` (`.gdd-controller/schemas/behavior.schema.json:9`, where `BehaviorRecord` only holds one `outcome_id`) are outside the single-outcome/built-in-provider scope stated in the brief's Input forms.\". Does the scope the goal's Input forms state stand?",
         "trigger": "material_intent_change",
@@ -2407,13 +2407,19 @@
           "File it for later"
         ],
         "recommendation": null,
-        "choice": null,
+        "choice": "Widen the scope",
         "routing": "person",
         "scope_gap": "GDD `models.json` `providers` custom provider descriptions (`.gdd-controller/schemas/models.schema.json:34-38`) and multi-outcome behavior `supports: [\"O-1\", \"O-2\"]` (`.gdd-controller/schemas/behavior.schema.json:9`, where `BehaviorRecord` only holds one `outcome_id`) are outside the single-outcome/built-in-provider scope stated in the brief's Input forms.",
-        "evidence_id": "EVD-0022"
+        "evidence_id": "EVD-0022",
+        "rationale": "Rodney Willis confirmed multi-outcome behavior support and custom models.json providers are required (high-priority defect).",
+        "answered_by": "Rodney Willis",
+        "answered_at": "2026-12-03T14:55:30.337Z",
+        "by": "human",
+        "route": "person",
+        "outcome_touched": "true"
       },
       "created_at": "2026-12-03T12:18:23.054Z",
-      "updated_at": "2026-12-03T12:18:23.054Z"
+      "updated_at": "2026-12-03T14:55:30.337Z"
     },
     {
       "id": "PROP-0001",
@@ -3054,6 +3060,280 @@
       },
       "created_at": "2026-12-03T12:39:55.486Z",
       "updated_at": "2026-12-03T12:39:55.486Z"
+    },
+    {
+      "id": "WORK-0003",
+      "type": "work_item",
+      "title": "Support multi-outcome behaviors and custom models.json providers",
+      "status": "done",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "engineering",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Added full multi-outcome BehaviorRecord.supports preservation/indexing/audit and closed schema-validated custom models.json providers (cli and acp) across ro-store, ro-core, and ro-cli.",
+          "scope": "in",
+          "at": "2026-12-03T15:08:18.812Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-03T14:57:03.479Z",
+      "updated_at": "2026-12-03T15:08:18.812Z"
+    },
+    {
+      "id": "SRC-0003",
+      "type": "source_change",
+      "title": "10 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-integration-tests/src/bin/acp_stub_agent.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/store.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-03T15:08:18.812Z",
+      "updated_at": "2026-12-03T15:08:18.812Z"
+    },
+    {
+      "id": "EVD-0025",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "14f7f99470a9109bb2a67e6e20f0649a92aea9e5d3d20cc9b096e413dacc1e49",
+        "summary": "Verified multi-outcome BehaviorRecord.supports + SQLite indexing/audit and schema-validated custom models.json providers (cli and acp) via 164/164 cargo test --offline --quiet + live repo .gdd migration probe.",
+        "references": [
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T15:08:33.526Z",
+      "updated_at": "2026-12-03T15:08:33.526Z"
+    },
+    {
+      "id": "EVD-0026",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "15e25c02de36a6e50f1926cec7433ae6c3cfbaf5731a6d0b52b32c1e4f6e244b",
+        "summary": "Verified multi-outcome BehaviorRecord.supports + SQLite indexing/audit and schema-validated custom models.json providers (cli and acp) via 164/164 cargo test --offline --quiet + live repo .gdd migration probe.",
+        "references": [
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T15:08:33.526Z",
+      "updated_at": "2026-12-03T15:08:33.526Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "f1f6f83df74a484c3d88f31aff6998612caa68d448330c99372d3ea67937c79c",
+        "summary": "Verified multi-outcome BehaviorRecord.supports + SQLite indexing/audit and schema-validated custom models.json providers (cli and acp) via 164/164 cargo test --offline --quiet + live repo .gdd migration probe.",
+        "references": [
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T15:08:33.526Z",
+      "updated_at": "2026-12-03T15:08:33.526Z"
+    },
+    {
+      "id": "EVD-0028",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "6727c294aa319ef7a3e5252f87d6c723c03fad3f934a1243066eef91fd77c21a",
+        "summary": "Refreshed preservation constraints after multi-outcome and custom provider widening; 164/164 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:ffb6e56ccaa2cd3ea3b9044bb73e024e6022256ac507b2cdacfd6447302e8e6f"
+      },
+      "created_at": "2026-12-03T15:08:34.042Z",
+      "updated_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "id": "EVD-0029",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "b4067b33112a989513d0a7055a066d2a7b180b278874bf1701ae9aab612e6578",
+        "summary": "Refreshed preservation constraints after multi-outcome and custom provider widening; 164/164 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:8bebb45d06361ab745beca42f3f75298ae99047125934b4eb051fb562d39b8ac"
+      },
+      "created_at": "2026-12-03T15:08:34.042Z",
+      "updated_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "id": "EVD-0030",
+      "type": "evidence",
+      "title": "test pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "c61b90553f35e60995dc1cae86e385b293bd54c0e4f01b70071cceccff03cd65",
+        "summary": "Refreshed preservation constraints after multi-outcome and custom provider widening; 164/164 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:69d35de4fefb13e0b89543f161cf97f7e0b903e4468682dc53c109817e39a230"
+      },
+      "created_at": "2026-12-03T15:08:34.042Z",
+      "updated_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "id": "EVD-0031",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "ef3df31e5f6419a1b79146ab83e04cb6e9cf84cdd0d299ebe839597082fbcf5a",
+        "summary": "Refreshed preservation constraints after multi-outcome and custom provider widening; 164/164 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e4c10b765111b79cd7e662de1a3d57ca9df7a4e2ebb6d5f2944d80b63bb5c31b"
+      },
+      "created_at": "2026-12-03T15:08:34.042Z",
+      "updated_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "id": "EVD-0032",
+      "type": "evidence",
+      "title": "test pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "7f6ad18b491fe864f9e2ecbc2a02c56cdc04e4a7abb47a1b8d7c3508267770f7",
+        "summary": "Refreshed preservation constraints after multi-outcome and custom provider widening; 164/164 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:64f9f91f0da2d86e3adb3316a6fcc32f45d50c0f0f341cf870706b2a42c12697"
+      },
+      "created_at": "2026-12-03T15:08:34.042Z",
+      "updated_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "id": "EVD-0033",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "22819f2af1b60a7ccca8cf3b4a5cab2f4b10651727910fe22b371cba38c3eca2",
+        "summary": "Refreshed preservation constraints after multi-outcome and custom provider widening; 164/164 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:4e641e345fe137dc008a140238581922238660eedf4b99a1d1877f21446d72c8"
+      },
+      "created_at": "2026-12-03T15:08:34.042Z",
+      "updated_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "id": "EVD-0034",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "0b1a50741683e047337c7b774aa45400714905295e26829b2ccf3049c7dcaac0",
+        "summary": "Refreshed preservation constraints after multi-outcome and custom provider widening; 164/164 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:0914425ab8ab9c9cfe00bf248fe66398a6cb2f640cd1e13a57147766c87e328f"
+      },
+      "created_at": "2026-12-03T15:08:34.042Z",
+      "updated_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "id": "EVD-0035",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "Refreshed preservation constraints after multi-outcome and custom provider widening; 164/164 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:cbc006498d9d294413f626afec882fc3b2cf7d68b015a45d2c9970803cdee0c1"
+      },
+      "created_at": "2026-12-03T15:08:34.042Z",
+      "updated_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "id": "EVD-0036",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "ff13124d1b66c20a1999d9dfaf222cd90c0c1cc670772df880f9664b8b1d95a6",
+        "summary": "Refreshed preservation constraints after multi-outcome and custom provider widening; 164/164 workspace tests pass.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:8bebb45d06361ab745beca42f3f75298ae99047125934b4eb051fb562d39b8ac"
+      },
+      "created_at": "2026-12-03T15:08:34.042Z",
+      "updated_at": "2026-12-03T15:08:34.042Z"
     }
   ],
   "edges": [
@@ -3338,11 +3618,107 @@
       "target": "GOAL-2026-12-ro-parity-lossless-migration",
       "relation": "verifies",
       "created_at": "2026-12-03T12:18:23.054Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-03T14:57:03.479Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-03T14:57:03.479Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0003",
+      "relation": "satisfies",
+      "created_at": "2026-12-03T14:57:03.479Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SRC-0003",
+      "relation": "implements",
+      "created_at": "2026-12-03T15:08:18.812Z"
+    },
+    {
+      "source": "EVD-0025",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:08:33.526Z"
+    },
+    {
+      "source": "EVD-0026",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:08:33.526Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:08:33.526Z"
+    },
+    {
+      "source": "EVD-0028",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "source": "EVD-0029",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "source": "EVD-0030",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "source": "EVD-0031",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "source": "EVD-0032",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "source": "EVD-0033",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "source": "EVD-0034",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "source": "EVD-0035",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:08:34.042Z"
+    },
+    {
+      "source": "EVD-0036",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:08:34.042Z"
     }
   ],
   "next_sequences": {
-    "WORK": 3,
-    "EVD": 25,
+    "WORK": 4,
+    "EVD": 37,
     "FIND": 12,
     "DEC": 4,
     "RISK": 1,
@@ -3350,7 +3726,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 3,
+    "SRC": 4,
     "TEST": 1,
     "REV": 2,
     "PAU": 1,

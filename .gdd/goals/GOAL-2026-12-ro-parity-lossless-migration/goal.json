@@ -103,11 +103,11 @@
     "rank": 2,
     "source": "read-time-default"
   },
-  "status": "awaiting_human",
+  "status": "active",
   "branch": "goal/goal-2026-12-ro-parity-lossless-migration",
   "integration_branch": "release/rel-2026-12-ro-parity-hardening-batch-1",
   "created_at": "2026-12-03T04:00:58.675Z",
-  "updated_at": "2026-12-03T12:41:34.039Z",
+  "updated_at": "2026-12-03T15:08:34.042Z",
   "origin": {
     "idea_id": "IDEA-2026-12-ro-parity-hardening-batch-1",
     "plan": ".gdd/plans/2026-12-ro-parity-hardening-batch-1.md",
@@ -115,6 +115,9 @@
   },
   "certification_required": true,
   "test_registry_required": true,
+  "outcomes": [
+    "O-e7df118d"
+  ],
   "input_forms": [
     {
       "input": "CLI flags (`ro preflight`, `ro goal accept --reviewed`, `ro finding ignore`, `ro behavior list --status`)",
@@ -143,9 +146,20 @@
       "accepts": "requests (with `id`), notifications (without `id`), and structured `toolCall` / `options` permission requests",
       "because": "protocol mismatches hang or mis-deny legitimate tool calls",
       "otherwise": "clean JSON-RPC error or closed protocol refusal."
+    },
+    {
+      "input": "Multi-outcome GDD behaviors (`supports` array)",
+      "usage": "GDD `.gdd/behaviors/B-*.json` migration & `.ro/behaviors` indexing/auditing",
+      "accepts": "Single `outcome_id` or non-empty unique string array `supports` preserving all supported outcome links across `BehaviorRecord`, `RoIndex`, and `ro audit`/`ro behaviors`",
+      "because": "Silent truncation of `supports` > 1 drops outcome traceability obligations",
+      "otherwise": "Migration or schema refusal (`MigrationSourceInvalid` / `SchemaViolation`)."
+    },
+    {
+      "input": "Custom described `providers` in `.gdd/models.json` (`cli` / `acp`)",
+      "usage": "Model provider descriptions & role rungs loaded by `ro migrate-from-gdd` and `ro run`",
+      "accepts": "Closed schema-valid provider names (`^[a-z][a-z0-9-]*$`, non-reserved) with exact `cli` or `acp` fields per `.gdd-controller/schemas/models.schema.json`, preserved even when unused and runnable via `ro`",
+      "because": "Unknown provider fields, invalid placeholders, unvalidated custom protocols, or `read_only: null` on read-only roles weaken execution safety",
+      "otherwise": "Fail-closed migration/config validation refusal (`invalid_value` / `invalid_argument`)."
     }
-  ],
-  "outcomes": [
-    "O-e7df118d"
   ]
 }
