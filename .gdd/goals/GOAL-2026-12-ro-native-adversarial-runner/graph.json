@@ -39,23 +39,23 @@
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "ro-exec adds zero-shell piped stdin support (CommandSpec::with_stdin) and a cross-platform WorkspaceSnapshot read-only integrity guard that fails closed (readonly_harness_violation) if any read-only advisor or certifier rung modifies, adds, or deletes workspace files, symlinks, or git state.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-exec adds zero-shell piped stdin support (CommandSpec::with_stdin) and a cross-platform WorkspaceSnapshot read-only integrity guard that fails closed (readonly_harness_violation) if any read-only advisor or certifier rung modifies, adds, or deletes workspace files, symlinks, or git state."
       },
       "created_at": "2026-12-03T00:47:13.488Z",
-      "updated_at": "2026-12-03T00:47:13.488Z"
+      "updated_at": "2026-12-03T02:11:46.014Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "ro-cli supports rotated pinned model ladders (rotate in .ro/models.json), unreachable-only rung fall-through (never falling through after RO_REPORT_BEGIN or on exit-0 incomplete output), explicit --harness non-fallback preservation (B-c9e94d51), ACP v1 session/update agent_message_chunk text extraction, and ro review brief|run + ro certify brief|run (--mode ladder|command and .ro/certification.json mode ladder).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-cli supports rotated pinned model ladders (rotate in .ro/models.json), unreachable-only rung fall-through (never falling through after RO_REPORT_BEGIN or on exit-0 incomplete output), explicit --harness non-fallback preservation (B-c9e94d51), ACP v1 session/update agent_message_chunk text extraction, and ro review brief|run + ro certify brief|run (--mode ladder|command and .ro/certification.json mode ladder)."
       },
       "created_at": "2026-12-03T00:47:13.488Z",
-      "updated_at": "2026-12-03T00:47:13.488Z"
+      "updated_at": "2026-12-03T02:11:46.014Z"
     },
     {
       "id": "SC-0005",
@@ -1017,6 +1017,60 @@
       },
       "created_at": "2026-12-03T02:06:40.265Z",
       "updated_at": "2026-12-03T02:06:40.265Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "8c235a04b9e595236e60209735760855fdc21f8e90f7848a05c560f65d6962a8",
+        "summary": "Advisor round 19 at c58378b (code 37709be) verified SC-0003 and SC-0004 against clean gate EVD-0017 (RUN-20261203T015422Z-37709be0), surfaces check, and GDD validator. Confirmed FIND-0003 (unconditional post-run WorkspaceSnapshot after ACP/Exec errors + acp-tamper-error E2E), FIND-0004 (ACP partial RO_REPORT_BEGIN EOF fails closed without fall-through + 2-rung E2E), FIND-0005 (sorted diagnostics), and targeted tests for all SC-0003/SC-0004 clauses.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T015422Z-37709be0.json",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/tests/con03_exec.rs",
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-integration-tests/src/bin/adversarial_stub.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T02:11:46.014Z",
+      "updated_at": "2026-12-03T02:11:46.014Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "651bd39970cbe1b7b5d09a053e6f415c82e47864c39edc17fe34e2c030248abb",
+        "summary": "Advisor round 19 at c58378b (code 37709be) verified SC-0003 and SC-0004 against clean gate EVD-0017 (RUN-20261203T015422Z-37709be0), surfaces check, and GDD validator. Confirmed FIND-0003 (unconditional post-run WorkspaceSnapshot after ACP/Exec errors + acp-tamper-error E2E), FIND-0004 (ACP partial RO_REPORT_BEGIN EOF fails closed without fall-through + 2-rung E2E), FIND-0005 (sorted diagnostics), and targeted tests for all SC-0003/SC-0004 clauses.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T015422Z-37709be0.json",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/tests/con03_exec.rs",
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-integration-tests/src/bin/adversarial_stub.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T02:11:46.014Z",
+      "updated_at": "2026-12-03T02:11:46.014Z"
     }
   ],
   "edges": [
@@ -1271,11 +1325,23 @@
       "target": "SC-0005",
       "relation": "verifies",
       "created_at": "2026-12-03T02:06:40.265Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T02:11:46.014Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T02:11:46.014Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 19,
+    "EVD": 21,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,
