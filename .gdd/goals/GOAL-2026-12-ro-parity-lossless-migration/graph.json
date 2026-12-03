@@ -3374,6 +3374,46 @@
       },
       "created_at": "2026-12-03T15:08:45.181Z",
       "updated_at": "2026-12-03T15:08:45.181Z"
+    },
+    {
+      "id": "EVD-0038",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "fingerprint": "sha256:a304095484b948e228941a06e1a4f8774fc34322cbea416178714d0f6c791bb2",
+        "commit": "1d21ad7b85b2bf8524ddb57be4fdbd99def6a403",
+        "dirty": true,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 901132,
+        "run_id": "RUN-20261203T152844Z-1d21ad7b",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 8,
+        "registry_digest": "27212b833b5fe8c778106316aced5ebb8b203ab28cb3c2f6c89871437fab0f20",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T152844Z-1d21ad7b.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "78e48750a85b6be762aedcc3d24e59d49b09cf43130fb794c514d36d8df5d5e9"
+      },
+      "created_at": "2026-12-03T15:28:44.624Z",
+      "updated_at": "2026-12-03T15:28:44.624Z"
     }
   ],
   "edges": [
@@ -3760,11 +3800,17 @@
       "target": "GOAL-2026-12-ro-parity-lossless-migration",
       "relation": "verifies",
       "created_at": "2026-12-03T15:08:45.181Z"
+    },
+    {
+      "source": "EVD-0038",
+      "target": "GOAL-2026-12-ro-parity-lossless-migration",
+      "relation": "verifies",
+      "created_at": "2026-12-03T15:28:44.624Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 38,
+    "EVD": 39,
     "FIND": 12,
     "DEC": 4,
     "RISK": 1,
