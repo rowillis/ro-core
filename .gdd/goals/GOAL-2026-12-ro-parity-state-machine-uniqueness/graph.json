@@ -1069,7 +1069,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-03T09:57:03.898Z"
         },
-        "resolution": "Added read_json_record_exact enforcing symlink rejection and exact canonical record ID equality across outcome_get, area_confirm, outcome_confirm, idea_set_status, plan_approve, and plan_set_status/plan_close, plus regression tests in ro_core_engine and ro_cli_e2e."
+        "resolution": "Added read_json_record_exact enforcing symlink rejection and exact canonical record ID equality across outcome_get, area_confirm, outcome_confirm, idea_set_status, plan_approve, and plan_set_status/plan_close, plus regression tests in ro_core_engine and ro_cli_e2e.",
+        "independent_assessment": {
+          "finding_id": "FIND-0001",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Passing a case-mismatched identifier such as `ro outcome show --id o-1` or `ro idea park --id idea-1` on macOS default case-insensitive APFS (ENV-os-macos) or WSL NTFS (ENV-os-windows-wsl) is realistic normal CLI usage that previously succeeded with exit 0 instead of returning not_found.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2869-2901",
+                "input_origin": "Post-fix helper read_json_record_exact addressing prior unverified {id}.json reads",
+                "expected": "Case-mismatched ID lookup on case-insensitive APFS/NTFS must fail closed with not_found",
+                "observed": "Prior code read {id}.json without comparing extract_id(&rec) == expected_id; read_json_record_exact now performs symlink_metadata check and exact ID equality check."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-0a2a6430",
+            "rationale": "The defect directly broke O-0a2a6430, SC-0002, and SC-0004 by returning empty behaviors/goals on `ro outcome show` and mutating differently-cased records (and signing CON-01 action digests for the wrong-cased ID) in area_confirm, outcome_confirm, idea_set_status, plan_approve, and plan_set_status.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:489,510,564,589,610,660,725,746,770",
+                "input_origin": "All six JSON-per-file read/transition call sites in RoEngine at HEAD",
+                "expected": "Every affected read view and transition rejects mismatched-case IDs before returning data or mutating state",
+                "observed": "All six methods (including both pre-check and post-lock reads in CON-01 confirm/approve methods) now route through read_json_record_exact."
+              }
+            ]
+          },
+          "rationale": "The coder's rationale claiming a fix via read_json_record_exact and regression tests is independently confirmed at HEAD. All six JSON-per-file methods (outcome_get, area_confirm, outcome_confirm, idea_set_status, plan_approve, plan_set_status/plan_close) now verify symlink absence and exact canonical record ID equality before reading or mutating state, and sibling lookups across the tree (RoStore::read_goal, RoStore::read_behavior, RoStore::read_events, and all read_goal_detail callers preceded by read_goal) already verify exact ID equality. Regression tests in ro_core_engine.rs and ro_cli_e2e.rs cover the case-mismatch cases and pass under controller clean-HEAD run EVD-0030.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/engine.rs:489,510,564,589,610,660,725,746,770,2869-2901; crates/ro-store/src/store.rs:221-270",
+              "input_origin": "Independent code inspection of repair and sibling JSON reads across the tree at HEAD",
+              "expected": "Exact canonical ID matching and symlink rejection enforced uniformly without remaining siblings",
+              "observed": "read_json_record_exact rejects symlinks (PathOutsideWorkspace) and ID mismatches (NotFound) across all six RoEngine methods; RoStore::read_goal/read_behavior/read_events enforce exact ID equality on all goal/behavior/event paths."
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/tests/ro_core_engine.rs:4479-4527; crates/ro-cli/tests/ro_cli_e2e.rs:5158-5163",
+              "input_origin": "FIND-0001 regression tests at HEAD",
+              "expected": "Tests assert not_found on lowercase IDs o-1, area-1, idea-1, plan-1 across engine and CLI",
+              "observed": "Both engine and CLI E2E tests assert not_found on mismatched-case lookups across all six commands."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0030",
+              "input_origin": "Controller-recorded clean-HEAD test run RUN-20261203T095722Z-9f74c061 in registry.json",
+              "expected": "Controller-verified PASS after fix commit 9f74c061e9c380f08a15bf696cc81fe747973d41",
+              "observed": "T-c6bbd85e passed cleanly with dirty=false on commit 9f74c061e9c380f08a15bf696cc81fe747973d41."
+            }
+          ],
+          "transcript_fingerprint": "sha256:240d31e9f7fbf84b62bc0b9c6b9a5de782121032a43810a3014b8b76bfbb3e34"
+        }
       },
       "created_at": "2026-12-03T09:53:39.551Z",
       "updated_at": "2026-12-03T09:57:03.898Z"
@@ -1138,7 +1194,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-03T09:57:04.682Z"
         },
-        "resolution": "Normalized all changed_paths inputs and existing entries via normalize_relative_path before order-preserving deduplication and persistence in RoEngine::work_done, plus regression tests for mixed slash spellings in ro_core_engine and ro_cli_e2e."
+        "resolution": "Normalized all changed_paths inputs and existing entries via normalize_relative_path before order-preserving deduplication and persistence in RoEngine::work_done, plus regression tests for mixed slash spellings in ro_core_engine and ro_cli_e2e.",
+        "independent_assessment": {
+          "finding_id": "FIND-0002",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Backslash-separated relative paths such as `src\\a.rs` are explicitly accepted by ro_store::safe_fs::normalize_relative_path and realistic in WSL workflows (ENV-os-windows-wsl), yet prior work_done discarded the normalized path and persisted duplicates.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/safe_fs.rs:213-244",
+                "input_origin": "normalize_relative_path implementation at HEAD",
+                "expected": "Accepted backslash relative paths normalize deterministically to forward slashes",
+                "observed": "normalize_relative_path replaces \\ with / and rejects traversal, empty, '.', and '..' segments."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-0a2a6430",
+            "rationale": "Failing to normalize accepted relative paths before deduplicating in work_done directly violated SC-0003 and O-0a2a6430 by recording duplicate entries for the same file in WorkItemRecord.changed_paths and work.done events.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1035-1095",
+                "input_origin": "RoEngine::work_done at HEAD",
+                "expected": "Both incoming and existing changed_paths are normalized before order-preserving deduplication and event emission",
+                "observed": "work_done validates with ensure_rel_path_within_workspace, normalizes incoming paths via normalize_relative_path(rel)?, normalizes existing entries, deduplicates via BTreeSet, and persists merged_paths to item.changed_paths and the work.done event."
+              }
+            ]
+          },
+          "rationale": "The coder's rationale claiming normalization via normalize_relative_path before deduplication and persistence in work_done is independently confirmed at HEAD. Incoming and pre-existing changed_paths are normalized before order-preserving BTreeSet deduplication, both WorkItemRecord.changed_paths and work.done events receive the normalized list, and regression tests in ro_core_engine.rs and ro_cli_e2e.rs pass under controller clean-HEAD run EVD-0030.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/engine.rs:1035-1096",
+              "input_origin": "Independent code inspection of RoEngine::work_done at HEAD",
+              "expected": "Mixed forward/backslash relative paths normalize and deduplicate to single forward-slash entries",
+              "observed": "normalized_inputs and existing entries are normalized via normalize_relative_path before deduplicating into merged_paths."
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/tests/ro_core_engine.rs:4459-4477; crates/ro-cli/tests/ro_cli_e2e.rs:5151-5156",
+              "input_origin": "FIND-0002 regression tests at HEAD",
+              "expected": "Tests assert src\\a.rs and src\\extra.rs deduplicate against forward-slash entries and normalize new backslash entries",
+              "observed": "Both engine and CLI E2E tests assert deduplicated forward-slash changed_paths."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0030",
+              "input_origin": "Controller-recorded clean-HEAD test run RUN-20261203T095722Z-9f74c061 in registry.json",
+              "expected": "Controller-verified PASS after fix commit 9f74c061e9c380f08a15bf696cc81fe747973d41",
+              "observed": "T-c6bbd85e passed cleanly with dirty=false on commit 9f74c061e9c380f08a15bf696cc81fe747973d41."
+            }
+          ],
+          "transcript_fingerprint": "sha256:240d31e9f7fbf84b62bc0b9c6b9a5de782121032a43810a3014b8b76bfbb3e34"
+        }
       },
       "created_at": "2026-12-03T09:53:39.551Z",
       "updated_at": "2026-12-03T09:57:04.682Z"
@@ -1449,6 +1561,433 @@
       },
       "created_at": "2026-12-03T09:57:22.535Z",
       "updated_at": "2026-12-03T09:57:22.535Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-parity-state-machine-uniqueness: [engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L891-L912) (`goal_create`, pre-existing): writes handoff-pinned outcome JSON files under `.ro/outcomes/` while holding `.goals-create.lock` and `.goal.lock`, without acquiring `.store.lock` used by `outcome_add`/`outcome_confirm`. Reproducing command: concurrent `ro goal create --handoff <file>` and `ro outcome confirm --id <pinned_outcome_id>` targeting the same outcome ID.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L891-L912) (`goal_create`, pre-existing): writes handoff-pinned outcome JSON files under `.ro/outcomes/` while holding `.goals-create.lock` and `.goal.lock`, without acquiring `.store.lock` used by `outcome_add`/`outcome_confirm`. Reproducing command: concurrent `ro goal create --handoff <file>` and `ro outcome confirm --id <pinned_outcome_id>` targeting the same outcome ID.",
+        "subject_id": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+          "round": 1,
+          "transcript_fingerprint": "sha256:240d31e9f7fbf84b62bc0b9c6b9a5de782121032a43810a3014b8b76bfbb3e34"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T10:20:32.666Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-03T10:20:32.666Z",
+      "updated_at": "2026-12-03T10:20:32.666Z"
+    },
+    {
+      "id": "EVD-0031",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+        "fingerprint": "f7767c6bd8fe6e280f3ebc6f9023316bf9d7a09596a825a32e8810dd908da503",
+        "summary": "Certifier (gemini-4-neon-high) returned PASS across all SC-0001..SC-0004, CON-0001..CON-0009, and O-0a2a6430 checks after FIND-0001/FIND-0002 resolution.",
+        "references": [],
+        "admissible": true,
+        "producer": "antigravity-coordinator",
+        "certifier": "models.json#certifier (gemini-4-neon-high)",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:240d31e9f7fbf84b62bc0b9c6b9a5de782121032a43810a3014b8b76bfbb3e34",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:240d31e9f7fbf84b62bc0b9c6b9a5de782121032a43810a3014b8b76bfbb3e34",
+          "brief_fingerprint": "sha256:6ec93be1b3ab38fe40f8b70ec01a8021c73e7e9fd2df939f439355ea1df22870",
+          "assessment_fingerprint": "dc358feafc03552e845b708301f1376942e9c6f519688c38d2d268731c8cb5fd",
+          "result": "certified",
+          "code_fingerprint": "12c8bbb35b2ffc4cf400ec004f47af8150948f8744964ae2fae5285d8e4f86f3",
+          "contract_fingerprint": "5dce7d90006da8976d9419b71a9eae6b1ad7370d8948ec530883649b30f9f716",
+          "receipt_event_id": "EVT-000029",
+          "receipt_fingerprint": "fb838555d24074c5d0c216a9e51bef9a56326f5169ad8fd3c51907df9d51c3ce"
+        },
+        "scope_gaps": [
+          "The brief's `Input forms` section covers Slice 1 flags, `.ro/`/`.gdd/` JSON records, traceability source files, and JSON-RPC/ACP frames, but omits Slice 2's CLI and engine identifier/path inputs described by `O-0a2a6430` (`ro decide request --id`, `ro outcome show --id`, `ro status --goal`, `ro next --goal`, `ro work done --changed`, and exact-case ID matching on case-insensitive filesystems)."
+        ],
+        "notes": [
+          "[ro_core_engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/tests/ro_core_engine.rs#L4524-L4541) exercises `config_pin` succeeding cleanly under `.store.lock` (proving no self-deadlock), though it does not test lock contention by holding `.store.lock` concurrently during `config_pin`.",
+          "[ro_cli_e2e.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/tests/ro_cli_e2e.rs#L5106) comment mentions `ro idea set-status`, whereas `idea_set_status` closed transitions are tested in [ro_core_engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/tests/ro_core_engine.rs#L4285-L4306) rather than in `ro_cli_e2e.rs`.",
+          "[engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L999-L1006) and [engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L1253-L1260): `work_add` and `decide_request_with_id` block `Accepted` and `Cancelled` goals, while still allowing additions on `Satisfied` goals (which `next()` treats as awaiting `accept_goal`).",
+          "[engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L1200-L1216): `behavior_retire` for a nonexistent behavior surfaces `io_error` via `RoStore::read_behavior` rather than `not_found` (pre-existing `RoStore::read_behavior` behavior).",
+          "[registry.json](file:///Users/rodneywillis/development/ro-core/.gdd/goals/GOAL-2026-12-ro-parity-state-machine-uniqueness/registry.json#L20-L72): `T-c6bbd85e` (`**/*.rs`, 50 files) includes the Slice 2 engine and CLI tests, though `crates/ro-store/src/store.rs` and `crates/ro-store/tests/ro_store_contracts.rs` are not enumerated among its 50 matched paths.",
+          "Retained non-repaired auxiliary observations from `REV-0001` (`scope_gaps:cbb63ebd...`, pre-existing `minor_findings:82694b92...` for `goal_create` handoff-pinned outcomes, and the five `notes:*` observations) remain carried forward by omission, while the two repaired review gaps (`gaps:d9875a86...`, `gaps:0aea743d...`) and two repaired minor findings (`minor_findings:4a7b1c94...`, `minor_findings:556e08b2...`) are explicitly withdrawn via `report.corrections`."
+        ]
+      },
+      "created_at": "2026-12-03T10:20:52.464Z",
+      "updated_at": "2026-12-03T10:20:52.464Z"
+    },
+    {
+      "id": "DEC-0001",
+      "type": "decision",
+      "title": "The certifier listed a scope gap: \"The brief's `Input forms` section covers Slice 1 flags, `.ro/`/`.gdd/` JSON records, traceability source files, and JSON-RPC/ACP frames, but omits Slice 2's CLI and engine identifier/path inputs described by `O-0a2a6430` (`ro decide request --id`, `ro outcome show --id`, `ro status --goal`, `ro next --goal`, `ro work done --changed`, and exact-case ID matching on case-insensitive filesystems).\". Does the scope the goal's Input forms state stand?",
+      "status": "resolved",
+      "attributes": {
+        "question": "The certifier listed a scope gap: \"The brief's `Input forms` section covers Slice 1 flags, `.ro/`/`.gdd/` JSON records, traceability source files, and JSON-RPC/ACP frames, but omits Slice 2's CLI and engine identifier/path inputs described by `O-0a2a6430` (`ro decide request --id`, `ro outcome show --id`, `ro status --goal`, `ro next --goal`, `ro work done --changed`, and exact-case ID matching on case-insensitive filesystems).\". Does the scope the goal's Input forms state stand?",
+        "trigger": "material_intent_change",
+        "options": [
+          "The scope stands as stated",
+          "Widen the scope",
+          "File it for later"
+        ],
+        "recommendation": null,
+        "choice": "The scope stands as stated",
+        "routing": "assessment",
+        "scope_gap": "The brief's `Input forms` section covers Slice 1 flags, `.ro/`/`.gdd/` JSON records, traceability source files, and JSON-RPC/ACP frames, but omits Slice 2's CLI and engine identifier/path inputs described by `O-0a2a6430` (`ro decide request --id`, `ro outcome show --id`, `ro status --goal`, `ro next --goal`, `ro work done --changed`, and exact-case ID matching on case-insensitive filesystems).",
+        "evidence_id": "EVD-0031",
+        "agent_resolution": {
+          "by": "agent",
+          "actor": "controller",
+          "proposal_id": "PROP-0001",
+          "revision": 1,
+          "digest": "c38baab1f3656fba1e4ed0404576ef26081b80048bdd9cbea33030ecd0232138",
+          "selected": "The scope stands as stated",
+          "rejected": [
+            {
+              "option": "Widen the scope",
+              "reason": "All six Slice 2 CLI/engine identifier and path inputs named in the scope gap (ro decide request --id, ro outcome show --id, ro status --goal, ro next --goal, ro work done --changed, and exact-case ID matching on case-insensitive filesystems) are already implemented, verified under clean-HEAD tests (EVD-0030), anchored by B-7e012129, and independently certified PASS (EVD-0031) under O-0a2a6430, SC-0001..SC-0004, and CON-0001..CON-0009. Widening or rewriting goal.json input_forms adds no new delivered behavior, mutates contract_fingerprint, and would unnecessarily invalidate the passing certification receipt EVD-0031."
+            },
+            {
+              "option": "File it for later",
+              "reason": "None of the six Slice 2 inputs named in the scope gap were deferred or omitted from implementation; every one of them is already implemented in crates/ro-core/src/engine.rs and crates/ro-cli/src/commands.rs (including FIND-0001 exact-case lookup via read_json_record_exact and FIND-0002 path normalization/deduplication via normalize_relative_path), covered by passing clean-HEAD regression tests (EVD-0016..EVD-0020, EVD-0030), and certified PASS (EVD-0031)."
+            }
+          ],
+          "rationale": "The goal Input forms section was inherited from the approved four-slice batch plan (.gdd/plans/2026-12-ro-parity-hardening-batch-1.md, sha256:caa154f8acb2d93d5b6aaa89cdf526d4f5960847bb3db41a85b2f8abd1a301d9) as batch-wide input form categories. Keeping the stated scope stands without dropping, weakening, or deferring any Slice 2 obligation: all six Slice 2 identifier and path inputs named in DEC-0001 (ro decide request --id, ro outcome show --id, ro status --goal, ro next --goal, ro work done --changed, and exact-case ID matching on case-insensitive filesystems) are already required by O-0a2a6430, SC-0001..SC-0004, and CON-0001 (B-0bf8e637), captured in active behavior B-7e012129, verified by clean-HEAD tests (EVD-0001, EVD-0016..EVD-0030), and independently certified PASS in EVD-0031 after resolving FIND-0001 and FIND-0002. No goal amendment or code change is required, and no delivery obligation or check is removed.",
+          "assessment": "EVD-0032",
+          "nonce": "daf1608618b36da29dbd74afeb54d37d",
+          "reviewed_fingerprint": "78458c3ff953f68e13ac5ad24c07338a24774936eb89f17602b74bbe94d5a7ab",
+          "outcome_ids": [
+            "O-0a2a6430"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009"
+          ],
+          "evidence_refs": [
+            "EVD-0001",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027",
+            "EVD-0028",
+            "EVD-0029",
+            "EVD-0030",
+            "EVD-0031"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "ro enforces duplicate ID rejection (area_add, outcome_add, idea_capture, plan_create, behavior_add, decide_request_with_id), closed state transitions with exact-case canonical ID lookup via read_json_record_exact (area_confirm, outcome_confirm, plan_approve, plan_close, idea_set_status, behavior_retire, work_start, work_done), cumulative normalized/deduplicated work_done changed_paths, goal filter validation and terminal/blocking next() surfacing, exact-case ro outcome show, load_effective_policy() in ro authority status, and exclusive store locking around config_pin and store mutations (O-0a2a6430, B-7e012129), preserving all nine constraints CON-0001..CON-0009.",
+            "remaining_checks": [
+              "SC-0001",
+              "SC-0002",
+              "SC-0003",
+              "SC-0004",
+              "CON-0001",
+              "CON-0002",
+              "CON-0003",
+              "CON-0004",
+              "CON-0005",
+              "CON-0006",
+              "CON-0007",
+              "CON-0008",
+              "CON-0009",
+              "O-0a2a6430"
+            ],
+            "removed_checks": [],
+            "removal_reason": "No checks are removed; all success criteria, preservation constraints, and outcome checks remain intact and verified."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Unchanged: ro enforces duplicate ID rejection (area_add, outcome_add, idea_capture, plan_create, behavior_add, decide_request_with_id), closed state transitions with exact-case canonical ID lookup via read_json_record_exact (area_confirm, outcome_confirm, plan_approve, plan_close, idea_set_status, behavior_retire, work_start, work_done), cumulative normalized/deduplicated work_done changed_paths, goal filter validation and terminal/blocking next() surfacing, exact-case ro outcome show, load_effective_policy() in ro authority status, and exclusive store locking around config_pin and store mutations (O-0a2a6430, B-7e012129), preserving all nine constraints CON-0001..CON-0009.",
+            "remaining_checks": [
+              "SC-0001",
+              "SC-0002",
+              "SC-0003",
+              "SC-0004",
+              "CON-0001",
+              "CON-0002",
+              "CON-0003",
+              "CON-0004",
+              "CON-0005",
+              "CON-0006",
+              "CON-0007",
+              "CON-0008",
+              "CON-0009",
+              "O-0a2a6430"
+            ],
+            "removed_checks": [],
+            "removal_reason": "No checks are removed; keeping the stated Input forms scope leaves every SC-*, CON-*, and O-0a2a6430 obligation and verified check intact."
+          },
+          "amendment_digest": null,
+          "at": "2026-12-03T10:30:08.112Z"
+        },
+        "route": "agent",
+        "outcome_touched": "false"
+      },
+      "created_at": "2026-12-03T10:20:52.464Z",
+      "updated_at": "2026-12-03T10:30:08.112Z"
+    },
+    {
+      "id": "PROP-0001",
+      "type": "specification",
+      "title": "Proposal for DEC-0001",
+      "status": "proposed",
+      "attributes": {
+        "protocol": "gdd-bound-proposal/1",
+        "decision_id": "DEC-0001",
+        "revision": 1,
+        "digest": "c38baab1f3656fba1e4ed0404576ef26081b80048bdd9cbea33030ecd0232138",
+        "payload": {
+          "protocol": "gdd-decision-proposal/1",
+          "selected": "The scope stands as stated",
+          "rejected": [
+            {
+              "option": "Widen the scope",
+              "reason": "All six Slice 2 CLI/engine identifier and path inputs named in the scope gap (ro decide request --id, ro outcome show --id, ro status --goal, ro next --goal, ro work done --changed, and exact-case ID matching on case-insensitive filesystems) are already implemented, verified under clean-HEAD tests (EVD-0030), anchored by B-7e012129, and independently certified PASS (EVD-0031) under O-0a2a6430, SC-0001..SC-0004, and CON-0001..CON-0009. Widening or rewriting goal.json input_forms adds no new delivered behavior, mutates contract_fingerprint, and would unnecessarily invalidate the passing certification receipt EVD-0031."
+            },
+            {
+              "option": "File it for later",
+              "reason": "None of the six Slice 2 inputs named in the scope gap were deferred or omitted from implementation; every one of them is already implemented in crates/ro-core/src/engine.rs and crates/ro-cli/src/commands.rs (including FIND-0001 exact-case lookup via read_json_record_exact and FIND-0002 path normalization/deduplication via normalize_relative_path), covered by passing clean-HEAD regression tests (EVD-0016..EVD-0020, EVD-0030), and certified PASS (EVD-0031)."
+            }
+          ],
+          "rationale": "The goal Input forms section was inherited from the approved four-slice batch plan (.gdd/plans/2026-12-ro-parity-hardening-batch-1.md, sha256:caa154f8acb2d93d5b6aaa89cdf526d4f5960847bb3db41a85b2f8abd1a301d9) as batch-wide input form categories. Keeping the stated scope stands without dropping, weakening, or deferring any Slice 2 obligation: all six Slice 2 identifier and path inputs named in DEC-0001 (ro decide request --id, ro outcome show --id, ro status --goal, ro next --goal, ro work done --changed, and exact-case ID matching on case-insensitive filesystems) are already required by O-0a2a6430, SC-0001..SC-0004, and CON-0001 (B-0bf8e637), captured in active behavior B-7e012129, verified by clean-HEAD tests (EVD-0001, EVD-0016..EVD-0030), and independently certified PASS in EVD-0031 after resolving FIND-0001 and FIND-0002. No goal amendment or code change is required, and no delivery obligation or check is removed.",
+          "outcome_ids": [
+            "O-0a2a6430"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009"
+          ],
+          "evidence_refs": [
+            "EVD-0001",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027",
+            "EVD-0028",
+            "EVD-0029",
+            "EVD-0030",
+            "EVD-0031"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "ro enforces duplicate ID rejection (area_add, outcome_add, idea_capture, plan_create, behavior_add, decide_request_with_id), closed state transitions with exact-case canonical ID lookup via read_json_record_exact (area_confirm, outcome_confirm, plan_approve, plan_close, idea_set_status, behavior_retire, work_start, work_done), cumulative normalized/deduplicated work_done changed_paths, goal filter validation and terminal/blocking next() surfacing, exact-case ro outcome show, load_effective_policy() in ro authority status, and exclusive store locking around config_pin and store mutations (O-0a2a6430, B-7e012129), preserving all nine constraints CON-0001..CON-0009.",
+            "remaining_checks": [
+              "SC-0001",
+              "SC-0002",
+              "SC-0003",
+              "SC-0004",
+              "CON-0001",
+              "CON-0002",
+              "CON-0003",
+              "CON-0004",
+              "CON-0005",
+              "CON-0006",
+              "CON-0007",
+              "CON-0008",
+              "CON-0009",
+              "O-0a2a6430"
+            ],
+            "removed_checks": [],
+            "removal_reason": "No checks are removed; all success criteria, preservation constraints, and outcome checks remain intact and verified."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Unchanged: ro enforces duplicate ID rejection (area_add, outcome_add, idea_capture, plan_create, behavior_add, decide_request_with_id), closed state transitions with exact-case canonical ID lookup via read_json_record_exact (area_confirm, outcome_confirm, plan_approve, plan_close, idea_set_status, behavior_retire, work_start, work_done), cumulative normalized/deduplicated work_done changed_paths, goal filter validation and terminal/blocking next() surfacing, exact-case ro outcome show, load_effective_policy() in ro authority status, and exclusive store locking around config_pin and store mutations (O-0a2a6430, B-7e012129), preserving all nine constraints CON-0001..CON-0009.",
+            "remaining_checks": [
+              "SC-0001",
+              "SC-0002",
+              "SC-0003",
+              "SC-0004",
+              "CON-0001",
+              "CON-0002",
+              "CON-0003",
+              "CON-0004",
+              "CON-0005",
+              "CON-0006",
+              "CON-0007",
+              "CON-0008",
+              "CON-0009",
+              "O-0a2a6430"
+            ],
+            "removed_checks": [],
+            "removal_reason": "No checks are removed; keeping the stated Input forms scope leaves every SC-*, CON-*, and O-0a2a6430 obligation and verified check intact."
+          },
+          "effects": {
+            "outcome_scope": {
+              "verdict": "absent",
+              "rationale": "Selecting The scope stands as stated makes no change to O-0a2a6430, SC-0001..SC-0004, CON-0001..CON-0009, or goal.json input_forms; every Slice 2 input form named in DEC-0001 is already delivered and certified PASS in EVD-0031.",
+              "evidence_refs": [
+                "EVD-0030",
+                "EVD-0031"
+              ]
+            },
+            "destructive_irreversible": {
+              "verdict": "absent",
+              "rationale": "No files, canonical records, behaviors, or verification artifacts are deleted, overwritten, or altered irreversibly.",
+              "evidence_refs": [
+                "EVD-0031"
+              ]
+            },
+            "trust_regulated_data": {
+              "verdict": "absent",
+              "rationale": "No trust boundary, authentication/authority check, CON-01 proof rule, config pinning, or regulated data path is changed or weakened; CON-0001..CON-0009 remain verified PASS.",
+              "evidence_refs": [
+                "EVD-0021",
+                "EVD-0030",
+                "EVD-0031"
+              ]
+            },
+            "breaking": {
+              "verdict": "absent",
+              "rationale": "No CLI flags, engine APIs, JSON schemas, or preserved behaviors change; all 159 workspace tests pass on clean HEAD (EVD-0030) and certification passed (EVD-0031).",
+              "evidence_refs": [
+                "EVD-0021",
+                "EVD-0022",
+                "EVD-0023",
+                "EVD-0024",
+                "EVD-0025",
+                "EVD-0026",
+                "EVD-0027",
+                "EVD-0028",
+                "EVD-0029",
+                "EVD-0030",
+                "EVD-0031"
+              ]
+            },
+            "planned_break_authorization": null
+          }
+        },
+        "producer": {
+          "run_id": "EVT-000031",
+          "role": "planner",
+          "rung": {
+            "provider": "gemini",
+            "model": "gemini-4-neon-high",
+            "reasoning": "high"
+          }
+        },
+        "reviewed_fingerprint": "78458c3ff953f68e13ac5ad24c07338a24774936eb89f17602b74bbe94d5a7ab"
+      },
+      "created_at": "2026-12-03T10:28:15.653Z",
+      "updated_at": "2026-12-03T10:28:15.653Z"
+    },
+    {
+      "id": "EVD-0032",
+      "type": "evidence",
+      "title": "Independent proposal support for PROP-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "proposal_assessment",
+        "subject_id": "DEC-0001",
+        "proposal_id": "PROP-0001",
+        "proposal_digest": "c38baab1f3656fba1e4ed0404576ef26081b80048bdd9cbea33030ecd0232138",
+        "reviewed_fingerprint": "78458c3ff953f68e13ac5ad24c07338a24774936eb89f17602b74bbe94d5a7ab",
+        "provenance": {
+          "producer": {
+            "run_id": "EVT-000031",
+            "role": "planner",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "reviewer": {
+            "run_id": "RUN-4bddd0c4-c0de-4cb5-8369-3d50a4bcc3b5",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            },
+            "role": "advisor"
+          },
+          "diversity": "different_family_or_vendor",
+          "tried": [
+            {
+              "rung": {
+                "provider": "gemini",
+                "model": "gemini-4-neon-high",
+                "reasoning": "high"
+              },
+              "outcome": "unreachable: producer family; a diverse advisor is reachable"
+            },
+            {
+              "rung": {
+                "provider": "claude",
+                "model": "claude-opus-5-5",
+                "reasoning": "high"
+              },
+              "outcome": "exited 0"
+            }
+          ],
+          "rotation": {
+            "round": null,
+            "rotate": [
+              0,
+              1
+            ],
+            "start_index": 0,
+            "order": [
+              0,
+              1,
+              2
+            ]
+          }
+        },
+        "request_id": "REQ-242343a3-fbad-4568-91be-2f5ccc746776",
+        "report_fingerprint": "4538fc165265519f14089c78ea9797a80ede411865d611be9337460cf4ec2969",
+        "stdout_fingerprint": "c8b8af116c3a2c444fd51b9a9f2ba9eebe4cea61018ecd4175108a9b95678703",
+        "admissible": true
+      },
+      "created_at": "2026-12-03T10:29:00.829Z",
+      "updated_at": "2026-12-03T10:29:00.829Z"
     }
   ],
   "edges": [
@@ -1757,13 +2296,19 @@
       "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
       "relation": "verifies",
       "created_at": "2026-12-03T09:57:22.535Z"
+    },
+    {
+      "source": "EVD-0031",
+      "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "relation": "verifies",
+      "created_at": "2026-12-03T10:20:52.464Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 31,
-    "FIND": 3,
-    "DEC": 1,
+    "EVD": 33,
+    "FIND": 4,
+    "DEC": 2,
     "RISK": 1,
     "HYP": 1,
     "REQ": 1,
@@ -1774,6 +2319,7 @@
     "REV": 2,
     "PAU": 1,
     "SC": 5,
-    "CON": 10
+    "CON": 10,
+    "PROP": 2
   }
 }
