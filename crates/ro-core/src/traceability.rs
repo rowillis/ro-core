@@ -17,12 +17,20 @@ pub struct FileAnchors {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TripleDquote {
+    None,
+    Escaped,
+    Raw,
+    CSharpRaw,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum LangMode {
     Rust,
     CStyleSingleQuote { js_regex: bool },
-    HashSingleQuote,
+    HashSingleQuote { no_escape_single: bool },
     Go,
-    CStyleCharOnly,
+    CStyleCharOnly { c_raw: bool, triple_dquote: TripleDquote },
     Sql,
     Markup,
     Auto,
@@ -41,14 +49,35 @@ fn lang_mode_for_path(rel_path: &str) -> LangMode {
         Some("css" | "scss" | "less" | "php" | "vue" | "svelte") => {
             LangMode::CStyleSingleQuote { js_regex: false }
         }
-        Some("py" | "pyi" | "sh" | "bash" | "zsh" | "rb" | "yaml" | "yml" | "toml") => {
-            LangMode::HashSingleQuote
+        Some("py" | "pyi" | "sh" | "bash" | "zsh" | "rb" | "yaml" | "yml") => {
+            LangMode::HashSingleQuote {
+                no_escape_single: false,
+            }
         }
+        Some("toml") => LangMode::HashSingleQuote {
+            no_escape_single: true,
+        },
         Some("go") => LangMode::Go,
-        Some(
-            "c" | "h" | "cc" | "cpp" | "cxx" | "hpp" | "hh" | "java" | "kt" | "kts" | "swift"
-            | "cs" | "zig",
-        ) => LangMode::CStyleCharOnly,
+        Some("c" | "h" | "cc" | "cpp" | "cxx" | "hpp" | "hh") => LangMode::CStyleCharOnly {
+            c_raw: true,
+            triple_dquote: TripleDquote::None,
+        },
+        Some("cs") => LangMode::CStyleCharOnly {
+            c_raw: true,
+            triple_dquote: TripleDquote::CSharpRaw,
+        },
+        Some("kt" | "kts") => LangMode::CStyleCharOnly {
+            c_raw: false,
+            triple_dquote: TripleDquote::Raw,
+        },
+        Some("java" | "swift") => LangMode::CStyleCharOnly {
+            c_raw: false,
+            triple_dquote: TripleDquote::Escaped,
+        },
+        Some("zig") => LangMode::CStyleCharOnly {
+            c_raw: false,
+            triple_dquote: TripleDquote::None,
+        },
         Some("sql") => LangMode::Sql,
         Some("md" | "markdown" | "mdx" | "html" | "htm" | "xml" | "svg") => LangMode::Markup,
         _ => LangMode::Auto,
@@ -151,51 +180,60 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
     let ordinary_dquote_single_line = matches!(
         mode,
         LangMode::CStyleSingleQuote { .. }
-            | LangMode::HashSingleQuote
+            | LangMode::HashSingleQuote { .. }
             | LangMode::Go
-            | LangMode::CStyleCharOnly
+            | LangMode::CStyleCharOnly { .. }
     );
 
     while i < len {
-        // 1. Triple-quoted string/text-block literals:
-        //    Python """...""" / '''...''' (with optional r/u/f/b prefix) and Java/Kotlin/Swift/C# """...""".
+        // 1. Triple-quoted and multi-quote string/text-block literals:
+        //    - Python """...""" / '''...''' (with optional r/u/f/b prefix, backslash-aware)
+        //    - TOML """...""" (escaped) and '''...''' (no backslash escapes!)
+        //    - Java/Swift """...""" (escaped), Kotlin """...""" (raw), C# N>=3 quote raw strings
         //    Must run before Rust raw strings so `r"""..."""` is not parsed as `r""` + `"..."`.
-        if matches!(mode, LangMode::HashSingleQuote | LangMode::Auto) {
-            if let Some((quote_pos, delim)) = match_python_triple_quote_start(bytes, i) {
-                i = quote_pos + 3;
-                while i < len {
-                    if bytes[i] == b'\\' {
-                        i += 1;
-                        if i < len {
-                            i += utf8_char_width_at(text, i);
-                        }
+        match mode {
+            LangMode::HashSingleQuote { no_escape_single } => {
+                if no_escape_single {
+                    if bytes[i..].starts_with(b"'''") {
+                        i = scan_raw_quote_run_end(bytes, i + 3, b'\'', 3);
                         continue;
                     }
-                    if bytes[i..].starts_with(delim) {
-                        i += 3;
-                        break;
+                    if bytes[i..].starts_with(b"\"\"\"") {
+                        i = scan_escaped_delim_end(text, i + 3, b"\"\"\"");
+                        continue;
                     }
-                    i += utf8_char_width_at(text, i);
-                }
-                continue;
-            }
-        } else if mode == LangMode::CStyleCharOnly && bytes[i..].starts_with(b"\"\"\"") {
-            i += 3;
-            while i < len {
-                if bytes[i..].starts_with(b"\"\"\"") {
-                    i += 3;
-                    break;
-                }
-                if bytes[i] == b'\\' {
-                    i += 1;
-                    if i < len {
-                        i += utf8_char_width_at(text, i);
-                    }
+                } else if let Some((quote_pos, delim)) = match_python_triple_quote_start(bytes, i) {
+                    i = scan_escaped_delim_end(text, quote_pos + 3, delim);
                     continue;
                 }
-                i += utf8_char_width_at(text, i);
             }
-            continue;
+            LangMode::Auto => {
+                if let Some((quote_pos, delim)) = match_python_triple_quote_start(bytes, i) {
+                    i = scan_escaped_delim_end(text, quote_pos + 3, delim);
+                    continue;
+                }
+            }
+            LangMode::CStyleCharOnly { triple_dquote, .. } => match triple_dquote {
+                TripleDquote::None => {}
+                TripleDquote::Escaped if bytes[i..].starts_with(b"\"\"\"") => {
+                    i = scan_escaped_delim_end(text, i + 3, b"\"\"\"");
+                    continue;
+                }
+                TripleDquote::Raw if bytes[i..].starts_with(b"\"\"\"") => {
+                    i = scan_raw_quote_run_end(bytes, i + 3, b'"', 3);
+                    continue;
+                }
+                TripleDquote::CSharpRaw if bytes[i..].starts_with(b"\"\"\"") => {
+                    let mut open_quotes = 3usize;
+                    while i + open_quotes < len && bytes[i + open_quotes] == b'"' {
+                        open_quotes += 1;
+                    }
+                    i = scan_raw_quote_run_end(bytes, i + open_quotes, b'"', open_quotes);
+                    continue;
+                }
+                _ => {}
+            },
+            _ => {}
         }
 
         // 1b. Rust raw string literals: r"...", r#"..."#, br#"..."#, cr#"..."#
@@ -232,7 +270,7 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
         }
 
         // 1c. C# verbatim strings (@"...", @$"...", $@"...") and C++ raw strings (R"delim(...)delim")
-        if mode == LangMode::CStyleCharOnly {
+        if matches!(mode, LangMode::CStyleCharOnly { c_raw: true, .. }) {
             if let Some(end) = match_csharp_verbatim_string_end(text, i) {
                 i = end;
                 continue;
@@ -293,12 +331,16 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
         // 4. Single-quoted char/string literals (dispatched by language syntax).
         if bytes[i] == b'\'' {
             let matched = match mode {
-                LangMode::Rust | LangMode::Go | LangMode::CStyleCharOnly => {
+                LangMode::Rust | LangMode::Go | LangMode::CStyleCharOnly { .. } => {
                     match_rust_char_literal_end(text, i)
                 }
-                LangMode::CStyleSingleQuote { .. } | LangMode::HashSingleQuote => {
-                    match_simple_single_quoted_string_end(text, i)
-                }
+                LangMode::CStyleSingleQuote { .. }
+                | LangMode::HashSingleQuote {
+                    no_escape_single: false,
+                } => match_simple_single_quoted_string_end(text, i),
+                LangMode::HashSingleQuote {
+                    no_escape_single: true,
+                } => match_no_escape_single_line_quote_end(bytes, i, b'\''),
                 LangMode::Sql => match_sql_single_quoted_string_end(bytes, i),
                 LangMode::Auto => match_single_quoted_literal_end(text, i),
                 LangMode::Markup => None,
@@ -314,12 +356,14 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
         // 5. Comments outside strings: `// ...`, `/* ... */`, `<!-- ... -->`, `# ...`, `-- ...`
         if bytes[i] == b'/'
             && bytes.get(i + 1) == Some(&b'/')
-            && !matches!(mode, LangMode::HashSingleQuote | LangMode::Sql)
+            && !matches!(mode, LangMode::HashSingleQuote { .. } | LangMode::Sql)
         {
             push_line_comment(&mut segments, text, &mut i, 2);
             continue;
         }
-        if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'*') && mode != LangMode::HashSingleQuote
+        if bytes[i] == b'/'
+            && bytes.get(i + 1) == Some(&b'*')
+            && !matches!(mode, LangMode::HashSingleQuote { .. })
         {
             if mode == LangMode::Rust {
                 let start = i + 2;
@@ -346,7 +390,7 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
             push_line_comment(&mut segments, text, &mut i, 2);
             continue;
         }
-        if bytes[i] == b'#' && matches!(mode, LangMode::HashSingleQuote | LangMode::Auto) {
+        if bytes[i] == b'#' && matches!(mode, LangMode::HashSingleQuote { .. } | LangMode::Auto) {
             let is_rust_attr = bytes.get(i + 1) == Some(&b'[')
                 || (bytes.get(i + 1) == Some(&b'!') && bytes.get(i + 2) == Some(&b'['));
             let preceded_by_ident =
@@ -481,6 +525,9 @@ fn js_slash_starts_regex(bytes: &[u8], i: usize) -> bool {
         // Postfix `a++ / b` or `a-- / b` is division, not a regex literal.
         return false;
     }
+    if back >= 2 && &bytes[back - 2..back] == b"=>" {
+        return true;
+    }
     if matches!(
         prev,
         b'(' | b'[' | b'{' | b',' | b';' | b':' | b'=' | b'?' | b'!' | b'&' | b'|' | b'^' | b'~'
@@ -513,6 +560,55 @@ fn js_slash_starts_regex(bytes: &[u8], i: usize) -> bool {
         );
     }
     false
+}
+
+fn scan_escaped_delim_end(text: &str, mut i: usize, delim: &[u8]) -> usize {
+    let bytes = text.as_bytes();
+    let len = bytes.len();
+    while i < len {
+        if bytes[i] == b'\\' {
+            i += 1;
+            if i < len {
+                i += utf8_char_width_at(text, i);
+            }
+            continue;
+        }
+        if bytes[i..].starts_with(delim) {
+            return i + delim.len();
+        }
+        i += utf8_char_width_at(text, i);
+    }
+    len
+}
+
+fn scan_raw_quote_run_end(bytes: &[u8], mut i: usize, quote: u8, min_run: usize) -> usize {
+    let len = bytes.len();
+    while i < len {
+        if bytes[i] == quote {
+            let mut run = 1usize;
+            while i + run < len && bytes[i + run] == quote {
+                run += 1;
+            }
+            if run >= min_run {
+                return advance_to_char_boundary(bytes, i + run);
+            }
+            i += run;
+            continue;
+        }
+        i += 1;
+    }
+    len
+}
+
+fn match_no_escape_single_line_quote_end(bytes: &[u8], start: usize, quote: u8) -> Option<usize> {
+    let mut scan = start + 1;
+    while scan < bytes.len() && bytes[scan] != b'\n' {
+        if bytes[scan] == quote {
+            return Some(scan + 1);
+        }
+        scan += 1;
+    }
+    None
 }
 
 fn find_nested_block_comment_end(bytes: &[u8], start: usize) -> usize {
@@ -1008,7 +1104,10 @@ pub fn path_matches_pattern(rel_path: &str, pattern: &str) -> bool {
     let norm_pat = pattern.replace('\\', "/");
     let norm_pat = norm_pat.trim_start_matches("./");
 
-    if norm_path.is_empty() || norm_pat.is_empty() || norm_pat.contains("..") {
+    if norm_path.is_empty()
+        || norm_pat.is_empty()
+        || norm_pat.split('/').any(|seg| seg == "..")
+    {
         return false;
     }
     let Some(expanded_patterns) = expand_braces(norm_pat, 256) else {
@@ -1140,7 +1239,7 @@ fn glob_segments_match(path_segs: &[&str], pat_segs: &[&str]) -> bool {
             false
         }
         (Some(pat), Some(seg)) => {
-            wildcard_segment_match(seg, pat, false)
+            (*seg == *pat || wildcard_segment_match(seg, pat, false))
                 && glob_segments_match(&path_segs[1..], &pat_segs[1..])
         }
         _ => false,
@@ -1637,5 +1736,62 @@ mod tests {
         assert!(super::validate_applies_to_pattern("src/**/{unclosed").is_err());
         assert!(super::validate_applies_to_pattern("src/**/[unclosed").is_err());
         assert!(super::validate_applies_to_pattern("src/**/[]").is_err());
+    }
+
+    // verifies: B-29645faa
+    #[test]
+    fn handles_no_escape_raw_kotlin_csharp_toml_arrow_regex_and_bracket_folders() {
+        // 1. Kotlin raw """\""" followed by real comment and later fake anchor
+        let kt = concat!(
+            "val s = path.replace(\"\"\"\\\"\"\", \"/\")\n",
+            "// governs: B-REAL_KT\n",
+            "val fake = \"// verifies: B-FAKE_KT\"\n",
+        );
+        let kt_anchors = scan_anchors_in_text_for_path("src/Path.kt", kt);
+        assert_eq!(
+            kt_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_KT"]
+        );
+        assert!(kt_anchors.verifies.is_empty());
+
+        // 2. C# 11 raw strings (`"""C:\temp\"""` and `""""a """ b""""`) followed by real and fake anchors
+        let cs = concat!(
+            "var r1 = \"\"\"C:\\temp\\\"\"\";\n",
+            "var r2 = \"\"\"\"inner \"\"\" // governs: B-FAKE_CS_RAW1\n",
+            "C:\\end\\\"\"\"\";\n",
+            "// governs: B-REAL_CS_RAW\n",
+            "var fake = \"// verifies: B-FAKE_CS_RAW2\";\n",
+        );
+        let cs_anchors = scan_anchors_in_text_for_path("src/Raw.cs", cs);
+        assert_eq!(
+            cs_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_CS_RAW"]
+        );
+        assert!(cs_anchors.verifies.is_empty());
+
+        // 3. TOML no-escape '''C:\''' and 'C:\' literal strings followed by real and fake anchors
+        let toml = concat!(
+            "dir1 = '''C:\\'''\n",
+            "dir2 = 'C:\\'\n",
+            "# governs: B-REAL_TOML\n",
+            "fake = \"# verifies: B-FAKE_TOML\"\n",
+        );
+        let toml_anchors = scan_anchors_in_text_for_path("config/app.toml", toml);
+        assert_eq!(
+            toml_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_TOML"]
+        );
+        assert!(toml_anchors.verifies.is_empty());
+
+        // 4. JS arrow regex `s => /"/.test(s)` + Next.js literal `[id]` folder + consistent `..`
+        let arrow = "const f = s => /\"/.test(s);\n// governs: B-REAL_ARROW\n";
+        let arrow_anchors = scan_anchors_in_text_for_path("src/re.js", arrow);
+        assert_eq!(
+            arrow_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_ARROW"]
+        );
+        assert!(path_matches_pattern("app/[id]/page.tsx", "app/[id]/**"));
+        assert!(path_matches_pattern("docs/a..md", "docs/*..md"));
+        assert!(super::validate_applies_to_pattern("docs/*..md").is_ok());
     }
 }
