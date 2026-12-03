@@ -1696,15 +1696,21 @@ fn carried_32_1_3_security_invariants_acp_stdio_permission_tokenizer_brief_cap_a
         ),
         "custom CLI provider single-pass execution",
     );
-    let ws_canon = fs::canonicalize(ws).unwrap_or_else(|_| ws.to_path_buf());
-    let expected_ws_arg = format!("--ws={}", ws_canon.display());
     let echoed_cmd: Vec<String> = serde_json::from_str(
         custom_cli_out["stdout"]
             .as_str()
             .expect("custom CLI stdout string"),
     )
     .expect("custom CLI stdout JSON argv");
-    assert!(echoed_cmd.contains(&expected_ws_arg));
+    let ws_arg = echoed_cmd
+        .iter()
+        .find_map(|a| a.strip_prefix("--ws="))
+        .expect("custom CLI stdout missing --ws= arg");
+    assert_eq!(
+        fs::canonicalize(Path::new(ws_arg)).expect("canonicalize echoed --ws="),
+        fs::canonicalize(ws).expect("canonicalize tempdir ws"),
+        "echoed --ws= path must resolve to workspace root: {echoed_cmd:?}"
+    );
     assert!(echoed_cmd.contains(&"--prompt=see {workspace} literally".to_string()));
 
     let custom_acp_out = assert_ok_json(
