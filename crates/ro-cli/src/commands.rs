@@ -1,5 +1,5 @@
 //! Command handlers for all Stream 1 `ro` CLI commands with human-readable and `--json` parity.
-// governs: B-29645faa
+// governs: B-29645faa, B-7e012129
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -9,7 +9,7 @@ use ro_authority::digest::compute_action_digest;
 use ro_authority::keystore::{
     generate_nonce, sign_authority_policy, sign_person_token, EncryptedFileKeyStore, KeyStore,
 };
-use ro_authority::trust_root::{read_authority_history, read_host_trust_root};
+use ro_authority::trust_root::read_authority_history;
 use ro_authority::verifier::{ApprovalSubmission, AuthorityVerifier};
 use ro_core::acceptance::is_metadata_rel_path;
 use ro_core::adversarial::AdversarialRole;
@@ -117,7 +117,7 @@ COMMANDS:
   idea               Capture, list, and manage ideas
   plan               Create, list, approve, and close plans
   area               Add, list, and confirm areas
-  outcome            Add, list, and confirm outcomes
+  outcome            Add, list, show, and confirm outcomes
   goal               Create, list, inspect, close, and accept goals (SDEC-08)
   work               Add, start, complete, and list work items
   behavior           Add, list, and retire governing behaviors
@@ -373,6 +373,45 @@ fn cmd_outcome(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 json!({ "command": "outcome.confirm", "outcome": rec, "receipt": receipt }),
             ))
         }
+        Some("show") => {
+            args.validate("outcome show", 2, &["id"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let view = engine.outcome_get(id)?;
+            let status = format!("{:?}", view.outcome.status).to_lowercase();
+            let behavior_ids: Vec<&str> = view
+                .behaviors
+                .iter()
+                .map(|b| b.behavior_id.as_str())
+                .collect();
+            let goal_ids: Vec<&str> = view.goals.iter().map(|g| g.goal_id.as_str()).collect();
+            let human = format!(
+                "Outcome {} [{}]: {}\nBehaviors ({}): {}\nGoals ({}): {}",
+                view.outcome.id,
+                status,
+                view.outcome.statement,
+                behavior_ids.len(),
+                if behavior_ids.is_empty() {
+                    "none".to_string()
+                } else {
+                    behavior_ids.join(", ")
+                },
+                goal_ids.len(),
+                if goal_ids.is_empty() {
+                    "none".to_string()
+                } else {
+                    goal_ids.join(", ")
+                }
+            );
+            Ok(CommandOutput::new(
+                human,
+                json!({
+                    "command": "outcome.show",
+                    "outcome": view.outcome,
+                    "behaviors": view.behaviors,
+                    "goals": view.goals,
+                }),
+            ))
+        }
         Some("list") | None => {
             args.validate("outcome list", 2, &[], &[], false)?;
             let items = engine.outcome_list()?;
@@ -398,7 +437,7 @@ fn cmd_outcome(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized outcome subcommand {other:?}; expected add, list, confirm"
+            "unrecognized outcome subcommand {other:?}; expected add, list, show, confirm"
         ))),
     }
 }
@@ -1005,11 +1044,12 @@ fn cmd_decide(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             args.validate(
                 "decide request",
                 2,
-                &["goal", "question", "option", "human", "actor"],
+                &["goal", "id", "question", "option", "human", "actor"],
                 &["no-human"],
                 false,
             )?;
             let goal_id = args.req_opt("goal")?;
+            let decision_id = args.opt("id");
             let question = args.req_opt("question")?;
             let options = args.opt_all("option");
             let requires_human = if args.has_flag("no-human") {
@@ -1028,7 +1068,14 @@ fn cmd_decide(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 true
             };
             let actor = args.opt("actor").unwrap_or("cli");
-            let rec = engine.decide_request(goal_id, question, options, requires_human, actor)?;
+            let rec = engine.decide_request_with_id(
+                goal_id,
+                decision_id,
+                question,
+                options,
+                requires_human,
+                actor,
+            )?;
             Ok(CommandOutput::new(
                 format!(
                     "Decision {} pending (human={}): {}",
@@ -1225,23 +1272,23 @@ fn cmd_authority(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             args.validate("authority status", 2, &[], &[], false)?;
             let verifier =
                 AuthorityVerifier::from_home_dir(engine.store(), &repo.repo_id, &home, &clock)?;
-            let host_policy = read_host_trust_root(verifier.trust_root_path())?;
+            let policy = verifier.load_effective_policy()?;
             let history = read_authority_history(engine.store().ro_dir())?;
-            let mode = host_policy
-                .as_ref()
-                .map(|p| format!("{:?}", p.sod_mode).to_lowercase())
-                .unwrap_or_else(|| "solo".to_string());
+            let mode = format!("{:?}", policy.sod_mode).to_lowercase();
+            let approvers_count = policy.trusted_approver_keys.len();
             Ok(CommandOutput::new(
                 format!(
-                    "Authority status for {} mode={} history_entries={}",
+                    "Authority status for {} mode={} approvers={} history_entries={}",
                     repo.repo_id,
                     mode,
+                    approvers_count,
                     history.len()
                 ),
                 json!({
                     "command": "authority.status",
                     "repo_id": repo.repo_id,
                     "mode": mode,
+                    "approvers_count": approvers_count,
                     "trust_root_path": verifier.trust_root_path().to_string_lossy(),
                     "history_entries": history.len(),
                 }),

@@ -1,5 +1,5 @@
 //! Canonical `.ro/` domain records and reports.
-// governs: B-29645faa
+// governs: B-29645faa, B-7e012129
 
 use std::collections::BTreeMap;
 
@@ -561,6 +561,14 @@ impl GoalDetail {
 pub struct GoalView {
     pub goal: GoalRecord,
     pub detail: GoalDetail,
+}
+
+/// Combined view of an outcome and its linked behaviors and goals.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OutcomeDetailView {
+    pub outcome: OutcomeRecord,
+    pub behaviors: Vec<BehaviorRecord>,
+    pub goals: Vec<GoalRecord>,
 }
 
 /// Summary status report returned by `RoEngine::status`.
