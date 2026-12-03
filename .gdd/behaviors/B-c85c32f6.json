@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0",
+  "id": "B-c85c32f6",
+  "statement": "ro mcp serve ignores JSON-RPC notifications without error frames, fails closed instead of deadlocking on Solo interactive TTY confirm when no TTY reader is present, and includes MCP content arrays and structuredContent in tools/call results; ro run synthesizes and delivers non-empty briefs via Exec and ACP v1, propagates non-zero child exit with ok=false, sends session/set_config_option for configured model and reasoning, and parses standard toolCall/options permission payloads accurately.",
+  "status": "active",
+  "applies_to": ["crates/ro-mcp/src/server.rs","crates/ro-cli/src/acp.rs","crates/ro-cli/src/commands.rs"],
+  "creation": {
+    "at": "2026-12-03T12:49:19.541Z",
+    "head_commit": "091003650ec84d6c8b384fe4fcea1517e1cb0541",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:da03b141fc510876aa8bebc4d1d014972ddc3be1bdfba4c122533c21e0197cec",
+    "declarations": []
+  },
+  "supports": ["O-22f913de"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-parity-mcp-and-acp-runner"
+  },
+  "created_at": "2026-12-03T12:49:19.541Z",
+  "updated_at": "2026-12-03T12:53:35.262Z",
+  "file_grain": [
+    {
+      "path": "crates/ro-mcp/src/server.rs",
+      "why": "File-level traceability grain for Rust MCP stdio server module"
+    },
+    {
+      "path": "crates/ro-cli/src/acp.rs",
+      "why": "File-level traceability grain for Rust ACP v1 stdio and runner module"
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "File-level traceability grain for Rust CLI command dispatch module"
+    }
+  ],
+  "amended_by": [
+    "GOAL-2026-12-ro-parity-mcp-and-acp-runner"
+  ],
+  "last_amended": {
+    "at": "2026-12-03T12:53:35.262Z",
+    "goal_id": "GOAL-2026-12-ro-parity-mcp-and-acp-runner"
+  }
+}
