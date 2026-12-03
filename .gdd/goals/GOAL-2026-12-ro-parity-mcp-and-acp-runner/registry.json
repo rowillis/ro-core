@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-parity-mcp-and-acp-runner",
-  "revision": 2,
-  "digest": "a73fcb718a3a3d670d227bd5bbecef7eb9f3f6f76c89556591754917f4735b91",
+  "revision": 3,
+  "digest": "4b5550999ae0c352d484fda5958e41ea31dd998840bebb2781b6725dadf74256",
   "created_at": "2026-12-03T12:54:09.272Z",
-  "updated_at": "2026-12-03T12:54:30.479Z",
+  "updated_at": "2026-12-03T13:14:12.415Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-03T12:54:09.272Z",
@@ -71,7 +71,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "4d87d1ffc8201947773150e5cb2e8d64fcd783f9015eca2ed780061d312f327d",
@@ -109,6 +109,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-03T13:14:12.415Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Rerun on clean HEAD 21314fd so test run record is non-dirty and authenticated",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]
