@@ -3,7 +3,7 @@
   "id": "O-1394d83e",
   "statement": "ro provides safe behavior lifecycle commands (behavior amend, relocate, acknowledge, and report-conflict) that preserve multi-outcome supports, SQLite indexing, workspace confinement, and audit conflict gating.",
   "area_id": "AREA-delivery-engine",
-  "status": "proposed",
+  "status": "confirmed",
   "kind": "delivered",
   "source": {"goal_ids":[],"idea_ids":["IDEA-2026-12-ro-parity-hardening-batch-2a"],"plans":[]},
   "proposed_by": {
@@ -12,14 +12,26 @@
     "at": "2026-12-03T18:44:23.750Z"
   },
   "amended_by": [],
-  "approvals": [],
+  "approvals": [
+    {
+      "action": "confirm",
+      "approved_by": "Rodney Willis",
+      "at": "2026-12-03T20:41:22.027Z"
+    }
+  ],
   "history": [
     {
       "at": "2026-12-03T18:44:23.750Z",
       "actor": "controller",
       "action": "propose"
+    },
+    {
+      "at": "2026-12-03T20:41:22.027Z",
+      "actor": "controller",
+      "action": "confirm",
+      "approved_by": "Rodney Willis"
     }
   ],
   "created_at": "2026-12-03T18:44:23.750Z",
-  "updated_at": "2026-12-03T18:44:23.750Z"
+  "updated_at": "2026-12-03T20:41:22.027Z"
 }

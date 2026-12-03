@@ -3,7 +3,7 @@
   "id": "O-18bdb603",
   "statement": "ro provides read-only detached-HEAD close-check verification (ro close-check --goal <ID> [--head <REV>]) and records every goal close pass or refusal durably under .ro/close-attempts/ inspectable via ro close-attempts.",
   "area_id": "AREA-delivery-engine",
-  "status": "proposed",
+  "status": "confirmed",
   "kind": "delivered",
   "source": {"goal_ids":[],"idea_ids":["IDEA-2026-12-ro-parity-hardening-batch-2a"],"plans":[]},
   "proposed_by": {
@@ -12,14 +12,26 @@
     "at": "2026-12-03T18:44:24.075Z"
   },
   "amended_by": [],
-  "approvals": [],
+  "approvals": [
+    {
+      "action": "confirm",
+      "approved_by": "Rodney Willis",
+      "at": "2026-12-03T20:41:22.219Z"
+    }
+  ],
   "history": [
     {
       "at": "2026-12-03T18:44:24.075Z",
       "actor": "controller",
       "action": "propose"
+    },
+    {
+      "at": "2026-12-03T20:41:22.219Z",
+      "actor": "controller",
+      "action": "confirm",
+      "approved_by": "Rodney Willis"
     }
   ],
   "created_at": "2026-12-03T18:44:24.075Z",
-  "updated_at": "2026-12-03T18:44:24.075Z"
+  "updated_at": "2026-12-03T20:41:22.219Z"
 }
