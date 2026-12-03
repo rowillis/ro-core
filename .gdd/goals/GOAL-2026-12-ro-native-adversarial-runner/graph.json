@@ -1656,7 +1656,7 @@
       "id": "FIND-0006",
       "type": "finding",
       "title": "assemble_adversarial_brief omits governing active behaviors when a file lacks a governs: anchor (or before work done), and zero tests cover governing behaviors in briefs",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1699,16 +1699,27 @@
           "producer": null,
           "at": "2026-12-03T02:24:12.325Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Updated assemble_adversarial_brief in crates/ro-core/src/adversarial.rs to match BehaviorRecord.applies_to against normalized audit.checked_paths, work_items.paths, and work_items.changed_paths in addition to audit.governed_behaviors, surfaced EvidenceKind::Review rounds under Prior Rounds & Findings, and added unit + E2E tests verifying both behaviors in ro review brief and ro certify brief.",
+          "evidence": [
+            "EVD-0023",
+            "EVD-0024"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T02:45:59.506Z"
+        },
+        "resolution": "Updated assemble_adversarial_brief in crates/ro-core/src/adversarial.rs to match BehaviorRecord.applies_to against normalized audit.checked_paths, work_items.paths, and work_items.changed_paths in addition to audit.governed_behaviors, surfaced EvidenceKind::Review rounds under Prior Rounds & Findings, and added unit + E2E tests verifying both behaviors in ro review brief and ro certify brief."
       },
       "created_at": "2026-12-03T02:24:12.325Z",
-      "updated_at": "2026-12-03T02:24:12.325Z"
+      "updated_at": "2026-12-03T02:45:59.506Z"
     },
     {
       "id": "FIND-0007",
       "type": "finding",
       "title": "Unreachable ACP v1 rungs hitting BrokenPipe on write_acp_json_line abort the ladder with invalid_argument instead of falling through to the next rung",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1751,16 +1762,27 @@
           "producer": null,
           "at": "2026-12-03T02:24:12.325Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Updated write_acp_json_line and execute_adversarial_ladder in crates/ro-cli/src/acp.rs so BrokenPipe/ConnectionReset/UnexpectedEof on stdin write when zero RO_REPORT_BEGIN markers were emitted classifies the ACP v1 rung as unreachable and falls through cleanly (while still failing closed if RO_REPORT_BEGIN was already emitted), raised MAX_ACP_STDIO_FRAMES to 65536, updated stale commands.rs module doc, and added acp_v1_unreachable_rung_falls_through_including_broken_pipe_e2e.",
+          "evidence": [
+            "EVD-0023",
+            "EVD-0024"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T02:46:00.020Z"
+        },
+        "resolution": "Updated write_acp_json_line and execute_adversarial_ladder in crates/ro-cli/src/acp.rs so BrokenPipe/ConnectionReset/UnexpectedEof on stdin write when zero RO_REPORT_BEGIN markers were emitted classifies the ACP v1 rung as unreachable and falls through cleanly (while still failing closed if RO_REPORT_BEGIN was already emitted), raised MAX_ACP_STDIO_FRAMES to 65536, updated stale commands.rs module doc, and added acp_v1_unreachable_rung_falls_through_including_broken_pipe_e2e."
       },
       "created_at": "2026-12-03T02:24:12.325Z",
-      "updated_at": "2026-12-03T02:24:12.325Z"
+      "updated_at": "2026-12-03T02:46:00.020Z"
     },
     {
       "id": "FIND-0008",
       "type": "finding",
       "title": "WorkspaceSnapshot::capture_git misses git index flag mutations (git update-index --assume-unchanged / --skip-worktree) and .git/info/exclude mutations",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1803,16 +1825,27 @@
           "producer": null,
           "at": "2026-12-03T02:24:12.325Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Extended WorkspaceSnapshot::capture_git and diff in crates/ro-exec/src/workspace_guard.rs to snapshot git ls-files -v --stage -z index flags (index_flags_sha256) and .git/info directory entries, converted walk_dir_digests and digest_entry_non_following to streaming sha256_file hashing, and added tests covering --skip-worktree, --assume-unchanged, .git/info/exclude, .git/config, and .git/hooks.",
+          "evidence": [
+            "EVD-0023",
+            "EVD-0024"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T02:46:00.525Z"
+        },
+        "resolution": "Extended WorkspaceSnapshot::capture_git and diff in crates/ro-exec/src/workspace_guard.rs to snapshot git ls-files -v --stage -z index flags (index_flags_sha256) and .git/info directory entries, converted walk_dir_digests and digest_entry_non_following to streaming sha256_file hashing, and added tests covering --skip-worktree, --assume-unchanged, .git/info/exclude, .git/config, and .git/hooks."
       },
       "created_at": "2026-12-03T02:24:12.325Z",
-      "updated_at": "2026-12-03T02:24:12.325Z"
+      "updated_at": "2026-12-03T02:46:00.525Z"
     },
     {
       "id": "FIND-0009",
       "type": "finding",
       "title": "select_rotated_rungs silently falls back on empty rotate[role] and no tests verify invalid ModelsConfigFile.rotate rejection (CON-0002 Rule 17)",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1857,10 +1890,185 @@
           "producer": null,
           "at": "2026-12-03T02:24:12.325Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Updated select_rotated_rungs in crates/ro-cli/src/acp.rs to reject empty rotate[role] and validate all rotate indices upfront, extracted shared validate_models_config_file, and added unit + E2E tests rejecting empty rotate arrays, out-of-bounds indices, and unknown role keys.",
+          "evidence": [
+            "EVD-0023",
+            "EVD-0024"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T02:46:01.030Z"
+        },
+        "resolution": "Updated select_rotated_rungs in crates/ro-cli/src/acp.rs to reject empty rotate[role] and validate all rotate indices upfront, extracted shared validate_models_config_file, and added unit + E2E tests rejecting empty rotate arrays, out-of-bounds indices, and unknown role keys."
       },
       "created_at": "2026-12-03T02:24:12.325Z",
-      "updated_at": "2026-12-03T02:24:12.325Z"
+      "updated_at": "2026-12-03T02:46:01.030Z"
+    },
+    {
+      "id": "EVD-0023",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-native-adversarial-runner",
+        "fingerprint": "sha256:a304095484b948e228941a06e1a4f8774fc34322cbea416178714d0f6c791bb2",
+        "commit": "b6cef49c3f5ba0dd59cc4bead764ebe6529ecc98",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 673233,
+        "run_id": "RUN-20261203T023407Z-b6cef49c",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 6,
+        "registry_digest": "96cd0e2af473c419b1746e44fc4ac601e714cb1f5f714be4cbb19b356a0689ca",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T023407Z-b6cef49c.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "a9bfd76648a36c177367593c49d37e87e5224191031a242cb505f9b551d152ba"
+      },
+      "created_at": "2026-12-03T02:34:07.955Z",
+      "updated_at": "2026-12-03T02:34:07.955Z"
+    },
+    {
+      "id": "EVD-0024",
+      "type": "evidence",
+      "title": "test pass for SC-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0005",
+        "fingerprint": "f8f962690de0cbcac6476c675d82a4e25edfcd82647837594ee9e350c74719c1",
+        "summary": "3-OS GitHub Actions CI run 47020738055 (ubuntu-latest, macos-latest, windows-latest) passed on HEAD b6cef49 after fixing FIND-0006..FIND-0009.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47020738055"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T02:45:47.243Z",
+      "updated_at": "2026-12-03T02:45:47.243Z"
+    },
+    {
+      "id": "EVD-0025",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "Refreshed preservation evidence against committed HEAD b6cef49 after FIND-0006..FIND-0009 fixes: clean-HEAD GDD test registry RUN-20261203T023407Z-b6cef49c and 3-OS GitHub Actions CI run 47020738055 passed.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47020738055",
+          "RUN-20261203T023407Z-b6cef49c"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:3b121c8d9aee11355dc8430eb8d40491a4a7d707e85f1f554bb0183ea2eb7edc"
+      },
+      "created_at": "2026-12-03T02:46:01.520Z",
+      "updated_at": "2026-12-03T02:46:01.520Z"
+    },
+    {
+      "id": "EVD-0026",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "b4067b33112a989513d0a7055a066d2a7b180b278874bf1701ae9aab612e6578",
+        "summary": "Refreshed preservation evidence against committed HEAD b6cef49 after FIND-0006..FIND-0009 fixes: clean-HEAD GDD test registry RUN-20261203T023407Z-b6cef49c and 3-OS GitHub Actions CI run 47020738055 passed.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47020738055",
+          "RUN-20261203T023407Z-b6cef49c"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:3394b987613781b18ed9f764c86b51bfd007bc48a29f20b102dad9d3fc3dc24b"
+      },
+      "created_at": "2026-12-03T02:46:01.520Z",
+      "updated_at": "2026-12-03T02:46:01.520Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "22819f2af1b60a7ccca8cf3b4a5cab2f4b10651727910fe22b371cba38c3eca2",
+        "summary": "Refreshed preservation evidence against committed HEAD b6cef49 after FIND-0006..FIND-0009 fixes: clean-HEAD GDD test registry RUN-20261203T023407Z-b6cef49c and 3-OS GitHub Actions CI run 47020738055 passed.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47020738055",
+          "RUN-20261203T023407Z-b6cef49c"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:ede3dd2f4d15cad6184c228535aad849d3401f73079206b689420a68c39d9d9e"
+      },
+      "created_at": "2026-12-03T02:46:01.520Z",
+      "updated_at": "2026-12-03T02:46:01.520Z"
+    },
+    {
+      "id": "EVD-0028",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "ef3df31e5f6419a1b79146ab83e04cb6e9cf84cdd0d299ebe839597082fbcf5a",
+        "summary": "Refreshed preservation evidence against committed HEAD b6cef49 after FIND-0006..FIND-0009 fixes: clean-HEAD GDD test registry RUN-20261203T023407Z-b6cef49c and 3-OS GitHub Actions CI run 47020738055 passed.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47020738055",
+          "RUN-20261203T023407Z-b6cef49c"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e576658f0ceaf19931f226f1fc5f1fe7912876521d3832b9f9696b16a00482a2"
+      },
+      "created_at": "2026-12-03T02:46:01.520Z",
+      "updated_at": "2026-12-03T02:46:01.520Z"
+    },
+    {
+      "id": "EVD-0029",
+      "type": "evidence",
+      "title": "test pass for CON-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0010",
+        "fingerprint": "6727c294aa319ef7a3e5252f87d6c723c03fad3f934a1243066eef91fd77c21a",
+        "summary": "Refreshed preservation evidence against committed HEAD b6cef49 after FIND-0006..FIND-0009 fixes: clean-HEAD GDD test registry RUN-20261203T023407Z-b6cef49c and 3-OS GitHub Actions CI run 47020738055 passed.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47020738055",
+          "RUN-20261203T023407Z-b6cef49c"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e73aba8e4cfbf9dd88a1550b45fbe5284cfd4de8997fa921791e529a540c32d7"
+      },
+      "created_at": "2026-12-03T02:46:01.520Z",
+      "updated_at": "2026-12-03T02:46:01.520Z"
     }
   ],
   "edges": [
@@ -2163,11 +2371,53 @@
       "target": "REV-0001",
       "relation": "derived_from",
       "created_at": "2026-12-03T02:24:12.325Z"
+    },
+    {
+      "source": "EVD-0023",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "verifies",
+      "created_at": "2026-12-03T02:34:07.955Z"
+    },
+    {
+      "source": "EVD-0024",
+      "target": "SC-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-03T02:45:47.243Z"
+    },
+    {
+      "source": "EVD-0025",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-03T02:46:01.520Z"
+    },
+    {
+      "source": "EVD-0026",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-03T02:46:01.520Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-03T02:46:01.520Z"
+    },
+    {
+      "source": "EVD-0028",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-03T02:46:01.520Z"
+    },
+    {
+      "source": "EVD-0029",
+      "target": "CON-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-03T02:46:01.520Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 23,
+    "EVD": 30,
     "FIND": 10,
     "DEC": 1,
     "RISK": 1,
