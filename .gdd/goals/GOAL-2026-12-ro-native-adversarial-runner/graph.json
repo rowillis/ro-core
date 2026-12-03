@@ -1,0 +1,492 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-native-adversarial-runner",
+  "nodes": [
+    {
+      "id": "GOAL-2026-12-ro-native-adversarial-runner",
+      "type": "goal",
+      "title": "Native Pure-Rust Adversarial Advisor and Certifier Runner",
+      "status": "active",
+      "attributes": {
+        "outcome": "ro executes native zero-shell adversarial advisor reviews and multi-rung rotated goal certifications with strict ro-adversarial/1 validation, read-only workspace tamper guards, and automatic finding and note persistence."
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "ro review brief and ro certify brief assemble deterministic controller-owned briefs with unambiguous first-line headers, bound request_id, brief_sha256, required SC-*/CON-* check IDs, governing behaviors, traceability gaps, test state, and prior findings/rounds.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro review brief and ro certify brief assemble deterministic controller-owned briefs with unambiguous first-line headers, bound request_id, brief_sha256, required SC-*/CON-* check IDs, governing behaviors, traceability gaps, test state, and prior findings/rounds."
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "SC-0002",
+      "type": "success_criterion",
+      "title": "ro-core::adversarial strictly parses single-frame RO_REPORT_BEGIN..RO_REPORT_END ro-adversarial/1 reports, rejects malformed/truncated/duplicate/mismatched/incomplete/inconsistent reports with sorted diagnostics, overrides dishonest proposed_verdict pass whenever any check is not_met or any blocking finding is present, and automatically persists blocking and advisory findings with consequences plus certification notes.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro-core::adversarial strictly parses single-frame RO_REPORT_BEGIN..RO_REPORT_END ro-adversarial/1 reports, rejects malformed/truncated/duplicate/mismatched/incomplete/inconsistent reports with sorted diagnostics, overrides dishonest proposed_verdict pass whenever any check is not_met or any blocking finding is present, and automatically persists blocking and advisory findings with consequences plus certification notes."
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "SC-0003",
+      "type": "success_criterion",
+      "title": "ro-exec adds zero-shell piped stdin support (CommandSpec::with_stdin) and a cross-platform WorkspaceSnapshot read-only integrity guard that fails closed (readonly_harness_violation) if any read-only advisor or certifier rung modifies, adds, or deletes workspace files, symlinks, or git state.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro-exec adds zero-shell piped stdin support (CommandSpec::with_stdin) and a cross-platform WorkspaceSnapshot read-only integrity guard that fails closed (readonly_harness_violation) if any read-only advisor or certifier rung modifies, adds, or deletes workspace files, symlinks, or git state."
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "SC-0004",
+      "type": "success_criterion",
+      "title": "ro-cli supports rotated pinned model ladders (rotate in .ro/models.json), unreachable-only rung fall-through (never falling through after RO_REPORT_BEGIN or on exit-0 incomplete output), explicit --harness non-fallback preservation (B-c9e94d51), ACP v1 session/update agent_message_chunk text extraction, and ro review brief|run + ro certify brief|run (--mode ladder|command and .ro/certification.json mode ladder).",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro-cli supports rotated pinned model ladders (rotate in .ro/models.json), unreachable-only rung fall-through (never falling through after RO_REPORT_BEGIN or on exit-0 incomplete output), explicit --harness non-fallback preservation (B-c9e94d51), ACP v1 session/update agent_message_chunk text extraction, and ro review brief|run + ro certify brief|run (--mode ladder|command and .ro/certification.json mode ladder)."
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "SC-0005",
+      "type": "success_criterion",
+      "title": "BeforeYouAcceptReport surfaces certification notes in Markdown under Tests and Certification, all existing ro certify run command-mode tests and 3-OS workspace tests pass offline (cargo test --offline --locked --workspace --quiet), and cross-platform E2E tests using a pure-Rust adversarial_stub binary verify rotation, fall-through, no verdict shopping, dishonest-pass override, workspace tamper rejection, finding/note persistence, and ACP v1 ReadOnlyGate enforcement.",
+      "status": "pending",
+      "attributes": {
+        "statement": "BeforeYouAcceptReport surfaces certification notes in Markdown under Tests and Certification, all existing ro certify run command-mode tests and 3-OS workspace tests pass offline (cargo test --offline --locked --workspace --quiet), and cross-platform E2E tests using a pure-Rust adversarial_stub binary verify rotation, fall-through, no verdict shopping, dishonest-pass override, workspace tamper rejection, finding/note persistence, and ACP v1 ReadOnlyGate enforcement."
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "CON-03 & CON-04 preservation: zero shell wrappers, env_clear() allowlist with isolated scratch HOME, digest-pinned .ro/models.json and .ro/certification.json with no unpinned -- passthrough arguments, and unified ReadOnlyGate enforcement across all harnesses.",
+      "status": "pending",
+      "attributes": {
+        "statement": "CON-03 & CON-04 preservation: zero shell wrappers, env_clear() allowlist with isolated scratch HOME, digest-pinned .ro/models.json and .ro/certification.json with no unpinned -- passthrough arguments, and unified ReadOnlyGate enforcement across all harnesses."
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "CON-0002",
+      "type": "constraint",
+      "title": "Bootstrap isolation & Rule 17 closed-form parsing: never overwrite repo-root GDD 32.1.3 surfaces or .gdd-controller/; keep all ro tests inside tempfile::TempDir; refuse unrecognized enum/config values cleanly with explicit tests; keep .ro/ JSON structs backwards-compatible via #[serde(default)].",
+      "status": "pending",
+      "attributes": {
+        "statement": "Bootstrap isolation & Rule 17 closed-form parsing: never overwrite repo-root GDD 32.1.3 surfaces or .gdd-controller/; keep all ro tests inside tempfile::TempDir; refuse unrecognized enum/config values cleanly with explicit tests; keep .ro/ JSON structs backwards-compatible via #[serde(default)]."
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "CON-0003",
+      "type": "constraint",
+      "title": "ro-exec spawns processes strictly via Command::new(exe).args(argv) refusing shell wrappers and env bypasses (shell_invocation_forbidden), enforces 6 KiB soft / 64 KiB hard brief bounds, rejects relative Windows PATH entries, and resolves .cmd/.bat shims without cmd.exe.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro-exec spawns processes strictly via Command::new(exe).args(argv) refusing shell wrappers and env bypasses (shell_invocation_forbidden), enforces 6 KiB soft / 64 KiB hard brief bounds, rejects relative Windows PATH entries, and resolves .cmd/.bat shims without cmd.exe.",
+        "behavior_id": "B-8f569804"
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "CON-0004",
+      "type": "constraint",
+      "title": "ro-exec isolates child environments with env_clear() and an explicit allowlist (PATH, isolated HOME, single api_key_env, RO_*), creates POSIX 0700/0600 tempfile scratch storage, and restricts URL launches strictly to https:// hosts.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro-exec isolates child environments with env_clear() and an explicit allowlist (PATH, isolated HOME, single api_key_env, RO_*), creates POSIX 0700/0600 tempfile scratch storage, and restricts URL launches strictly to https:// hosts.",
+        "behavior_id": "B-f561e319"
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "CON-0005",
+      "type": "constraint",
+      "title": "validate_env_name rejects reserved HOME, PATH, USERPROFILE, and PATHEXT names case-insensitively as api_key_env.",
+      "status": "pending",
+      "attributes": {
+        "statement": "validate_env_name rejects reserved HOME, PATH, USERPROFILE, and PATHEXT names case-insensitively as api_key_env.",
+        "behavior_id": "B-5347bd4e"
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "CON-0006",
+      "type": "constraint",
+      "title": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+        "behavior_id": "B-c9e94d51"
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "CON-0007",
+      "type": "constraint",
+      "title": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+        "behavior_id": "B-b36e6199"
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "CON-0008",
+      "type": "constraint",
+      "title": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
+      "status": "pending",
+      "attributes": {
+        "statement": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
+        "behavior_id": "B-e329adf1"
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "CON-0009",
+      "type": "constraint",
+      "title": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
+      "status": "pending",
+      "attributes": {
+        "statement": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
+        "behavior_id": "B-1c3cce70"
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "CON-0010",
+      "type": "constraint",
+      "title": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
+      "status": "pending",
+      "attributes": {
+        "statement": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
+        "behavior_id": "B-0bf8e637"
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "id": "WORK-0001",
+      "type": "work_item",
+      "title": "Implement ro-exec stdin and WorkspaceSnapshot tamper guard",
+      "status": "done",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "crates/ro-exec/src/**",
+          "crates/ro-exec/tests/**"
+        ],
+        "plan_row": 50,
+        "criterion_claim": {
+          "criterion": "SC-0003",
+          "claim": "Implemented CommandSpec::with_stdin piped delivery and cross-platform WorkspaceSnapshot tamper guard (ro-exec 24/24 tests pass).",
+          "scope": "in",
+          "at": "2026-12-03T01:00:11.933Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T01:00:11.933Z"
+    },
+    {
+      "id": "WORK-0002",
+      "type": "work_item",
+      "title": "Implement ro-core adversarial protocol, engine ingestion, and acceptance notes",
+      "status": "done",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "crates/ro-core/src/**",
+          "crates/ro-core/tests/**"
+        ],
+        "plan_row": 51,
+        "criterion_claim": {
+          "criterion": "SC-0002",
+          "claim": "Implemented ro-core::adversarial brief assembly (SC-0001), strict ro-adversarial/1 validator with dishonest-pass override (SC-0002), RoEngine persistence under .goal.lock, and Certification Notes in BeforeYouAcceptReport (SC-0005; ro-core 27/27 tests pass).",
+          "scope": "in",
+          "at": "2026-12-03T01:00:34.813Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T01:00:34.813Z"
+    },
+    {
+      "id": "WORK-0003",
+      "type": "work_item",
+      "title": "Implement ro-cli rotated ladder dispatch, review/certify subcommands, and E2E tests",
+      "status": "done",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "crates/ro-cli/src/**",
+          "crates/ro-integration-tests/**"
+        ],
+        "plan_row": 52,
+        "criterion_claim": {
+          "criterion": "SC-0004",
+          "claim": "Implemented rotated pinned model ladders, BriefTransport, ACP agent_message_chunk extraction (SC-0004), ro review & ro certify brief/run commands (SC-0001), and pure-Rust adversarial_stub E2E tests (SC-0005; all workspace tests pass).",
+          "scope": "in",
+          "at": "2026-12-03T01:00:35.478Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-03T00:47:13.488Z",
+      "updated_at": "2026-12-03T01:00:35.478Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "4 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-exec/src/lib.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/tests/con03_exec.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-03T01:00:11.933Z",
+      "updated_at": "2026-12-03T01:00:11.933Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "6 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/lib.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-core/tests/ro_core_engine.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-03T01:00:34.813Z",
+      "updated_at": "2026-12-03T01:00:34.813Z"
+    },
+    {
+      "id": "SRC-0003",
+      "type": "source_change",
+      "title": "6 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/src/lib.rs",
+          "crates/ro-integration-tests/src/bin/adversarial_stub.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-03T01:00:35.478Z",
+      "updated_at": "2026-12-03T01:00:35.478Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "SC-0005",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "CON-0004",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "CON-0005",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "CON-0006",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "CON-0007",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "CON-0008",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "CON-0009",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "CON-0010",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T00:47:13.488Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0003",
+      "relation": "satisfies",
+      "created_at": "2026-12-03T01:00:11.933Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-03T01:00:11.933Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-03T01:00:34.813Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-03T01:00:34.813Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-03T01:00:35.478Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SRC-0003",
+      "relation": "implements",
+      "created_at": "2026-12-03T01:00:35.478Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 4,
+    "EVD": 1,
+    "FIND": 1,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 4,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 6,
+    "CON": 11
+  }
+}

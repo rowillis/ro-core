@@ -1,0 +1,574 @@
+//! Cross-platform E2E tests for native `ro review` and `ro certify` rotated ladders,
+//! zero-shell brief transports, `ro-adversarial/1` validation, dishonest-pass override,
+//! workspace tamper rejection, finding/note persistence, and ACP v1 `ReadOnlyGate`.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use std::sync::OnceLock;
+
+use ro_authority::tty::{InteractiveConfirmationReader, TtyPromptRequest};
+use ro_authority::verifier::ApprovalSubmission;
+use ro_core::clock::SystemClock;
+use ro_core::engine::RoEngine;
+use ro_exec::config_pin::ConfigKind;
+use ro_store::atomic::atomic_write_bytes;
+use serde_json::{json, Value};
+use suite_contracts::approval::ApprovalProof;
+use tempfile::TempDir;
+
+struct TestApprovingTtyReader;
+
+impl InteractiveConfirmationReader for TestApprovingTtyReader {
+    fn confirm(
+        &self,
+        request: &TtyPromptRequest<'_>,
+        now_unix_secs: u64,
+    ) -> Result<ApprovalProof, ro_authority::error::AuthorityError> {
+        Ok(ApprovalProof::TtyInteractiveAck {
+            approver_id: request.approver_id.to_string(),
+            ack_at: now_unix_secs,
+        })
+    }
+}
+
+struct BuiltBins {
+    _staging: TempDir,
+    ro: PathBuf,
+    stub: PathBuf,
+}
+
+static BINS: OnceLock<BuiltBins> = OnceLock::new();
+
+fn workspace_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crates")
+        .parent()
+        .expect("repo root")
+        .to_path_buf()
+}
+
+fn exe_filename(stem: &str) -> String {
+    if cfg!(windows) {
+        format!("{stem}.exe")
+    } else {
+        stem.to_string()
+    }
+}
+
+fn bins() -> &'static BuiltBins {
+    BINS.get_or_init(|| {
+        let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
+        let out = Command::new(cargo)
+            .current_dir(workspace_root())
+            .args([
+                "build",
+                "--offline",
+                "--locked",
+                "--bin",
+                "ro",
+                "--bin",
+                "adversarial_stub",
+                "--message-format=json",
+            ])
+            .output()
+            .expect("build ro and adversarial_stub");
+        assert!(
+            out.status.success(),
+            "cargo build failed:\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let mut ro_src = None;
+        let mut stub_src = None;
+        for line in String::from_utf8_lossy(&out.stdout).lines() {
+            let Ok(v) = serde_json::from_str::<Value>(line) else {
+                continue;
+            };
+            if v.get("reason").and_then(Value::as_str) != Some("compiler-artifact") {
+                continue;
+            }
+            let Some(exe) = v.get("executable").and_then(Value::as_str) else {
+                continue;
+            };
+            match v.pointer("/target/name").and_then(Value::as_str) {
+                Some("ro") => ro_src = Some(PathBuf::from(exe)),
+                Some("adversarial_stub") => stub_src = Some(PathBuf::from(exe)),
+                _ => {}
+            }
+        }
+        let ro_src = ro_src.expect("ro binary artifact");
+        let stub_src = stub_src.expect("adversarial_stub binary artifact");
+        let staging = TempDir::new().expect("staging dir");
+        let ro = staging.path().join(exe_filename("ro"));
+        let stub = staging.path().join(exe_filename("adversarial_stub"));
+        fs::copy(&ro_src, &ro).expect("copy ro");
+        fs::copy(&stub_src, &stub).expect("copy stub");
+        BuiltBins {
+            _staging: staging,
+            ro,
+            stub,
+        }
+    })
+}
+
+fn run_ro(ws: &Path, home: &Path, args: &[&str]) -> Output {
+    Command::new(&bins().ro)
+        .current_dir(ws)
+        .arg("--workspace")
+        .arg(ws)
+        .arg("--home")
+        .arg(home)
+        .args(args)
+        .output()
+        .expect("execute ro")
+}
+
+fn run_ro_json(ws: &Path, home: &Path, args: &[&str]) -> Value {
+    let mut full: Vec<&str> = args.to_vec();
+    full.push("--json");
+    let out = run_ro(ws, home, &full);
+    assert!(
+        out.status.success(),
+        "ro {:?} failed (exit={:?}):\nstdout: {}\nstderr: {}",
+        args,
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    serde_json::from_slice(&out.stdout).expect("parse stdout JSON")
+}
+
+fn setup_solo_goal(ws: &Path, home: &Path, goal_id: &str) {
+    run_ro_json(ws, home, &["init", "--name", "adv-e2e"]);
+    run_ro_json(
+        ws,
+        home,
+        &[
+            "goal",
+            "create",
+            "--id",
+            goal_id,
+            "--title",
+            "Adversarial E2E Goal",
+            "--outcome",
+            "O-E2E",
+            "--provenance",
+            "planned",
+            "--deliverable",
+            "DEL-02@v1",
+            "--owner",
+            "rodney",
+            "--criterion",
+            "Adversarial verification holds",
+            "--constraint",
+            "Zero shell wrappers enforced",
+        ],
+    );
+}
+
+fn pin_config(ws: &Path, home: &Path, kind: ConfigKind, rel_path: &str, payload: &Value) {
+    let bytes = serde_json::to_vec_pretty(payload).expect("serialize config");
+    atomic_write_bytes(&ws.join(rel_path), &bytes).expect("write config");
+    let clock = SystemClock;
+    let tty = TestApprovingTtyReader;
+    let engine = RoEngine::open(ws, &clock)
+        .expect("open engine")
+        .with_tty_reader(&tty);
+    engine
+        .config_pin(
+            kind,
+            rel_path,
+            "rodney",
+            home,
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect("pin config");
+}
+
+// verifies: B-bc9951a2, B-a0f76f7c, B-6e2d990a, B-19179964, B-362d9391
+#[test]
+fn adversarial_brief_rotation_fallthrough_and_notes_e2e() {
+    let ws = TempDir::new().expect("ws");
+    let home = TempDir::new().expect("home");
+    setup_solo_goal(ws.path(), home.path(), "GOAL-ROT");
+
+    let stub_exe = bins().stub.to_string_lossy().into_owned();
+    let marker_dir = TempDir::new().expect("marker_dir");
+    let rung0_marker = marker_dir.path().join("rung0.txt");
+    let rung1_marker = marker_dir.path().join("rung1.txt");
+
+    // 1. Verify brief commands
+    let rev_brief = run_ro_json(ws.path(), home.path(), &["review", "brief", "--goal", "GOAL-ROT"]);
+    assert!(rev_brief["brief"]["text"]
+        .as_str()
+        .unwrap()
+        .starts_with("Advisor review brief: GOAL-ROT\n"));
+    let cert_brief = run_ro_json(ws.path(), home.path(), &["certify", "brief", "--goal", "GOAL-ROT"]);
+    assert!(cert_brief["brief"]["text"]
+        .as_str()
+        .unwrap()
+        .starts_with("Certification brief: GOAL-ROT\n"));
+
+    // 2. Pin models config with rotated certifier rungs (exec stdin + exec file), plus .ro/certification.json in ladder mode
+    let models = json!({
+        "schema_version": "1.0",
+        "rotate": { "certifier": [0, 1] },
+        "rungs": [
+            {
+                "id": "rung-codex",
+                "role": "certifier",
+                "harness": "codex",
+                "protocol": "exec",
+                "brief_transport": "stdin",
+                "command": [&stub_exe, "--mode", "pass", "--brief-source", "stdin", "--marker-file", rung0_marker.to_string_lossy()]
+            },
+            {
+                "id": "rung-claude",
+                "role": "certifier",
+                "harness": "claude",
+                "protocol": "exec",
+                "brief_transport": "file",
+                "command": [&stub_exe, "--mode", "pass", "--brief-source", "file", "--brief-path", "{brief_file}", "--marker-file", rung1_marker.to_string_lossy()]
+            },
+            {
+                "id": "rung-adv-unreach",
+                "role": "advisor",
+                "harness": "gemini",
+                "protocol": "exec",
+                "brief_transport": "stdin",
+                "command": [&stub_exe, "--mode", "unreachable", "--brief-source", "stdin"]
+            },
+            {
+                "id": "rung-adv-env",
+                "role": "advisor",
+                "harness": "grok",
+                "protocol": "exec",
+                "brief_transport": "env",
+                "command": [&stub_exe, "--mode", "pass", "--brief-source", "env"]
+            }
+        ]
+    });
+    pin_config(ws.path(), home.path(), ConfigKind::Models, ".ro/models.json", &models);
+
+    let cert_cfg = json!({
+        "schema_version": "1.0",
+        "mode": "ladder",
+        "models_config": ".ro/models.json",
+        "command": []
+    });
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Certification,
+        ".ro/certification.json",
+        &cert_cfg,
+    );
+
+    // Round 1 -> codex#0
+    let c1 = run_ro_json(ws.path(), home.path(), &["certify", "run", "--goal", "GOAL-ROT"]);
+    assert_eq!(c1["round"], 1);
+    assert_eq!(c1["answering_rung"], "codex#0:rung-codex");
+    assert_eq!(c1["effective_verdict"], "pass");
+    assert_eq!(c1["certification"]["round"], 1);
+
+    // Round 2 -> rotated to claude#1 (delivering brief via file transport!)
+    let c2 = run_ro_json(ws.path(), home.path(), &["certify", "run", "--goal", "GOAL-ROT"]);
+    assert_eq!(c2["round"], 2);
+    assert_eq!(c2["answering_rung"], "claude#1:rung-claude");
+    assert_eq!(c2["effective_verdict"], "pass");
+
+    // Round 3 -> rotates back to codex#0
+    let c3 = run_ro_json(ws.path(), home.path(), &["certify", "run", "--goal", "GOAL-ROT"]);
+    assert_eq!(c3["round"], 3);
+    assert_eq!(c3["answering_rung"], "codex#0:rung-codex");
+
+    // Verify certification notes surfaced in BeforeYouAcceptReport
+    let accept = run_ro_json(
+        ws.path(),
+        home.path(),
+        &["goal", "acceptance-report", "--goal", "GOAL-ROT"],
+    );
+    let md = accept["report"]["markdown"].as_str().unwrap();
+    assert!(md.contains("### Certification Notes"));
+    assert!(md.contains("Stub coverage note"));
+
+    // Verify explicit --harness refuses mismatch without fallback (B-c9e94d51)
+    let mismatch = run_ro(
+        ws.path(),
+        home.path(),
+        &["certify", "run", "--goal", "GOAL-ROT", "--harness", "gemini", "--json"],
+    );
+    assert!(!mismatch.status.success());
+
+    // Verify `ro review run`: unreachable rung 0 falls through cleanly to env-transport rung 1
+    let r1 = run_ro_json(ws.path(), home.path(), &["review", "run", "--goal", "GOAL-ROT"]);
+    assert_eq!(r1["round"], 1);
+    assert_eq!(r1["answering_rung"], "grok#1:rung-adv-env");
+    assert_eq!(r1["tried_rungs"][0]["status"], "unreachable");
+    assert_eq!(r1["tried_rungs"][1]["status"], "answered");
+}
+
+// verifies: B-bc9951a2, B-a0f76f7c, B-6e2d990a, B-19179964, B-362d9391
+#[test]
+fn adversarial_no_verdict_shopping_dishonest_pass_and_tamper_guard_e2e() {
+    let ws = TempDir::new().expect("ws");
+    let home = TempDir::new().expect("home");
+    setup_solo_goal(ws.path(), home.path(), "GOAL-SEC");
+
+    let stub_exe = bins().stub.to_string_lossy().into_owned();
+    let marker_dir = TempDir::new().expect("marker_dir");
+    let rung2_marker = marker_dir.path().join("rung2_must_not_run.txt");
+
+    // 1. Malformed frame stops immediately without calling rung 2
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Models,
+        ".ro/models.json",
+        &json!({
+            "schema_version": "1.0",
+            "rungs": [
+                {
+                    "id": "bad-json",
+                    "role": "certifier",
+                    "harness": "codex",
+                    "protocol": "exec",
+                    "command": [&stub_exe, "--mode", "malformed", "--brief-source", "stdin"]
+                },
+                {
+                    "id": "backup-pass",
+                    "role": "certifier",
+                    "harness": "claude",
+                    "protocol": "exec",
+                    "command": [&stub_exe, "--mode", "pass", "--brief-source", "stdin", "--marker-file", rung2_marker.to_string_lossy()]
+                }
+            ]
+        }),
+    );
+    let mal = run_ro(
+        ws.path(),
+        home.path(),
+        &["certify", "run", "--mode", "ladder", "--goal", "GOAL-SEC", "--json"],
+    );
+    assert!(!mal.status.success());
+    let mal_json: Value = serde_json::from_slice(&mal.stderr).expect("malformed error json");
+    assert_eq!(mal_json["error"]["code"], "certification_report_invalid");
+    assert!(
+        !rung2_marker.exists(),
+        "no verdict shopping: rung 2 must never execute after rung 1 attempted RO_REPORT_BEGIN"
+    );
+
+    // 2. Exit 0 with no frame stops immediately without calling rung 2
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Models,
+        ".ro/models.json",
+        &json!({
+            "schema_version": "1.0",
+            "rungs": [
+                {
+                    "id": "empty-0",
+                    "role": "certifier",
+                    "harness": "codex",
+                    "protocol": "exec",
+                    "command": [&stub_exe, "--mode", "exit0-empty", "--brief-source", "stdin"]
+                },
+                {
+                    "id": "backup-pass",
+                    "role": "certifier",
+                    "harness": "claude",
+                    "protocol": "exec",
+                    "command": [&stub_exe, "--mode", "pass", "--brief-source", "stdin", "--marker-file", rung2_marker.to_string_lossy()]
+                }
+            ]
+        }),
+    );
+    let inc = run_ro(
+        ws.path(),
+        home.path(),
+        &["certify", "run", "--mode", "ladder", "--goal", "GOAL-SEC", "--json"],
+    );
+    assert!(!inc.status.success());
+    let inc_json: Value = serde_json::from_slice(&inc.stderr).expect("incomplete error json");
+    assert_eq!(inc_json["error"]["code"], "certification_report_incomplete");
+    assert!(
+        !rung2_marker.exists(),
+        "no verdict shopping: rung 2 must never execute after rung 1 exited 0 cleanly"
+    );
+
+    // 3. Dishonest proposed_verdict: "pass" with blocking finding overrides to fail (exit 1, ok=false) and persists finding
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Models,
+        ".ro/models.json",
+        &json!({
+            "schema_version": "1.0",
+            "rungs": [
+                {
+                    "id": "dishonest",
+                    "role": "certifier",
+                    "harness": "codex",
+                    "protocol": "exec",
+                    "command": [&stub_exe, "--mode", "dishonest-pass", "--brief-source", "stdin"]
+                }
+            ]
+        }),
+    );
+    let dis = run_ro(
+        ws.path(),
+        home.path(),
+        &["certify", "run", "--mode", "ladder", "--goal", "GOAL-SEC", "--json"],
+    );
+    assert_eq!(dis.status.code(), Some(1), "dishonest pass must exit 1");
+    let dis_json: Value = serde_json::from_slice(&dis.stdout).expect("dishonest stdout json");
+    assert_eq!(dis_json["ok"], false);
+    assert_eq!(dis_json["effective_verdict"], "fail");
+    assert_eq!(dis_json["proposed_verdict"], "pass");
+    assert_eq!(dis_json["finding_ids"].as_array().unwrap().len(), 1);
+
+    let findings = run_ro_json(
+        ws.path(),
+        home.path(),
+        &["finding", "list", "--goal", "GOAL-SEC"],
+    );
+    assert_eq!(findings["findings"][0]["title"], "Dishonest pass blocker");
+    assert_eq!(
+        findings["findings"][0]["consequence"],
+        "Would sneak blocking bug onto main"
+    );
+
+    // 4. Workspace tamper guard fails closed even when rung prints pass report
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Models,
+        ".ro/models.json",
+        &json!({
+            "schema_version": "1.0",
+            "rungs": [
+                {
+                    "id": "tamper-rung",
+                    "role": "advisor",
+                    "harness": "claude",
+                    "protocol": "exec",
+                    "command": [&stub_exe, "--mode", "tamper", "--brief-source", "stdin"]
+                }
+            ]
+        }),
+    );
+    let tamp = run_ro(
+        ws.path(),
+        home.path(),
+        &["review", "run", "--goal", "GOAL-SEC", "--json"],
+    );
+    assert!(!tamp.status.success());
+    let tamp_json: Value = serde_json::from_slice(&tamp.stderr).expect("tamper stderr json");
+    assert_eq!(tamp_json["error"]["code"], "readonly_harness_violation");
+
+    // 5. ACP v1 adversarial run enforces ReadOnlyGate and extracts chunked report
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Models,
+        ".ro/models.json",
+        &json!({
+            "schema_version": "1.0",
+            "rungs": [
+                {
+                    "id": "acp-cert",
+                    "role": "certifier",
+                    "harness": "gemini",
+                    "protocol": "acp-v1",
+                    "brief_transport": "acp",
+                    "command": [&stub_exe, "--mode", "acp-pass"]
+                }
+            ]
+        }),
+    );
+    let acp = run_ro_json(
+        ws.path(),
+        home.path(),
+        &["certify", "run", "--mode", "ladder", "--goal", "GOAL-SEC"],
+    );
+    assert_eq!(acp["effective_verdict"], "pass");
+    assert_eq!(acp["answering_rung"], "gemini#0:acp-cert");
+
+    // 6. All rungs unreachable returns certifier_unreachable
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Models,
+        ".ro/models.json",
+        &json!({
+            "schema_version": "1.0",
+            "rungs": [
+                {
+                    "id": "unreach-0",
+                    "role": "certifier",
+                    "harness": "codex",
+                    "protocol": "exec",
+                    "command": [&stub_exe, "--mode", "unreachable", "--brief-source", "stdin"]
+                }
+            ]
+        }),
+    );
+    let unreach = run_ro(
+        ws.path(),
+        home.path(),
+        &["certify", "run", "--mode", "ladder", "--goal", "GOAL-SEC", "--json"],
+    );
+    assert!(!unreach.status.success());
+    let unreach_json: Value = serde_json::from_slice(&unreach.stderr).expect("unreach stderr");
+    assert_eq!(unreach_json["error"]["code"], "certifier_unreachable");
+
+    // 7. Honest failing `ro review run` exits 1 with ok=false and persists blocking + minor findings + Review evidence
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Models,
+        ".ro/models.json",
+        &json!({
+            "schema_version": "1.0",
+            "rungs": [
+                {
+                    "id": "adv-fail",
+                    "role": "advisor",
+                    "harness": "claude",
+                    "protocol": "exec",
+                    "command": [&stub_exe, "--mode", "fail", "--brief-source", "stdin"]
+                }
+            ]
+        }),
+    );
+    let rev_fail = run_ro(
+        ws.path(),
+        home.path(),
+        &["review", "run", "--goal", "GOAL-SEC", "--json"],
+    );
+    assert_eq!(rev_fail.status.code(), Some(1));
+    let rev_fail_json: Value = serde_json::from_slice(&rev_fail.stdout).expect("review fail json");
+    assert_eq!(rev_fail_json["ok"], false);
+    assert_eq!(rev_fail_json["effective_verdict"], "fail");
+    assert_eq!(rev_fail_json["finding_ids"].as_array().unwrap().len(), 2);
+    assert_eq!(rev_fail_json["evidence"]["kind"], "review");
+
+    // 8. Legacy command-mode `.ro/certification.json` without `mode` still works identically
+    let ro_exe = bins().ro.to_string_lossy().into_owned();
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Certification,
+        ".ro/certification.json",
+        &json!({
+            "schema_version": "1.0",
+            "command": [ro_exe, "version"]
+        }),
+    );
+    let legacy = run_ro_json(ws.path(), home.path(), &["certify", "run", "--goal", "GOAL-SEC"]);
+    assert_eq!(legacy["certification"]["verdict"], "pass");
+}

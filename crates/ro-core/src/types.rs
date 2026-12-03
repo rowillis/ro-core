@@ -453,6 +453,7 @@ pub struct TestRunRecord {
     pub summary: String,
 }
 
+// governs: B-a0f76f7c
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CertificationRecord {
@@ -464,6 +465,18 @@ pub struct CertificationRecord {
     pub dirty: bool,
     pub summary: String,
     pub certified_at: String,
+    #[serde(default)]
+    pub round: Option<u32>,
+    #[serde(default)]
+    pub rung: Option<String>,
+    #[serde(default)]
+    pub request_id: Option<String>,
+    #[serde(default)]
+    pub brief_sha256: Option<String>,
+    #[serde(default)]
+    pub transcript_sha256: Option<String>,
+    #[serde(default)]
+    pub notes: Vec<String>,
 }
 
 /// Extended per-goal state stored at `.ro/goals/<GOAL-*>/detail.json`.
@@ -493,6 +506,10 @@ pub struct GoalDetail {
     #[serde(default)]
     pub certification: Option<CertificationRecord>,
     #[serde(default)]
+    pub certification_rounds: u32,
+    #[serde(default)]
+    pub review_rounds: u32,
+    #[serde(default)]
     pub acceptance_receipt_id: Option<String>,
     #[serde(default)]
     pub accepted_by: Option<String>,
@@ -521,6 +538,8 @@ impl GoalDetail {
             test_registry: Vec::new(),
             test_runs: Vec::new(),
             certification: None,
+            certification_rounds: 0,
+            review_rounds: 0,
             acceptance_receipt_id: None,
             accepted_by: None,
             accepted_at: None,

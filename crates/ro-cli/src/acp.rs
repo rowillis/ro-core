@@ -1,12 +1,17 @@
 //! `CON-03` zero-shell execution, `CON-04` pinned model/test/certify config validation,
 //! endpoint probing, and ACP runner orchestration.
 
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::time::Duration;
 
+use ro_core::adversarial::{
+    parse_and_validate_adversarial_report, AdversarialBrief, AdversarialRole, ReportParseOutcome,
+};
 use ro_core::engine::RoEngine;
+use ro_core::types::EvidenceVerdict;
 use ro_exec::config_pin::ConfigKind;
 use ro_exec::endpoint::{
     probe_loopback_http, ProbeConfig, ValidatedEndpointUrl, DEFAULT_MAX_PROBE_RESPONSE_BYTES,
@@ -16,14 +21,15 @@ use ro_exec::env::EnvAllowlist;
 use ro_exec::error::ExecError;
 use ro_exec::readonly::{HarnessKind, ReadOnlyGate, ReadOnlyRequest, ReadOnlyRole};
 use ro_exec::runner::{
-    check_run_brief_size, validate_no_shell_wrapper, BriefSizeStatus, CommandOutput, CommandSpec,
-    ZeroShellRunner,
+    check_run_brief_size, validate_no_shell_wrapper, ArgTemplate, BriefSizeStatus, CommandOutput,
+    CommandSpec, ZeroShellRunner,
 };
 use ro_exec::scratch::ScratchDir;
+use ro_exec::workspace_guard::WorkspaceSnapshot;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::CliError;
+use crate::{CliError, CommandOutput as CliCommandOutput};
 
 const MAX_ACP_STDIO_FRAMES: usize = 1024;
 
@@ -116,11 +122,43 @@ impl AgentHarness {
     }
 }
 
+/// Closed set of certification execution modes.
+// governs: B-19179964
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CertifyMode {
+    Command,
+    Ladder,
+}
+
+impl CertifyMode {
+    pub fn parse(raw: Option<&str>) -> Result<Self, CliError> {
+        match raw {
+            None | Some("command") => Ok(Self::Command),
+            Some("ladder") => Ok(Self::Ladder),
+            Some(other) => Err(CliError::invalid_argument(format!(
+                "unrecognized certify mode {other:?}; expected one of: command, ladder"
+            ))),
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Command => "command",
+            Self::Ladder => "ladder",
+        }
+    }
+}
+
 /// Pinned `.ro/tests.json` or `.ro/certification.json` execution config.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CommandConfigFile {
     #[serde(default)]
     pub schema_version: Option<String>,
+    #[serde(default)]
+    pub mode: Option<String>,
+    #[serde(default)]
+    pub models_config: Option<String>,
+    #[serde(default)]
     pub command: Vec<String>,
     #[serde(default)]
     pub api_key_env: Option<String>,
@@ -152,20 +190,87 @@ impl RungProtocol {
     }
 }
 
+/// Closed set of brief delivery transports supported for adversarial rungs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BriefTransport {
+    Stdin,
+    File,
+    Env,
+    Acp,
+}
+
+impl BriefTransport {
+    pub fn parse(raw: Option<&str>, protocol: RungProtocol) -> Result<Self, CliError> {
+        match (raw, protocol) {
+            (None, RungProtocol::Exec) | (Some("stdin"), RungProtocol::Exec) => Ok(Self::Stdin),
+            (None, RungProtocol::AcpV1) | (Some("acp"), RungProtocol::AcpV1) => Ok(Self::Acp),
+            (Some("file"), RungProtocol::Exec) => Ok(Self::File),
+            (Some("env"), RungProtocol::Exec) => Ok(Self::Env),
+            (Some(t @ ("stdin" | "file" | "env")), RungProtocol::AcpV1)
+            | (Some(t @ "acp"), RungProtocol::Exec) => Err(CliError::invalid_argument(format!(
+                "brief_transport {t:?} is incompatible with protocol {}",
+                protocol.as_str()
+            ))),
+            (Some(other), _) => Err(CliError::invalid_argument(format!(
+                "unrecognized brief_transport {other:?}; expected one of: stdin, file, env, acp"
+            ))),
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Stdin => "stdin",
+            Self::File => "file",
+            Self::Env => "env",
+            Self::Acp => "acp",
+        }
+    }
+}
+
 /// Single rung entry inside a pinned `.ro/models.json`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModelRungConfig {
+    #[serde(default)]
+    pub id: Option<String>,
     pub role: String,
     #[serde(default = "default_harness")]
     pub harness: String,
     #[serde(default)]
     pub protocol: Option<String>,
     #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub reasoning: Option<String>,
+    #[serde(default)]
+    pub brief_transport: Option<String>,
+    #[serde(default)]
     pub endpoint: Option<String>,
     #[serde(default)]
     pub api_key_env: Option<String>,
     #[serde(default)]
     pub command: Vec<String>,
+}
+
+impl ModelRungConfig {
+    pub fn display_label(&self, role_index: usize) -> String {
+        let mut parts = vec![format!("{}#{}", self.harness, role_index)];
+        if let Some(ref id) = self.id {
+            if !id.trim().is_empty() {
+                parts.push(id.trim().to_string());
+            }
+        }
+        if let Some(ref model) = self.model {
+            if !model.trim().is_empty() {
+                parts.push(model.trim().to_string());
+            }
+        }
+        if let Some(ref reasoning) = self.reasoning {
+            if !reasoning.trim().is_empty() {
+                parts.push(reasoning.trim().to_string());
+            }
+        }
+        parts.join(":")
+    }
 }
 
 fn default_harness() -> String {
@@ -179,6 +284,8 @@ pub struct ModelsConfigFile {
     pub schema_version: Option<String>,
     #[serde(default)]
     pub rungs: Vec<ModelRungConfig>,
+    #[serde(default)]
+    pub rotate: BTreeMap<String, Vec<usize>>,
 }
 
 /// Executes a discrete executable + argv via `CON-03` `ZeroShellRunner` with an isolated
@@ -194,6 +301,15 @@ pub fn run_zero_shell(
             "command argv must not be empty",
         ));
     }
+    let spec = CommandSpec::new(&argv[0], argv[1..].to_vec()).with_cwd(workspace_root);
+    run_zero_shell_spec(&spec, api_key_env, ro_vars)
+}
+
+fn run_zero_shell_spec(
+    spec: &CommandSpec,
+    api_key_env: Option<&str>,
+    ro_vars: &[(&str, String)],
+) -> Result<CommandOutput, CliError> {
     let scratch = ScratchDir::new("ro-exec-home")?;
     let mut env = EnvAllowlist::new(scratch.path());
     if let Some(key_env) = api_key_env {
@@ -202,12 +318,10 @@ pub fn run_zero_shell(
     for (k, v) in ro_vars {
         env = env.with_ro_var(*k, v.clone());
     }
-    let spec = CommandSpec::new(&argv[0], argv[1..].to_vec()).with_cwd(workspace_root);
-    let output = ZeroShellRunner::run(&spec, &env)?;
-    Ok(output)
+    Ok(ZeroShellRunner::run(spec, &env)?)
 }
 
-/// Loads and verifies a pinned `CommandConfigFile` (`tests` or `certification`).
+/// Loads and verifies a pinned `CommandConfigFile` requiring a non-empty `command` array (`tests.json`).
 pub fn load_pinned_command_config(
     engine: &RoEngine<'_>,
     kind: ConfigKind,
@@ -229,7 +343,27 @@ pub fn load_pinned_command_config(
     Ok(cfg)
 }
 
-/// Loads, verifies SHA-256 pin, and validates all endpoints in `.ro/models.json`.
+/// Loads and verifies a pinned `.ro/certification.json`, validating its closed `CertifyMode`.
+pub fn load_pinned_certification_config(
+    engine: &RoEngine<'_>,
+    rel_path: &str,
+) -> Result<(CommandConfigFile, CertifyMode), CliError> {
+    let verified = engine.config_verify(ConfigKind::Certification, rel_path)?;
+    let cfg: CommandConfigFile = serde_json::from_value(verified.json).map_err(|e| {
+        CliError::invalid_argument(format!(
+            "pinned certification config at {rel_path} is malformed: {e}"
+        ))
+    })?;
+    let mode = CertifyMode::parse(cfg.mode.as_deref())?;
+    if mode == CertifyMode::Command && cfg.command.is_empty() {
+        return Err(CliError::invalid_argument(format!(
+            "pinned certification config at {rel_path} must declare a non-empty command array in command mode"
+        )));
+    }
+    Ok((cfg, mode))
+}
+
+/// Loads, verifies SHA-256 pin, and validates all rungs, transports, rotations, and endpoints in `.ro/models.json`.
 pub fn load_and_validate_models_config(
     engine: &RoEngine<'_>,
     rel_path: &str,
@@ -241,10 +375,12 @@ pub fn load_and_validate_models_config(
         ))
     })?;
 
+    let mut role_counts: BTreeMap<String, usize> = BTreeMap::new();
     for rung in &cfg.rungs {
         AgentRole::parse(&rung.role)?;
         AgentHarness::parse(&rung.harness)?;
-        RungProtocol::parse(rung.protocol.as_deref())?;
+        let protocol = RungProtocol::parse(rung.protocol.as_deref())?;
+        BriefTransport::parse(rung.brief_transport.as_deref(), protocol)?;
         if let Some(ep) = &rung.endpoint {
             let parsed = ValidatedEndpointUrl::parse(ep)?;
             if rung.api_key_env.is_some() {
@@ -252,8 +388,92 @@ pub fn load_and_validate_models_config(
                 parsed.ensure_secret_transmission_allowed(true)?;
             }
         }
+        *role_counts.entry(rung.role.clone()).or_insert(0) += 1;
     }
+
+    for (role_key, indices) in &cfg.rotate {
+        AgentRole::parse(role_key)?;
+        if indices.is_empty() {
+            return Err(CliError::invalid_argument(format!(
+                "rotate[{role_key:?}] in {rel_path} must not be empty"
+            )));
+        }
+        let count = role_counts.get(role_key).copied().unwrap_or(0);
+        for &idx in indices {
+            if idx >= count {
+                return Err(CliError::invalid_argument(format!(
+                    "rotate[{role_key:?}] index {idx} is out of bounds for {count} configured rung(s)"
+                )));
+            }
+        }
+    }
+
     Ok((cfg, verified.sha256))
+}
+
+/// Selects ordered rungs `(role_index, &ModelRungConfig)` for `role` and `round`.
+/// Preserves `B-c9e94d51`: when `explicit_harness` is `Some`, strictly refuses mismatches with no fallback.
+// governs: B-19179964
+pub fn select_rotated_rungs<'a>(
+    cfg: &'a ModelsConfigFile,
+    role: AgentRole,
+    round: u32,
+    explicit_harness: Option<AgentHarness>,
+) -> Result<Vec<(usize, &'a ModelRungConfig)>, CliError> {
+    let role_rungs: Vec<(usize, &'a ModelRungConfig)> = cfg
+        .rungs
+        .iter()
+        .filter(|r| r.role == role.as_str())
+        .enumerate()
+        .collect();
+
+    if let Some(explicit) = explicit_harness {
+        let filtered: Vec<(usize, &'a ModelRungConfig)> = role_rungs
+            .into_iter()
+            .filter(|(_, r)| r.harness == explicit.as_str())
+            .collect();
+        if filtered.is_empty() {
+            return Err(CliError::invalid_argument(format!(
+                "no rung found for role={} harness={} in pinned models config",
+                role.as_str(),
+                explicit.as_str()
+            )));
+        }
+        return Ok(filtered);
+    }
+
+    if role_rungs.is_empty() {
+        return Err(CliError::invalid_argument(format!(
+            "no rung found for role={} in pinned models config",
+            role.as_str()
+        )));
+    }
+
+    let Some(rot) = cfg.rotate.get(role.as_str()) else {
+        return Ok(role_rungs);
+    };
+    if rot.is_empty() {
+        return Ok(role_rungs);
+    }
+    let rot_pos = (round.saturating_sub(1) as usize) % rot.len();
+    let start_idx = rot[rot_pos];
+    if start_idx >= role_rungs.len() {
+        return Err(CliError::invalid_argument(format!(
+            "rotate[{:?}] index {} is out of bounds for {} rung(s)",
+            role.as_str(),
+            start_idx,
+            role_rungs.len()
+        )));
+    }
+
+    let mut ordered = Vec::with_capacity(role_rungs.len());
+    ordered.push(role_rungs[start_idx]);
+    for (pos, entry) in role_rungs.into_iter().enumerate() {
+        if pos != start_idx {
+            ordered.push(entry);
+        }
+    }
+    Ok(ordered)
 }
 
 /// Probes a validated endpoint URL under `CON-04` rules.
@@ -497,6 +717,7 @@ pub fn execute_acp_run(
                 "permission_decisions": acp_out["permission_decisions"],
                 "notifications": acp_out["notifications"],
                 "prompt_result": acp_out["prompt_result"],
+                "text": acp_out["text"],
                 "exit_code": acp_out["exit_code"],
                 "success": acp_out["success"],
                 "stderr": acp_out["stderr"],
@@ -833,15 +1054,428 @@ pub fn run_acp_v1_stdio(
     let _ = stderr_pipe.read_to_string(&mut stderr_buf);
     let status = guard.wait_cleanly()?;
 
+    let mut extracted_text = extract_acp_notifications_text(&notifications);
+    if extracted_text.is_empty() {
+        if let Some(fallback) = prompt_result
+            .get("text")
+            .or_else(|| prompt_result.get("output"))
+            .and_then(Value::as_str)
+        {
+            extracted_text = fallback.to_string();
+        }
+    }
+
     Ok(json!({
         "session_id": session_id,
         "permission_decisions": permission_decisions,
         "notifications": notifications,
         "prompt_result": prompt_result,
+        "text": extracted_text,
         "exit_code": status.code(),
         "success": status.success(),
         "stderr": stderr_buf,
     }))
+}
+
+/// Extracts concatenated assistant text from ACP v1 `session/update` notifications.
+// governs: B-19179964
+pub fn extract_acp_notifications_text(notifications: &[Value]) -> String {
+    let mut out = String::new();
+    for msg in notifications {
+        if msg.get("method").and_then(Value::as_str) != Some("session/update") {
+            continue;
+        }
+        let Some(params) = msg.get("params") else {
+            continue;
+        };
+        let update = params.get("update").unwrap_or(params);
+        let Some(kind) = update.get("sessionUpdate").and_then(Value::as_str) else {
+            continue;
+        };
+        if !matches!(kind, "agent_message_chunk" | "agent_message") {
+            continue;
+        }
+        if let Some(content) = update.get("content") {
+            match content {
+                Value::String(s) => out.push_str(s),
+                Value::Object(obj) => {
+                    if obj.get("type").and_then(Value::as_str) == Some("text") {
+                        if let Some(t) = obj.get("text").and_then(Value::as_str) {
+                            out.push_str(t);
+                        }
+                    }
+                }
+                Value::Array(parts) => {
+                    for part in parts {
+                        if part.get("type").and_then(Value::as_str) == Some("text") {
+                            if let Some(t) = part.get("text").and_then(Value::as_str) {
+                                out.push_str(t);
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
+/// Resolves current `HEAD` commit via zero-shell git when inside a repository, or `None`.
+pub fn detect_git_head_commit(workspace_root: &Path) -> Option<String> {
+    if !workspace_root.join(".git").exists() {
+        return None;
+    }
+    let scratch = ScratchDir::new("ro-git-head").ok()?;
+    let env = EnvAllowlist::new(scratch.path());
+    let spec = CommandSpec::new(
+        "git",
+        vec![
+            "--no-optional-locks".to_string(),
+            "rev-parse".to_string(),
+            "--verify".to_string(),
+            "HEAD".to_string(),
+        ],
+    )
+    .with_cwd(workspace_root);
+    let out = ZeroShellRunner::run(&spec, &env).ok()?;
+    if out.success {
+        let trimmed = out.stdout.trim();
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_string());
+        }
+    }
+    None
+}
+
+fn run_zero_shell_with_brief(
+    workspace_root: &Path,
+    argv: &[String],
+    api_key_env: Option<&str>,
+    ro_vars: &[(&str, String)],
+    transport: BriefTransport,
+    brief_text: &str,
+) -> Result<CommandOutput, CliError> {
+    if argv.is_empty() {
+        return Err(CliError::invalid_argument(
+            "pinned rung has an empty command array",
+        ));
+    }
+    let _brief_scratch: Option<ScratchDir>;
+    let mut vars = ro_vars.to_vec();
+    let spec = match transport {
+        BriefTransport::Stdin => {
+            _brief_scratch = None;
+            CommandSpec::new(&argv[0], argv[1..].to_vec())
+                .with_cwd(workspace_root)
+                .with_stdin(brief_text)
+        }
+        BriefTransport::File | BriefTransport::Env => {
+            let scratch = ScratchDir::new("ro-exec-brief")?;
+            let brief_path = scratch.create_secret_file("brief-", brief_text.as_bytes())?;
+            let brief_path_str = brief_path.to_string_lossy().into_owned();
+            vars.push(("RO_BRIEF_FILE", brief_path_str.clone()));
+            let built = if transport == BriefTransport::File {
+                let template: Vec<ArgTemplate> = argv[1..]
+                    .iter()
+                    .map(|a| {
+                        if a == "{brief_file}" {
+                            ArgTemplate::Placeholder("brief_file".to_string())
+                        } else {
+                            ArgTemplate::Literal(a.clone())
+                        }
+                    })
+                    .collect();
+                let mut scalars = BTreeMap::new();
+                scalars.insert("brief_file".to_string(), brief_path_str);
+                let lists = BTreeMap::new();
+                CommandSpec::from_template(&argv[0], &template, &scalars, &lists)?
+                    .with_cwd(workspace_root)
+            } else {
+                CommandSpec::new(&argv[0], argv[1..].to_vec()).with_cwd(workspace_root)
+            };
+            _brief_scratch = Some(scratch);
+            built
+        }
+        BriefTransport::Acp => {
+            return Err(CliError::invalid_argument(
+                "acp brief_transport requires acp-v1 protocol",
+            ));
+        }
+    };
+    run_zero_shell_spec(&spec, api_key_env, &vars)
+}
+
+/// Parameters for executing a native rotated adversarial ladder (`ro review run` or `ro certify run`).
+pub struct AdversarialRunParams<'a> {
+    pub role: AdversarialRole,
+    pub goal_id: &'a str,
+    pub explicit_harness: Option<AgentHarness>,
+    pub models_config_path: &'a str,
+    pub commit_sha: Option<String>,
+    pub dirty: bool,
+}
+
+fn adversarial_to_agent_role(role: AdversarialRole) -> AgentRole {
+    match role {
+        AdversarialRole::Advisor => AgentRole::Advisor,
+        AdversarialRole::Certifier => AgentRole::Certifier,
+    }
+}
+
+/// Executes a native rotated read-only adversarial ladder across pinned rungs, enforcing
+/// pre/post `WorkspaceSnapshot` integrity, unreachable-only fall-through (no verdict shopping),
+/// strict `ro-adversarial/1` validation, and canonical `.ro/` persistence.
+// governs: B-19179964
+pub fn execute_adversarial_ladder(
+    engine: &RoEngine<'_>,
+    params: &AdversarialRunParams<'_>,
+) -> Result<CliCommandOutput, CliError> {
+    let head_commit = params
+        .commit_sha
+        .clone()
+        .or_else(|| detect_git_head_commit(engine.workspace_root()));
+
+    let brief: AdversarialBrief =
+        engine.assemble_adversarial_brief(params.goal_id, params.role, head_commit.clone())?;
+    let (models_cfg, models_sha) =
+        load_and_validate_models_config(engine, params.models_config_path)?;
+    let agent_role = adversarial_to_agent_role(params.role);
+    let ordered_rungs =
+        select_rotated_rungs(&models_cfg, agent_role, brief.round, params.explicit_harness)?;
+
+    let mut tried_rungs = Vec::new();
+    for (role_idx, rung) in ordered_rungs {
+        let rung_harness = AgentHarness::parse(&rung.harness)?;
+        let protocol = RungProtocol::parse(rung.protocol.as_deref())?;
+        let transport = BriefTransport::parse(rung.brief_transport.as_deref(), protocol)?;
+        let rung_label = rung.display_label(role_idx);
+        if rung.command.is_empty() {
+            return Err(CliError::invalid_argument(format!(
+                "pinned rung {rung_label} in {} has an empty command array",
+                params.models_config_path
+            )));
+        }
+
+        let ro_vars = vec![
+            ("RO_ACP_PROTOCOL", "1".to_string()),
+            ("RO_ROLE", params.role.as_str().to_string()),
+            ("RO_HARNESS", rung_harness.as_str().to_string()),
+            ("RO_GOAL_ID", params.goal_id.to_string()),
+            ("RO_ROUND", brief.round.to_string()),
+            ("RO_REQUEST_ID", brief.request_id.clone()),
+        ];
+
+        let pre_snapshot = WorkspaceSnapshot::capture(engine.workspace_root())?;
+        enum RungRawResult {
+            ExecOk(CommandOutput),
+            AcpOk(Value),
+            SpawnOrIoErr(String),
+        }
+
+        let raw_res = match protocol {
+            RungProtocol::Exec => match run_zero_shell_with_brief(
+                engine.workspace_root(),
+                &rung.command,
+                rung.api_key_env.as_deref(),
+                &ro_vars,
+                transport,
+                &brief.text,
+            ) {
+                Ok(out) => RungRawResult::ExecOk(out),
+                Err(CliError::Exec(ExecError::Io(e))) => {
+                    RungRawResult::SpawnOrIoErr(format!("spawn/io failure: {e}"))
+                }
+                Err(e) => return Err(e),
+            },
+            RungProtocol::AcpV1 => match run_acp_v1_stdio(
+                engine.workspace_root(),
+                agent_role,
+                rung_harness,
+                &rung.command,
+                rung.api_key_env.as_deref(),
+                &ro_vars,
+                &brief.text,
+            ) {
+                Ok(val) => RungRawResult::AcpOk(val),
+                Err(CliError::Core(ro_core::error::CoreError::Exec(ExecError::Io(e)))) => {
+                    RungRawResult::SpawnOrIoErr(format!("acp spawn/io failure: {e}"))
+                }
+                Err(CliError::InvalidArgument(msg))
+                    if msg.contains("closed stdout unexpectedly") =>
+                {
+                    RungRawResult::SpawnOrIoErr(msg)
+                }
+                Err(e) => return Err(e),
+            },
+        };
+
+        // Always inspect workspace integrity immediately after child exits/fails before inspecting output.
+        let post_snapshot = WorkspaceSnapshot::capture(engine.workspace_root())?;
+        pre_snapshot.verify_unchanged(&post_snapshot)?;
+
+        let (success, exit_code, raw_text, stderr) = match raw_res {
+            RungRawResult::SpawnOrIoErr(reason) => {
+                tried_rungs.push(json!({
+                    "rung": rung_label,
+                    "role_index": role_idx,
+                    "status": "unreachable",
+                    "reason": reason,
+                }));
+                continue;
+            }
+            RungRawResult::ExecOk(out) => (out.success, out.exit_code, out.stdout, out.stderr),
+            RungRawResult::AcpOk(val) => {
+                let ok = val.get("success").and_then(Value::as_bool).unwrap_or(false);
+                let code = val.get("exit_code").and_then(Value::as_i64).map(|c| c as i32);
+                let text = val
+                    .get("text")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                let err = val
+                    .get("stderr")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                (ok, code, text, err)
+            }
+        };
+
+        match parse_and_validate_adversarial_report(&raw_text, &brief) {
+            ReportParseOutcome::NoAttemptedFrame => {
+                if !success {
+                    tried_rungs.push(json!({
+                        "rung": rung_label,
+                        "role_index": role_idx,
+                        "status": "unreachable",
+                        "exit_code": exit_code,
+                        "stderr": stderr.trim(),
+                    }));
+                    continue;
+                }
+                let code = match params.role {
+                    AdversarialRole::Certifier => "certification_report_incomplete",
+                    AdversarialRole::Advisor => "review_report_incomplete",
+                };
+                tried_rungs.push(json!({
+                    "rung": rung_label,
+                    "role_index": role_idx,
+                    "status": "incomplete",
+                    "exit_code": exit_code,
+                }));
+                return Err(CliError::coded(
+                    code,
+                    format!(
+                        "rung {rung_label} exited 0 with no RO_REPORT_BEGIN..RO_REPORT_END report frame (fall-through forbidden)"
+                    ),
+                    Some(json!({ "rung": rung_label, "tried_rungs": tried_rungs })),
+                ));
+            }
+            ReportParseOutcome::Invalid {
+                diagnostics,
+                transcript_sha256,
+            } => {
+                let code = match params.role {
+                    AdversarialRole::Certifier => "certification_report_invalid",
+                    AdversarialRole::Advisor => "review_report_invalid",
+                };
+                tried_rungs.push(json!({
+                    "rung": rung_label,
+                    "role_index": role_idx,
+                    "status": "invalid",
+                    "exit_code": exit_code,
+                }));
+                return Err(CliError::coded(
+                    code,
+                    format!(
+                        "rung {rung_label} returned an invalid ro-adversarial/1 report ({} diagnostic(s); fall-through forbidden)",
+                        diagnostics.len()
+                    ),
+                    Some(json!({
+                        "rung": rung_label,
+                        "diagnostics": diagnostics,
+                        "transcript_sha256": transcript_sha256,
+                        "tried_rungs": tried_rungs,
+                    })),
+                ));
+            }
+            ReportParseOutcome::Valid(validated) => {
+                tried_rungs.push(json!({
+                    "rung": rung_label,
+                    "role_index": role_idx,
+                    "status": "answered",
+                    "exit_code": exit_code,
+                    "effective_verdict": validated.effective_verdict,
+                }));
+                let recorded = engine.record_adversarial_result(
+                    params.goal_id,
+                    &brief,
+                    &validated,
+                    &rung_label,
+                    params.dirty,
+                    head_commit.clone(),
+                )?;
+                let command_name = match params.role {
+                    AdversarialRole::Certifier => "certify.run",
+                    AdversarialRole::Advisor => "review.run",
+                };
+                let passed = recorded.effective_verdict == EvidenceVerdict::Pass;
+                let human = format!(
+                    "{} round={} for {} rung={} verdict={:?} findings={} notes={}",
+                    params.role.as_str(),
+                    recorded.round,
+                    params.goal_id,
+                    rung_label,
+                    recorded.effective_verdict,
+                    recorded.finding_ids.len(),
+                    recorded.notes.len()
+                );
+                let payload = json!({
+                    "command": command_name,
+                    "mode": "ladder",
+                    "role": params.role.as_str(),
+                    "goal_id": params.goal_id,
+                    "round": recorded.round,
+                    "request_id": brief.request_id,
+                    "brief_sha256": brief.brief_sha256,
+                    "transcript_sha256": validated.transcript_sha256,
+                    "models_config": params.models_config_path,
+                    "models_sha256": models_sha,
+                    "answering_rung": rung_label,
+                    "tried_rungs": tried_rungs,
+                    "effective_verdict": recorded.effective_verdict,
+                    "proposed_verdict": validated.report.proposed_verdict,
+                    "blocking_count": validated.blocking_count,
+                    "minor_count": validated.minor_count,
+                    "note_count": validated.note_count,
+                    "finding_ids": recorded.finding_ids,
+                    "notes": recorded.notes,
+                    "certification": recorded.certification,
+                    "evidence": recorded.evidence,
+                });
+                return if passed {
+                    Ok(CliCommandOutput::new(human, payload))
+                } else {
+                    Ok(CliCommandOutput::with_failure(human, payload, 1))
+                };
+            }
+        }
+    }
+
+    let unreachable_code = match params.role {
+        AdversarialRole::Certifier => "certifier_unreachable",
+        AdversarialRole::Advisor => "advisor_unreachable",
+    };
+    Err(CliError::coded(
+        unreachable_code,
+        format!(
+            "all {} configured {} rung(s) were unreachable without producing a report frame",
+            tried_rungs.len(),
+            params.role.as_str()
+        ),
+        Some(json!({ "tried_rungs": tried_rungs })),
+    ))
 }
 
 #[cfg(test)]
@@ -948,6 +1582,186 @@ mod tests {
         assert_eq!(
             deny_unknown["result"]["errorCode"],
             "readonly_harness_violation"
+        );
+    }
+
+    // verifies: B-19179964
+    #[test]
+    fn certify_mode_and_brief_transport_refuse_unrecognized_and_incompatible() {
+        assert_eq!(CertifyMode::parse(None).unwrap(), CertifyMode::Command);
+        assert_eq!(
+            CertifyMode::parse(Some("ladder")).unwrap(),
+            CertifyMode::Ladder
+        );
+        assert_eq!(
+            CertifyMode::parse(Some("auto")).unwrap_err().code_str(),
+            "invalid_argument"
+        );
+
+        assert_eq!(
+            BriefTransport::parse(None, RungProtocol::Exec).unwrap(),
+            BriefTransport::Stdin
+        );
+        assert_eq!(
+            BriefTransport::parse(None, RungProtocol::AcpV1).unwrap(),
+            BriefTransport::Acp
+        );
+        assert_eq!(
+            BriefTransport::parse(Some("file"), RungProtocol::Exec).unwrap(),
+            BriefTransport::File
+        );
+        assert_eq!(
+            BriefTransport::parse(Some("env"), RungProtocol::Exec).unwrap(),
+            BriefTransport::Env
+        );
+        assert_eq!(
+            BriefTransport::parse(Some("stdin"), RungProtocol::AcpV1)
+                .unwrap_err()
+                .code_str(),
+            "invalid_argument"
+        );
+        assert_eq!(
+            BriefTransport::parse(Some("acp"), RungProtocol::Exec)
+                .unwrap_err()
+                .code_str(),
+            "invalid_argument"
+        );
+        assert_eq!(
+            BriefTransport::parse(Some("carrier-pigeon"), RungProtocol::Exec)
+                .unwrap_err()
+                .code_str(),
+            "invalid_argument"
+        );
+    }
+
+    #[test]
+    fn select_rotated_rungs_rotates_by_round_and_preserves_explicit_harness() {
+        let cfg = ModelsConfigFile {
+            schema_version: Some("1.0".to_string()),
+            rungs: vec![
+                ModelRungConfig {
+                    id: Some("r0".to_string()),
+                    role: "certifier".to_string(),
+                    harness: "codex".to_string(),
+                    protocol: Some("exec".to_string()),
+                    model: None,
+                    reasoning: None,
+                    brief_transport: None,
+                    endpoint: None,
+                    api_key_env: None,
+                    command: vec!["a".to_string()],
+                },
+                ModelRungConfig {
+                    id: Some("r1".to_string()),
+                    role: "certifier".to_string(),
+                    harness: "claude".to_string(),
+                    protocol: Some("exec".to_string()),
+                    model: None,
+                    reasoning: None,
+                    brief_transport: None,
+                    endpoint: None,
+                    api_key_env: None,
+                    command: vec!["b".to_string()],
+                },
+                ModelRungConfig {
+                    id: Some("r2".to_string()),
+                    role: "certifier".to_string(),
+                    harness: "grok".to_string(),
+                    protocol: Some("acp-v1".to_string()),
+                    model: None,
+                    reasoning: None,
+                    brief_transport: None,
+                    endpoint: None,
+                    api_key_env: None,
+                    command: vec!["c".to_string()],
+                },
+            ],
+            rotate: BTreeMap::from([("certifier".to_string(), vec![0, 1])]),
+        };
+
+        let r1: Vec<usize> = select_rotated_rungs(&cfg, AgentRole::Certifier, 1, None)
+            .unwrap()
+            .into_iter()
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(r1, vec![0, 1, 2]);
+
+        let r2: Vec<usize> = select_rotated_rungs(&cfg, AgentRole::Certifier, 2, None)
+            .unwrap()
+            .into_iter()
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(r2, vec![1, 0, 2]);
+
+        let r3: Vec<usize> = select_rotated_rungs(&cfg, AgentRole::Certifier, 3, None)
+            .unwrap()
+            .into_iter()
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(r3, vec![0, 1, 2]);
+
+        // Explicit --harness filters strictly without fallback
+        let only_claude =
+            select_rotated_rungs(&cfg, AgentRole::Certifier, 1, Some(AgentHarness::Claude))
+                .unwrap();
+        assert_eq!(only_claude.len(), 1);
+        assert_eq!(only_claude[0].1.id.as_deref(), Some("r1"));
+        assert_eq!(
+            select_rotated_rungs(&cfg, AgentRole::Certifier, 1, Some(AgentHarness::Gemini))
+                .unwrap_err()
+                .code_str(),
+            "invalid_argument"
+        );
+    }
+
+    #[test]
+    fn extract_acp_notifications_text_handles_chunk_shapes() {
+        let notifs = vec![
+            json!({
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "update": {
+                        "sessionUpdate": "agent_message_chunk",
+                        "content": { "type": "text", "text": "RO_REPORT_BEGIN\n" }
+                    }
+                }
+            }),
+            json!({
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "update": {
+                        "sessionUpdate": "tool_call",
+                        "content": "ignored"
+                    }
+                }
+            }),
+            json!({
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "update": {
+                        "sessionUpdate": "agent_message_chunk",
+                        "content": [
+                            { "type": "text", "text": "{\"protocol\":\"ro-adversarial/1\"}\n" },
+                            { "type": "image", "data": "..." }
+                        ]
+                    }
+                }
+            }),
+            json!({
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionUpdate": "agent_message_chunk",
+                    "content": "RO_REPORT_END\n"
+                }
+            }),
+        ];
+        assert_eq!(
+            extract_acp_notifications_text(&notifs),
+            "RO_REPORT_BEGIN\n{\"protocol\":\"ro-adversarial/1\"}\nRO_REPORT_END\n"
         );
     }
 }

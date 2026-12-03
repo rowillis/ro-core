@@ -66,11 +66,17 @@ pub struct CliOutcome {
 }
 
 /// Structured error type for `ro-cli`.
+// governs: B-362d9391
 #[derive(Debug)]
 pub enum CliError {
     TestClockUnavailable,
     InvalidArgument(String),
     Io(String),
+    Coded {
+        code: &'static str,
+        message: String,
+        details: Option<Value>,
+    },
     Core(CoreError),
     Exec(ExecError),
     Authority(AuthorityError),
@@ -86,11 +92,20 @@ impl CliError {
         Self::Io(msg.into())
     }
 
+    pub fn coded(code: &'static str, message: impl Into<String>, details: Option<Value>) -> Self {
+        Self::Coded {
+            code,
+            message: message.into(),
+            details,
+        }
+    }
+
     pub fn code_str(&self) -> &'static str {
         match self {
             Self::TestClockUnavailable => "test_clock_unavailable_in_release_build",
             Self::InvalidArgument(_) => "invalid_argument",
             Self::Io(_) => "io_error",
+            Self::Coded { code, .. } => code,
             Self::Core(e) => e.code_str(),
             Self::Exec(e) => e.code().as_str(),
             Self::Authority(e) => e.code().map(|c| c.as_str()).unwrap_or("authority_error"),
@@ -105,6 +120,7 @@ impl CliError {
             }
             Self::InvalidArgument(m) => m.clone(),
             Self::Io(m) => m.clone(),
+            Self::Coded { message, .. } => message.clone(),
             Self::Core(e) => e.to_string(),
             Self::Exec(e) => e.to_string(),
             Self::Authority(e) => e.to_string(),
@@ -116,12 +132,18 @@ impl CliError {
         if let Self::Core(e) = self {
             return e.to_json_error();
         }
+        let mut err_obj = serde_json::Map::new();
+        err_obj.insert("code".to_string(), json!(self.code_str()));
+        err_obj.insert("message".to_string(), json!(self.message()));
+        if let Self::Coded {
+            details: Some(d), ..
+        } = self
+        {
+            err_obj.insert("details".to_string(), d.clone());
+        }
         json!({
             "ok": false,
-            "error": {
-                "code": self.code_str(),
-                "message": self.message(),
-            }
+            "error": Value::Object(err_obj)
         })
     }
 }

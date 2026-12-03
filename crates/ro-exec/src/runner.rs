@@ -54,6 +54,7 @@ pub struct CommandSpec {
     pub executable: PathBuf,
     pub args: Vec<String>,
     pub cwd: Option<PathBuf>,
+    pub stdin_data: Option<String>,
 }
 
 /// Captured subprocess execution result.
@@ -71,11 +72,18 @@ impl CommandSpec {
             executable: executable.into(),
             args,
             cwd: None,
+            stdin_data: None,
         }
     }
 
     pub fn with_cwd(mut self, cwd: impl Into<PathBuf>) -> Self {
         self.cwd = Some(cwd.into());
+        self
+    }
+
+    // governs: B-6e2d990a
+    pub fn with_stdin(mut self, data: impl Into<String>) -> Self {
+        self.stdin_data = Some(data.into());
         self
     }
 
@@ -300,7 +308,11 @@ impl ZeroShellRunner {
         cmd.args(&spec.args)
             .env_clear()
             .envs(&resolved_env)
-            .stdin(Stdio::null())
+            .stdin(if spec.stdin_data.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
 
@@ -308,12 +320,74 @@ impl ZeroShellRunner {
             cmd.current_dir(cwd);
         }
 
-        let output = cmd.output()?;
+        let Some(ref stdin_payload) = spec.stdin_data else {
+            let output = cmd.output()?;
+            return Ok(CommandOutput {
+                exit_code: output.status.code(),
+                success: output.status.success(),
+                stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+                stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+            });
+        };
+
+        let mut child = cmd.spawn()?;
+        let mut child_stdin = child.stdin.take();
+        let mut child_stdout = child.stdout.take();
+        let mut child_stderr = child.stderr.take();
+
+        let (stdin_res, stdout_res, stderr_res) = std::thread::scope(|s| {
+            let stdin_handle = s.spawn(|| -> Result<(), std::io::Error> {
+                use std::io::Write;
+                if let Some(mut pipe) = child_stdin.take() {
+                    match pipe.write_all(stdin_payload.as_bytes()) {
+                        Ok(()) => {}
+                        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => {}
+                        Err(e) => return Err(e),
+                    }
+                    let _ = pipe.flush();
+                }
+                Ok(())
+            });
+            let stdout_handle = s.spawn(|| -> Result<Vec<u8>, std::io::Error> {
+                use std::io::Read;
+                let mut buf = Vec::new();
+                if let Some(mut pipe) = child_stdout.take() {
+                    pipe.read_to_end(&mut buf)?;
+                }
+                Ok(buf)
+            });
+            let stderr_handle = s.spawn(|| -> Result<Vec<u8>, std::io::Error> {
+                use std::io::Read;
+                let mut buf = Vec::new();
+                if let Some(mut pipe) = child_stderr.take() {
+                    pipe.read_to_end(&mut buf)?;
+                }
+                Ok(buf)
+            });
+
+            (
+                stdin_handle.join().unwrap_or_else(|_| {
+                    Err(std::io::Error::other("stdin writer thread panicked"))
+                }),
+                stdout_handle.join().unwrap_or_else(|_| {
+                    Err(std::io::Error::other("stdout reader thread panicked"))
+                }),
+                stderr_handle.join().unwrap_or_else(|_| {
+                    Err(std::io::Error::other("stderr reader thread panicked"))
+                }),
+            )
+        });
+
+        let status = child.wait()?;
+        stdin_res?;
+        let stdout_bytes = stdout_res?;
+        let stderr_bytes = stderr_res?;
+
         Ok(CommandOutput {
-            exit_code: output.status.code(),
-            success: output.status.success(),
-            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
-            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+            exit_code: status.code(),
+            success: status.success(),
+            stdout: String::from_utf8_lossy(&stdout_bytes).into_owned(),
+            stderr: String::from_utf8_lossy(&stderr_bytes).into_owned(),
         })
     }
 }

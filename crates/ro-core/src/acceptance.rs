@@ -525,6 +525,16 @@ fn render_acceptance_markdown(
             md_cell(&tests_and_cert.audit_issues.join("; "))
         }
     ));
+    // governs: B-362d9391
+    if let Some(ref cert) = tests_and_cert.certification {
+        if !cert.notes.is_empty() {
+            out.push_str("### Certification Notes\n\n");
+            for note in &cert.notes {
+                out.push_str(&format!("- {}\n", md_cell(note)));
+            }
+            out.push('\n');
+        }
+    }
 
     out.push_str("## Non-Blocking Findings & Unresolved Consequences\n\n");
     if non_blocking_findings.is_empty() {

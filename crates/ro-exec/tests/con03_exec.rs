@@ -718,3 +718,37 @@ fn env_allowlist_refuses_reserved_home_and_path_as_api_key_env() {
         );
     }
 }
+
+// verifies: B-6e2d990a
+#[test]
+fn zero_shell_runner_delivers_large_piped_stdin_without_shell() {
+    let scratch = ScratchDir::new("ro-exec-stdin-").expect("scratch dir");
+    let isolated_home = scratch.create_subdir("home").expect("isolated home");
+    let env = EnvAllowlist::new(&isolated_home);
+    // Use `git hash-object --stdin` so this test is cross-platform (POSIX + Windows) without shells.
+    let payload = "Certification brief: GOAL-STDIN\n".repeat(4096); // > 120 KiB (exceeds pipe buffer)
+    let spec = CommandSpec::new("git", vec!["hash-object".into(), "--stdin".into()])
+        .with_stdin(payload.clone());
+    let out = ZeroShellRunner::run(&spec, &env).expect("git hash-object --stdin");
+    assert!(out.success, "git hash-object failed: {}", out.stderr);
+    let expected_spec = CommandSpec::new("git", vec!["hash-object".into(), "--stdin".into()])
+        .with_stdin(payload);
+    let out2 = ZeroShellRunner::run(&expected_spec, &env).expect("repeat hash-object");
+    assert_eq!(out.stdout.trim().len(), 40);
+    assert_eq!(out.stdout.trim(), out2.stdout.trim());
+}
+
+#[test]
+fn workspace_snapshot_fails_closed_on_tree_mutation() {
+    use ro_exec::workspace_guard::WorkspaceSnapshot;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    fs::write(dir.path().join("clean.txt"), b"ok").expect("write clean.txt");
+    let pre = WorkspaceSnapshot::capture(dir.path()).expect("pre snapshot");
+    fs::write(dir.path().join("rogue.txt"), b"mutated").expect("write rogue.txt");
+    let post = WorkspaceSnapshot::capture(dir.path()).expect("post snapshot");
+    let err = pre
+        .verify_unchanged(&post)
+        .expect_err("workspace mutation must fail closed");
+    assert_eq!(err.code(), ExecErrorCode::ReadonlyHarnessViolation);
+}
