@@ -17,148 +17,148 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "migrate-from-gdd converts models.json, tests.json, and certification.json to valid .ro schemas.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "migrate-from-gdd converts models.json, tests.json, and certification.json to valid .ro schemas."
       },
       "created_at": "2026-12-03T04:00:58.675Z",
-      "updated_at": "2026-12-03T04:00:58.675Z"
+      "updated_at": "2026-12-03T10:41:00.778Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "migrate-from-gdd imports findings, decisions, evidence, reviews, certifications, authority, and secondary outcomes.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "migrate-from-gdd imports findings, decisions, evidence, reviews, certifications, authority, and secondary outcomes."
       },
       "created_at": "2026-12-03T04:00:58.675Z",
-      "updated_at": "2026-12-03T04:00:58.675Z"
+      "updated_at": "2026-12-03T10:41:00.778Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "migrate-from-gdd preserves or explicitly accounts for checkpoints, ledger, autonomy, superseded work items, and defect behaviors without silent drops.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "migrate-from-gdd preserves or explicitly accounts for checkpoints, ledger, autonomy, superseded work items, and defect behaviors without silent drops."
       },
       "created_at": "2026-12-03T04:00:58.675Z",
-      "updated_at": "2026-12-03T04:00:58.675Z"
+      "updated_at": "2026-12-03T10:41:00.778Z"
     },
     {
       "id": "CON-0001",
       "type": "constraint",
       "title": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
         "behavior_id": "B-0bf8e637"
       },
       "created_at": "2026-12-03T04:00:58.675Z",
-      "updated_at": "2026-12-03T04:00:58.675Z"
+      "updated_at": "2026-12-03T10:41:01.554Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
         "behavior_id": "B-b36e6199"
       },
       "created_at": "2026-12-03T04:00:58.675Z",
-      "updated_at": "2026-12-03T04:00:58.675Z"
+      "updated_at": "2026-12-03T10:41:01.554Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
         "behavior_id": "B-4c6f9b78"
       },
       "created_at": "2026-12-03T04:00:58.675Z",
-      "updated_at": "2026-12-03T04:00:58.675Z"
+      "updated_at": "2026-12-03T10:41:01.554Z"
     },
     {
       "id": "CON-0004",
       "type": "constraint",
       "title": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
         "behavior_id": "B-1c3cce70"
       },
       "created_at": "2026-12-03T04:00:58.675Z",
-      "updated_at": "2026-12-03T04:00:58.675Z"
+      "updated_at": "2026-12-03T10:41:01.554Z"
     },
     {
       "id": "CON-0005",
       "type": "constraint",
       "title": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
         "behavior_id": "B-bc9951a2"
       },
       "created_at": "2026-12-03T04:00:58.675Z",
-      "updated_at": "2026-12-03T04:00:58.675Z"
+      "updated_at": "2026-12-03T10:41:01.554Z"
     },
     {
       "id": "CON-0006",
       "type": "constraint",
       "title": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
         "behavior_id": "B-e329adf1"
       },
       "created_at": "2026-12-03T04:00:58.675Z",
-      "updated_at": "2026-12-03T04:00:58.675Z"
+      "updated_at": "2026-12-03T10:41:01.554Z"
     },
     {
       "id": "CON-0007",
       "type": "constraint",
       "title": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
         "behavior_id": "B-362d9391"
       },
       "created_at": "2026-12-03T04:00:58.675Z",
-      "updated_at": "2026-12-03T04:00:58.675Z"
+      "updated_at": "2026-12-03T10:41:01.554Z"
     },
     {
       "id": "CON-0008",
       "type": "constraint",
       "title": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
         "behavior_id": "B-c9e94d51"
       },
       "created_at": "2026-12-03T04:00:58.675Z",
-      "updated_at": "2026-12-03T04:00:58.675Z"
+      "updated_at": "2026-12-03T10:41:01.554Z"
     },
     {
       "id": "CON-0009",
       "type": "constraint",
       "title": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
         "behavior_id": "B-0d3e225c"
       },
       "created_at": "2026-12-03T04:00:58.675Z",
-      "updated_at": "2026-12-03T04:00:58.675Z"
+      "updated_at": "2026-12-03T10:41:01.554Z"
     },
     {
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Fix lossless migrate-from-gdd schema conversion and complete entity import",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -171,16 +171,23 @@
           "crates/ro-core/src/model.rs",
           "crates/ro-cli/src/commands.rs"
         ],
-        "plan_row": 85
+        "plan_row": 85,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Converted models.json, tests.json, certification.json to .ro schemas; imported findings, decisions, evidence, reviews, certifications, authority, secondary outcomes, and superseded work items; promoted behavior defect metadata to BehaviorStatus::Defect with .ro/behavior-defects; accounted for checkpoints, ledger, autonomy, and authority (B-74ab0d91).",
+          "scope": "in",
+          "at": "2026-12-03T10:40:55.667Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-03T04:00:58.675Z",
-      "updated_at": "2026-12-03T04:00:58.675Z"
+      "updated_at": "2026-12-03T10:40:55.667Z"
     },
     {
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify Slice 3 migration parity and round-trip integrity tests",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -192,10 +199,262 @@
           "crates/ro-core/tests/**",
           "crates/ro-cli/tests/**"
         ],
-        "plan_row": 86
+        "plan_row": 86,
+        "criterion_claim": {
+          "criterion": "SC-0002",
+          "claim": "Added comprehensive engine and CLI E2E lossless migration tests covering models/tests/certification config schema conversion, findings/decisions/evidence/reviews/certifications/authority/secondary outcomes, checkpoints/ledger/autonomy/superseded/defect metadata, and unrecognized input failures (B-74ab0d91).",
+          "scope": "in",
+          "at": "2026-12-03T10:40:57.984Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-03T04:00:58.675Z",
-      "updated_at": "2026-12-03T04:00:58.675Z"
+      "updated_at": "2026-12-03T10:40:57.984Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "4 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/src/types.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-03T10:40:55.667Z",
+      "updated_at": "2026-12-03T10:40:55.667Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "2 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/tests/ro_core_engine.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-03T10:40:57.984Z",
+      "updated_at": "2026-12-03T10:40:57.984Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "14f7f99470a9109bb2a67e6e20f0649a92aea9e5d3d20cc9b096e413dacc1e49",
+        "summary": "All 161 workspace tests pass via cargo test --offline --quiet, verifying Slice 3 lossless migrate-from-gdd schema conversion, complete entity import, defect/superseded/legacy artifact accounting, and fail-closed validation.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T10:41:00.778Z",
+      "updated_at": "2026-12-03T10:41:00.778Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "15e25c02de36a6e50f1926cec7433ae6c3cfbaf5731a6d0b52b32c1e4f6e244b",
+        "summary": "All 161 workspace tests pass via cargo test --offline --quiet, verifying Slice 3 lossless migrate-from-gdd schema conversion, complete entity import, defect/superseded/legacy artifact accounting, and fail-closed validation.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T10:41:00.778Z",
+      "updated_at": "2026-12-03T10:41:00.778Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "f1f6f83df74a484c3d88f31aff6998612caa68d448330c99372d3ea67937c79c",
+        "summary": "All 161 workspace tests pass via cargo test --offline --quiet, verifying Slice 3 lossless migrate-from-gdd schema conversion, complete entity import, defect/superseded/legacy artifact accounting, and fail-closed validation.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T10:41:00.778Z",
+      "updated_at": "2026-12-03T10:41:00.778Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "6727c294aa319ef7a3e5252f87d6c723c03fad3f934a1243066eef91fd77c21a",
+        "summary": "Preservation constraints CON-0001..CON-0009 verified passing under full 161/161 workspace suite.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f9c17d23011b5c7e36658af3ba4d89892add2eeeac0203471b14261d3ba0fe99"
+      },
+      "created_at": "2026-12-03T10:41:01.554Z",
+      "updated_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "b4067b33112a989513d0a7055a066d2a7b180b278874bf1701ae9aab612e6578",
+        "summary": "Preservation constraints CON-0001..CON-0009 verified passing under full 161/161 workspace suite.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:d56fb62abf0f4d1ae08a512fdef6a6f1980b34a352b8bbe1d9a8d1a6ae14b8cb"
+      },
+      "created_at": "2026-12-03T10:41:01.554Z",
+      "updated_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "c61b90553f35e60995dc1cae86e385b293bd54c0e4f01b70071cceccff03cd65",
+        "summary": "Preservation constraints CON-0001..CON-0009 verified passing under full 161/161 workspace suite.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f602c9d5ee529f2685e86de1319c8b0324cf94b24eb55f603356aaa3ac711c36"
+      },
+      "created_at": "2026-12-03T10:41:01.554Z",
+      "updated_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "ef3df31e5f6419a1b79146ab83e04cb6e9cf84cdd0d299ebe839597082fbcf5a",
+        "summary": "Preservation constraints CON-0001..CON-0009 verified passing under full 161/161 workspace suite.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:7946fd39f08ebbc8cb9323e56aef67f79f0a7188abf06436a3be9a8b42ad9f4e"
+      },
+      "created_at": "2026-12-03T10:41:01.554Z",
+      "updated_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "test pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "7f6ad18b491fe864f9e2ecbc2a02c56cdc04e4a7abb47a1b8d7c3508267770f7",
+        "summary": "Preservation constraints CON-0001..CON-0009 verified passing under full 161/161 workspace suite.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:13c89ef51515f58ae2091a53e522359f48fd06016f1a65d65e9a6cc365b80184"
+      },
+      "created_at": "2026-12-03T10:41:01.554Z",
+      "updated_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "22819f2af1b60a7ccca8cf3b4a5cab2f4b10651727910fe22b371cba38c3eca2",
+        "summary": "Preservation constraints CON-0001..CON-0009 verified passing under full 161/161 workspace suite.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:02dd0102656f900eaea732d76c004b5d2fbb43423fc9f9e302d8f5b568be92f4"
+      },
+      "created_at": "2026-12-03T10:41:01.554Z",
+      "updated_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "0b1a50741683e047337c7b774aa45400714905295e26829b2ccf3049c7dcaac0",
+        "summary": "Preservation constraints CON-0001..CON-0009 verified passing under full 161/161 workspace suite.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:d100eb27032c83021db6a315015fa16b4209ae703e8591d13026c51b75e7296f"
+      },
+      "created_at": "2026-12-03T10:41:01.554Z",
+      "updated_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "Preservation constraints CON-0001..CON-0009 verified passing under full 161/161 workspace suite.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:128f490654b6076231833aa68d0340c3a33d91e6cbec6c84c2c0323f3170dd68"
+      },
+      "created_at": "2026-12-03T10:41:01.554Z",
+      "updated_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "ff13124d1b66c20a1999d9dfaf222cd90c0c1cc670772df880f9664b8b1d95a6",
+        "summary": "Preservation constraints CON-0001..CON-0009 verified passing under full 161/161 workspace suite.",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:d56fb62abf0f4d1ae08a512fdef6a6f1980b34a352b8bbe1d9a8d1a6ae14b8cb"
+      },
+      "created_at": "2026-12-03T10:41:01.554Z",
+      "updated_at": "2026-12-03T10:41:01.554Z"
     }
   ],
   "edges": [
@@ -282,11 +541,107 @@
       "target": "GOAL-2026-12-ro-parity-lossless-migration",
       "relation": "derived_from",
       "created_at": "2026-12-03T04:00:58.675Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-03T10:40:55.667Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-03T10:40:55.667Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-03T10:40:57.984Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-03T10:40:57.984Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T10:41:00.778Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T10:41:00.778Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T10:41:00.778Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-03T10:41:01.554Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-03T10:41:01.554Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 1,
+    "EVD": 13,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
@@ -294,7 +649,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 3,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,

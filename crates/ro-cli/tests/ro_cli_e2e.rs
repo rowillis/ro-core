@@ -5208,3 +5208,186 @@ fn slice2_cli_state_machine_uniqueness_and_read_views() {
     let tampered = run_ro(ws, h, &["authority", "status", "--json"]);
     assert!(!tampered.status.success(), "authority status must fail closed when regulated trust root is missing");
 }
+
+// verifies: B-74ab0d91
+#[test]
+fn slice3_cli_lossless_migration_config_parity() {
+    let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let ws = dir.path();
+    let h = home.path();
+    let gdd = ws.join(".gdd");
+    fs::create_dir_all(gdd.join("areas")).unwrap();
+    fs::create_dir_all(gdd.join("outcomes")).unwrap();
+    fs::create_dir_all(gdd.join("behaviors")).unwrap();
+    fs::create_dir_all(gdd.join("goals/GOAL-CLI-MIG")).unwrap();
+
+    write_json(&gdd.join("areas/A-1.json"), &json!({ "id": "A-1", "name": "Core", "status": "confirmed" }));
+    write_json(&gdd.join("outcomes/O-1.json"), &json!({ "id": "O-1", "statement": "Primary", "area_id": "A-1", "status": "confirmed" }));
+    write_json(&gdd.join("outcomes/O-2.json"), &json!({ "id": "O-2", "statement": "Secondary", "area_id": "A-1", "status": "confirmed" }));
+    write_json(
+        &gdd.join("behaviors/B-CLI-DEF.json"),
+        &json!({
+            "id": "B-CLI-DEF",
+            "statement": "Defect behavior",
+            "status": "active",
+            "supports": ["O-1"],
+            "defect": { "report": "Broken on edge case", "reported_by": "rodney", "at": "2026-12-03T01:00:00Z" }
+        }),
+    );
+    write_json(
+        &gdd.join("models.json"),
+        &json!({
+            "schema_version": "1.0",
+            "roles": {
+                "advisor": [{ "provider": "gemini", "model": "gemini-4-neon-high", "reasoning": "high" }],
+                "certifier": [{ "provider": "claude", "model": "claude-opus-5-5", "reasoning": "high" }]
+            }
+        }),
+    );
+    write_json(
+        &gdd.join("tests.json"),
+        &json!({
+            "schema_version": "1.0",
+            "entries": [
+                { "pattern": "**/*.rs", "results": "exit", "command": "set -- {files}; git --version" }
+            ]
+        }),
+    );
+    write_json(
+        &gdd.join("certification.json"),
+        &json!({
+            "reviewer": "models.json#certifier",
+            "invoke": ".gdd-controller/scripts/certify.sh {brief} {workspace}",
+            "approved_by": "Rodney Willis"
+        }),
+    );
+    write_json(&gdd.join("checkpoints.json"), &json!({ "schema_version": "1.0", "checkpoints": [] }));
+    write_json(&gdd.join("ledger.json"), &json!({ "schema_version": "1.0", "entries": [] }));
+    write_json(
+        &gdd.join("goals/GOAL-CLI-MIG/goal.json"),
+        &json!({
+            "id": "GOAL-CLI-MIG",
+            "status": "active",
+            "outcomes": ["O-1", "O-2"],
+            "authority": { "autonomous_repairs": true }
+        }),
+    );
+    write_json(
+        &gdd.join("goals/GOAL-CLI-MIG/graph.json"),
+        &json!({
+            "goal_id": "GOAL-CLI-MIG",
+            "nodes": [
+                { "id": "GOAL-CLI-MIG", "type": "goal", "title": "CLI Migrated Goal", "status": "active" },
+                { "id": "WORK-0001", "type": "work_item", "title": "Superseded step", "status": "superseded" },
+                { "id": "WORK-0002", "type": "work_item", "title": "Done step", "status": "done" },
+                { "id": "FIND-0001", "type": "finding", "title": "Resolved note", "status": "resolved", "attributes": { "blocking": false, "resolution": "fixed" } },
+                { "id": "DEC-0001", "type": "decision", "title": "Decision", "status": "resolved", "attributes": { "question": "Proceed?", "options": ["Yes"], "choice": "Yes" } },
+                { "id": "EVD-0001", "type": "evidence", "title": "Review pass", "status": "verified", "attributes": { "kind": "independent_review", "verdict": "pass", "subject_id": "GOAL-CLI-MIG", "summary": "LGTM" } }
+            ]
+        }),
+    );
+
+    let mig = assert_ok_json(&run_ro(ws, h, &["migrate-from-gdd", "--json"]), "cli migrate-from-gdd");
+    assert_eq!(mig["report"]["findings_imported"], 1);
+    assert_eq!(mig["report"]["decisions_imported"], 1);
+    assert_eq!(mig["report"]["evidence_imported"], 1);
+    assert_eq!(mig["report"]["secondary_outcomes_imported"], 1);
+    assert_eq!(mig["report"]["superseded_work_items_imported"], 1);
+    assert_eq!(mig["report"]["defect_behaviors_imported"], 1);
+    assert_eq!(
+        mig["report"]["converted_configs"],
+        json!(["certification.json", "models.json", "tests.json"])
+    );
+
+    // Defect behavior is queryable directly after migration
+    let defs = assert_ok_json(
+        &run_ro(ws, h, &["behavior", "list", "--status", "defect", "--json"]),
+        "behavior list defect after migration",
+    );
+    assert_eq!(defs["behaviors"].as_array().unwrap().len(), 1);
+    assert_eq!(defs["behaviors"][0]["behavior_id"], "B-CLI-DEF");
+
+    // Pin converted configs with CON-01 proof and execute real CLI commands against migrated configs!
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &["authority", "keygen", "--key-id", "rodney", "--passphrase-env", "RO_TEST_PASS", "--json"],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "keygen",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority", "enable-regulated", "--approver-id", "rodney", "--role", "lead",
+                "--key-id", "rodney", "--passphrase-env", "RO_TEST_PASS", "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "enable regulated",
+    );
+
+    for (kind, path) in [
+        ("models", ".ro/models.json"),
+        ("tests", ".ro/tests.json"),
+        ("certification", ".ro/certification.json"),
+    ] {
+        let dig = assert_ok_json(
+            &run_ro(ws, h, &["config", "digest", "--kind", kind, "--path", path, "--json"]),
+            &format!("digest {kind}"),
+        );
+        let sha = dig["sha256"].as_str().unwrap();
+        let sig = assert_ok_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "authority", "sign-action", "--action", "config.pin", "--subject", kind,
+                    "--payload", sha, "--key-id", "rodney", "--approver", "rodney", "--role", "lead",
+                    "--passphrase-env", "RO_TEST_PASS", "--json",
+                ],
+                &[("RO_TEST_PASS", "test-pass-123")],
+            ),
+            &format!("sign {kind}"),
+        );
+        let proof_json = serde_json::to_string(&sig["proof"]).unwrap();
+        assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &["config", "pin", "--kind", kind, "--path", path, "--proof-json", &proof_json, "--json"],
+            ),
+            &format!("pin {kind}"),
+        );
+    }
+
+    // Real CLI commands accept the migrated configs!
+    let models_out = assert_ok_json(&run_ro(ws, h, &["models", "list", "--json"]), "models list migrated");
+    assert_eq!(models_out["rungs"].as_array().unwrap().len(), 2);
+
+    let test_out = assert_ok_json(
+        &run_ro(ws, h, &["test", "run", "--goal", "GOAL-CLI-MIG", "--json"]),
+        "test run migrated",
+    );
+    assert_eq!(test_out["run"]["passed"], true);
+
+    let cert_brief = assert_ok_json(
+        &run_ro(ws, h, &["certify", "brief", "--goal", "GOAL-CLI-MIG", "--json"]),
+        "certify brief migrated",
+    );
+    assert_eq!(cert_brief["command"], "certify.brief");
+
+    // Unrecognized top-level .gdd certification mode fails closed with migration_source_invalid
+    let bad = TempDir::new().unwrap();
+    fs::create_dir_all(bad.path().join(".gdd")).unwrap();
+    write_json(&bad.path().join(".gdd/certification.json"), &json!({ "mode": "bogus" }));
+    assert_err_json(
+        &run_ro(bad.path(), h, &["migrate-from-gdd", "--json"]),
+        "migration_source_invalid",
+        "bad certification mode refused",
+    );
+}

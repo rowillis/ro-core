@@ -1,5 +1,5 @@
 //! Core `.ro/` offline delivery engine (`RoEngine`).
-// governs: B-29645faa, B-7e012129
+// governs: B-29645faa, B-7e012129, B-74ab0d91
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -2225,7 +2225,10 @@ impl<'a> RoEngine<'a> {
 
         // 2. Unfinished work items
         for w in &detail.work_items {
-            if !matches!(w.status, WorkItemStatus::Done | WorkItemStatus::Waived) {
+            if !matches!(
+                w.status,
+                WorkItemStatus::Done | WorkItemStatus::Waived | WorkItemStatus::Superseded
+            ) {
                 issues.push(format!("work item {} is still {:?}", w.id, w.status));
             }
         }

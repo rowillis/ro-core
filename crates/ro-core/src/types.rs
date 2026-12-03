@@ -1,5 +1,5 @@
 //! Canonical `.ro/` domain records and reports.
-// governs: B-29645faa, B-7e012129
+// governs: B-29645faa, B-7e012129, B-74ab0d91
 
 use std::collections::BTreeMap;
 
@@ -246,6 +246,7 @@ pub enum WorkItemStatus {
     Done,
     Waived,
     Blocked,
+    Superseded,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -517,6 +518,12 @@ pub struct GoalDetail {
     #[serde(default)]
     pub accepted_at: Option<String>,
     #[serde(default)]
+    pub secondary_outcomes: Vec<String>,
+    #[serde(default)]
+    pub authority: Option<serde_json::Value>,
+    #[serde(default)]
+    pub reviews: Vec<serde_json::Value>,
+    #[serde(default)]
     pub next_sequences: BTreeMap<String, u64>,
 }
 
@@ -544,6 +551,9 @@ impl GoalDetail {
             acceptance_receipt_id: None,
             accepted_by: None,
             accepted_at: None,
+            secondary_outcomes: Vec::new(),
+            authority: None,
+            reviews: Vec::new(),
             next_sequences,
         }
     }
@@ -641,6 +651,26 @@ pub struct MigrationReport {
     pub plans_imported: usize,
     pub goals_imported: usize,
     pub events_imported: usize,
+    #[serde(default)]
+    pub findings_imported: usize,
+    #[serde(default)]
+    pub decisions_imported: usize,
+    #[serde(default)]
+    pub evidence_imported: usize,
+    #[serde(default)]
+    pub reviews_imported: usize,
+    #[serde(default)]
+    pub certifications_imported: usize,
+    #[serde(default)]
+    pub secondary_outcomes_imported: usize,
+    #[serde(default)]
+    pub superseded_work_items_imported: usize,
+    #[serde(default)]
+    pub defect_behaviors_imported: usize,
+    #[serde(default)]
+    pub converted_configs: Vec<String>,
+    #[serde(default)]
+    pub accounted_legacy_artifacts: Vec<String>,
 }
 
 pub fn validate_schema_version(version: &str) -> Result<(), CoreError> {

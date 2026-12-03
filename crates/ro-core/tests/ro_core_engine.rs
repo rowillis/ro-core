@@ -4608,3 +4608,318 @@ fn slice2_state_machine_uniqueness_locks_and_views() {
         .unwrap();
     assert_eq!(pinned.kind, ConfigKind::Tests);
 }
+
+// verifies: B-74ab0d91
+#[test]
+fn slice3_lossless_migration_configs_entities_and_accounting() {
+    use ro_core::types::{DecisionStatus, FindingStatus, WorkItemStatus};
+
+    let dir = TempDir::new().unwrap();
+    let gdd = dir.path().join(".gdd");
+    fs::create_dir_all(gdd.join("areas")).unwrap();
+    fs::create_dir_all(gdd.join("outcomes")).unwrap();
+    fs::create_dir_all(gdd.join("behaviors")).unwrap();
+    fs::create_dir_all(gdd.join("goals/GOAL-MIG-1")).unwrap();
+
+    fs::write(
+        gdd.join("areas/AREA-1.json"),
+        serde_json::to_vec_pretty(&json!({
+            "id": "AREA-1",
+            "name": "Core",
+            "status": "confirmed"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    for oid in ["O-1", "O-2"] {
+        fs::write(
+            gdd.join(format!("outcomes/{oid}.json")),
+            serde_json::to_vec_pretty(&json!({
+                "id": oid,
+                "statement": format!("Outcome {oid}"),
+                "area_id": "AREA-1",
+                "status": "confirmed"
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    }
+
+    // Active behavior carrying a GDD `defect` metadata object -> promoted to BehaviorStatus::Defect
+    // + preserves .ro/behavior-defects/B-DEF-MIG.json
+    fs::write(
+        gdd.join("behaviors/B-DEF-MIG.json"),
+        serde_json::to_vec_pretty(&json!({
+            "id": "B-DEF-MIG",
+            "statement": "Behavior with GDD defect metadata",
+            "status": "active",
+            "supports": ["O-1"],
+            "applies_to": ["src/lib.rs"],
+            "defect": {
+                "report": "Fails when input contains NUL byte",
+                "reported_by": "rodney",
+                "at": "2026-12-03T01:00:00Z"
+            }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    // SC-0001: GDD models.json, tests.json, certification.json -> .ro schemas
+    fs::write(
+        gdd.join("models.json"),
+        serde_json::to_vec_pretty(&json!({
+            "schema_version": "1.0",
+            "roles": {
+                "coder": [{ "provider": "gemini", "model": "gemini-4-neon-medium", "reasoning": "medium" }],
+                "advisor": [
+                    { "provider": "gemini", "model": "gemini-4-neon-high", "reasoning": "high" },
+                    { "provider": "claude", "model": "claude-opus-5-5", "reasoning": "high" }
+                ],
+                "certifier": [
+                    { "provider": "claude", "model": "claude-opus-5-5", "reasoning": "high" }
+                ]
+            },
+            "rotate": { "advisor": [0, 1] }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("tests.json"),
+        serde_json::to_vec_pretty(&json!({
+            "schema_version": "1.0",
+            "entries": [
+                { "pattern": "crates/ro-store/**/*.rs", "results": "exit", "command": "set -- {files}; cargo test --offline -p ro-store" },
+                { "pattern": "**/*.rs", "results": "exit", "command": "set -- {files}; cargo test --offline" }
+            ]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("certification.json"),
+        serde_json::to_vec_pretty(&json!({
+            "reviewer": "models.json#certifier",
+            "invoke": ".gdd-controller/scripts/certify.sh {brief} {workspace}",
+            "approved_by": "Rodney Willis"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    // SC-0003: checkpoints.json, ledger.json, autonomy.json, authority.json accounted cleanly
+    fs::write(
+        gdd.join("checkpoints.json"),
+        r#"{"schema_version":"1.0","checkpoints":[{"id":"CHK-1"}]}"#,
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("ledger.json"),
+        r#"{"schema_version":"1.0","entries":[]}"#,
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("autonomy.json"),
+        r#"{"schema_version":"1.0","grant":{"id":"RAG-0001","approved_by":"Rodney Willis","covers":["goal start"]}}"#,
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("authority.json"),
+        r#"{"schema_version":"1.0","mode":"solo"}"#,
+    )
+    .unwrap();
+
+    // SC-0002 & SC-0003: goal with authority, secondary outcomes, findings, decisions, evidence, reviews, certification, superseded work item
+    fs::write(
+        gdd.join("goals/GOAL-MIG-1/goal.json"),
+        serde_json::to_vec_pretty(&json!({
+            "id": "GOAL-MIG-1",
+            "status": "satisfied",
+            "outcomes": ["O-1", "O-2"],
+            "authority": {
+                "autonomous_repairs": true,
+                "scope_change": "human",
+                "autonomous": { "id": "AUT-0001", "granted_by": "Rodney Willis" }
+            }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        gdd.join("goals/GOAL-MIG-1/graph.json"),
+        serde_json::to_vec_pretty(&json!({
+            "goal_id": "GOAL-MIG-1",
+            "nodes": [
+                { "id": "GOAL-MIG-1", "type": "goal", "title": "Migrated Goal", "status": "satisfied" },
+                { "id": "WORK-0001", "type": "work_item", "title": "Old superseded work", "status": "superseded" },
+                { "id": "WORK-0002", "type": "work_item", "title": "Actual work", "status": "done", "attributes": { "changed_paths": ["src/lib.rs"], "claim": "done" } },
+                {
+                    "id": "FIND-0001",
+                    "type": "finding",
+                    "title": "Pending blocking defect",
+                    "status": "pending",
+                    "attributes": {
+                        "blocking": true,
+                        "why": "Missing guard",
+                        "consequence": "Allows invalid transition"
+                    }
+                },
+                {
+                    "id": "DEC-0001",
+                    "type": "decision",
+                    "title": "Keep scope",
+                    "status": "resolved",
+                    "attributes": {
+                        "question": "Keep scope?",
+                        "options": ["Yes", "No"],
+                        "choice": "Yes",
+                        "rationale": "Preserves outcome"
+                    }
+                },
+                {
+                    "id": "EVD-0001",
+                    "type": "evidence",
+                    "title": "Test run passed",
+                    "status": "verified",
+                    "attributes": {
+                        "kind": "test_run",
+                        "verdict": "pass",
+                        "subject_id": "GOAL-MIG-1",
+                        "run_id": "RUN-20261203T010000Z-abcdef01",
+                        "commit": "abcdef01",
+                        "dirty": false,
+                        "summary": "All tests passed"
+                    }
+                },
+                {
+                    "id": "EVD-0002",
+                    "type": "evidence",
+                    "title": "Certification passed",
+                    "status": "verified",
+                    "attributes": {
+                        "kind": "certification",
+                        "verdict": "pass",
+                        "subject_id": "GOAL-MIG-1",
+                        "certifier": "gemini-4-neon-high",
+                        "summary": "All checks met",
+                        "notes": ["Minor note carried"]
+                    }
+                },
+                {
+                    "id": "REV-0001",
+                    "type": "review",
+                    "title": "Round 1 review",
+                    "status": "verified",
+                    "attributes": { "verdict": "PASS" }
+                }
+            ]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    let clock = TestClock(1_796_300_000);
+    let report = RoEngine::migrate_from_gdd(dir.path(), None, &clock)
+        .expect("lossless migration must succeed");
+
+    assert_eq!(report.findings_imported, 1);
+    assert_eq!(report.decisions_imported, 1);
+    assert_eq!(report.evidence_imported, 2);
+    assert_eq!(report.reviews_imported, 1);
+    assert_eq!(report.certifications_imported, 1);
+    assert_eq!(report.secondary_outcomes_imported, 1);
+    assert_eq!(report.superseded_work_items_imported, 1);
+    assert_eq!(report.defect_behaviors_imported, 1);
+    assert_eq!(
+        report.converted_configs,
+        vec![
+            "certification.json".to_string(),
+            "models.json".to_string(),
+            "tests.json".to_string(),
+        ]
+    );
+    for expected in [
+        "authority.json",
+        "autonomy.json",
+        "behavior-defects/B-DEF-MIG.json",
+        "checkpoints.json",
+        "ledger.json",
+        "legacy-gdd-tests.json",
+    ] {
+        assert!(
+            report.accounted_legacy_artifacts.contains(&expected.to_string()),
+            "expected {expected:?} in accounted_legacy_artifacts={:?}",
+            report.accounted_legacy_artifacts
+        );
+    }
+
+    // Verify converted .ro configs
+    let models_json: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(dir.path().join(".ro/models.json")).unwrap()).unwrap();
+    assert!(models_json["rungs"].as_array().unwrap().len() == 4);
+    assert_eq!(models_json["rotate"]["advisor"], json!([0, 1]));
+
+    let tests_json: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(dir.path().join(".ro/tests.json")).unwrap()).unwrap();
+    assert_eq!(tests_json["command"], json!(["cargo", "test", "--offline"]));
+
+    let cert_json: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(dir.path().join(".ro/certification.json")).unwrap()).unwrap();
+    assert_eq!(cert_json["mode"], "ladder");
+    assert_eq!(cert_json["models_config"], ".ro/models.json");
+
+    // Verify imported entities and index rebuild safety
+    let eng = RoEngine::open(dir.path(), &clock).unwrap();
+    eng.store().rebuild_index().unwrap();
+    let def_beh = eng.store().read_behavior("B-DEF-MIG").unwrap();
+    assert_eq!(def_beh.status, BehaviorStatus::Defect);
+    assert!(dir.path().join(".ro/behavior-defects/B-DEF-MIG.json").is_file());
+
+    let gv = eng.goal_get("GOAL-MIG-1").unwrap();
+    assert_eq!(gv.detail.secondary_outcomes, vec!["O-2".to_string()]);
+    assert!(gv.detail.authority.is_some());
+    assert_eq!(gv.detail.findings.len(), 1);
+    assert_eq!(gv.detail.findings[0].severity, FindingSeverity::Blocking);
+    assert_eq!(gv.detail.findings[0].status, FindingStatus::Open);
+    assert_eq!(gv.detail.findings[0].consequence.as_deref(), Some("Allows invalid transition"));
+    assert_eq!(gv.detail.decisions.len(), 1);
+    assert_eq!(gv.detail.decisions[0].status, DecisionStatus::Resolved);
+    assert_eq!(gv.detail.decisions[0].selected_option.as_deref(), Some("Yes"));
+    assert_eq!(gv.detail.evidence.len(), 2);
+    assert_eq!(gv.detail.test_runs.len(), 1);
+    assert_eq!(gv.detail.reviews.len(), 1);
+    assert_eq!(gv.detail.review_rounds, 1);
+    assert_eq!(gv.detail.certification_rounds, 1);
+    assert_eq!(gv.detail.certification.as_ref().unwrap().notes, vec!["Minor note carried"]);
+    assert_eq!(gv.detail.work_items[0].status, WorkItemStatus::Superseded);
+
+    // Unrecognized provider/mode/defect metadata fail closed with migration_source_invalid (Rule 17)
+    let bad_prov = TempDir::new().unwrap();
+    fs::create_dir_all(bad_prov.path().join(".gdd")).unwrap();
+    fs::write(
+        bad_prov.path().join(".gdd/models.json"),
+        r#"{"schema_version":"1.0","roles":{"coder":[{"provider":"bogus_llm"}]}}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_prov.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+
+    let bad_def = TempDir::new().unwrap();
+    fs::create_dir_all(bad_def.path().join(".gdd/behaviors")).unwrap();
+    fs::write(
+        bad_def.path().join(".gdd/behaviors/B-1.json"),
+        r#"{"id":"B-1","statement":"Beh","status":"active","supports":["O-1"],"defect":"not-an-object"}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        RoEngine::migrate_from_gdd(bad_def.path(), None, &clock)
+            .unwrap_err()
+            .code_str(),
+        "migration_source_invalid"
+    );
+}

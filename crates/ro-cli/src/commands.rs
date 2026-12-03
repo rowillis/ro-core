@@ -1,5 +1,5 @@
 //! Command handlers for all Stream 1 `ro` CLI commands with human-readable and `--json` parity.
-// governs: B-29645faa, B-7e012129
+// governs: B-29645faa, B-7e012129, B-74ab0d91
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -2259,7 +2259,7 @@ fn cmd_migrate_from_gdd(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let report = RoEngine::migrate_from_gdd(&ws, source, &clock)?;
     Ok(CommandOutput::new(
         format!(
-            "Migrated {} -> {} (areas={}, outcomes={}, behaviors={}, ideas={}, plans={}, goals={}, skipped_deferred={})",
+            "Migrated {} -> {} (areas={}, outcomes={}, behaviors={}, ideas={}, plans={}, goals={}, findings={}, decisions={}, evidence={}, converted_configs={:?}, skipped_deferred={})",
             report.source_dir,
             report.target_dir,
             report.areas_imported,
@@ -2268,6 +2268,10 @@ fn cmd_migrate_from_gdd(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             report.ideas_imported,
             report.plans_imported,
             report.goals_imported,
+            report.findings_imported,
+            report.decisions_imported,
+            report.evidence_imported,
+            report.converted_configs,
             report.skipped_deferred.len()
         ),
         json!({
