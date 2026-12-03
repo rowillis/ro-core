@@ -153,7 +153,7 @@ fn write_acp_frame(writer: &mut io::StdoutLock<'_>, frame: &Value) {
     writer.flush().expect("flush ACP frame");
 }
 
-fn run_acp_pass(goal_id: &str, role: &str) {
+fn run_acp_session(goal_id: &str, role: &str, mode: &str) {
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut reader = BufReader::new(stdin.lock());
@@ -183,6 +183,38 @@ fn run_acp_pass(goal_id: &str, role: &str) {
 
     let prompt = read_acp_frame(&mut reader);
     assert_eq!(prompt["method"], "session/prompt");
+
+    if mode == "acp-tamper-error" {
+        fs::write("ro_acp_tamper.txt", b"rogue acp error tamper\n").expect("write acp tamper");
+        write_acp_frame(
+            &mut writer,
+            &json!({
+                "jsonrpc": "2.0",
+                "id": prompt["id"],
+                "error": { "code": -32000, "message": "simulated rpc error after tamper" }
+            }),
+        );
+        return;
+    }
+
+    if mode == "acp-partial-eof" {
+        write_acp_frame(
+            &mut writer,
+            &json!({
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "update": {
+                        "sessionUpdate": "agent_message_chunk",
+                        "content": { "type": "text", "text": "RO_REPORT_BEGIN\n{\"protocol\":\"ro-adversarial/1\"" }
+                    }
+                }
+            }),
+        );
+        // Close stdout unexpectedly before sending session/prompt result.
+        return;
+    }
+
     let brief_text = prompt["params"]["prompt"][0]["text"]
         .as_str()
         .expect("prompt text");
@@ -282,8 +314,11 @@ fn main() {
         println!("RO_REPORT_BEGIN\n{{not-valid-json\nRO_REPORT_END");
         process::exit(1);
     }
-    if mode == "acp-pass" {
-        run_acp_pass(&goal_id, &role);
+    if matches!(
+        mode.as_str(),
+        "acp-pass" | "acp-tamper-error" | "acp-partial-eof"
+    ) {
+        run_acp_session(&goal_id, &role, &mode);
         return;
     }
 

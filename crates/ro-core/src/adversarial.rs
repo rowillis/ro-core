@@ -985,6 +985,15 @@ mod tests {
                 assert!(codes.contains(&"coverage_missing"));
                 assert!(codes.contains(&"invalid_finding_consequence"));
                 assert!(codes.contains(&"inconsistent_fail_without_blocker"));
+                // Verify deterministic (code, path, message) sorted order (FIND-0005).
+                let mut sorted = diagnostics.clone();
+                sorted.sort_by(|a, b| {
+                    a.code
+                        .cmp(&b.code)
+                        .then_with(|| a.path.cmp(&b.path))
+                        .then_with(|| a.message.cmp(&b.message))
+                });
+                assert_eq!(diagnostics, sorted);
             }
             other => panic!("expected Invalid, got {other:?}"),
         }

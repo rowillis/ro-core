@@ -636,3 +636,84 @@ fn git_ignored_file_tamper_fails_closed_e2e() {
     let err_json: Value = serde_json::from_slice(&res.stderr).expect("tamper stderr json");
     assert_eq!(err_json["error"]["code"], "readonly_harness_violation");
 }
+
+// verifies: B-6e2d990a, B-19179964
+#[test]
+fn acp_tamper_before_error_and_partial_frame_eof_fail_closed_e2e() {
+    let ws = TempDir::new().expect("ws");
+    let home = TempDir::new().expect("home");
+    setup_solo_goal(ws.path(), home.path(), "GOAL-ACP-EDGE");
+    let stub_exe = bins().stub.to_string_lossy().into_owned();
+    let marker_dir = TempDir::new().expect("marker_dir");
+    let rung2_marker = marker_dir.path().join("acp_rung2_must_not_run.txt");
+
+    // 1. FIND-0003: ACP rung mutates workspace and returns JSON-RPC error -> must fail with readonly_harness_violation.
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Models,
+        ".ro/models.json",
+        &json!({
+            "schema_version": "1.0",
+            "rungs": [
+                {
+                    "id": "acp-tamper-err",
+                    "role": "advisor",
+                    "harness": "gemini",
+                    "protocol": "acp-v1",
+                    "brief_transport": "acp",
+                    "command": [&stub_exe, "--mode", "acp-tamper-error"]
+                }
+            ]
+        }),
+    );
+    let tamp = run_ro(
+        ws.path(),
+        home.path(),
+        &["review", "run", "--goal", "GOAL-ACP-EDGE", "--json"],
+    );
+    assert!(!tamp.status.success());
+    let tamp_json: Value = serde_json::from_slice(&tamp.stderr).expect("acp tamper stderr json");
+    assert_eq!(tamp_json["error"]["code"], "readonly_harness_violation");
+
+    // 2. FIND-0004: ACP rung streams RO_REPORT_BEGIN and closes stdout before session/prompt response ->
+    //    must fail closed with certification_report_invalid without falling through to rung 2.
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Models,
+        ".ro/models.json",
+        &json!({
+            "schema_version": "1.0",
+            "rungs": [
+                {
+                    "id": "acp-partial-eof",
+                    "role": "certifier",
+                    "harness": "gemini",
+                    "protocol": "acp-v1",
+                    "brief_transport": "acp",
+                    "command": [&stub_exe, "--mode", "acp-partial-eof"]
+                },
+                {
+                    "id": "acp-backup",
+                    "role": "certifier",
+                    "harness": "claude",
+                    "protocol": "exec",
+                    "command": [&stub_exe, "--mode", "pass", "--brief-source", "stdin", "--marker-file", rung2_marker.to_string_lossy()]
+                }
+            ]
+        }),
+    );
+    let eof = run_ro(
+        ws.path(),
+        home.path(),
+        &["certify", "run", "--mode", "ladder", "--goal", "GOAL-ACP-EDGE", "--json"],
+    );
+    assert!(!eof.status.success());
+    let eof_json: Value = serde_json::from_slice(&eof.stderr).expect("acp partial eof stderr json");
+    assert_eq!(eof_json["error"]["code"], "certification_report_invalid");
+    assert!(
+        !rung2_marker.exists(),
+        "no verdict shopping: rung 2 must not execute after ACP rung streamed RO_REPORT_BEGIN before EOF"
+    );
+}

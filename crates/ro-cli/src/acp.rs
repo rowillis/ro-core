@@ -905,15 +905,44 @@ pub fn run_acp_v1_stdio(
     ro_vars: &[(&str, String)],
     brief: &str,
 ) -> Result<Value, CliError> {
+    run_acp_v1_stdio_with_partial(
+        workspace_root,
+        role,
+        harness,
+        argv,
+        api_key_env,
+        ro_vars,
+        brief,
+    )
+    .0
+}
+
+fn run_acp_v1_stdio_with_partial(
+    workspace_root: &Path,
+    role: AgentRole,
+    harness: AgentHarness,
+    argv: &[String],
+    api_key_env: Option<&str>,
+    ro_vars: &[(&str, String)],
+    brief: &str,
+) -> (Result<Value, CliError>, String) {
     if argv.is_empty() {
-        return Err(CliError::invalid_argument(
-            "ACP command argv must not be empty",
-        ));
+        return (
+            Err(CliError::invalid_argument(
+                "ACP command argv must not be empty",
+            )),
+            String::new(),
+        );
     }
     let spec = CommandSpec::new(&argv[0], argv[1..].to_vec()).with_cwd(workspace_root);
-    validate_no_shell_wrapper(&spec)?;
+    if let Err(e) = validate_no_shell_wrapper(&spec) {
+        return (Err(e.into()), String::new());
+    }
 
-    let scratch = ScratchDir::new("ro-exec-home")?;
+    let scratch = match ScratchDir::new("ro-exec-home") {
+        Ok(s) => s,
+        Err(e) => return (Err(e.into()), String::new()),
+    };
     let mut env = EnvAllowlist::new(scratch.path());
     if let Some(key_env) = api_key_env {
         env = env.with_api_key_env(key_env);
@@ -921,7 +950,10 @@ pub fn run_acp_v1_stdio(
     for (k, v) in ro_vars {
         env = env.with_ro_var(*k, v.clone());
     }
-    let resolved_env = env.resolve_from_process()?;
+    let resolved_env = match env.resolve_from_process() {
+        Ok(m) => m,
+        Err(e) => return (Err(e.into()), String::new()),
+    };
 
     let mut cmd = Command::new(&spec.executable);
     cmd.args(&spec.args)
@@ -932,149 +964,191 @@ pub fn run_acp_v1_stdio(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| ro_core::error::CoreError::Exec(ExecError::Io(e)))?;
-    let mut stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| CliError::invalid_argument("ACP child missing piped stdin"))?;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| CliError::invalid_argument("ACP child missing piped stdout"))?;
-    let mut stderr_pipe = child
-        .stderr
-        .take()
-        .ok_or_else(|| CliError::invalid_argument("ACP child missing piped stderr"))?;
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            return (
+                Err(CliError::Core(ro_core::error::CoreError::Exec(
+                    ExecError::Io(e),
+                ))),
+                String::new(),
+            )
+        }
+    };
+    let mut stdin = match child.stdin.take() {
+        Some(s) => s,
+        None => {
+            return (
+                Err(CliError::invalid_argument("ACP child missing piped stdin")),
+                String::new(),
+            )
+        }
+    };
+    let stdout = match child.stdout.take() {
+        Some(s) => s,
+        None => {
+            return (
+                Err(CliError::invalid_argument(
+                    "ACP child missing piped stdout",
+                )),
+                String::new(),
+            )
+        }
+    };
+    let mut stderr_pipe = match child.stderr.take() {
+        Some(s) => s,
+        None => {
+            return (
+                Err(CliError::invalid_argument(
+                    "ACP child missing piped stderr",
+                )),
+                String::new(),
+            )
+        }
+    };
     let guard = ChildCleanupGuard::new(child);
     let mut reader = BufReader::new(stdout);
+    let mut notifications = Vec::new();
 
-    // 1. initialize (protocolVersion: 1)
-    let write_text_file = role == AgentRole::Coder;
-    write_acp_json_line(
-        &mut stdin,
-        &json!({
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "initialize",
-            "params": {
-                "protocolVersion": 1,
-                "clientCapabilities": {
-                    "fs": {
-                        "readTextFile": true,
-                        "writeTextFile": write_text_file
+    let session_res: Result<(String, Vec<Value>, Value), CliError> = (|| {
+        // 1. initialize (protocolVersion: 1)
+        let write_text_file = role == AgentRole::Coder;
+        write_acp_json_line(
+            &mut stdin,
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": 1,
+                    "clientCapabilities": {
+                        "fs": {
+                            "readTextFile": true,
+                            "writeTextFile": write_text_file
+                        }
                     }
                 }
+            }),
+        )?;
+        let _init_result = expect_acp_response(&mut reader, 1, "initialize")?;
+
+        // 2. session/new
+        write_acp_json_line(
+            &mut stdin,
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "session/new",
+                "params": {
+                    "cwd": workspace_root,
+                    "mcpServers": []
+                }
+            }),
+        )?;
+        let new_result = expect_acp_response(&mut reader, 2, "session/new")?;
+        let session_id = new_result
+            .get("sessionId")
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| {
+                CliError::invalid_argument("ACP session/new missing non-empty result.sessionId")
+            })?
+            .to_string();
+
+        // 3. session/prompt + request_permission loop
+        write_acp_json_line(
+            &mut stdin,
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "session/prompt",
+                "params": {
+                    "sessionId": session_id,
+                    "prompt": [{ "type": "text", "text": brief }]
+                }
+            }),
+        )?;
+
+        let mut permission_decisions = Vec::new();
+        let mut prompt_result: Option<Value> = None;
+
+        for _ in 0..MAX_ACP_STDIO_FRAMES {
+            let msg = read_acp_json_line(&mut reader, "session/prompt")?;
+            if msg.get("method").and_then(Value::as_str) == Some("session/request_permission")
+                && msg.get("id").is_some()
+            {
+                let resp = handle_acp_request_permission(role, harness, &msg);
+                write_acp_json_line(&mut stdin, &resp)?;
+                permission_decisions.push(json!({
+                    "id": msg["id"],
+                    "kind": msg.get("params").and_then(|p| p.get("kind")).cloned().unwrap_or(Value::Null),
+                    "optionId": resp.pointer("/result/outcome/optionId").cloned().unwrap_or(Value::Null),
+                    "errorCode": resp.pointer("/result/errorCode").cloned().unwrap_or(Value::Null),
+                }));
+                continue;
             }
-        }),
-    )?;
-    let _init_result = expect_acp_response(&mut reader, 1, "initialize")?;
-
-    // 2. session/new
-    write_acp_json_line(
-        &mut stdin,
-        &json!({
-            "jsonrpc": "2.0",
-            "id": 2,
-            "method": "session/new",
-            "params": {
-                "cwd": workspace_root,
-                "mcpServers": []
+            if msg.get("id").and_then(Value::as_u64) == Some(3) {
+                if let Some(err_obj) = msg.get("error") {
+                    return Err(CliError::invalid_argument(format!(
+                        "ACP session/prompt returned JSON-RPC error: {err_obj}"
+                    )));
+                }
+                prompt_result = Some(msg.get("result").cloned().unwrap_or(Value::Null));
+                break;
             }
-        }),
-    )?;
-    let new_result = expect_acp_response(&mut reader, 2, "session/new")?;
-    let session_id = new_result
-        .get("sessionId")
-        .and_then(Value::as_str)
-        .filter(|s| !s.trim().is_empty())
-        .ok_or_else(|| {
-            CliError::invalid_argument("ACP session/new missing non-empty result.sessionId")
-        })?
-        .to_string();
-
-    // 3. session/prompt + request_permission loop
-    write_acp_json_line(
-        &mut stdin,
-        &json!({
-            "jsonrpc": "2.0",
-            "id": 3,
-            "method": "session/prompt",
-            "params": {
-                "sessionId": session_id,
-                "prompt": [{ "type": "text", "text": brief }]
+            if msg.get("method").is_some() && msg.get("id").is_none() {
+                notifications.push(msg);
+                continue;
             }
-        }),
-    )?;
-
-    let mut permission_decisions = Vec::new();
-    let mut notifications = Vec::new();
-    let mut prompt_result: Option<Value> = None;
-
-    for _ in 0..MAX_ACP_STDIO_FRAMES {
-        let msg = read_acp_json_line(&mut reader, "session/prompt")?;
-        if msg.get("method").and_then(Value::as_str) == Some("session/request_permission")
-            && msg.get("id").is_some()
-        {
-            let resp = handle_acp_request_permission(role, harness, &msg);
-            write_acp_json_line(&mut stdin, &resp)?;
-            permission_decisions.push(json!({
-                "id": msg["id"],
-                "kind": msg.get("params").and_then(|p| p.get("kind")).cloned().unwrap_or(Value::Null),
-                "optionId": resp.pointer("/result/outcome/optionId").cloned().unwrap_or(Value::Null),
-                "errorCode": resp.pointer("/result/errorCode").cloned().unwrap_or(Value::Null),
-            }));
-            continue;
+            return Err(CliError::invalid_argument(format!(
+                "unexpected ACP v1 frame from agent: {msg}"
+            )));
         }
-        if msg.get("id").and_then(Value::as_u64) == Some(3) {
-            if let Some(err_obj) = msg.get("error") {
-                return Err(CliError::invalid_argument(format!(
-                    "ACP session/prompt returned JSON-RPC error: {err_obj}"
-                )));
-            }
-            prompt_result = Some(msg.get("result").cloned().unwrap_or(Value::Null));
-            break;
-        }
-        if msg.get("method").is_some() && msg.get("id").is_none() {
-            notifications.push(msg);
-            continue;
-        }
-        return Err(CliError::invalid_argument(format!(
-            "unexpected ACP v1 frame from agent: {msg}"
-        )));
-    }
 
-    let prompt_result = prompt_result.ok_or_else(|| {
-        CliError::invalid_argument("ACP session/prompt exceeded maximum frame limit without completion")
-    })?;
-
-    drop(stdin);
-    let mut stderr_buf = String::new();
-    let _ = stderr_pipe.read_to_string(&mut stderr_buf);
-    let status = guard.wait_cleanly()?;
+        let prompt_result = prompt_result.ok_or_else(|| {
+            CliError::invalid_argument(
+                "ACP session/prompt exceeded maximum frame limit without completion",
+            )
+        })?;
+        Ok((session_id, permission_decisions, prompt_result))
+    })();
 
     let mut extracted_text = extract_acp_notifications_text(&notifications);
-    if extracted_text.is_empty() {
-        if let Some(fallback) = prompt_result
-            .get("text")
-            .or_else(|| prompt_result.get("output"))
-            .and_then(Value::as_str)
-        {
-            extracted_text = fallback.to_string();
+    drop(stdin);
+    let mut stderr_buf = String::new();
+    match session_res {
+        Ok((session_id, permission_decisions, prompt_result)) => {
+            let _ = stderr_pipe.read_to_string(&mut stderr_buf);
+            let status = match guard.wait_cleanly() {
+                Ok(s) => s,
+                Err(e) => return (Err(e), extracted_text),
+            };
+            if extracted_text.is_empty() {
+                if let Some(fallback) = prompt_result
+                    .get("text")
+                    .or_else(|| prompt_result.get("output"))
+                    .and_then(Value::as_str)
+                {
+                    extracted_text = fallback.to_string();
+                }
+            }
+            let payload = json!({
+                "session_id": session_id,
+                "permission_decisions": permission_decisions,
+                "notifications": notifications,
+                "prompt_result": prompt_result,
+                "text": extracted_text,
+                "exit_code": status.code(),
+                "success": status.success(),
+                "stderr": stderr_buf,
+            });
+            (Ok(payload), extracted_text)
+        }
+        Err(err) => {
+            drop(guard);
+            (Err(err), extracted_text)
         }
     }
-
-    Ok(json!({
-        "session_id": session_id,
-        "permission_decisions": permission_decisions,
-        "notifications": notifications,
-        "prompt_result": prompt_result,
-        "text": extracted_text,
-        "exit_code": status.code(),
-        "success": status.success(),
-        "stderr": stderr_buf,
-    }))
 }
 
 /// Extracts concatenated assistant text from ACP v1 `session/update` notifications.
@@ -1270,7 +1344,12 @@ pub fn execute_adversarial_ladder(
         enum RungRawResult {
             ExecOk(CommandOutput),
             AcpOk(Value),
-            SpawnOrIoErr(String),
+            Unreachable(String),
+            PartialOrFatal {
+                err: CliError,
+                partial_text: String,
+                allow_unreachable: bool,
+            },
         }
 
         let raw_res = match protocol {
@@ -1284,38 +1363,52 @@ pub fn execute_adversarial_ladder(
             ) {
                 Ok(out) => RungRawResult::ExecOk(out),
                 Err(CliError::Exec(ExecError::Io(e))) => {
-                    RungRawResult::SpawnOrIoErr(format!("spawn/io failure: {e}"))
+                    RungRawResult::Unreachable(format!("spawn/io failure: {e}"))
                 }
-                Err(e) => return Err(e),
+                Err(e) => RungRawResult::PartialOrFatal {
+                    err: e,
+                    partial_text: String::new(),
+                    allow_unreachable: false,
+                },
             },
-            RungProtocol::AcpV1 => match run_acp_v1_stdio(
-                engine.workspace_root(),
-                agent_role,
-                rung_harness,
-                &rung.command,
-                rung.api_key_env.as_deref(),
-                &ro_vars,
-                &brief.text,
-            ) {
-                Ok(val) => RungRawResult::AcpOk(val),
-                Err(CliError::Core(ro_core::error::CoreError::Exec(ExecError::Io(e)))) => {
-                    RungRawResult::SpawnOrIoErr(format!("acp spawn/io failure: {e}"))
+            RungProtocol::AcpV1 => {
+                let (acp_res, partial_text) = run_acp_v1_stdio_with_partial(
+                    engine.workspace_root(),
+                    agent_role,
+                    rung_harness,
+                    &rung.command,
+                    rung.api_key_env.as_deref(),
+                    &ro_vars,
+                    &brief.text,
+                );
+                match acp_res {
+                    Ok(val) => RungRawResult::AcpOk(val),
+                    Err(CliError::Core(ro_core::error::CoreError::Exec(ExecError::Io(e)))) => {
+                        RungRawResult::Unreachable(format!("acp spawn/io failure: {e}"))
+                    }
+                    Err(e) => {
+                        let is_eof = matches!(
+                            &e,
+                            CliError::InvalidArgument(msg)
+                                if msg.contains("closed stdout unexpectedly")
+                        );
+                        RungRawResult::PartialOrFatal {
+                            err: e,
+                            partial_text,
+                            allow_unreachable: is_eof,
+                        }
+                    }
                 }
-                Err(CliError::InvalidArgument(msg))
-                    if msg.contains("closed stdout unexpectedly") =>
-                {
-                    RungRawResult::SpawnOrIoErr(msg)
-                }
-                Err(e) => return Err(e),
-            },
+            }
         };
 
-        // Always inspect workspace integrity immediately after child exits/fails before inspecting output.
+        // FIND-0003: Always inspect workspace integrity unconditionally after every rung
+        // invocation (even on errors) before inspecting output or propagating errors.
         let post_snapshot = WorkspaceSnapshot::capture(engine.workspace_root())?;
         pre_snapshot.verify_unchanged(&post_snapshot)?;
 
         let (success, exit_code, raw_text, stderr) = match raw_res {
-            RungRawResult::SpawnOrIoErr(reason) => {
+            RungRawResult::Unreachable(reason) => {
                 tried_rungs.push(json!({
                     "rung": rung_label,
                     "role_index": role_idx,
@@ -1323,6 +1416,32 @@ pub fn execute_adversarial_ladder(
                     "reason": reason,
                 }));
                 continue;
+            }
+            RungRawResult::PartialOrFatal {
+                err,
+                partial_text,
+                allow_unreachable,
+            } => {
+                // FIND-0004: If an ACP rung emitted RO_REPORT_BEGIN before EOF/error,
+                // validate and fail closed without falling through to later rungs.
+                if !partial_text.is_empty()
+                    && !matches!(
+                        parse_and_validate_adversarial_report(&partial_text, &brief),
+                        ReportParseOutcome::NoAttemptedFrame
+                    )
+                {
+                    (false, None, partial_text, err.message())
+                } else if allow_unreachable {
+                    tried_rungs.push(json!({
+                        "rung": rung_label,
+                        "role_index": role_idx,
+                        "status": "unreachable",
+                        "reason": err.message(),
+                    }));
+                    continue;
+                } else {
+                    return Err(err);
+                }
             }
             RungRawResult::ExecOk(out) => (out.success, out.exit_code, out.stdout, out.stderr),
             RungRawResult::AcpOk(val) => {

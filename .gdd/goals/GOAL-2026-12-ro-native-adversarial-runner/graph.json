@@ -17,23 +17,23 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "ro review brief and ro certify brief assemble deterministic controller-owned briefs with unambiguous first-line headers, bound request_id, brief_sha256, required SC-*/CON-* check IDs, governing behaviors, traceability gaps, test state, and prior findings/rounds.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro review brief and ro certify brief assemble deterministic controller-owned briefs with unambiguous first-line headers, bound request_id, brief_sha256, required SC-*/CON-* check IDs, governing behaviors, traceability gaps, test state, and prior findings/rounds."
       },
       "created_at": "2026-12-03T00:47:13.488Z",
-      "updated_at": "2026-12-03T00:47:13.488Z"
+      "updated_at": "2026-12-03T01:51:49.117Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "ro-core::adversarial strictly parses single-frame RO_REPORT_BEGIN..RO_REPORT_END ro-adversarial/1 reports, rejects malformed/truncated/duplicate/mismatched/incomplete/inconsistent reports with sorted diagnostics, overrides dishonest proposed_verdict pass whenever any check is not_met or any blocking finding is present, and automatically persists blocking and advisory findings with consequences plus certification notes.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-core::adversarial strictly parses single-frame RO_REPORT_BEGIN..RO_REPORT_END ro-adversarial/1 reports, rejects malformed/truncated/duplicate/mismatched/incomplete/inconsistent reports with sorted diagnostics, overrides dishonest proposed_verdict pass whenever any check is not_met or any blocking finding is present, and automatically persists blocking and advisory findings with consequences plus certification notes."
       },
       "created_at": "2026-12-03T00:47:13.488Z",
-      "updated_at": "2026-12-03T00:47:13.488Z"
+      "updated_at": "2026-12-03T01:51:49.117Z"
     },
     {
       "id": "SC-0003",
@@ -72,119 +72,119 @@
       "id": "CON-0001",
       "type": "constraint",
       "title": "CON-03 & CON-04 preservation: zero shell wrappers, env_clear() allowlist with isolated scratch HOME, digest-pinned .ro/models.json and .ro/certification.json with no unpinned -- passthrough arguments, and unified ReadOnlyGate enforcement across all harnesses.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "CON-03 & CON-04 preservation: zero shell wrappers, env_clear() allowlist with isolated scratch HOME, digest-pinned .ro/models.json and .ro/certification.json with no unpinned -- passthrough arguments, and unified ReadOnlyGate enforcement across all harnesses."
       },
       "created_at": "2026-12-03T00:47:13.488Z",
-      "updated_at": "2026-12-03T00:47:13.488Z"
+      "updated_at": "2026-12-03T01:51:49.117Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "Bootstrap isolation & Rule 17 closed-form parsing: never overwrite repo-root GDD 32.1.3 surfaces or .gdd-controller/; keep all ro tests inside tempfile::TempDir; refuse unrecognized enum/config values cleanly with explicit tests; keep .ro/ JSON structs backwards-compatible via #[serde(default)].",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Bootstrap isolation & Rule 17 closed-form parsing: never overwrite repo-root GDD 32.1.3 surfaces or .gdd-controller/; keep all ro tests inside tempfile::TempDir; refuse unrecognized enum/config values cleanly with explicit tests; keep .ro/ JSON structs backwards-compatible via #[serde(default)]."
       },
       "created_at": "2026-12-03T00:47:13.488Z",
-      "updated_at": "2026-12-03T00:47:13.488Z"
+      "updated_at": "2026-12-03T01:51:49.117Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "ro-exec spawns processes strictly via Command::new(exe).args(argv) refusing shell wrappers and env bypasses (shell_invocation_forbidden), enforces 6 KiB soft / 64 KiB hard brief bounds, rejects relative Windows PATH entries, and resolves .cmd/.bat shims without cmd.exe.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-exec spawns processes strictly via Command::new(exe).args(argv) refusing shell wrappers and env bypasses (shell_invocation_forbidden), enforces 6 KiB soft / 64 KiB hard brief bounds, rejects relative Windows PATH entries, and resolves .cmd/.bat shims without cmd.exe.",
         "behavior_id": "B-8f569804"
       },
       "created_at": "2026-12-03T00:47:13.488Z",
-      "updated_at": "2026-12-03T00:47:13.488Z"
+      "updated_at": "2026-12-03T01:51:49.117Z"
     },
     {
       "id": "CON-0004",
       "type": "constraint",
       "title": "ro-exec isolates child environments with env_clear() and an explicit allowlist (PATH, isolated HOME, single api_key_env, RO_*), creates POSIX 0700/0600 tempfile scratch storage, and restricts URL launches strictly to https:// hosts.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-exec isolates child environments with env_clear() and an explicit allowlist (PATH, isolated HOME, single api_key_env, RO_*), creates POSIX 0700/0600 tempfile scratch storage, and restricts URL launches strictly to https:// hosts.",
         "behavior_id": "B-f561e319"
       },
       "created_at": "2026-12-03T00:47:13.488Z",
-      "updated_at": "2026-12-03T00:47:13.488Z"
+      "updated_at": "2026-12-03T01:51:49.117Z"
     },
     {
       "id": "CON-0005",
       "type": "constraint",
       "title": "validate_env_name rejects reserved HOME, PATH, USERPROFILE, and PATHEXT names case-insensitively as api_key_env.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "validate_env_name rejects reserved HOME, PATH, USERPROFILE, and PATHEXT names case-insensitively as api_key_env.",
         "behavior_id": "B-5347bd4e"
       },
       "created_at": "2026-12-03T00:47:13.488Z",
-      "updated_at": "2026-12-03T00:47:13.488Z"
+      "updated_at": "2026-12-03T01:51:49.117Z"
     },
     {
       "id": "CON-0006",
       "type": "constraint",
       "title": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
         "behavior_id": "B-c9e94d51"
       },
       "created_at": "2026-12-03T00:47:13.488Z",
-      "updated_at": "2026-12-03T00:47:13.488Z"
+      "updated_at": "2026-12-03T01:51:49.117Z"
     },
     {
       "id": "CON-0007",
       "type": "constraint",
       "title": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
         "behavior_id": "B-b36e6199"
       },
       "created_at": "2026-12-03T00:47:13.488Z",
-      "updated_at": "2026-12-03T00:47:13.488Z"
+      "updated_at": "2026-12-03T01:51:49.117Z"
     },
     {
       "id": "CON-0008",
       "type": "constraint",
       "title": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
         "behavior_id": "B-e329adf1"
       },
       "created_at": "2026-12-03T00:47:13.488Z",
-      "updated_at": "2026-12-03T00:47:13.488Z"
+      "updated_at": "2026-12-03T01:51:49.117Z"
     },
     {
       "id": "CON-0009",
       "type": "constraint",
       "title": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
         "behavior_id": "B-1c3cce70"
       },
       "created_at": "2026-12-03T00:47:13.488Z",
-      "updated_at": "2026-12-03T00:47:13.488Z"
+      "updated_at": "2026-12-03T01:51:49.117Z"
     },
     {
       "id": "CON-0010",
       "type": "constraint",
       "title": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
         "behavior_id": "B-0bf8e637"
       },
       "created_at": "2026-12-03T00:47:13.488Z",
-      "updated_at": "2026-12-03T00:47:13.488Z"
+      "updated_at": "2026-12-03T01:51:49.117Z"
     },
     {
       "id": "WORK-0001",
@@ -533,6 +533,431 @@
       },
       "created_at": "2026-12-03T01:44:30.699Z",
       "updated_at": "2026-12-03T01:44:30.699Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "ACP v1 rung errors bypass post-run WorkspaceSnapshot tamper check",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "ACP v1 rung errors bypass post-run WorkspaceSnapshot tamper check",
+        "subject_id": "SC-0003",
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "In execute_adversarial_ladder (crates/ro-cli/src/acp.rs:1291-1315), run_acp_v1_stdio spawns the child and runs initialize, session/new, and session/prompt, then returns Err(CliError::InvalidArgument(...)) on any JSON-RPC error, malformed JSON line, unexpected frame, or frame-limit overflow. Line 1309 immediately returns Err(e) before line 1314 captures post_snapshot and calls pre_snapshot.verify_unchanged(&post_snapshot). Thus a read-only acp-v1 advisor or certifier rung that mutates workspace files, symlinks, or git state and then returns a JSON-RPC error or malformed frame fails with invalid_argument instead of failing closed with readonly_harness_violation, violating SC-0003. Fix: always capture post_snapshot and verify pre_snapshot.verify_unchanged(&post_snapshot)? before propagating any rung error, and add an E2E test where an acp-v1 rung tampers with the workspace and returns a JSON-RPC error, asserting readonly_harness_violation.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000024",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-03T01:50:24.172Z",
+          "by": "controller"
+        },
+        "resolution": "Refactored run_acp_v1_stdio_with_partial and execute_adversarial_ladder in crates/ro-cli/src/acp.rs so post-run WorkspaceSnapshot::capture and verify_unchanged run unconditionally before propagating any ACP/exec error; added acp-tamper-error E2E test in adversarial_runner.rs asserting readonly_harness_violation."
+      },
+      "created_at": "2026-12-03T01:50:24.172Z",
+      "updated_at": "2026-12-03T01:54:19.353Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "ACP v1 rung fall-through occurs after RO_REPORT_BEGIN on unexpected EOF",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "ACP v1 rung fall-through occurs after RO_REPORT_BEGIN on unexpected EOF",
+        "subject_id": "SC-0004",
+        "affected_node_ids": [
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "In run_acp_v1_stdio (crates/ro-cli/src/acp.rs:1011-1046), session/update agent_message_chunk notifications are collected in notifications during session/prompt. If an acp-v1 advisor or certifier rung streams RO_REPORT_BEGIN (for example a truncated or partial report) and then crashes or closes stdout before sending the id=3 response, read_acp_json_line returns Err(CliError::InvalidArgument(\"ACP agent closed stdout unexpectedly while waiting for session/prompt\")) and discards notifications. execute_adversarial_ladder (crates/ro-cli/src/acp.rs:1304-1308) matches msg.contains(\"closed stdout unexpectedly\"), classifies the rung as unreachable, and continues to the next rung. This violates SC-0004 (never falling through after RO_REPORT_BEGIN) and permits verdict shopping on acp-v1 ladders. Fix: preserve notifications collected before EOF during session/prompt and inspect extract_acp_notifications_text(&notifications) with parse_and_validate_adversarial_report (failing closed with certification_report_invalid / review_report_invalid whenever RO_REPORT_BEGIN appeared, falling through only when zero RO_REPORT_BEGIN lines were emitted), and add a 2-rung acp-v1 E2E test verifying rung 2 never runs after rung 1 streams RO_REPORT_BEGIN and closes stdout.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000024",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-03T01:50:48.995Z",
+          "by": "controller"
+        },
+        "resolution": "Preserved accumulated session/update assistant notifications across EOF/session-prompt failures in run_acp_v1_stdio_with_partial and inspect partial_text in execute_adversarial_ladder so any attempted RO_REPORT_BEGIN fails closed with certification_report_invalid/review_report_invalid without falling through; added 2-rung acp-partial-eof E2E test asserting rung 2 never runs."
+      },
+      "created_at": "2026-12-03T01:50:48.995Z",
+      "updated_at": "2026-12-03T01:54:19.855Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "No test asserts sorted ordering of ReportDiagnostic entries",
+      "status": "resolved",
+      "attributes": {
+        "classification": "risk",
+        "blocking": false,
+        "summary": "No test asserts sorted ordering of ReportDiagnostic entries",
+        "subject_id": "SC-0002",
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0002 requires rejecting invalid ro-adversarial/1 reports with sorted diagnostics. parse_and_validate_adversarial_report calls sort_diagnostics(&mut diagnostics) in crates/ro-core/src/adversarial.rs:736, so the implementation is currently correct, but validator_rejects_framing_identity_coverage_and_consistency_errors (crates/ro-core/src/adversarial.rs:977-989) only checks codes.contains(...) and never asserts that diagnostics are ordered by (code, path, message). Removing sort_diagnostics would leave every test passing. Non-blocking because sorting is currently implemented; add an order assertion over the returned diagnostics vector.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000024",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-03T01:51:06.414Z",
+          "by": "controller"
+        },
+        "resolution": "Added explicit sorted (code, path, message) equality assertion to validator_rejects_framing_identity_coverage_and_consistency_errors in crates/ro-core/src/adversarial.rs."
+      },
+      "created_at": "2026-12-03T01:51:06.414Z",
+      "updated_at": "2026-12-03T01:54:20.328Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "af6f0efc3a292b7c10cea21fb421dc5e6fc3c2f544e078ea44ff86a02d364781",
+        "summary": "Advisor review at eb36227 verified SC-0001 (deterministic brief assembly), SC-0002 (ro-adversarial/1 validation, dishonest-pass overrides, finding/note persistence; minor FIND-0005), and CON-0001..CON-0010 against controller gate EVD-0003 (RUN-20261203T013016Z-fcd8a84c), 3-OS CI EVD-0004, and clean surfaces check. SC-0003 and SC-0004 remain blocked by FIND-0003 and FIND-0004.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T013016Z-fcd8a84c.json",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T01:51:49.117Z",
+      "updated_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "315d3ce536ae70307d6946c8878cb517b4eaae5557db47c1cb70e52e7c5f1086",
+        "summary": "Advisor review at eb36227 verified SC-0001 (deterministic brief assembly), SC-0002 (ro-adversarial/1 validation, dishonest-pass overrides, finding/note persistence; minor FIND-0005), and CON-0001..CON-0010 against controller gate EVD-0003 (RUN-20261203T013016Z-fcd8a84c), 3-OS CI EVD-0004, and clean surfaces check. SC-0003 and SC-0004 remain blocked by FIND-0003 and FIND-0004.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T013016Z-fcd8a84c.json",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T01:51:49.117Z",
+      "updated_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "2adcd3cbedacc7a85230ea390d9fb460a3f74d94dc011e5963d2851b1dc5b3ea",
+        "summary": "Advisor review at eb36227 verified SC-0001 (deterministic brief assembly), SC-0002 (ro-adversarial/1 validation, dishonest-pass overrides, finding/note persistence; minor FIND-0005), and CON-0001..CON-0010 against controller gate EVD-0003 (RUN-20261203T013016Z-fcd8a84c), 3-OS CI EVD-0004, and clean surfaces check. SC-0003 and SC-0004 remain blocked by FIND-0003 and FIND-0004.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T013016Z-fcd8a84c.json",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T01:51:49.117Z",
+      "updated_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "563d83622845a711de422e586a30ea21283b5dd29f699a905e977f714259e785",
+        "summary": "Advisor review at eb36227 verified SC-0001 (deterministic brief assembly), SC-0002 (ro-adversarial/1 validation, dishonest-pass overrides, finding/note persistence; minor FIND-0005), and CON-0001..CON-0010 against controller gate EVD-0003 (RUN-20261203T013016Z-fcd8a84c), 3-OS CI EVD-0004, and clean surfaces check. SC-0003 and SC-0004 remain blocked by FIND-0003 and FIND-0004.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T013016Z-fcd8a84c.json",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T01:51:49.117Z",
+      "updated_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "0766d165b96b4cbc4a5222e078d5f098137158f78b1d88b81d59ee03e4be4203",
+        "summary": "Advisor review at eb36227 verified SC-0001 (deterministic brief assembly), SC-0002 (ro-adversarial/1 validation, dishonest-pass overrides, finding/note persistence; minor FIND-0005), and CON-0001..CON-0010 against controller gate EVD-0003 (RUN-20261203T013016Z-fcd8a84c), 3-OS CI EVD-0004, and clean surfaces check. SC-0003 and SC-0004 remain blocked by FIND-0003 and FIND-0004.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T013016Z-fcd8a84c.json",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:48795bdaa99285371246c78b76fb7dda7d51e8609b57c9695b8c2f1b8226f09d"
+      },
+      "created_at": "2026-12-03T01:51:49.117Z",
+      "updated_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "a58ced9c7bc67bcf1b3157a2abd66836cf69370c04303ea1a733a7f6175bf274",
+        "summary": "Advisor review at eb36227 verified SC-0001 (deterministic brief assembly), SC-0002 (ro-adversarial/1 validation, dishonest-pass overrides, finding/note persistence; minor FIND-0005), and CON-0001..CON-0010 against controller gate EVD-0003 (RUN-20261203T013016Z-fcd8a84c), 3-OS CI EVD-0004, and clean surfaces check. SC-0003 and SC-0004 remain blocked by FIND-0003 and FIND-0004.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T013016Z-fcd8a84c.json",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:7c72c9ce8256750e39966e41aec29aeba3d12abce9f7d6d712d5fb6faab968ad"
+      },
+      "created_at": "2026-12-03T01:51:49.117Z",
+      "updated_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "f9a10930b1b0b1e85c8ae5ff6ff360512be78fb37584d3729f01bfecda63c7cc",
+        "summary": "Advisor review at eb36227 verified SC-0001 (deterministic brief assembly), SC-0002 (ro-adversarial/1 validation, dishonest-pass overrides, finding/note persistence; minor FIND-0005), and CON-0001..CON-0010 against controller gate EVD-0003 (RUN-20261203T013016Z-fcd8a84c), 3-OS CI EVD-0004, and clean surfaces check. SC-0003 and SC-0004 remain blocked by FIND-0003 and FIND-0004.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T013016Z-fcd8a84c.json",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:dce257eef1aebde26b0b8b272f448047875bb1f5884405314b3ad941b336012f"
+      },
+      "created_at": "2026-12-03T01:51:49.117Z",
+      "updated_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "Advisor review at eb36227 verified SC-0001 (deterministic brief assembly), SC-0002 (ro-adversarial/1 validation, dishonest-pass overrides, finding/note persistence; minor FIND-0005), and CON-0001..CON-0010 against controller gate EVD-0003 (RUN-20261203T013016Z-fcd8a84c), 3-OS CI EVD-0004, and clean surfaces check. SC-0003 and SC-0004 remain blocked by FIND-0003 and FIND-0004.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T013016Z-fcd8a84c.json",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:392e20db5507d97d03e493844e6cd305df04232eadfd63b61e4d23ca79335099"
+      },
+      "created_at": "2026-12-03T01:51:49.117Z",
+      "updated_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "b4067b33112a989513d0a7055a066d2a7b180b278874bf1701ae9aab612e6578",
+        "summary": "Advisor review at eb36227 verified SC-0001 (deterministic brief assembly), SC-0002 (ro-adversarial/1 validation, dishonest-pass overrides, finding/note persistence; minor FIND-0005), and CON-0001..CON-0010 against controller gate EVD-0003 (RUN-20261203T013016Z-fcd8a84c), 3-OS CI EVD-0004, and clean surfaces check. SC-0003 and SC-0004 remain blocked by FIND-0003 and FIND-0004.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T013016Z-fcd8a84c.json",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:b0157ffe90f18955e011571f44fba8be85da849e3cc1a30d785312c16ac171ab"
+      },
+      "created_at": "2026-12-03T01:51:49.117Z",
+      "updated_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "22819f2af1b60a7ccca8cf3b4a5cab2f4b10651727910fe22b371cba38c3eca2",
+        "summary": "Advisor review at eb36227 verified SC-0001 (deterministic brief assembly), SC-0002 (ro-adversarial/1 validation, dishonest-pass overrides, finding/note persistence; minor FIND-0005), and CON-0001..CON-0010 against controller gate EVD-0003 (RUN-20261203T013016Z-fcd8a84c), 3-OS CI EVD-0004, and clean surfaces check. SC-0003 and SC-0004 remain blocked by FIND-0003 and FIND-0004.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T013016Z-fcd8a84c.json",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:bc14f88764fef34b9c092673408ad281cabeda3603ea783fdbd950815c1e62a8"
+      },
+      "created_at": "2026-12-03T01:51:49.117Z",
+      "updated_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "ef3df31e5f6419a1b79146ab83e04cb6e9cf84cdd0d299ebe839597082fbcf5a",
+        "summary": "Advisor review at eb36227 verified SC-0001 (deterministic brief assembly), SC-0002 (ro-adversarial/1 validation, dishonest-pass overrides, finding/note persistence; minor FIND-0005), and CON-0001..CON-0010 against controller gate EVD-0003 (RUN-20261203T013016Z-fcd8a84c), 3-OS CI EVD-0004, and clean surfaces check. SC-0003 and SC-0004 remain blocked by FIND-0003 and FIND-0004.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T013016Z-fcd8a84c.json",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:cebb7ad5c768d06248218208f8ad35fca135d7503cad51614101d1b9bbea7fdd"
+      },
+      "created_at": "2026-12-03T01:51:49.117Z",
+      "updated_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0010",
+        "fingerprint": "6727c294aa319ef7a3e5252f87d6c723c03fad3f934a1243066eef91fd77c21a",
+        "summary": "Advisor review at eb36227 verified SC-0001 (deterministic brief assembly), SC-0002 (ro-adversarial/1 validation, dishonest-pass overrides, finding/note persistence; minor FIND-0005), and CON-0001..CON-0010 against controller gate EVD-0003 (RUN-20261203T013016Z-fcd8a84c), 3-OS CI EVD-0004, and clean surfaces check. SC-0003 and SC-0004 remain blocked by FIND-0003 and FIND-0004.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T013016Z-fcd8a84c.json",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:176b64295e6894d53683ec07a64783771c9290fc109ff6a7b3b282dfb23063cb"
+      },
+      "created_at": "2026-12-03T01:51:49.117Z",
+      "updated_at": "2026-12-03T01:51:49.117Z"
     }
   ],
   "edges": [
@@ -703,12 +1128,84 @@
       "target": "SC-0005",
       "relation": "verifies",
       "created_at": "2026-12-03T01:44:30.699Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-03T01:51:49.117Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "CON-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-03T01:51:49.117Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 5,
-    "FIND": 3,
+    "EVD": 17,
+    "FIND": 6,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
