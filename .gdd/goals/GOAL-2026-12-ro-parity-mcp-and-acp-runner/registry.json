@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-parity-mcp-and-acp-runner",
-  "revision": 4,
-  "digest": "1d2841ea30105d415ab38fb09ca7138b54859ca873d145c08bcb44ca5f2fda04",
+  "revision": 5,
+  "digest": "b230b0cf4f3f68a0fe0f770ba4e8f038ca198fa039fe7b9909f27f47ad2c0162",
   "created_at": "2026-12-03T12:54:09.272Z",
-  "updated_at": "2026-12-03T13:14:16.687Z",
+  "updated_at": "2026-12-03T13:55:34.606Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-03T12:54:09.272Z",
@@ -71,7 +71,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "4d87d1ffc8201947773150e5cb2e8d64fcd783f9015eca2ed780061d312f327d",
@@ -144,6 +144,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-03T13:55:34.606Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-run Slice 4 test suite on commit 32ab1dc after FIND-0001..FIND-0003 fixes",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]
