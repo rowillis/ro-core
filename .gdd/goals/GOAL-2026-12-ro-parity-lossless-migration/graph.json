@@ -635,6 +635,25 @@
       },
       "created_at": "2026-12-03T11:07:27.189Z",
       "updated_at": "2026-12-03T11:07:27.189Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "independent_review pass for GOAL-2026-12-ro-parity-lossless-migration",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-lossless-migration",
+        "fingerprint": "78e48750a85b6be762aedcc3d24e59d49b09cf43130fb794c514d36d8df5d5e9",
+        "summary": "Advisor Round 17 (gemini-4-neon-high) PASS at ce6a72a: SC-0001..SC-0003 and O-e7df118d met, FIND-0001 & FIND-0002 resolved, Rule 17 negative tests + live repo .gdd migration probe passed with 0 blocking findings",
+        "references": [
+          ".gdd/runs/GOAL-2026-12-ro-parity-lossless-migration/20261203T112456Z-advisor/1-gemini.stdout"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T11:31:39.781Z",
+      "updated_at": "2026-12-03T11:31:39.781Z"
     }
   ],
   "edges": [
@@ -841,11 +860,17 @@
       "target": "GOAL-2026-12-ro-parity-lossless-migration",
       "relation": "verifies",
       "created_at": "2026-12-03T11:07:27.189Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "GOAL-2026-12-ro-parity-lossless-migration",
+      "relation": "verifies",
+      "created_at": "2026-12-03T11:31:39.781Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 17,
+    "EVD": 18,
     "FIND": 3,
     "DEC": 1,
     "RISK": 1,
