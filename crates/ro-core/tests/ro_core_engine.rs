@@ -4456,6 +4456,74 @@ fn slice2_state_machine_uniqueness_locks_and_views() {
             "src/c.rs".to_string()
         ]
     );
+    // FIND-0002: Mixed forward/backslash relative paths normalize and deduplicate identically
+    let done_sep = eng
+        .work_done(
+            "GOAL-S2",
+            &work.id,
+            vec!["src\\a.rs".to_string(), "src\\d.rs".to_string()],
+            "mixed sep pass",
+            "coder",
+        )
+        .unwrap();
+    assert_eq!(
+        done_sep.changed_paths,
+        vec![
+            "src/a.rs".to_string(),
+            "src/b.rs".to_string(),
+            "src/c.rs".to_string(),
+            "src/d.rs".to_string(),
+        ]
+    );
+
+    // FIND-0001: Exact canonical ID matching prevents case-typo reads/mutations on APFS/NTFS
+    assert_eq!(eng.outcome_get("o-1").unwrap_err().code_str(), "not_found");
+    assert_eq!(
+        eng.area_confirm(
+            "area-1",
+            "rodney",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .unwrap_err()
+        .code_str(),
+        "not_found"
+    );
+    assert_eq!(
+        eng.outcome_confirm(
+            "o-1",
+            "rodney",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .unwrap_err()
+        .code_str(),
+        "not_found"
+    );
+    assert_eq!(
+        eng.idea_set_status("idea-1", IdeaStatus::Parked)
+            .unwrap_err()
+            .code_str(),
+        "not_found"
+    );
+    assert_eq!(
+        eng.plan_approve(
+            "plan-1",
+            "rodney",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .unwrap_err()
+        .code_str(),
+        "not_found"
+    );
+    assert_eq!(eng.plan_close("plan-1").unwrap_err().code_str(), "not_found");
 
     // Work item Blocked / Waived cannot transition to Done; non-Active goal rejects work_start/work_done
     let mut blocked_work = eng

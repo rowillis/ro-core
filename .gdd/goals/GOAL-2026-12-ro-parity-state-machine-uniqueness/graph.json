@@ -545,6 +545,870 @@
       },
       "created_at": "2026-12-03T09:43:06.078Z",
       "updated_at": "2026-12-03T09:43:06.078Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-ro-parity-state-machine-uniqueness",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "a66f5291-14c2-4956-b553-dbd0a55932cd",
+          "subject_id": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "O-0a2a6430"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-ro-parity-state-machine-uniqueness/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "a5d5160b0af85ed4e1b9fbeedf77eb2784d0dccf",
+        "contract_fingerprint": "5dce7d90006da8976d9419b71a9eae6b1ad7370d8948ec530883649b30f9f716",
+        "code_fingerprint": "9d4c35405d9521c66a1738b88215cf8e44320be05ad2665b9128baf383ea5a40",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:c621ca308f4426083bd36dff1f7d48a7ad9190ef2192abe56a831afd03f6e36b",
+        "transcript_fingerprint": "sha256:adcb6de02cfd67ce7df3d615a58b1d2fdaacf8262297dada90634ee19583e7e6",
+        "report_path": ".gdd/reviews/GOAL-2026-12-ro-parity-state-machine-uniqueness/a66f5291-14c2-4956-b553-dbd0a55932cd.report.json",
+        "rung": {
+          "provider": "gemini",
+          "model": "gemini-4-neon-high",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "area_add, outcome_add, idea_capture, plan_create, and behavior_add all acquire exclusive .store.lock and call ensure_json_record_absent before atomic write, returning invalid_state_transition on duplicate IDs; decide_request_with_id validates explicit decision_id under .goal.lock, rejects duplicates in detail.decisions, and auto-generates non-colliding DEC-* IDs. Covered by unit and CLI E2E tests passing in controller gate T-c6bbd85e.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:449-471,1147-1178,1233-1303,2900-2911",
+                "input_origin": "repository implementation at HEAD",
+                "expected": "area_add, behavior_add, and decide_request_with_id reject duplicate identifiers under lock",
+                "observed": "area_add and behavior_add hold .store.lock and call ensure_json_record_absent; decide_request_with_id checks detail.decisions under .goal.lock and skips existing IDs when auto-generating."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:279-294,961-978,1043-1086",
+                "input_origin": "repository CLI implementation at HEAD",
+                "expected": "ro area add, ro behavior add, and ro decide request [--id] route through duplicate-rejecting engine methods",
+                "observed": "All three commands validate options closed-form and delegate to engine.area_add, engine.behavior_add, and engine.decide_request_with_id."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at HEAD a5d5160b0af85ed4e1b9fbeedf77eb2784d0dccf",
+                "expected": "Required tests covering SC-0001 pass on clean HEAD",
+                "observed": "T-c6bbd85e (**/*.rs, 50 files including ro_core_engine.rs and ro_cli_e2e.rs) passed via EVD-0014 on clean commit 5f8356d8445306f4f32ad0004a1575b24ebac36b."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001"
+            ],
+            "rationale": "idea_set_status, plan_approve, plan_close, behavior_retire, work_done, and work_start enforce closed status transition tables and goal preconditions (Active goal required for work_start/work_done; closed transitions for ideas, plans, behaviors, and work items), and tests cover them. However, on case-insensitive filesystems inside the Operating Envelope (ENV-os-macos APFS, ENV-os-windows-wsl NTFS), idea_set_status, plan_approve, plan_set_status/plan_close (and siblings area_confirm, outcome_confirm) open {id}.json without checking rec.id == id, so a wrong-cased ID silently transitions the existing record (and signs CON-01 receipts with the wrong-cased ID) instead of failing closed with not_found (F-0001).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:486-529,608-651,685-715,755-834,1028-1141,1200-1216",
+                "input_origin": "repository implementation at HEAD",
+                "expected": "Closed transitions and exact-ID lookup enforced for idea_set_status, plan_approve, plan_close, behavior_retire, work_start, and work_done",
+                "observed": "Status transitions and goal preconditions are enforced, but idea_set_status, plan_approve, plan_set_status, area_confirm, and outcome_confirm never verify rec.id == id after loading {id}.json."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at HEAD a5d5160b0af85ed4e1b9fbeedf77eb2784d0dccf",
+                "expected": "Tests covering closed transitions pass on clean HEAD",
+                "observed": "T-c6bbd85e passed via EVD-0014, covering exact-case transitions in ro_core_engine.rs and ro_cli_e2e.rs but not mismatched-case IDs on case-insensitive filesystems."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "findings",
+            "finding_refs": [
+              "F-0002"
+            ],
+            "rationale": "work_done preserves prior changed_paths across re-completions and deduplicates exact-string matches without wiping earlier entries. However, while ensure_rel_path_within_workspace accepts backslash-separated relative paths by normalizing \\ to / internally, work_done deduplicates and stores raw unnormalized strings, allowing equivalent accepted paths such as src/a.rs and src\\a.rs to be stored as duplicates in changed_paths (F-0002).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1082-1139",
+                "input_origin": "repository implementation at HEAD",
+                "expected": "work_done merges and deduplicates equivalent validated changed_paths cumulatively",
+                "observed": "ensure_rel_path_within_workspace normalizes \\ to / and accepts src\\a.rs, but work_done inserts raw added strings into seen/merged_paths without normalizing separators."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/safe_fs.rs:213-244",
+                "input_origin": "repository path normalization helper at HEAD",
+                "expected": "Path validation either refuses backslashes or callers persist the normalized forward-slash path",
+                "observed": "normalize_relative_path converts \\ to / and returns Ok(\"src/a.rs\"), which ensure_rel_path_within_workspace discards."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at HEAD a5d5160b0af85ed4e1b9fbeedf77eb2784d0dccf",
+                "expected": "Tests covering cumulative changed_paths pass on clean HEAD",
+                "observed": "T-c6bbd85e passed via EVD-0014 covering forward-slash cumulative deduplication."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001"
+            ],
+            "rationale": "status and next validate goal_id filters (rejecting unsafe and missing IDs with invalid_argument/not_found) and accurately surface Accepted/Cancelled/Paused/AwaitingHuman/Blocked goal and blocked work-item actions; authority status uses AuthorityVerifier::load_effective_policy() under .store.lock and fails closed on missing/tampered trust root; config_pin acquires .store.lock cleanly after CON-01 verification. However, outcome_get (ro outcome show) loads .ro/outcomes/{id}.json without checking outcome.id == id, so on case-insensitive filesystems (ENV-os-macos, ENV-os-windows-wsl) `ro outcome show --id o-1` succeeds with ok=true for O-1 while silently returning empty behaviors and goals (F-0001).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:178-443,568-597,2610-2649",
+                "input_origin": "repository implementation at HEAD",
+                "expected": "status/next validate goal filters and surface terminal/blocking states; outcome_get rejects non-matching IDs accurately; config_pin locks cleanly",
+                "observed": "status, next, and config_pin locking are sound, but outcome_get omits outcome.id != id verification and queries behaviors/goals using the caller-supplied id, returning empty linked lists on case-mismatched lookup."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:376-414,1271-1296",
+                "input_origin": "repository CLI implementation at HEAD",
+                "expected": "ro outcome show and ro authority status enforce read-view accuracy and effective-policy authority checks",
+                "observed": "cmd_authority calls verifier.load_effective_policy() cleanly; cmd_outcome show delegates directly to engine.outcome_get(id)."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at HEAD a5d5160b0af85ed4e1b9fbeedf77eb2784d0dccf",
+                "expected": "Tests covering SC-0004 pass on clean HEAD",
+                "observed": "T-c6bbd85e passed via EVD-0014 covering exact-case outcome show, status/next filtering, authority status trust-root tamper refusal, and config_pin."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "All Stream 1 CLI commands retain closed per-command validation, --<bool>=true|false parsing, --now and --certification-config refusals, CON-01 proofs, CON-04 pinning, ACP v1 stdio isolation, acceptance-report, finding consequence, and before_you_accept status embedding. New/updated commands (outcome show, decide request --id, authority status) enforce closed args.validate checks with human and --json parity, and existing E2E tests pass in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:214-253,376-414,1043-1086,1271-1296",
+                "input_origin": "repository CLI implementation at HEAD",
+                "expected": "Closed per-command validation and human/--json parity preserved across all Stream 1 commands",
+                "observed": "All modified and new subcommands call args.validate with closed option/flag allowlists and return paired human and JSON payloads; status --goal still embeds before_you_accept."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/args.rs:144-338",
+                "input_origin": "repository CLI parser at HEAD",
+                "expected": "--now, --certification-config, unknown flags, and --<bool>=true|false validation preserved",
+                "observed": "Parser preserves all closed flag/option checks and hard refusals."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at HEAD a5d5160b0af85ed4e1b9fbeedf77eb2784d0dccf",
+                "expected": "Stream 1 CLI E2E suite passes on clean HEAD",
+                "observed": "T-c6bbd85e (including ro_cli_e2e.rs, con03_exec.rs, con04_pinning_and_endpoints.rs, adversarial_runner.rs) passed via EVD-0014."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro test run and ro certify run still persist failure records and return CommandOutput::with_failure(..., 1) printing stdout ok=false payloads. Slice 2 did not alter these handlers, and Gates at HEAD confirms the test suite passes.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:1683-1706,1943-1966",
+                "input_origin": "repository CLI implementation at HEAD",
+                "expected": "Failed test run and certify run persist records and exit 1 with ok=false JSON on stdout",
+                "observed": "Both paths record the run/certification before returning CommandOutput::with_failure(human, payload, 1)."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at HEAD a5d5160b0af85ed4e1b9fbeedf77eb2784d0dccf",
+                "expected": "Existing tests verifying CON-0002 pass on clean HEAD",
+                "observed": "T-c6bbd85e (including ro_cli_e2e.rs hardening_strict_harness_area_casing_failed_run_exits_and_mcp_cli) passed via EVD-0014."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro area add passes id and name verbatim to engine.area_add and prints rec.id and rec.name without case folding. Slice 2 only added duplicate-ID rejection under .store.lock while preserving exact casing.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:279-294",
+                "input_origin": "repository CLI implementation at HEAD",
+                "expected": "ro area add prints exact caller-provided area ID and display name casing on stdout",
+                "observed": "cmd_area passes id/name verbatim and formats \"Area {} ({}) status=...\" using rec.id and rec.name."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at HEAD a5d5160b0af85ed4e1b9fbeedf77eb2784d0dccf",
+                "expected": "Existing area casing tests pass on clean HEAD",
+                "observed": "T-c6bbd85e (including ro_cli_e2e.rs) passed via EVD-0014."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "FindingRecord.consequence, validate_optional_consequence, ro finding add --consequence, and MCP ro_finding_add were untouched by Slice 2 and remain intact in code inspection and Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/types.rs:358-392",
+                "input_origin": "repository domain types at HEAD",
+                "expected": "FindingRecord.consequence defaults cleanly for legacy records and validate_optional_consequence rejects empty/control-char inputs",
+                "observed": "FindingRecord keeps #[serde(default)] consequence and validate_optional_consequence trims and rejects empty or ASCII control chars."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/server.rs:531-588",
+                "input_origin": "repository MCP server at HEAD",
+                "expected": "MCP ro_finding_add validates and persists trimmed consequence",
+                "observed": "tool_stage_finding_add validates consequence via validate_optional_consequence and stages it into StagedPayload::FindingAdd."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at HEAD a5d5160b0af85ed4e1b9fbeedf77eb2784d0dccf",
+                "expected": "Finding consequence tests pass on clean HEAD",
+                "observed": "T-c6bbd85e (including ro_cli_e2e.rs and ro_mcp_con02.rs) passed via EVD-0014."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0005",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "RoEngine::assemble_adversarial_brief and ro review/certify brief were untouched by Slice 2 and continue generating deterministic briefs bound to request_id, brief_sha256, and required check IDs, passing in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1947-1972",
+                "input_origin": "repository engine implementation at HEAD",
+                "expected": "assemble_adversarial_brief delegates deterministically to build_adversarial_brief",
+                "observed": "assemble_adversarial_brief is unchanged and builds deterministic briefs with request_id and brief_sha256."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at HEAD a5d5160b0af85ed4e1b9fbeedf77eb2784d0dccf",
+                "expected": "Adversarial brief tests pass on clean HEAD",
+                "observed": "T-c6bbd85e (including adversarial_runner.rs) passed via EVD-0014."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0006",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "RoEngine::before_you_accept, ro goal acceptance-report --output workspace/non-metadata confinement, ro status --goal --json before_you_accept embedding, and unchanged MCP ro_status payload shape are all preserved and pass in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:214-253,778-840",
+                "input_origin": "repository CLI implementation at HEAD",
+                "expected": "status --goal --json embeds before_you_accept and goal acceptance-report confines --output to non-metadata workspace paths",
+                "observed": "cmd_status embeds before_you_accept when --goal is provided; cmd_goal acceptance-report checks resolve_rel_path_within_workspace and is_metadata_rel_path."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/server.rs:267-273",
+                "input_origin": "repository MCP server at HEAD",
+                "expected": "MCP ro_status output shape remains unchanged without before_you_accept",
+                "observed": "tool_ro_status serializes only engine.status(goal_id)."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at HEAD a5d5160b0af85ed4e1b9fbeedf77eb2784d0dccf",
+                "expected": "Acceptance report and MCP ro_status tests pass on clean HEAD",
+                "observed": "T-c6bbd85e (including ro_cli_e2e.rs and ro_mcp_con02.rs) passed via EVD-0014."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0007",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro review brief|run and ro certify brief|run (ladder and command modes) were untouched by Slice 2, exit non-zero with ok=false on fail verdicts, and preserve certification notes surfacing in BeforeYouAcceptReport Markdown.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:1740-1972",
+                "input_origin": "repository CLI implementation at HEAD",
+                "expected": "review/certify brief and run preserve ladder/command modes and non-zero ok=false fail exits",
+                "observed": "cmd_review and cmd_certify preserve ladder and command execution modes with CommandOutput::with_failure on fail."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at HEAD a5d5160b0af85ed4e1b9fbeedf77eb2784d0dccf",
+                "expected": "Adversarial ladder/command tests pass on clean HEAD",
+                "observed": "T-c6bbd85e (including adversarial_runner.rs) passed via EVD-0014."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0008",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro run and execute_acp_run were untouched by Slice 2; explicit --harness mismatch refusal and omitted rung harness validation through ReadOnlyGate remain intact and pass in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:2121-2199",
+                "input_origin": "repository CLI implementation at HEAD",
+                "expected": "cmd_run passes explicit --harness to execute_acp_run without fallback",
+                "observed": "cmd_run parses explicit harness via AgentHarness::parse and delegates to execute_acp_run."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at HEAD a5d5160b0af85ed4e1b9fbeedf77eb2784d0dccf",
+                "expected": "Harness matching and ReadOnlyGate tests pass on clean HEAD",
+                "observed": "T-c6bbd85e (including ro_cli_e2e.rs hardening_strict_harness_area_casing_failed_run_exits_and_mcp_cli) passed via EVD-0014."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0009",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro mcp serve continues returning CommandOutput::new(...).silent(), suppressing trailing CLI summary output on stdout on EOF even when --json is passed.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:2379-2396",
+                "input_origin": "repository CLI implementation at HEAD",
+                "expected": "ro mcp serve returns silent CommandOutput on EOF",
+                "observed": "cmd_mcp serve calls .silent(), and crates/ro-cli/src/lib.rs:185 emits empty stdout when out.silent is true."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at HEAD a5d5160b0af85ed4e1b9fbeedf77eb2784d0dccf",
+                "expected": "MCP serve EOF silence tests pass on clean HEAD",
+                "observed": "T-c6bbd85e (including ro_cli_e2e.rs) passed via EVD-0014."
+              }
+            ]
+          },
+          {
+            "check_id": "O-0a2a6430",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001",
+              "F-0002"
+            ],
+            "rationale": "Most of the Slice 2 state-machine, uniqueness, effective-policy authority, and store-locking promises hold, but two defects directly weaken the outcome: (1) missing exact-ID verification in outcome_get and JSON-per-file state transition helpers causes silent wrong read views and mismatched-case state transitions/receipts on case-insensitive macOS/WSL filesystems (F-0001), and (2) unnormalized backslash paths accepted by work_done are not deduplicated against forward-slash paths (F-0002).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:486-529,568-597,608-651,685-715,755-834,1082-1139",
+                "input_origin": "repository implementation at HEAD",
+                "expected": "State commands and read views enforce exact IDs, closed transitions, and deduplicated additive changed_paths across CLI and engine",
+                "observed": "outcome_get and area/outcome/idea/plan transition helpers omit rec.id == id checks (F-0001), and work_done deduplicates raw unnormalized paths after accepting backslashes (F-0002)."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate summary at HEAD a5d5160b0af85ed4e1b9fbeedf77eb2784d0dccf",
+                "expected": "Controller gates pass at HEAD",
+                "observed": "T-c6bbd85e passed via EVD-0014, but does not cover case-mismatched ID lookup/transition or backslash path deduplication."
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "F-0001": "FIND-0001",
+          "F-0002": "FIND-0002"
+        }
+      },
+      "created_at": "2026-12-03T09:53:39.551Z",
+      "updated_at": "2026-12-03T09:53:39.551Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "outcome_get and sibling JSON-per-file transition methods (area_confirm, outcome_confirm, idea_set_status, plan_approve, plan_set_status/plan_close) in crates/ro-core/src/engine.rs open .ro/<dir>/{id}.json without checking that the deserialized record's id matches the requested id (unlike RoStore::read_goal and RoStore::read_behavior). Root cause: missing canonical ID equality check after loading {id}.json. On case-insensitive filesystems inside the Operating Envelope (ENV-os-macos default APFS; ENV-os-windows-wsl NTFS), a plausible case typo such as `ro outcome show --id o-1` succeeds with exit 0 and ok=true, displaying Outcome O-1 while silently returning empty behaviors and goals (`behaviors: []`, `goals: []`) because behavior_list and goal filtering compare case-sensitively against `o-1`. Sibling transition commands (`ro idea park --id idea-1`, `ro plan close --id plan-1`, `ro area confirm --id a-1`, `ro outcome confirm --id o-1`, `ro plan approve --id plan-1`) silently mutate the differently-cased record instead of returning not_found, and CON-01-gated confirm/approve actions compute action_digest and record approval receipts bound to the wrong-cased ID. Both bars met: realistic CLI usage on macOS/WSL directly produces silent wrong read views and wrong-ID state transitions/receipts, violating SC-0002, SC-0004, and O-0a2a6430.",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "outcome_get and sibling JSON-per-file transition methods (area_confirm, outcome_confirm, idea_set_status, plan_approve, plan_set_status/plan_close) in crates/ro-core/src/engine.rs open .ro/<dir>/{id}.json without checking that the deserialized record's id matches the requested id (unlike RoStore::read_goal and RoStore::read_behavior). Root cause: missing canonical ID equality check after loading {id}.json. On case-insensitive filesystems inside the Operating Envelope (ENV-os-macos default APFS; ENV-os-windows-wsl NTFS), a plausible case typo such as `ro outcome show --id o-1` succeeds with exit 0 and ok=true, displaying Outcome O-1 while silently returning empty behaviors and goals (`behaviors: []`, `goals: []`) because behavior_list and goal filtering compare case-sensitively against `o-1`. Sibling transition commands (`ro idea park --id idea-1`, `ro plan close --id plan-1`, `ro area confirm --id a-1`, `ro outcome confirm --id o-1`, `ro plan approve --id plan-1`) silently mutate the differently-cased record instead of returning not_found, and CON-01-gated confirm/approve actions compute action_digest and record approval receipts bound to the wrong-cased ID. Both bars met: realistic CLI usage on macOS/WSL directly produces silent wrong read views and wrong-ID state transitions/receipts, violating SC-0002, SC-0004, and O-0a2a6430.",
+        "subject_id": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+        "review_id": "REV-0001",
+        "report_key": "F-0001",
+        "check_ids": [
+          "SC-0002",
+          "SC-0004",
+          "O-0a2a6430"
+        ],
+        "impact": {
+          "target_id": "O-0a2a6430",
+          "explanation": "On macOS (ENV-os-macos) and WSL NTFS (ENV-os-windows-wsl), `ro outcome show` silently drops all linked behaviors and goals on a case-mismatched ID instead of failing closed with not_found, and `idea_set_status`/`plan_approve`/`plan_close`/`area_confirm`/`outcome_confirm` mutate differently-cased records with mismatched CON-01 action digests."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/engine.rs:568-597",
+            "input_origin": "RoEngine::outcome_get implementation at HEAD",
+            "expected": "Check outcome.id == id (matching RoStore::read_goal at crates/ro-store/src/store.rs:226 and RoStore::read_behavior at crates/ro-store/src/store.rs:261) and fail closed with not_found on mismatch",
+            "observed": "Reads .ro/outcomes/{id}.json into OutcomeRecord without verifying outcome.id == id, then filters behaviors and goals by the caller-supplied id string, returning empty behaviors/goals when filesystem lookup matches case-insensitively."
+          },
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/engine.rs:486-529,608-651,685-715,755-834",
+            "input_origin": "Sibling state transition methods in RoEngine at HEAD",
+            "expected": "Verify rec.id == id before transitioning or computing CON-01 action_digest",
+            "observed": "area_confirm, outcome_confirm, idea_set_status, plan_approve, and plan_set_status load {id}.json without checking rec.id == id, mutating the existing record and (for confirm/approve) signing action_digest with the mismatched-case id."
+          },
+          {
+            "kind": "command",
+            "reference": "tmp=$(mktemp -d) && home=$(mktemp -d) && ro -C \"$tmp\" --home \"$home\" init --name demo --repo-id repo-demo && ro -C \"$tmp\" --home \"$home\" outcome add --id O-1 --statement \"Outcome 1\" && ro -C \"$tmp\" --home \"$home\" behavior add --id B-1 --outcome O-1 --statement \"Beh 1\" --applies-to src/lib.rs && ro -C \"$tmp\" --home \"$home\" goal create --id GOAL-1 --title \"G1\" --outcome O-1 --provenance unlinked --owner alice --break-glass-reason test && ro -C \"$tmp\" --home \"$home\" outcome show --id o-1 --json",
+            "input_origin": "Plausible lowercase CLI typo for existing outcome O-1 on macOS (ENV-os-macos)",
+            "expected": "Exit 1 with error code not_found because outcome \"o-1\" does not exist",
+            "observed": "By static trace of crates/ro-core/src/engine.rs:568-597 on case-insensitive APFS (not executed per read-only review rule): exits 0 with ok=true, outcome.id=\"O-1\", behaviors=[], goals=[]."
+          },
+          {
+            "kind": "command",
+            "reference": "tmp=$(mktemp -d) && home=$(mktemp -d) && ro -C \"$tmp\" --home \"$home\" init --name demo --repo-id repo-demo && ro -C \"$tmp\" --home \"$home\" idea capture --id IDEA-1 --title \"Idea 1\" && ro -C \"$tmp\" --home \"$home\" idea park --id idea-1 --json",
+            "input_origin": "Plausible lowercase CLI typo for existing idea IDEA-1 on macOS (ENV-os-macos)",
+            "expected": "Exit 1 with error code not_found because idea \"idea-1\" does not exist",
+            "observed": "By static trace of crates/ro-core/src/engine.rs:685-715 on case-insensitive APFS (not executed per read-only review rule): exits 0 with ok=true and transitions IDEA-1 to parked (same root cause in plan_approve, plan_close, area_confirm, outcome_confirm)."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0002",
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T09:53:39.551Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Added read_json_record_exact enforcing symlink rejection and exact canonical record ID equality across outcome_get, area_confirm, outcome_confirm, idea_set_status, plan_approve, and plan_set_status/plan_close, plus regression tests in ro_core_engine and ro_cli_e2e.",
+          "evidence": [
+            "EVD-0016"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T09:57:03.898Z"
+        },
+        "resolution": "Added read_json_record_exact enforcing symlink rejection and exact canonical record ID equality across outcome_get, area_confirm, outcome_confirm, idea_set_status, plan_approve, and plan_set_status/plan_close, plus regression tests in ro_core_engine and ro_cli_e2e."
+      },
+      "created_at": "2026-12-03T09:53:39.551Z",
+      "updated_at": "2026-12-03T09:57:03.898Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "RoEngine::work_done (crates/ro-core/src/engine.rs:1082-1139) validates changed_paths through ensure_rel_path_within_workspace, which calls ro_store::safe_fs::normalize_relative_path (crates/ro-store/src/safe_fs.rs:233) and explicitly accepts backslash-separated relative paths by normalizing \\ to /, yet work_done discards the normalized form and deduplicates raw strings. Root cause: separator normalization performed during validation is not applied to persisted/deduplicated changed_paths. Supplying src/a.rs and src\\a.rs (e.g., pasted relative path under WSL, ENV-os-windows-wsl) results in duplicate entries [\"src/a.rs\", \"src\\\\a.rs\"] in WorkItemRecord.changed_paths and work.done events. Both bars met: backslash relative paths are an accepted input form in ro's path validator and realistic in WSL workflows, directly breaking cumulative path deduplication promised by SC-0003 and O-0a2a6430.",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "RoEngine::work_done (crates/ro-core/src/engine.rs:1082-1139) validates changed_paths through ensure_rel_path_within_workspace, which calls ro_store::safe_fs::normalize_relative_path (crates/ro-store/src/safe_fs.rs:233) and explicitly accepts backslash-separated relative paths by normalizing \\ to /, yet work_done discards the normalized form and deduplicates raw strings. Root cause: separator normalization performed during validation is not applied to persisted/deduplicated changed_paths. Supplying src/a.rs and src\\a.rs (e.g., pasted relative path under WSL, ENV-os-windows-wsl) results in duplicate entries [\"src/a.rs\", \"src\\\\a.rs\"] in WorkItemRecord.changed_paths and work.done events. Both bars met: backslash relative paths are an accepted input form in ro's path validator and realistic in WSL workflows, directly breaking cumulative path deduplication promised by SC-0003 and O-0a2a6430.",
+        "subject_id": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
+        "review_id": "REV-0001",
+        "report_key": "F-0002",
+        "check_ids": [
+          "SC-0003",
+          "O-0a2a6430"
+        ],
+        "impact": {
+          "target_id": "O-0a2a6430",
+          "explanation": "work_done fails to deduplicate equivalent accepted relative path spellings (src/a.rs vs src\\a.rs), storing duplicate entries for the same file in changed_paths and work.done events."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/engine.rs:1082-1139",
+            "input_origin": "RoEngine::work_done implementation at HEAD",
+            "expected": "Persist and deduplicate normalized forward-slash relative paths so equivalent accepted paths do not duplicate in changed_paths",
+            "observed": "Calls ensure_rel_path_within_workspace (which ignores the normalized string) and then deduplicates raw existing/added strings in BTreeSet."
+          },
+          {
+            "kind": "code",
+            "reference": "crates/ro-store/src/safe_fs.rs:213-244",
+            "input_origin": "ro_store::safe_fs::normalize_relative_path at HEAD",
+            "expected": "Backslash-separated relative paths are either refused or normalized consistently",
+            "observed": "normalize_relative_path converts \\ to / and accepts \"src\\\\a.rs\" as valid."
+          },
+          {
+            "kind": "command",
+            "reference": "tmp=$(mktemp -d) && home=$(mktemp -d) && mkdir -p \"$tmp/src\" && printf '// a\\n' > \"$tmp/src/a.rs\" && ro -C \"$tmp\" --home \"$home\" init --name demo --repo-id repo-demo && ro -C \"$tmp\" --home \"$home\" outcome add --id O-1 --statement \"O1\" && ro -C \"$tmp\" --home \"$home\" goal create --id G-1 --title \"G1\" --outcome O-1 --provenance unlinked --owner alice --break-glass-reason test && ro -C \"$tmp\" --home \"$home\" work add --goal G-1 --title \"W1\" --path src/a.rs && ro -C \"$tmp\" --home \"$home\" work done --goal G-1 --id WORK-0001 --changed src/a.rs --claim c1 && ro -C \"$tmp\" --home \"$home\" work done --goal G-1 --id WORK-0001 --changed 'src\\a.rs' --claim c2 --json",
+            "input_origin": "Mixed separator relative path accepted by ro path validation (plausible under WSL ENV-os-windows-wsl)",
+            "expected": "changed_paths deduplicates to [\"src/a.rs\"]",
+            "observed": "By static trace of crates/ro-core/src/engine.rs:1082-1139 and crates/ro-store/src/safe_fs.rs:233 (not executed per read-only review rule): exits 0 with work.changed_paths=[\"src/a.rs\",\"src\\\\a.rs\"]."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T09:53:39.551Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Normalized all changed_paths inputs and existing entries via normalize_relative_path before order-preserving deduplication and persistence in RoEngine::work_done, plus regression tests for mixed slash spellings in ro_core_engine and ro_cli_e2e.",
+          "evidence": [
+            "EVD-0017"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T09:57:04.682Z"
+        },
+        "resolution": "Normalized all changed_paths inputs and existing entries via normalize_relative_path before order-preserving deduplication and persistence in RoEngine::work_done, plus regression tests for mixed slash spellings in ro_core_engine and ro_cli_e2e."
+      },
+      "created_at": "2026-12-03T09:53:39.551Z",
+      "updated_at": "2026-12-03T09:57:04.682Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "test pass for FIND-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0001",
+        "fingerprint": "cbf788d141ae3832e6b1e19d470067f3121be6be7325feda873ff1c3589f9929",
+        "summary": "Fixed FIND-0001 via read_json_record_exact enforcing canonical ID match across area_confirm, outcome_get, outcome_confirm, idea_set_status, plan_approve, and plan_set_status/plan_close; fixed FIND-0002 via normalize_relative_path normalization before deduplicating/persisting work_done changed_paths; verified 159/159 workspace tests pass via cargo test --offline --quiet.",
+        "references": [
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T09:56:56.127Z",
+      "updated_at": "2026-12-03T09:56:56.127Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "test pass for FIND-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0002",
+        "fingerprint": "a48f15e5c8d5d25d6775b578378b391d1fde74c93978922b07e71ca68b1dac4e",
+        "summary": "Fixed FIND-0001 via read_json_record_exact enforcing canonical ID match across area_confirm, outcome_get, outcome_confirm, idea_set_status, plan_approve, and plan_set_status/plan_close; fixed FIND-0002 via normalize_relative_path normalization before deduplicating/persisting work_done changed_paths; verified 159/159 workspace tests pass via cargo test --offline --quiet.",
+        "references": [
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T09:56:56.127Z",
+      "updated_at": "2026-12-03T09:56:56.127Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "ca789a052e190af6ca61cb68c0e2ef10cbc3a6f19e0bf8319ca6d9d1d3053756",
+        "summary": "Fixed FIND-0001 via read_json_record_exact enforcing canonical ID match across area_confirm, outcome_get, outcome_confirm, idea_set_status, plan_approve, and plan_set_status/plan_close; fixed FIND-0002 via normalize_relative_path normalization before deduplicating/persisting work_done changed_paths; verified 159/159 workspace tests pass via cargo test --offline --quiet.",
+        "references": [
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T09:56:56.127Z",
+      "updated_at": "2026-12-03T09:56:56.127Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "141ba25af8a1e6f8c900872295aadfd28e4284c3cfbcce8720a85a737293c681",
+        "summary": "Fixed FIND-0001 via read_json_record_exact enforcing canonical ID match across area_confirm, outcome_get, outcome_confirm, idea_set_status, plan_approve, and plan_set_status/plan_close; fixed FIND-0002 via normalize_relative_path normalization before deduplicating/persisting work_done changed_paths; verified 159/159 workspace tests pass via cargo test --offline --quiet.",
+        "references": [
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T09:56:56.127Z",
+      "updated_at": "2026-12-03T09:56:56.127Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "test pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "ad23cb3d3f63c708cb4ac60445eb233a578ac9036203943987ac2ac1a19fb4bb",
+        "summary": "Fixed FIND-0001 via read_json_record_exact enforcing canonical ID match across area_confirm, outcome_get, outcome_confirm, idea_set_status, plan_approve, and plan_set_status/plan_close; fixed FIND-0002 via normalize_relative_path normalization before deduplicating/persisting work_done changed_paths; verified 159/159 workspace tests pass via cargo test --offline --quiet.",
+        "references": [
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T09:56:56.127Z",
+      "updated_at": "2026-12-03T09:56:56.127Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "6727c294aa319ef7a3e5252f87d6c723c03fad3f934a1243066eef91fd77c21a",
+        "summary": "Refreshed preservation constraints after FIND-0001/FIND-0002 fixes (159/159 workspace tests pass).",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:ec0ef5afeb5a4837d310eafc0a8c0b66ad69f7ce87e1c6d9b566759ace32705b"
+      },
+      "created_at": "2026-12-03T09:57:05.456Z",
+      "updated_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "id": "EVD-0022",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "b4067b33112a989513d0a7055a066d2a7b180b278874bf1701ae9aab612e6578",
+        "summary": "Refreshed preservation constraints after FIND-0001/FIND-0002 fixes (159/159 workspace tests pass).",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:eeecd8bbbe5fd1c79ef5b7a53b4bed5feb435269b6e7d9734258cee50144c64a"
+      },
+      "created_at": "2026-12-03T09:57:05.456Z",
+      "updated_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "id": "EVD-0023",
+      "type": "evidence",
+      "title": "test pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "c61b90553f35e60995dc1cae86e385b293bd54c0e4f01b70071cceccff03cd65",
+        "summary": "Refreshed preservation constraints after FIND-0001/FIND-0002 fixes (159/159 workspace tests pass).",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:01b67fd8bf9ecc102e3ada0c6c1dd868c7db6ac607dbdc44e451c5bd997151a2"
+      },
+      "created_at": "2026-12-03T09:57:05.456Z",
+      "updated_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "id": "EVD-0024",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "ef3df31e5f6419a1b79146ab83e04cb6e9cf84cdd0d299ebe839597082fbcf5a",
+        "summary": "Refreshed preservation constraints after FIND-0001/FIND-0002 fixes (159/159 workspace tests pass).",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:2c605ba828b4b3d024ae840b2c45b3b53f212e04476fca3cec3faf6ac1b32dd2"
+      },
+      "created_at": "2026-12-03T09:57:05.456Z",
+      "updated_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "id": "EVD-0025",
+      "type": "evidence",
+      "title": "test pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "7f6ad18b491fe864f9e2ecbc2a02c56cdc04e4a7abb47a1b8d7c3508267770f7",
+        "summary": "Refreshed preservation constraints after FIND-0001/FIND-0002 fixes (159/159 workspace tests pass).",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:7980e496964f7128df5af1f4ef747d7e9841c0f6200d15f86ea08bd68206b403"
+      },
+      "created_at": "2026-12-03T09:57:05.456Z",
+      "updated_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "id": "EVD-0026",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "22819f2af1b60a7ccca8cf3b4a5cab2f4b10651727910fe22b371cba38c3eca2",
+        "summary": "Refreshed preservation constraints after FIND-0001/FIND-0002 fixes (159/159 workspace tests pass).",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e4b85127240ce3135ea7b03c1b4ff61852c8b1879a41987ae9f5f7d18bfc0195"
+      },
+      "created_at": "2026-12-03T09:57:05.456Z",
+      "updated_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "0b1a50741683e047337c7b774aa45400714905295e26829b2ccf3049c7dcaac0",
+        "summary": "Refreshed preservation constraints after FIND-0001/FIND-0002 fixes (159/159 workspace tests pass).",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:69213c1a984124a665b76bc122065483731f0053c5adfbb2f292f362292e6802"
+      },
+      "created_at": "2026-12-03T09:57:05.456Z",
+      "updated_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "id": "EVD-0028",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "Refreshed preservation constraints after FIND-0001/FIND-0002 fixes (159/159 workspace tests pass).",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:c04fe912b26c802a8bf4ceff2faa3cf5f2665581bb5da14d01d9c95a6111a2f6"
+      },
+      "created_at": "2026-12-03T09:57:05.456Z",
+      "updated_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "id": "EVD-0029",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "ff13124d1b66c20a1999d9dfaf222cd90c0c1cc670772df880f9664b8b1d95a6",
+        "summary": "Refreshed preservation constraints after FIND-0001/FIND-0002 fixes (159/159 workspace tests pass).",
+        "references": [],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:eeecd8bbbe5fd1c79ef5b7a53b4bed5feb435269b6e7d9734258cee50144c64a"
+      },
+      "created_at": "2026-12-03T09:57:05.456Z",
+      "updated_at": "2026-12-03T09:57:05.456Z"
     }
   ],
   "edges": [
@@ -751,12 +1615,108 @@
       "target": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
       "relation": "verifies",
       "created_at": "2026-12-03T09:43:06.078Z"
+    },
+    {
+      "source": "FIND-0001",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T09:53:39.551Z"
+    },
+    {
+      "source": "FIND-0002",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T09:53:39.551Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "FIND-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T09:56:56.127Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "FIND-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T09:56:56.127Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T09:56:56.127Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T09:56:56.127Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T09:56:56.127Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "source": "EVD-0022",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "source": "EVD-0023",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "source": "EVD-0024",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "source": "EVD-0025",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "source": "EVD-0026",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "source": "EVD-0028",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-03T09:57:05.456Z"
+    },
+    {
+      "source": "EVD-0029",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-03T09:57:05.456Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 16,
-    "FIND": 1,
+    "EVD": 30,
+    "FIND": 3,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
@@ -765,7 +1725,7 @@
     "SPEC": 1,
     "SRC": 3,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 5,
     "CON": 10

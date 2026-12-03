@@ -5148,6 +5148,20 @@ fn slice2_cli_state_machine_uniqueness_and_read_views() {
     );
     assert_eq!(wd2["work"]["changed_paths"], json!(["src/lib.rs", "src/extra.rs"]));
 
+    // FIND-0002: Mixed backslash spelling deduplicates against existing forward-slash entry
+    let wd3 = assert_ok_json(
+        &run_ro(ws, h, &["work", "done", "--goal", "GOAL-1", "--id", wid, "--changed", r"src\extra.rs", "--claim", "c3", "--json"]),
+        "work done mixed sep",
+    );
+    assert_eq!(wd3["work"]["changed_paths"], json!(["src/lib.rs", "src/extra.rs"]));
+
+    // FIND-0001: Case-mismatched `ro outcome show` rejects with not_found rather than empty linked lists
+    assert_err_json(
+        &run_ro(ws, h, &["outcome", "show", "--id", "o-1", "--json"]),
+        "not_found",
+        "outcome show case mismatch",
+    );
+
     // 5. `ro status` & `ro next` nonexistent goal filter rejection
     assert_err_json(
         &run_ro(ws, h, &["status", "--goal", "GOAL-NONE", "--json"]),

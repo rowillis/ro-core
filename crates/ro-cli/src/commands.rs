@@ -117,7 +117,7 @@ COMMANDS:
   idea               Capture, list, and manage ideas
   plan               Create, list, approve, and close plans
   area               Add, list, and confirm areas
-  outcome            Add, list, and confirm outcomes
+  outcome            Add, list, show, and confirm outcomes
   goal               Create, list, inspect, close, and accept goals (SDEC-08)
   work               Add, start, complete, and list work items
   behavior           Add, list, and retire governing behaviors

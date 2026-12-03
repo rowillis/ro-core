@@ -15,6 +15,7 @@ use ro_exec::config_pin::{
 };
 use ro_store::atomic::{atomic_write_json, read_json};
 use ro_store::lock::{LockGuard, OsLockHandle, DEFAULT_LOCK_TIMEOUT};
+use ro_store::safe_fs::normalize_relative_path;
 use ro_store::store::{
     BehaviorFilter, BehaviorRecord, BehaviorStatus, EventRecord, GoalFilter, GoalRecord,
     GoalStatus, RoStore, STORE_SCHEMA_VERSION,
@@ -485,12 +486,7 @@ impl<'a> RoEngine<'a> {
         let path = self.store.ro_dir().join("areas").join(format!("{id}.json"));
         let pre_rec: AreaRecord = {
             let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
-            if !path.is_file() {
-                return Err(CoreError::NotFound {
-                    detail: format!("area {id:?} not found"),
-                });
-            }
-            read_json(&path)?
+            read_json_record_exact(&path, "area", id, |r: &AreaRecord| r.id.as_str())?
         };
         if pre_rec.status != LifecycleStatus::Proposed {
             return Err(CoreError::InvalidStateTransition {
@@ -510,12 +506,8 @@ impl<'a> RoEngine<'a> {
         };
         let receipt = self.verify_human_action(&req, home_dir, approval)?;
         let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
-        if !path.is_file() {
-            return Err(CoreError::NotFound {
-                detail: format!("area {id:?} not found"),
-            });
-        }
-        let mut rec: AreaRecord = read_json(&path)?;
+        let mut rec: AreaRecord =
+            read_json_record_exact(&path, "area", id, |r: &AreaRecord| r.id.as_str())?;
         if rec.status != LifecycleStatus::Proposed {
             return Err(CoreError::InvalidStateTransition {
                 detail: format!(
@@ -568,21 +560,8 @@ impl<'a> RoEngine<'a> {
     pub fn outcome_get(&self, id: &str) -> Result<OutcomeDetailView, CoreError> {
         validate_safe_id("outcome_id", id)?;
         let path = self.store.ro_dir().join("outcomes").join(format!("{id}.json"));
-        match fs::symlink_metadata(&path) {
-            Ok(meta) if meta.file_type().is_symlink() => {
-                return Err(CoreError::PathOutsideWorkspace {
-                    detail: format!("outcome path for {id:?} is a symlink"),
-                });
-            }
-            Ok(_) => {}
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                return Err(CoreError::NotFound {
-                    detail: format!("outcome {id:?} not found"),
-                });
-            }
-            Err(err) => return Err(CoreError::Io(err)),
-        }
-        let outcome: OutcomeRecord = read_json(&path)?;
+        let outcome: OutcomeRecord =
+            read_json_record_exact(&path, "outcome", id, |r: &OutcomeRecord| r.id.as_str())?;
         let behaviors = self.behavior_list(None, Some(id), None)?;
         let goals = self
             .goal_list()?
@@ -607,12 +586,7 @@ impl<'a> RoEngine<'a> {
         let path = self.store.ro_dir().join("outcomes").join(format!("{id}.json"));
         let pre_rec: OutcomeRecord = {
             let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
-            if !path.is_file() {
-                return Err(CoreError::NotFound {
-                    detail: format!("outcome {id:?} not found"),
-                });
-            }
-            read_json(&path)?
+            read_json_record_exact(&path, "outcome", id, |r: &OutcomeRecord| r.id.as_str())?
         };
         if pre_rec.status != LifecycleStatus::Proposed {
             return Err(CoreError::InvalidStateTransition {
@@ -632,12 +606,8 @@ impl<'a> RoEngine<'a> {
         };
         let receipt = self.verify_human_action(&req, home_dir, approval)?;
         let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
-        if !path.is_file() {
-            return Err(CoreError::NotFound {
-                detail: format!("outcome {id:?} not found"),
-            });
-        }
-        let mut rec: OutcomeRecord = read_json(&path)?;
+        let mut rec: OutcomeRecord =
+            read_json_record_exact(&path, "outcome", id, |r: &OutcomeRecord| r.id.as_str())?;
         if rec.status != LifecycleStatus::Proposed {
             return Err(CoreError::InvalidStateTransition {
                 detail: format!(
@@ -686,12 +656,8 @@ impl<'a> RoEngine<'a> {
         validate_safe_id("idea_id", id)?;
         let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         let path = self.store.ro_dir().join("ideas").join(format!("{id}.json"));
-        if !path.is_file() {
-            return Err(CoreError::NotFound {
-                detail: format!("idea {id:?} not found"),
-            });
-        }
-        let mut rec: IdeaRecord = read_json(&path)?;
+        let mut rec: IdeaRecord =
+            read_json_record_exact(&path, "idea", id, |r: &IdeaRecord| r.id.as_str())?;
         let allowed = matches!(
             (rec.status, status),
             (IdeaStatus::Active, IdeaStatus::Parked | IdeaStatus::Discarded | IdeaStatus::Promoted)
@@ -756,12 +722,7 @@ impl<'a> RoEngine<'a> {
         let path = self.store.ro_dir().join("plans").join(format!("{id}.json"));
         let pre_rec: PlanRecord = {
             let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
-            if !path.is_file() {
-                return Err(CoreError::NotFound {
-                    detail: format!("plan {id:?} not found"),
-                });
-            }
-            read_json(&path)?
+            read_json_record_exact(&path, "plan", id, |r: &PlanRecord| r.id.as_str())?
         };
         if pre_rec.status != PlanStatus::Draft {
             return Err(CoreError::InvalidStateTransition {
@@ -781,12 +742,8 @@ impl<'a> RoEngine<'a> {
         };
         let receipt = self.verify_human_action(&req, home_dir, approval)?;
         let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
-        if !path.is_file() {
-            return Err(CoreError::NotFound {
-                detail: format!("plan {id:?} not found"),
-            });
-        }
-        let mut rec: PlanRecord = read_json(&path)?;
+        let mut rec: PlanRecord =
+            read_json_record_exact(&path, "plan", id, |r: &PlanRecord| r.id.as_str())?;
         if rec.status != PlanStatus::Draft {
             return Err(CoreError::InvalidStateTransition {
                 detail: format!(
@@ -809,12 +766,8 @@ impl<'a> RoEngine<'a> {
         validate_safe_id("plan_id", id)?;
         let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         let path = self.store.ro_dir().join("plans").join(format!("{id}.json"));
-        if !path.is_file() {
-            return Err(CoreError::NotFound {
-                detail: format!("plan {id:?} not found"),
-            });
-        }
-        let mut rec: PlanRecord = read_json(&path)?;
+        let mut rec: PlanRecord =
+            read_json_record_exact(&path, "plan", id, |r: &PlanRecord| r.id.as_str())?;
         let allowed = matches!(
             (rec.status, status),
             (PlanStatus::Draft, PlanStatus::Approved) | (PlanStatus::Approved, PlanStatus::Closed)
@@ -1079,8 +1032,10 @@ impl<'a> RoEngine<'a> {
         claim: impl Into<String>,
         actor: &str,
     ) -> Result<WorkItemRecord, CoreError> {
+        let mut normalized_inputs = Vec::with_capacity(changed_paths.len());
         for rel in &changed_paths {
             ensure_rel_path_within_workspace(&self.workspace_root, rel)?;
+            normalized_inputs.push(normalize_relative_path(rel)?);
         }
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let goal = self.store.read_goal(goal_id)?;
@@ -1113,14 +1068,15 @@ impl<'a> RoEngine<'a> {
                 ),
             });
         }
-        let mut merged_paths = Vec::with_capacity(item.changed_paths.len() + changed_paths.len());
+        let mut merged_paths = Vec::with_capacity(item.changed_paths.len() + normalized_inputs.len());
         let mut seen = BTreeSet::new();
         for existing in &item.changed_paths {
-            if seen.insert(existing.clone()) {
-                merged_paths.push(existing.clone());
+            let norm = normalize_relative_path(existing).unwrap_or_else(|_| existing.clone());
+            if seen.insert(norm.clone()) {
+                merged_paths.push(norm);
             }
         }
-        for added in changed_paths {
+        for added in normalized_inputs {
             if seen.insert(added.clone()) {
                 merged_paths.push(added);
             }
@@ -2908,6 +2864,40 @@ fn ensure_json_record_absent(path: &Path, kind: &str, id: &str) -> Result<(), Co
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(err) => Err(CoreError::Io(err)),
     }
+}
+
+fn read_json_record_exact<T: serde::de::DeserializeOwned>(
+    path: &Path,
+    kind: &str,
+    expected_id: &str,
+    extract_id: impl FnOnce(&T) -> &str,
+) -> Result<T, CoreError> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() => {
+            return Err(CoreError::PathOutsideWorkspace {
+                detail: format!("{kind} path for {expected_id:?} is a symlink"),
+            });
+        }
+        Ok(meta) if !meta.is_file() => {
+            return Err(CoreError::NotFound {
+                detail: format!("{kind} {expected_id:?} not found"),
+            });
+        }
+        Ok(_) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            return Err(CoreError::NotFound {
+                detail: format!("{kind} {expected_id:?} not found"),
+            });
+        }
+        Err(err) => return Err(CoreError::Io(err)),
+    }
+    let rec: T = read_json(path)?;
+    if extract_id(&rec) != expected_id {
+        return Err(CoreError::NotFound {
+            detail: format!("{kind} {expected_id:?} not found"),
+        });
+    }
+    Ok(rec)
 }
 
 fn read_json_dir<T: serde::de::DeserializeOwned>(dir: &Path) -> Result<Vec<T>, CoreError> {
