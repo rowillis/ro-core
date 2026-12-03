@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-parity-mcp-and-acp-runner",
-  "revision": 7,
-  "digest": "fd31e6db0018ed0f76b41990b5e270fa07daf925f3f98fb30075b4fb11a6b198",
+  "revision": 8,
+  "digest": "1074a4e59e1b5f303efd0f8abc8c12e9554913e5bf54629d12562993a24e3467",
   "created_at": "2026-12-03T12:54:09.272Z",
-  "updated_at": "2026-12-03T14:22:02.147Z",
+  "updated_at": "2026-12-03T14:22:09.743Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-03T12:54:09.272Z",
@@ -71,10 +71,10 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PENDING",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
-      "test_digest": "36b08d87c57ba62a218fcf18237d01a9a13ef8f04a6c931183d878c6d887d36f",
+      "test_digest": "4f3362b1c7fc3a8cf1000975e3d2e6a14506033661308795f57e8ad69813c62c",
       "history": [
         {
           "at": "2026-12-03T12:54:09.272Z",
@@ -193,6 +193,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-03T14:22:09.743Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261203T142209Z-92bbce7f",
+            "evidence_id": "EVD-0026",
+            "invocation_id": "RUN-20261203T142209Z-92bbce7f:inv-50",
+            "commit": "92bbce7fa703da39e5fc69689c0648409090f024",
+            "dirty": false,
+            "inputs_digest": "b446f33777a313660a88b7f25b4f5a186fa076d5c0127d01032f4047fbb8fa5a"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
           }
         }
       ]
