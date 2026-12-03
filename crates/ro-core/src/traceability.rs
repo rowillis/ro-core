@@ -16,13 +16,57 @@ pub struct FileAnchors {
     pub verifies: BTreeSet<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LangMode {
+    Rust,
+    CStyleSingleQuote,
+    HashSingleQuote,
+    CStyleCharOnly,
+    Sql,
+    Markup,
+    Auto,
+}
+
+fn lang_mode_for_path(rel_path: &str) -> LangMode {
+    let ext = Path::new(rel_path)
+        .extension()
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_ascii_lowercase());
+    match ext.as_deref() {
+        Some("rs") => LangMode::Rust,
+        Some(
+            "js" | "jsx" | "mjs" | "cjs" | "ts" | "tsx" | "mts" | "cts" | "css" | "scss"
+            | "less" | "php" | "vue" | "svelte",
+        ) => LangMode::CStyleSingleQuote,
+        Some("py" | "pyi" | "sh" | "bash" | "zsh" | "rb" | "yaml" | "yml" | "toml") => {
+            LangMode::HashSingleQuote
+        }
+        Some(
+            "c" | "h" | "cc" | "cpp" | "cxx" | "hpp" | "hh" | "go" | "java" | "kt" | "kts"
+            | "swift" | "cs" | "zig",
+        ) => LangMode::CStyleCharOnly,
+        Some("sql") => LangMode::Sql,
+        Some("md" | "markdown" | "mdx" | "html" | "htm" | "xml" | "svg") => LangMode::Markup,
+        _ => LangMode::Auto,
+    }
+}
+
 /// Scans UTF-8 source text for `governs: <B-id>` and `verifies: <B-id>` anchors inside comments.
 /// Supports `//`, `/* ... */`, `<!-- ... -->`, and `#` comments, while ignoring anchors inside
 /// string literals (`"..."`, `r#*"..."#*`, `` `...` ``, single-quoted strings) and parsing multiple
 /// comma/whitespace/connector-separated behavior IDs per marker.
 pub fn scan_anchors_in_text(text: &str) -> FileAnchors {
+    scan_anchors_with_mode(text, LangMode::Auto)
+}
+
+/// Scans UTF-8 source text using language-aware comment/string lexing inferred from `rel_path`.
+pub fn scan_anchors_in_text_for_path(rel_path: &str, text: &str) -> FileAnchors {
+    scan_anchors_with_mode(text, lang_mode_for_path(rel_path))
+}
+
+fn scan_anchors_with_mode(text: &str, mode: LangMode) -> FileAnchors {
     let mut out = FileAnchors::default();
-    for comment in extract_comment_segments(text) {
+    for comment in extract_comment_segments_with_mode(text, mode) {
         for line in comment.lines() {
             extract_anchor_ids(line, "governs:", &mut out.governs);
             extract_anchor_ids(line, "verifies:", &mut out.verifies);
@@ -31,38 +75,78 @@ pub fn scan_anchors_in_text(text: &str) -> FileAnchors {
     out
 }
 
-fn extract_comment_segments(text: &str) -> Vec<String> {
+fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String> {
     let bytes = text.as_bytes();
     let len = bytes.len();
     let mut i = 0usize;
     let mut segments = Vec::new();
 
+    if mode == LangMode::Markup {
+        while i < len {
+            if bytes[i..].starts_with(b"```") {
+                i += 3;
+                while i < len && !bytes[i..].starts_with(b"```") {
+                    i += utf8_char_width_at(text, i);
+                }
+                if i < len {
+                    i += 3;
+                }
+                continue;
+            }
+            if bytes[i] == b'`' {
+                i += 1;
+                while i < len && bytes[i] != b'`' && bytes[i] != b'\n' {
+                    i += utf8_char_width_at(text, i);
+                }
+                if i < len && bytes[i] == b'`' {
+                    i += 1;
+                }
+                continue;
+            }
+            if bytes[i..].starts_with(b"<!--") {
+                let start = i + 4;
+                let end = text[start..]
+                    .find("-->")
+                    .map(|rel| start + rel)
+                    .unwrap_or(len);
+                segments.push(text[start..end].to_string());
+                i = if end < len { end + 3 } else { len };
+                continue;
+            }
+            i += utf8_char_width_at(text, i);
+        }
+        return segments;
+    }
+
     while i < len {
         // 1. Python triple-quoted string literals (including optional r/u/f/b prefix):
         //    """...""", '''...''', r"""...""", r'''...''', f"""...""", etc.
         //    Must run before Rust raw strings so `r"""..."""` is not parsed as `r""` + `"..."`.
-        if let Some((quote_pos, delim)) = match_python_triple_quote_start(bytes, i) {
-            i = quote_pos + 3;
-            while i < len {
-                if bytes[i] == b'\\' {
-                    i += 1;
-                    if i < len {
-                        i += utf8_char_width_at(text, i);
+        if matches!(mode, LangMode::HashSingleQuote | LangMode::Auto) {
+            if let Some((quote_pos, delim)) = match_python_triple_quote_start(bytes, i) {
+                i = quote_pos + 3;
+                while i < len {
+                    if bytes[i] == b'\\' {
+                        i += 1;
+                        if i < len {
+                            i += utf8_char_width_at(text, i);
+                        }
+                        continue;
                     }
-                    continue;
+                    if bytes[i..].starts_with(delim) {
+                        i += 3;
+                        break;
+                    }
+                    i += utf8_char_width_at(text, i);
                 }
-                if bytes[i..].starts_with(delim) {
-                    i += 3;
-                    break;
-                }
-                i += utf8_char_width_at(text, i);
+                continue;
             }
-            continue;
         }
 
         // 1b. Rust raw string literals: r"...", r#"..."#, br#"..."#, cr#"..."#
-        if (bytes[i] == b'r'
-            || ((bytes[i] == b'b' || bytes[i] == b'c') && bytes.get(i + 1) == Some(&b'r')))
+        if matches!(mode, LangMode::Rust | LangMode::Auto)
+            && (bytes[i] == b'r'
+                || ((bytes[i] == b'b' || bytes[i] == b'c') && bytes.get(i + 1) == Some(&b'r')))
             && (i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_'))
         {
             let r_pos = if bytes[i] == b'r' { i } else { i + 1 };
@@ -113,10 +197,10 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
         }
 
         // 3. Backtick template/inline literals `...`
-        if bytes[i] == b'`' {
+        if bytes[i] == b'`' && mode != LangMode::Rust {
             i += 1;
             while i < len {
-                if bytes[i] == b'\\' {
+                if bytes[i] == b'\\' && mode != LangMode::Sql {
                     i += 1;
                     if i < len {
                         i += utf8_char_width_at(text, i);
@@ -132,9 +216,20 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
             continue;
         }
 
-        // 4. Single-quoted char/string literals on the same line (ignoring Rust lifetimes like `'a`, `'static`).
+        // 4. Single-quoted char/string literals (dispatched by language syntax).
         if bytes[i] == b'\'' {
-            if let Some(end) = match_single_quoted_literal_end(text, i) {
+            let matched = match mode {
+                LangMode::Rust | LangMode::CStyleCharOnly => {
+                    match_rust_char_literal_end(text, i)
+                }
+                LangMode::CStyleSingleQuote | LangMode::HashSingleQuote => {
+                    match_simple_single_quoted_string_end(text, i)
+                }
+                LangMode::Sql => match_sql_single_quoted_string_end(bytes, i),
+                LangMode::Auto => match_single_quoted_literal_end(text, i),
+                LangMode::Markup => None,
+            };
+            if let Some(end) = matched {
                 i = end;
                 continue;
             }
@@ -142,9 +237,11 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
             continue;
         }
 
-        // 5. Comments outside strings: `// ...`, `/* ... */`, `<!-- ... -->`, `# ...`
-        //    (ignoring Rust attributes `#[` / `#![` and Rust raw identifiers like `r#type`).
-        if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'/') {
+        // 5. Comments outside strings: `// ...`, `/* ... */`, `<!-- ... -->`, `# ...`, `-- ...`
+        if bytes[i] == b'/'
+            && bytes.get(i + 1) == Some(&b'/')
+            && !matches!(mode, LangMode::HashSingleQuote | LangMode::Sql)
+        {
             let start = i + 2;
             let mut end = start;
             while end < len && bytes[end] != b'\n' {
@@ -154,17 +251,22 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
             i = end;
             continue;
         }
-        if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'*') {
+        if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'*') && mode != LangMode::HashSingleQuote
+        {
             let start = i + 2;
-            let end = text[start..]
-                .find("*/")
-                .map(|rel| start + rel)
-                .unwrap_or(len);
+            let end = if mode == LangMode::Rust {
+                find_nested_block_comment_end(bytes, start)
+            } else {
+                text[start..]
+                    .find("*/")
+                    .map(|rel| start + rel)
+                    .unwrap_or(len)
+            };
             segments.push(text[start..end].to_string());
             i = if end < len { end + 2 } else { len };
             continue;
         }
-        if bytes[i..].starts_with(b"<!--") {
+        if bytes[i..].starts_with(b"<!--") && mode == LangMode::Auto {
             let start = i + 4;
             let end = text[start..]
                 .find("-->")
@@ -174,7 +276,17 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
             i = if end < len { end + 3 } else { len };
             continue;
         }
-        if bytes[i] == b'#' {
+        if bytes[i] == b'-' && bytes.get(i + 1) == Some(&b'-') && mode == LangMode::Sql {
+            let start = i + 2;
+            let mut end = start;
+            while end < len && bytes[end] != b'\n' {
+                end += 1;
+            }
+            segments.push(text[start..end].to_string());
+            i = end;
+            continue;
+        }
+        if bytes[i] == b'#' && matches!(mode, LangMode::HashSingleQuote | LangMode::Auto) {
             let is_rust_attr = bytes.get(i + 1) == Some(&b'[')
                 || (bytes.get(i + 1) == Some(&b'!') && bytes.get(i + 2) == Some(&b'['));
             let preceded_by_ident =
@@ -197,6 +309,109 @@ fn extract_comment_segments(text: &str) -> Vec<String> {
     }
 
     segments
+}
+
+fn find_nested_block_comment_end(bytes: &[u8], start: usize) -> usize {
+    let mut depth = 1usize;
+    let mut i = start;
+    while i + 1 < bytes.len() {
+        if bytes[i] == b'/' && bytes[i + 1] == b'*' {
+            depth += 1;
+            i += 2;
+        } else if bytes[i] == b'*' && bytes[i + 1] == b'/' {
+            depth -= 1;
+            if depth == 0 {
+                return i;
+            }
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    bytes.len()
+}
+
+fn match_rust_char_literal_end(text: &str, start: usize) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let len = bytes.len();
+    let j = start + 1;
+    if j >= len || bytes[j] == b'\n' {
+        return None;
+    }
+    if bytes[j] == b'\\' {
+        let esc = *bytes.get(j + 1)?;
+        if matches!(esc, b'\'' | b'\\' | b'"' | b'n' | b'r' | b't' | b'0') {
+            if bytes.get(j + 2) == Some(&b'\'') {
+                return Some(j + 3);
+            }
+            return None;
+        }
+        if esc == b'x' {
+            if bytes.get(j + 2).is_some_and(u8::is_ascii_hexdigit)
+                && bytes.get(j + 3).is_some_and(u8::is_ascii_hexdigit)
+                && bytes.get(j + 4) == Some(&b'\'')
+            {
+                return Some(j + 5);
+            }
+            return None;
+        }
+        if esc == b'u' && bytes.get(j + 2) == Some(&b'{') {
+            let mut k = j + 3;
+            let mut digits = 0usize;
+            while k < len && bytes[k].is_ascii_hexdigit() && digits < 6 {
+                k += 1;
+                digits += 1;
+            }
+            if digits > 0 && bytes.get(k) == Some(&b'}') && bytes.get(k + 1) == Some(&b'\'') {
+                return Some(k + 2);
+            }
+        }
+        return None;
+    }
+    if bytes[j] == b'\'' {
+        return None;
+    }
+    let char_end = j + utf8_char_width_at(text, j);
+    if bytes.get(char_end) == Some(&b'\'') {
+        Some(char_end + 1)
+    } else {
+        None
+    }
+}
+
+fn match_simple_single_quoted_string_end(text: &str, start: usize) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let len = bytes.len();
+    let mut scan = start + 1;
+    while scan < len && bytes[scan] != b'\n' {
+        if bytes[scan] == b'\\' {
+            scan += 1;
+            if scan < len {
+                scan += utf8_char_width_at(text, scan);
+            }
+            continue;
+        }
+        if bytes[scan] == b'\'' {
+            return Some(scan + 1);
+        }
+        scan += utf8_char_width_at(text, scan);
+    }
+    None
+}
+
+fn match_sql_single_quoted_string_end(bytes: &[u8], start: usize) -> Option<usize> {
+    let mut scan = start + 1;
+    while scan < bytes.len() {
+        if bytes[scan] == b'\'' {
+            if bytes.get(scan + 1) == Some(&b'\'') {
+                scan += 2;
+                continue;
+            }
+            return Some(scan + 1);
+        }
+        scan += 1;
+    }
+    Some(bytes.len())
 }
 
 fn match_python_triple_quote_start(bytes: &[u8], i: usize) -> Option<(usize, &'static [u8; 3])> {
@@ -257,6 +472,10 @@ fn is_rust_lifetime_context(bytes: &[u8], start: usize, ident_end: usize) -> boo
         return true;
     }
     if bytes.get(ident_end) == Some(&b'>') {
+        return true;
+    }
+    // Bound / parenthesized trait-object lifetime (`&(dyn Display + 'static)`, `&(dyn Foo + 'a)`).
+    if is_rust_bound_prefix(bytes, start) && bytes.get(ident_end) == Some(&b')') {
         return true;
     }
     // Loop / block label definition: `'outer: loop | for | while | {`
@@ -354,7 +573,8 @@ fn match_single_quoted_literal_end(text: &str, start: usize) -> Option<usize> {
         }
     }
 
-    // Check `'ident...` structure to distinguish closed `'word'` / JS `'note ...'` from Rust lifetimes (`'a`, `'static`, `'outer`).
+    // Check `'ident...` structure in Auto mode without rejecting normal JS/TS/Python expressions after `:` or `+`
+    // (such as `{ note: 'see // governs: B-1' }`, `'a' + 'note // ...'`, `{ pat: 'foo/*bar' }`, or `'href="'`).
     let mut ident_end = j;
     if is_ident_start(bytes[j]) {
         ident_end += 1;
@@ -368,8 +588,9 @@ fn match_single_quoted_literal_end(text: &str, start: usize) -> Option<usize> {
             return None;
         }
     }
-    let ident_started = ident_end > j;
-    let bound_prefix = ident_started && is_rust_bound_prefix(bytes, start);
+    let ident_is_rust_reserved_lifetime = ident_end > j
+        && matches!(&text[j..ident_end], "static" | "_")
+        && is_rust_bound_prefix(bytes, start);
 
     // Scan on the same line for a matching closing `'` that is not an English contraction (`don't`).
     let mut scan = j;
@@ -397,21 +618,16 @@ fn match_single_quoted_literal_end(text: &str, start: usize) -> Option<usize> {
         scan += utf8_char_width_at(text, scan);
     }
     let close_end = found_close?;
-    if ident_started {
-        if in_dquote {
-            // Never pair `'ident` with a `'` inside an unclosed `"..."` string on the same line (e.g., Rust `'static ... = "missing 'goal' flag"`).
+    if ident_is_rust_reserved_lifetime {
+        let interior = &text[start + 1..close_end - 1];
+        if in_dquote
+            || interior.contains("//")
+            || interior.contains("/*")
+            || interior.contains('>')
+            || interior.contains('{')
+            || interior.contains(';')
+        {
             return None;
-        }
-        if bound_prefix {
-            let interior = &text[start + 1..close_end - 1];
-            if interior.contains("//")
-                || interior.contains("/*")
-                || interior.contains('>')
-                || interior.contains('{')
-                || interior.contains(';')
-            {
-                return None;
-            }
         }
     }
     Some(close_end)
@@ -487,12 +703,12 @@ fn map_safe_fs_error(err: StoreError) -> CoreError {
 }
 
 /// Reads a workspace-confined file using `O_NOFOLLOW` / `FILE_FLAG_OPEN_REPARSE_POINT`
-/// and scans it for `governs:` and `verifies:` anchors.
-/// Non-UTF-8 (binary) files yield empty anchors rather than failing audit.
+/// and scans it for `governs:` and `verifies:` anchors using language-aware rules inferred
+/// from `rel_path`. Non-UTF-8 (binary) files yield empty anchors rather than failing audit.
 pub fn scan_anchors_in_file(workspace_root: &Path, rel_path: &str) -> Result<FileAnchors, CoreError> {
     let bytes = read_rel_path_within_workspace(workspace_root, rel_path)?;
     match std::str::from_utf8(&bytes) {
-        Ok(text) => Ok(scan_anchors_in_text(text)),
+        Ok(text) => Ok(scan_anchors_in_text_for_path(rel_path, text)),
         Err(_) => Ok(FileAnchors::default()),
     }
 }
@@ -611,7 +827,7 @@ fn wildcard_segment_match(seg: &str, pat: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{path_matches_pattern, scan_anchors_in_text};
+    use super::{path_matches_pattern, scan_anchors_in_text, scan_anchors_in_text_for_path};
 
     // verifies: B-29645faa
     #[test]
@@ -741,5 +957,85 @@ mod tests {
             vec!["B-REAL_AFTER_LIFETIMES", "B-REAL_AFTER_RAW_PY"]
         );
         assert_eq!(verifies, vec!["B-REAL_AFTER_RAW_PY2", "B-REAL_WHERE"]);
+    }
+
+    // verifies: B-29645faa
+    #[test]
+    fn language_aware_and_auto_scan_handle_js_py_object_concat_odd_quotes_and_rust_dyn_lifetimes() {
+        let js = r#"
+            const cfg = { note: 'see // governs: B-FAKE_COLON', pat: 'foo/*bar' };
+            const msg = 'a' + 'note // verifies: B-FAKE_PLUS';
+            const fake = "governs: B-FAKE_BLOCK";
+            class Foo { #priv = 1; /* verifies: B-REAL_JS_PRIVATE */ }
+            if (html.includes('href="')) {}
+            // governs: B-REAL_JS_ODD_DQ
+        "#;
+        let js_anchors = scan_anchors_in_text_for_path("src/app.js", js);
+        assert_eq!(
+            js_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_JS_ODD_DQ"]
+        );
+        assert_eq!(
+            js_anchors.verifies.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_JS_PRIVATE"]
+        );
+        let js_auto = scan_anchors_in_text(js);
+        assert_eq!(
+            js_auto.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_JS_ODD_DQ"]
+        );
+
+        let py = concat!(
+            "d = {'k': 'see // verifies: B-FAKE_PY_DICT'}\n",
+            "if line.startswith('class=\"'):\n",
+            "    pass\n",
+            "doc = r\"\"\" \" # governs: B-FAKE_PY_RAW \"\"\"\n",
+            "x = 10 // 2\n",
+            "# governs: B-REAL_PY\n",
+            "# verifies: B-REAL_PY2\n",
+        );
+        let py_anchors = scan_anchors_in_text_for_path("tests/test_app.py", py);
+        assert_eq!(
+            py_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_PY"]
+        );
+        assert_eq!(
+            py_anchors.verifies.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_PY2"]
+        );
+        let py_auto = scan_anchors_in_text(py);
+        assert_eq!(
+            py_auto.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_PY"]
+        );
+        assert_eq!(
+            py_auto.verifies.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_PY2"]
+        );
+
+        let rs = r#"
+            pub const ERR: &'static str = "missing 'goal' flag";
+            pub fn f() {
+                let _ = |x: &(dyn std::fmt::Display + 'static)| x.to_string().trim_matches('"');
+                let _ = |y: &(dyn std::fmt::Display + 'static)| y.to_string();
+                let _ch = '\u{1F600}';
+                /* /* nested */ governs: B-REAL_RS_NESTED */
+            }
+            // verifies: B-REAL_RS_DYN
+        "#;
+        let rs_anchors = scan_anchors_in_text_for_path("tests/t.rs", rs);
+        assert_eq!(
+            rs_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_RS_NESTED"]
+        );
+        assert_eq!(
+            rs_anchors.verifies.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_RS_DYN"]
+        );
+        let rs_auto = scan_anchors_in_text(rs);
+        assert_eq!(
+            rs_auto.verifies.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_RS_DYN"]
+        );
     }
 }

@@ -4009,3 +4009,131 @@ fn slice1_close_gate_enforces_confirmed_outcome_latest_evidence_defect_and_verif
     fs::remove_file(&manifest_path).unwrap();
     eng.goal_close("GOAL-S3-CON", "agent").expect("goal_close with CON-0001 evidence");
 }
+
+// verifies: B-29645faa
+#[test]
+fn audit_language_aware_traceability_rejects_js_string_fakes_and_keeps_rust_and_js_real_anchors() {
+    let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let clock = TestClock(1_733_060_000);
+    let tty = OkTtyReader;
+    let eng = RoEngine::init(
+        dir.path(),
+        "lang-ws",
+        Some("repo-lang".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .unwrap()
+    .with_tty_reader(&tty);
+
+    eng.area_add("A1", "Area 1", "Area 1 desc").unwrap();
+    eng.outcome_add(
+        "O-L1",
+        "Language-aware outcome",
+        Some("A1".to_string()),
+        vec!["traceability passes".to_string()],
+    )
+    .unwrap();
+    eng.outcome_confirm(
+        "O-L1",
+        "agent",
+        home.path(),
+        ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        },
+    )
+    .unwrap();
+    eng.behavior_add(
+        "B-L1",
+        "O-L1",
+        "Language-aware check",
+        vec!["src/**".to_string()],
+    )
+    .unwrap();
+
+    fs::create_dir_all(dir.path().join("src")).unwrap();
+    fs::create_dir_all(dir.path().join("tests")).unwrap();
+    fs::write(
+        dir.path().join("src/app.js"),
+        "const cfg = { note: 'see // governs: B-L1', pat: 'foo/*bar' };\nconst fake = \"governs: B-L1\";\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("tests/app.test.js"),
+        "const msg = 'a' + 'note // verifies: B-L1';\n",
+    )
+    .unwrap();
+
+    eng.goal_create(CreateGoalInput {
+        goal_id: "GOAL-LANG-1".to_string(),
+        title: "Lang Traceability".to_string(),
+        outcome_id: "O-L1".to_string(),
+        provenance: GoalProvenance {
+            kind: GoalProvenanceKind::Unlinked,
+            deliverable_ref: None,
+            tracker_ref: None,
+            accountable_owner: "agent".to_string(),
+            break_glass_reason: Some("standalone".to_string()),
+            reconciliation_ref: None,
+        },
+        handoff: None,
+        criteria: vec!["anchors valid".to_string()],
+        constraints: vec![],
+        actor: "agent".to_string(),
+    })
+    .unwrap();
+    let w = eng
+        .work_add(
+            "GOAL-LANG-1",
+            "W1",
+            "engineering",
+            "implement",
+            vec!["src/app.js".to_string()],
+            "agent",
+        )
+        .unwrap();
+    eng.work_start("GOAL-LANG-1", &w.id, "agent").unwrap();
+    eng.work_done(
+        "GOAL-LANG-1",
+        &w.id,
+        vec!["src/app.js".to_string()],
+        "done",
+        "agent",
+    )
+    .unwrap();
+
+    let fake_audit = eng.audit("GOAL-LANG-1").unwrap();
+    assert!(
+        !fake_audit.ok,
+        "fake anchors in JS single-quoted strings must NOT pass audit"
+    );
+    assert!(
+        fake_audit.issues.iter().any(|i| i.contains("governs:")),
+        "expected missing governs anchor issue: {:?}",
+        fake_audit.issues
+    );
+    assert!(
+        fake_audit.issues.iter().any(|i| i.contains("verifies:")),
+        "expected missing verifies anchor issue: {:?}",
+        fake_audit.issues
+    );
+
+    // Now write real anchors past odd double quotes inside JS single quotes and Rust dyn lifetimes before '"'.
+    fs::write(
+        dir.path().join("src/app.js"),
+        "if (html.includes('href=\"')) {}\n// governs: B-L1\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("tests/t.rs"),
+        "pub fn f() { let _ = |x: &(dyn std::fmt::Display + 'static)| x.to_string().trim_matches('\"'); }\n// verifies: B-L1\n#[test] fn ok() {}\n",
+    )
+    .unwrap();
+    let real_audit = eng.audit("GOAL-LANG-1").unwrap();
+    assert!(
+        real_audit.ok,
+        "real anchors after href=\" and &(dyn + 'static) + '\"' must pass: {:?}",
+        real_audit.issues
+    );
+}
