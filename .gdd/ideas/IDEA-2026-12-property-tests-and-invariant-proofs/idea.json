@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "id": "IDEA-2026-12-property-tests-and-invariant-proofs",
+  "title": "Standing process rules: bug-to-property-test and implicit-invariant proof/counterexample discipline",
+  "status": "open",
+  "revision": 1,
+  "need": "Require two standing verification rules for both GDD (to be carried upstream to gdd-v2) and ro-core: (1) turn every bug fixed into a deterministic property test, and (2) identify all implicit invariants and either formally prove them or produce a counterexample.",
+  "beneficiaries": [],
+  "desired_outcomes": [],
+  "signals": [
+    {
+      "id": "SIG-0001",
+      "statement": "User directive from Rodney Willis (2026-12-03)",
+      "reference": "chat",
+      "strength": "strong"
+    }
+  ],
+  "assumptions": [],
+  "open_questions": [],
+  "constraints": [],
+  "risks": [],
+  "solution_options": [],
+  "evaluations": [],
+  "specifications": [],
+  "plan_ids": [],
+  "goal_ids": [],
+  "source": "unspecified",
+  "next_sequences": {
+    "SIG": 2,
+    "ASM": 1,
+    "Q": 1,
+    "OPT": 1,
+    "EVAL": 1,
+    "SPEC": 1,
+    "PLAN": 1
+  },
+  "created_at": "2026-12-03T18:44:14.329Z",
+  "updated_at": "2026-12-03T18:44:14.329Z",
+  "tags": [
+    "process-rule",
+    "property-testing",
+    "formal-invariants",
+    "gdd-v2-upstream"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0",
+  "id": "IDEA-2026-12-ro-parity-hardening-batch-2a",
+  "title": "Ro Parity Hardening Batch 2A: Behavior Governance, Detached Close-Check, and Finding/Evidence/Work Lifecycle",
+  "status": "open",
+  "revision": 1,
+  "need": "Close the highest-impact Verdict 2 parity gaps from the command-by-command GDD vs ro trace: safe behavior governance (amend, relocate, acknowledge, report-conflict), detached-HEAD close-check and durable .ro/close-attempts/, evidence inadmissibility, finding waivers and carry/uncarry, and full work-item lifecycle transitions (block, fail, retry, supersede), while applying the standing property-test and implicit-invariant rules.",
+  "beneficiaries": [],
+  "desired_outcomes": [],
+  "signals": [
+    {
+      "id": "SIG-0001",
+      "statement": "gdd_vs_ro_command_comparison.md Batch 2A prioritized Verdict 2 items",
+      "reference": "workspace",
+      "strength": "strong"
+    }
+  ],
+  "assumptions": [],
+  "open_questions": [],
+  "constraints": [],
+  "risks": [],
+  "solution_options": [],
+  "evaluations": [],
+  "specifications": [],
+  "plan_ids": [
+    ".gdd/plans/2026-12-ro-parity-hardening-batch-2a.md"
+  ],
+  "goal_ids": [],
+  "source": "unspecified",
+  "next_sequences": {
+    "SIG": 2,
+    "ASM": 1,
+    "Q": 1,
+    "OPT": 1,
+    "EVAL": 1,
+    "SPEC": 1,
+    "PLAN": 1
+  },
+  "created_at": "2026-12-03T18:44:22.879Z",
+  "updated_at": "2026-12-03T18:44:23.226Z",
+  "tags": [
+    "ro-parity",
+    "batch-2a",
+    "verdict-2"
+  ]
+}
