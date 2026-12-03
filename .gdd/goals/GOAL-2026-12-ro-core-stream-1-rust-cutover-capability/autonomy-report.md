@@ -3,7 +3,7 @@ Autonomy report: Ro-core-stream-1-rust-cutover: Capability-Scoped MCP Server and
 
 > Grant: Description unavailable (AUT-0001) in Ro-core-stream-1-rust-cutover: Capability-Scoped MCP Server and \`gdd-v2\` \`32.1.3\` Migration/Parity Suite (GOAL-2026-12-ro-core-stream-1-rust-cutover-capability) — goal.json authority: no usable description recorded, started 2026-12-02T12:11:06.805Z by Rodney Willis
 > Plan: Ro-core-stream-1-rust-cutover (.gdd/plans/2026-12-ro-core-stream-1-rust-cutover.md), approved by Rodney Willis
-> Generated from the goal's events and graph at 2026-12-02T18:14:43.294Z. Never edited; regenerated at close and at acceptance.
+> Generated from the goal's events and graph at 2026-12-03T03:20:17.498Z. Never edited; regenerated at close and at acceptance.
 
 ## Decisions the agent made (1)
 
@@ -17,7 +17,7 @@ _None._
 
 ## Amendments and the reviewer's verdict (1)
 
-- Description unavailable (EVT-000040) in Ro-core-stream-1-rust-cutover: Capability-Scoped MCP Server and \`gdd-v2\` \`32.1.3\` Migration/Parity Suite (GOAL-2026-12-ro-core-stream-1-rust-cutover-capability) — .gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-capability/events.jsonl: description not supplied, by the agent with proposal Proposal for DEC-0001 (PROP-0001) in Ro-core-stream-1-rust-cutover: Capability-Scoped MCP Server and \`gdd-v2\` \`32.1.3\` Migration/Parity Suite (GOAL-2026-12-ro-core-stream-1-rust-cutover-capability), assessment Independent proposal support for PROP-0001 (EVD-0005) in Ro-core-stream-1-rust-cutover: Capability-Scoped MCP Server and \`gdd-v2\` \`32.1.3\` Migration/Parity Suite (GOAL-2026-12-ro-core-stream-1-rust-cutover-capability): SERVES — Aligning \`SC-0003\` with ratified behavior \`B-0bf8e637\` (\`test\_clock\_unavailable\_in\_release\_build\` on both compiled non-test \`ro\` and \`ro mcp\` binaries) and adding the enforcing \`fixed\_clock\_strictly\_gated\_to\_cfg\_test\_and\_integration\_tests\` test preserves both outcomes (\`O-c4c044ec\`, \`O-3d12e5f4\`) and \`CON-0007\` (\`CON-02\`) without relaxing refusal of \`--now\` or synthetic clocks.
+- Description unavailable (EVT-000040) in Ro-core-stream-1-rust-cutover: Capability-Scoped MCP Server and \`gdd-v2\` \`32.1.3\` Migration/Parity Suite (GOAL-2026-12-ro-core-stream-1-rust-cutover-capability) — .gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-capability/events.jsonl: description not supplied, by the agent with proposal Proposal for DEC-0001 (PROP-0001) in Ro-core-stream-1-rust-cutover: Capability-Scoped MCP Server and \`gdd-v2\` \`32.1.3\` Migration/Parity Suite (GOAL-2026-12-ro-core-stream-1-rust-cutover-capability), assessment Independent proposal support for PROP-0001 (EVD-0005) in Ro-core-stream-1-rust-cutover: Capability-Scoped MCP Server and \`gdd-v2\` \`32.1.3\` Migration/Parity Suite (GOAL-2026-12-ro-core-stream-1-rust-cutover-capability): not yet judged by a reviewer
 
 ## Escalations to a person (1)
 

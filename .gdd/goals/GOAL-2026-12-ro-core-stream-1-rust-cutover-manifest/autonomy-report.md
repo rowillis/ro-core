@@ -3,7 +3,7 @@ Autonomy report: Ro-core-stream-1-rust-cutover: Manifest-Owned Surface Manager a
 
 > Grant: Description unavailable (AUT-0001) in Ro-core-stream-1-rust-cutover: Manifest-Owned Surface Manager and Cross-Platform Windows/POSIX CI (GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest) — goal.json authority: no usable description recorded, started 2026-12-02T12:11:04.970Z by Rodney Willis
 > Plan: Ro-core-stream-1-rust-cutover (.gdd/plans/2026-12-ro-core-stream-1-rust-cutover.md), approved by Rodney Willis
-> Generated from the goal's events and graph at 2026-12-02T14:11:45.297Z. Never edited; regenerated at close and at acceptance.
+> Generated from the goal's events and graph at 2026-12-03T03:20:15.355Z. Never edited; regenerated at close and at acceptance.
 
 ## Decisions the agent made (0)
 
