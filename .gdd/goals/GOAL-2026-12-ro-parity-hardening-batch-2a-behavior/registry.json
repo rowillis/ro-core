@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
-  "revision": 2,
-  "digest": "6f700043ab51dcec6627fdcb21fab9042d0b89f269bd044be6afe24c259bd8e7",
+  "revision": 3,
+  "digest": "c513a9738001e70d854df0e477eca8cb7a66bd12e39c0a3a7e5f388f516f4039",
   "created_at": "2026-12-03T21:13:49.370Z",
-  "updated_at": "2026-12-03T21:13:54.948Z",
+  "updated_at": "2026-12-03T21:34:12.366Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-03T21:13:49.370Z",
@@ -72,7 +72,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PENDING",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "71eceea5add9c2d696cfc7b19459dc23f1e87c6630b4b460f097d3ff2e22d7cb",
@@ -110,6 +110,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": "none"
+          }
+        },
+        {
+          "at": "2026-12-03T21:34:12.366Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261203T213412Z-e507809a",
+            "evidence_id": "EVD-0002",
+            "invocation_id": "RUN-20261203T213412Z-e507809a:inv-51",
+            "commit": "e507809ab9020d86502afae749d7597e389120fc",
+            "dirty": false,
+            "inputs_digest": "769ca39ee77c3a18bf42a9ef340a2510afcbdeec74f232c9ee2e42f7d41f1d91"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
           }
         }
       ]
