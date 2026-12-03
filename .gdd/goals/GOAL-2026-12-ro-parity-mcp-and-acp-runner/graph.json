@@ -1017,7 +1017,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-03T13:55:33.030Z"
         },
-        "resolution": "Spawned dedicated background stderr drain thread in run_acp_v1_stdio_with_partial and joined on both Ok and Err paths to prevent >64 KiB pipe deadlock and preserve diagnostics."
+        "resolution": "Spawned dedicated background stderr drain thread in run_acp_v1_stdio_with_partial and joined on both Ok and Err paths to prevent >64 KiB pipe deadlock and preserve diagnostics.",
+        "independent_assessment": {
+          "finding_id": "FIND-0001",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Real ACP v1 agent processes routinely write verbose diagnostic logs exceeding the 16-64 KiB OS pipe buffer to stderr during handshake and prompt execution, so piping stderr without concurrent draining reproducibly deadlocks normal ro run / ro review run / ro certify run invocations.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/src/bin/acp_stub_agent.rs:133-138",
+                "input_origin": "realistic >128 KiB stderr diagnostic output before session/prompt response",
+                "expected": "Child emitting >64 KiB on stderr does not block waiting for ro to drain stderr.",
+                "observed": "acp_stub_agent EMIT_LARGE_STDERR writes 131,072 bytes to stderr before replying to session/prompt, reproducing the realistic OS pipe-buffer condition."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-22f913de",
+            "rationale": "A full stderr pipe permanently blocks child write(2) while ro blocks in read_acp_json_line on stdout, deadlocking ACP v1 runner sessions in direct violation of O-22f913de (clean execution without deadlocks).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1144-1171,1359-1370,1558-1595",
+                "input_origin": "code inspection at HEAD 5a38d2777c4472ebe13c8874116ea6a3ef223569",
+                "expected": "Concurrent stderr draining prevents child/parent stdio deadlock on both Ok and Err exit paths.",
+                "observed": "spawn_stderr_drain_thread drains child.stderr concurrently from before initialize until child exit and joins on both Ok and Err branches."
+              }
+            ]
+          },
+          "rationale": "Coder adjudication accurately describes the repair in commit 32ab1dc: run_acp_v1_stdio_with_partial now spawns spawn_stderr_drain_thread immediately after spawning the child, keeps draining past the 2 MiB capture cap so the pipe can never fill, and joins the thread on both Ok and Err paths (after dropping ChildCleanupGuard to kill/wait the child on Err). Checked the entire workspace for sibling Stdio::piped() spawns and confirmed ZeroShellRunner already drains stdout/stderr concurrently via std::thread::scope. Covered by EMIT_LARGE_STDERR E2E test and passing clean controller gate EVD-0026.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-cli/src/acp.rs:1144-1171,1359-1370,1560-1595",
+              "input_origin": "independent code verification of FIND-0001 repair at HEAD 5a38d2777c4472ebe13c8874116ea6a3ef223569",
+              "expected": "stderr pipe is drained continuously in background thread and joined cleanly on both Ok and Err paths.",
+              "observed": "spawn_stderr_drain_thread reads in 8 KiB chunks until EOF while capping stored bytes at MAX_ACP_STDERR_BYTES (2 MiB), and join_stderr_thread runs on Ok, wait_cleanly Err, and session_res Err."
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-integration-tests/tests/parity_32_1_3.rs:1488-1510",
+              "input_origin": "regression test verification at HEAD 5a38d2777c4472ebe13c8874116ea6a3ef223569",
+              "expected": "E2E test verifies >128 KiB stderr completes without deadlock and captures stderr.",
+              "observed": "Test runs ro run --role advisor --harness claude --brief EMIT_LARGE_STDERR --json and asserts exit_code == 0 and stderr.len() >= 131_072."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0026",
+              "input_origin": "controller gate run RUN-20261203T142209Z-92bbce7f in registry.json rev 8",
+              "expected": "Workspace test suite including the FIND-0001 E2E regression passes cleanly.",
+              "observed": "T-c6bbd85e passed (dirty: false) at commit 92bbce7fa703da39e5fc69689c0648409090f024."
+            }
+          ],
+          "transcript_fingerprint": "sha256:69f85e2eb2ec5c30c2ca303f3b66ca2691380d37f4f610f2ae23d60b363974f4"
+        }
       },
       "created_at": "2026-12-03T13:51:21.549Z",
       "updated_at": "2026-12-03T13:55:33.030Z"
@@ -1081,7 +1137,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-03T13:55:33.522Z"
         },
-        "resolution": "Set clientCapabilities.fs.{readTextFile,writeTextFile}=false honestly and distinguished JSON-RPC incoming requests from responses in expect_acp_response and session/prompt loop (replying -32601 and failing closed)."
+        "resolution": "Set clientCapabilities.fs.{readTextFile,writeTextFile}=false honestly and distinguished JSON-RPC incoming requests from responses in expect_acp_response and session/prompt loop (replying -32601 and failing closed).",
+        "independent_assessment": {
+          "finding_id": "FIND-0002",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "In bidirectional ACP v1 JSON-RPC 2.0, agent-initiated requests use an independent ID sequence starting at 1 that naturally collides with client request IDs (such as prompt_id = 3..5), and advertising clientCapabilities.fs.readTextFile=true invites compliant agents to emit fs/read_text_file requests.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/src/bin/acp_stub_agent.rs:45,140-156",
+                "input_origin": "realistic ACP v1 agent issuing an agent-to-client request with id == prompt_id",
+                "expected": "Client neither falsely advertises unimplemented fs capabilities nor mistakes an incoming request for a response.",
+                "observed": "acp_stub_agent records clientCapabilities.fs from initialize and sends fs/read_text_file with id == prompt[\"id\"] on COLLIDE_FS_REQUEST_ID."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-22f913de",
+            "rationale": "Mistaking an incoming agent-to-client JSON-RPC request for a session/prompt or session/set_config_option response silently drops the remaining brief execution and falsely reports ok=true, directly violating O-22f913de (no dropped briefs or schema mismatches).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1197-1208,1385-1390,1503-1528",
+                "input_origin": "code inspection at HEAD 5a38d2777c4472ebe13c8874116ea6a3ef223569",
+                "expected": "initialize advertises fs capabilities as false; both expect_acp_response and the session/prompt loop check method before matching response id.",
+                "observed": "initialize sends readTextFile:false and writeTextFile:false; both loops intercept any frame with string method and non-none id, reply JSON-RPC -32601 via write_acp_method_not_found, and fail closed with invalid_argument."
+              }
+            ]
+          },
+          "rationale": "Coder adjudication accurately describes the repair in commit 32ab1dc: initialize now advertises clientCapabilities.fs.{readTextFile,writeTextFile}=false honestly, and both expect_acp_response and the session/prompt loop check method before matching response id, replying -32601 and failing closed on unsupported agent-to-client requests. Covered by parity_32_1_3 assertions on observedClientFsCapabilities and COLLIDE_FS_REQUEST_ID, passing in clean controller gate EVD-0026.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-cli/src/acp.rs:1130-1142,1195-1221,1385-1390,1501-1540",
+              "input_origin": "independent code verification of FIND-0002 repair at HEAD 5a38d2777c4472ebe13c8874116ea6a3ef223569",
+              "expected": "fs capabilities are false and incoming JSON-RPC requests are never matched as responses in either loop.",
+              "observed": "Both expect_acp_response and session/prompt handle method.is_some() before id response matching, sending -32601 and returning Err(CliError::invalid_argument)."
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-integration-tests/tests/parity_32_1_3.rs:1483-1486,1512-1530",
+              "input_origin": "regression test verification at HEAD 5a38d2777c4472ebe13c8874116ea6a3ef223569",
+              "expected": "E2E test verifies false fs capabilities and fail-closed refusal on colliding fs/read_text_file request.",
+              "observed": "Test asserts observedClientFsCapabilities == {readTextFile:false, writeTextFile:false} and asserts COLLIDE_FS_REQUEST_ID returns invalid_argument."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0026",
+              "input_origin": "controller gate run RUN-20261203T142209Z-92bbce7f in registry.json rev 8",
+              "expected": "Workspace test suite including FIND-0002 regressions passes cleanly.",
+              "observed": "T-c6bbd85e passed (dirty: false) at commit 92bbce7fa703da39e5fc69689c0648409090f024."
+            }
+          ],
+          "transcript_fingerprint": "sha256:69f85e2eb2ec5c30c2ca303f3b66ca2691380d37f4f610f2ae23d60b363974f4"
+        }
       },
       "created_at": "2026-12-03T13:51:21.549Z",
       "updated_at": "2026-12-03T13:55:33.522Z"
@@ -1143,7 +1255,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-03T13:55:34.061Z"
         },
-        "resolution": "Added delete and move to writable AgentRole::Coder toolCall.kind allowlist while keeping them denied for read-only roles, plus regression tests and null args fix."
+        "resolution": "Added delete and move to writable AgentRole::Coder toolCall.kind allowlist while keeping them denied for read-only roles, plus regression tests and null args fix.",
+        "independent_assessment": {
+          "finding_id": "FIND-0003",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Standard ACP v1 ToolKind includes \"delete\" and \"move\" for file removal and renaming, which writable AgentRole::Coder agents routinely request during normal coding sessions.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:905-924,2720-2762",
+                "input_origin": "standard ACP v1 Coder permission request with toolCall.kind delete or move",
+                "expected": "Writable AgentRole::Coder permits delete and move while read-only roles continue denying them.",
+                "observed": "handle_acp_request_permission matches \"read\" | \"search\" | \"edit\" | \"delete\" | \"move\" | \"execute\" for Coder and rejects delete/move with readonly_harness_violation for read-only roles."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-22f913de",
+            "rationale": "Rejecting standard ACP v1 \"delete\" and \"move\" tool calls as unrecognized for a writable Coder agent mis-denies legitimate workspace mutations, violating standard toolCall permission parsing promised by SC-0003 and O-22f913de.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:905-913",
+                "input_origin": "code inspection at HEAD 5a38d2777c4472ebe13c8874116ea6a3ef223569",
+                "expected": "Coder permission handler returns selected allow option without errorCode for delete and move.",
+                "observed": "Line 907 allows \"delete\" and \"move\" for Coder via pick_acp_permission_outcome(params, true) with no errorCode."
+              }
+            ]
+          },
+          "rationale": "Coder adjudication accurately describes the repair in commit 32ab1dc: handle_acp_request_permission now allows \"delete\" and \"move\" alongside \"read\", \"search\", \"edit\", and \"execute\" for writable AgentRole::Coder while continuing to deny them for all read-only roles and failing closed on unrecognized kinds (plus handling \"args\": null in extract_standard_acp_command). Verified by unit tests at acp.rs:2720-2805 and passing clean controller gate EVD-0026.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-cli/src/acp.rs:833,905-961,2720-2805",
+              "input_origin": "independent code and unit test verification at HEAD 5a38d2777c4472ebe13c8874116ea6a3ef223569",
+              "expected": "Coder allows delete/move, Advisor denies delete/move with readonly_harness_violation, unknown kinds still fail closed, and args:null is handled cleanly.",
+              "observed": "Implementation and unit test assertions at lines 2720-2805 match every expectation."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0026",
+              "input_origin": "controller gate run RUN-20261203T142209Z-92bbce7f in registry.json rev 8",
+              "expected": "Workspace test suite including FIND-0003 unit tests passes cleanly.",
+              "observed": "T-c6bbd85e passed (dirty: false) at commit 92bbce7fa703da39e5fc69689c0648409090f024."
+            }
+          ],
+          "transcript_fingerprint": "sha256:69f85e2eb2ec5c30c2ca303f3b66ca2691380d37f4f610f2ae23d60b363974f4"
+        }
       },
       "created_at": "2026-12-03T13:51:21.549Z",
       "updated_at": "2026-12-03T13:55:34.061Z"
@@ -1906,7 +2067,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-03T14:22:00.942Z"
         },
-        "resolution": "Replaced find_advertised_acp_config_id with find_advertised_acp_mode_plan_config_id requiring configOptions[].options to explicitly advertise plan (flat or grouped) before sending mode=plan; added 4 unit tests and E2E stub guard."
+        "resolution": "Replaced find_advertised_acp_config_id with find_advertised_acp_mode_plan_config_id requiring configOptions[].options to explicitly advertise plan (flat or grouped) before sending mode=plan; added 4 unit tests and E2E stub guard.",
+        "independent_assessment": {
+          "finding_id": "FIND-0004",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Compliant ACP v1 agents (including Codex ACP adapters supported by AgentHarness::Codex) advertise category=\"mode\" select configOptions with agent-specific option values such as read-only/auto/full-access or ask/auto that do not include \"plan\", and reject unadvertised values with JSON-RPC -32602.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/src/bin/acp_stub_agent.rs:71,83-96",
+                "input_origin": "realistic ACP v1 session/new configOptions advertising category=\"mode\" with options [ask, auto] and rejecting unadvertised mode=plan with -32602",
+                "expected": "Client inspects configOptions[].options and omits mode=plan when \"plan\" is not advertised.",
+                "observed": "acp_stub_agent advertises mode options ask/auto and aborts with JSON-RPC -32602 if the client sends configId=\"mode\", value=\"plan\"."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-22f913de",
+            "rationale": "Because expect_acp_response treats any JSON-RPC error on session/set_config_option as fatal, sending an unadvertised value=\"plan\" aborted read-only ACP v1 sessions before session/prompt could deliver the brief, directly violating O-22f913de, SC-0002, and SC-0003.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1446-1450,1598-1639",
+                "input_origin": "code inspection at HEAD 5a38d2777c4472ebe13c8874116ea6a3ef223569",
+                "expected": "mode=plan is sent only when category=\"mode\" explicitly advertises \"plan\" in flat or grouped options.",
+                "observed": "find_advertised_acp_mode_plan_config_id checks option_entry_advertises_plan across flat string/object entries and nested option groups before pushing (mode_cid, \"plan\")."
+              }
+            ]
+          },
+          "rationale": "Coder adjudication accurately describes the repair in commit c484367: find_advertised_acp_config_id was replaced with find_advertised_acp_mode_plan_config_id and option_entry_advertises_plan, which inspects configOptions[].options for both flat and grouped select entries and returns None when \"plan\" is omitted, empty, or null. Checked sibling config updates (model/reasoning): those are only sent when explicitly configured by the user in pinned .ro/models.json, so no sibling defect remains. Verified by 4 unit tests (acp.rs:2807-2851), acp_stub_agent E2E -32602 guard (acp_stub_agent.rs:71,83-96; parity_32_1_3.rs:1467-1480), and passing clean controller gate EVD-0026.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-cli/src/acp.rs:1446-1450,1598-1639,2807-2851",
+              "input_origin": "independent code and unit test verification of FIND-0004 repair at HEAD 5a38d2777c4472ebe13c8874116ea6a3ef223569",
+              "expected": "mode=plan is skipped when options omit \"plan\" (or options is missing/empty/null) and sent when flat or grouped options include \"plan\".",
+              "observed": "find_advertised_acp_mode_plan_config_id and its 4 unit tests cover ask/auto (None), omitted/empty/null (None), flat plan (Some(\"session_mode\")), and grouped plan (Some(\"grouped_mode\"))."
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-integration-tests/src/bin/acp_stub_agent.rs:71,83-96",
+              "input_origin": "E2E stub verification at HEAD 5a38d2777c4472ebe13c8874116ea6a3ef223569",
+              "expected": "E2E read-only ACP v1 runs succeed against an agent advertising mode options without \"plan\" and rejecting unadvertised \"plan\" with -32602.",
+              "observed": "acp_stub_agent enforces the -32602 rejection guard and parity_32_1_3.rs:1467-1480 verifies only model and reasoning_effort are sent."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0026",
+              "input_origin": "controller gate run RUN-20261203T142209Z-92bbce7f in registry.json rev 8",
+              "expected": "Workspace test suite passes cleanly after commit c484367.",
+              "observed": "T-c6bbd85e passed (dirty: false) at commit 92bbce7fa703da39e5fc69689c0648409090f024."
+            }
+          ],
+          "transcript_fingerprint": "sha256:69f85e2eb2ec5c30c2ca303f3b66ca2691380d37f4f610f2ae23d60b363974f4"
+        }
       },
       "created_at": "2026-12-03T14:20:09.624Z",
       "updated_at": "2026-12-03T14:22:00.942Z"
@@ -2026,6 +2243,361 @@
       },
       "created_at": "2026-12-03T14:22:09.743Z",
       "updated_at": "2026-12-03T14:22:09.743Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-parity-mcp-and-acp-runner",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-mcp-and-acp-runner",
+        "fingerprint": "ff48f7f8e9543339ed42ed919fa2046afcadef0a263e31ce4bb99a6ab1b2f868",
+        "summary": "Certifier PASS across SC-0001..SC-0003, CON-0001..CON-0009, FIND-0001..FIND-0004 fixes, and clean-HEAD EVD-0026.",
+        "references": [],
+        "admissible": true,
+        "producer": "agent",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:69f85e2eb2ec5c30c2ca303f3b66ca2691380d37f4f610f2ae23d60b363974f4",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:69f85e2eb2ec5c30c2ca303f3b66ca2691380d37f4f610f2ae23d60b363974f4",
+          "brief_fingerprint": "sha256:9dea149214058a51705788445e97d09cffc637b90e8792e3c4d27900cf00f1b9",
+          "assessment_fingerprint": "dad47a81858aa9f3cd6c651f7097a12594cbf22b14464a53ee9efff69bac47f8",
+          "result": "certified",
+          "code_fingerprint": "2459abfd6fc60f1b78eae1c0077edfacdc7f8e6036d696a3aab7b52a7a9525fd",
+          "contract_fingerprint": "68f2eb0dc6c3bfdae3bea5db8548c9ca2024e4be4794238e13d523b57f918685",
+          "receipt_event_id": "EVT-000040",
+          "receipt_fingerprint": "44bade341179dc5b3aa38ed6d8be3791ef10f615261b98b7f3abcc46e8a8e4bc"
+        },
+        "scope_gaps": [
+          "`ro run` CLI flags (`--role`, `--harness`, `--brief`, `--brief-file`, `--goal`, `--node`, `--dry-run`) and `.ro/models.json` rung fields (`model`, `reasoning`, `brief_transport`) are omitted from `Input forms` despite being core user inputs in [commands.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/commands.rs#L2121-L2161) and `O-22f913de`."
+        ],
+        "notes": [
+          "[acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L1151-L1152): `spawn_stderr_drain_thread` breaks on any `Err(_)` from `stderr_pipe.read(&mut buf)` rather than retrying on `std::io::ErrorKind::Interrupted` (`EINTR`).",
+          "[registry.json](file:///Users/rodneywillis/development/ro-core/.gdd/goals/GOAL-2026-12-ro-parity-mcp-and-acp-runner/registry.json#L164-L183): `EVD-0021` (`RUN-20261203T135549Z-d0e68a53`) passed cleanly with `dirty: false` at commit `d0e68a53fc7cb6db12a8006a158e5bff77c945a0` under `exit-only` group attribution (`T-c6bbd85e`, 50 `.rs` files).",
+          "[registry.json](file:///Users/rodneywillis/development/ro-core/.gdd/goals/GOAL-2026-12-ro-parity-mcp-and-acp-runner/registry.json#L198-L218): `EVD-0026` (`RUN-20261203T142209Z-92bbce7f`) passed with `dirty: false` at commit `92bbce7fa703da39e5fc69689c0648409090f024` under `exit-only` group attribution (`T-c6bbd85e`, 50 `.rs` files running `cargo test --offline`), and HEAD `5a38d2777c4472ebe13c8874116ea6a3ef223569` adds only `.gdd/` metadata recording that run.",
+          "Withdrew repaired retained auxiliary gap `gaps:0fe428cbec0481ad285a48fb2ef4e76ccd413ba664e9072348fec81af9b62b2d` via structured `corrections` after independently confirming the `FIND-0004` repair and clean `EVD-0026` test pass. Retained scope gap `scope_gaps:0c91e050...` and retained notes carry forward unchanged."
+        ]
+      },
+      "created_at": "2026-12-03T14:45:36.715Z",
+      "updated_at": "2026-12-03T14:45:36.715Z"
+    },
+    {
+      "id": "DEC-0001",
+      "type": "decision",
+      "title": "The certifier listed a scope gap: \"`ro run` CLI flags (`--role`, `--harness`, `--brief`, `--brief-file`, `--goal`, `--node`, `--dry-run`) and `.ro/models.json` rung fields (`model`, `reasoning`, `brief_transport`) are omitted from `Input forms` despite being core user inputs in [commands.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/commands.rs#L2121-L2161) and `O-22f913de`.\". Does the scope the goal's Input forms state stand?",
+      "status": "resolved",
+      "attributes": {
+        "question": "The certifier listed a scope gap: \"`ro run` CLI flags (`--role`, `--harness`, `--brief`, `--brief-file`, `--goal`, `--node`, `--dry-run`) and `.ro/models.json` rung fields (`model`, `reasoning`, `brief_transport`) are omitted from `Input forms` despite being core user inputs in [commands.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/commands.rs#L2121-L2161) and `O-22f913de`.\". Does the scope the goal's Input forms state stand?",
+        "trigger": "material_intent_change",
+        "options": [
+          "The scope stands as stated",
+          "Widen the scope",
+          "File it for later"
+        ],
+        "recommendation": null,
+        "choice": "The scope stands as stated",
+        "routing": "assessment",
+        "scope_gap": "`ro run` CLI flags (`--role`, `--harness`, `--brief`, `--brief-file`, `--goal`, `--node`, `--dry-run`) and `.ro/models.json` rung fields (`model`, `reasoning`, `brief_transport`) are omitted from `Input forms` despite being core user inputs in [commands.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/commands.rs#L2121-L2161) and `O-22f913de`.",
+        "evidence_id": "EVD-0027",
+        "agent_resolution": {
+          "by": "agent",
+          "actor": "controller",
+          "proposal_id": "PROP-0001",
+          "revision": 1,
+          "digest": "a7df003e53925343ec5a2403f3e73a6375e42ffd07d51696b14a2a7f53f1bc1a",
+          "selected": "The scope stands as stated",
+          "rejected": [
+            {
+              "option": "Widen the scope",
+              "reason": "Every ro run CLI flag (--role, --harness, --brief, --brief-file, --goal, --node, --dry-run) and .ro/models.json rung field (model, reasoning, brief_transport) is already strictly closed-form validated in crates/ro-cli/src/commands.rs and crates/ro-cli/src/acp.rs, preserved under CON-0001 (B-0bf8e637), CON-0008 (B-c9e94d51), and B-19179964, delivered for Slice 4 under SC-0002, SC-0003, and B-c85c32f6, and verified passing in EVD-0026 and EVD-0027. Amending Input forms now would widen the goal contract and stale the passing certification without adding any missing validation or delivery."
+            },
+            {
+              "option": "File it for later",
+              "reason": "No unimplemented input validation or hardening work remains for ro run CLI flags or .ro/models.json rung fields: cmd_run closes the flag set via args.validate, AgentRole::parse and AgentHarness::parse enforce closed enums, empty --brief/--brief-file inputs and unpinned overrides fail closed, BriefTransport::parse enforces closed protocol-compatible transports, and model/reasoning come strictly from SHA-256 pinned .ro/models.json. Filing a follow-up item would create duplicate work with no real defect."
+            }
+          ],
+          "rationale": "The goal Input forms table was inherited from the approved four-slice Batch 1 plan (.gdd/plans/2026-12-ro-parity-hardening-batch-1.md) where row 4 (JSON-RPC stdio & ACP v1 frames) scoped Slice 4 protocol-level input hardening, while ro run closed CLI flag validation (--role, --harness, --brief, --brief-file, --goal, --node, --dry-run) and pinned .ro/models.json rung fields (model, reasoning, brief_transport) are pre-existing closed contracts already governed by CON-0001 (B-0bf8e637), CON-0008 (B-c9e94d51), B-19179964, and Slice 4 B-c85c32f6. All three success criteria (SC-0001..SC-0003), all nine preservation constraints (CON-0001..CON-0009), and all four review findings (FIND-0001..FIND-0004) are independently verified PASS in EVD-0027 backed by clean-HEAD test run EVD-0026. Keeping the stated scope preserves O-22f913de and every mandatory constraint with zero removed obligations.",
+          "assessment": "EVD-0028",
+          "nonce": "b96c4e2fb6719e42cc25a37ceda26a7f",
+          "reviewed_fingerprint": "2fe54b8c1077d94f26a1afa8b6f8907745cb56629f9b75024a6487436d157409",
+          "outcome_ids": [
+            "O-22f913de"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009"
+          ],
+          "evidence_refs": [
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0019",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "ro mcp serve handles JSON-RPC notifications without error frames, fails closed instead of deadlocking on Solo TTY confirm without a TTY reader, and returns MCP content arrays plus structuredContent; ro run validates closed CLI flags and pinned .ro/models.json rungs (model, reasoning, brief_transport), synthesizes/delivers non-empty briefs via Exec and ACP v1 without mutating workspace config, drains stderr concurrently, rejects colliding incoming agent requests with -32601, sends session/set_config_option for configured model/reasoning and advertised plan mode, and parses standard ACP v1 toolCall/options permissions (O-22f913de, B-c85c32f6).",
+            "remaining_checks": [
+              "SC-0001 verified by EVD-0010, EVD-0026, EVD-0027",
+              "SC-0002 verified by EVD-0022, EVD-0026, EVD-0027",
+              "SC-0003 verified by EVD-0023, EVD-0026, EVD-0027",
+              "CON-0001..CON-0009 preserved and verified by EVD-0002, EVD-0003, EVD-0005, EVD-0006, EVD-0007, EVD-0009, EVD-0019, EVD-0024, EVD-0025, EVD-0026, EVD-0027"
+            ],
+            "removed_checks": [],
+            "removal_reason": "No checks or delivery obligations are removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "ro mcp serve handles JSON-RPC notifications without error frames, fails closed instead of deadlocking on Solo TTY confirm without a TTY reader, and returns MCP content arrays plus structuredContent; ro run validates closed CLI flags and pinned .ro/models.json rungs (model, reasoning, brief_transport), synthesizes/delivers non-empty briefs via Exec and ACP v1 without mutating workspace config, drains stderr concurrently, rejects colliding incoming agent requests with -32601, sends session/set_config_option for configured model/reasoning and advertised plan mode, and parses standard ACP v1 toolCall/options permissions (O-22f913de, B-c85c32f6).",
+            "remaining_checks": [
+              "SC-0001 verified by EVD-0010, EVD-0026, EVD-0027",
+              "SC-0002 verified by EVD-0022, EVD-0026, EVD-0027",
+              "SC-0003 verified by EVD-0023, EVD-0026, EVD-0027",
+              "CON-0001..CON-0009 preserved and verified by EVD-0002, EVD-0003, EVD-0005, EVD-0006, EVD-0007, EVD-0009, EVD-0019, EVD-0024, EVD-0025, EVD-0026, EVD-0027"
+            ],
+            "removed_checks": [],
+            "removal_reason": "No checks or delivery obligations are removed."
+          },
+          "amendment_digest": null,
+          "at": "2026-12-03T14:53:53.624Z"
+        },
+        "route": "agent",
+        "outcome_touched": "false"
+      },
+      "created_at": "2026-12-03T14:45:36.715Z",
+      "updated_at": "2026-12-03T14:53:53.624Z"
+    },
+    {
+      "id": "PROP-0001",
+      "type": "specification",
+      "title": "Proposal for DEC-0001",
+      "status": "proposed",
+      "attributes": {
+        "protocol": "gdd-bound-proposal/1",
+        "decision_id": "DEC-0001",
+        "revision": 1,
+        "digest": "a7df003e53925343ec5a2403f3e73a6375e42ffd07d51696b14a2a7f53f1bc1a",
+        "payload": {
+          "protocol": "gdd-decision-proposal/1",
+          "selected": "The scope stands as stated",
+          "rejected": [
+            {
+              "option": "Widen the scope",
+              "reason": "Every ro run CLI flag (--role, --harness, --brief, --brief-file, --goal, --node, --dry-run) and .ro/models.json rung field (model, reasoning, brief_transport) is already strictly closed-form validated in crates/ro-cli/src/commands.rs and crates/ro-cli/src/acp.rs, preserved under CON-0001 (B-0bf8e637), CON-0008 (B-c9e94d51), and B-19179964, delivered for Slice 4 under SC-0002, SC-0003, and B-c85c32f6, and verified passing in EVD-0026 and EVD-0027. Amending Input forms now would widen the goal contract and stale the passing certification without adding any missing validation or delivery."
+            },
+            {
+              "option": "File it for later",
+              "reason": "No unimplemented input validation or hardening work remains for ro run CLI flags or .ro/models.json rung fields: cmd_run closes the flag set via args.validate, AgentRole::parse and AgentHarness::parse enforce closed enums, empty --brief/--brief-file inputs and unpinned overrides fail closed, BriefTransport::parse enforces closed protocol-compatible transports, and model/reasoning come strictly from SHA-256 pinned .ro/models.json. Filing a follow-up item would create duplicate work with no real defect."
+            }
+          ],
+          "rationale": "The goal Input forms table was inherited from the approved four-slice Batch 1 plan (.gdd/plans/2026-12-ro-parity-hardening-batch-1.md) where row 4 (JSON-RPC stdio & ACP v1 frames) scoped Slice 4 protocol-level input hardening, while ro run closed CLI flag validation (--role, --harness, --brief, --brief-file, --goal, --node, --dry-run) and pinned .ro/models.json rung fields (model, reasoning, brief_transport) are pre-existing closed contracts already governed by CON-0001 (B-0bf8e637), CON-0008 (B-c9e94d51), B-19179964, and Slice 4 B-c85c32f6. All three success criteria (SC-0001..SC-0003), all nine preservation constraints (CON-0001..CON-0009), and all four review findings (FIND-0001..FIND-0004) are independently verified PASS in EVD-0027 backed by clean-HEAD test run EVD-0026. Keeping the stated scope preserves O-22f913de and every mandatory constraint with zero removed obligations.",
+          "outcome_ids": [
+            "O-22f913de"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009"
+          ],
+          "evidence_refs": [
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0019",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "ro mcp serve handles JSON-RPC notifications without error frames, fails closed instead of deadlocking on Solo TTY confirm without a TTY reader, and returns MCP content arrays plus structuredContent; ro run validates closed CLI flags and pinned .ro/models.json rungs (model, reasoning, brief_transport), synthesizes/delivers non-empty briefs via Exec and ACP v1 without mutating workspace config, drains stderr concurrently, rejects colliding incoming agent requests with -32601, sends session/set_config_option for configured model/reasoning and advertised plan mode, and parses standard ACP v1 toolCall/options permissions (O-22f913de, B-c85c32f6).",
+            "remaining_checks": [
+              "SC-0001 verified by EVD-0010, EVD-0026, EVD-0027",
+              "SC-0002 verified by EVD-0022, EVD-0026, EVD-0027",
+              "SC-0003 verified by EVD-0023, EVD-0026, EVD-0027",
+              "CON-0001..CON-0009 preserved and verified by EVD-0002, EVD-0003, EVD-0005, EVD-0006, EVD-0007, EVD-0009, EVD-0019, EVD-0024, EVD-0025, EVD-0026, EVD-0027"
+            ],
+            "removed_checks": [],
+            "removal_reason": "No checks or delivery obligations are removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "ro mcp serve handles JSON-RPC notifications without error frames, fails closed instead of deadlocking on Solo TTY confirm without a TTY reader, and returns MCP content arrays plus structuredContent; ro run validates closed CLI flags and pinned .ro/models.json rungs (model, reasoning, brief_transport), synthesizes/delivers non-empty briefs via Exec and ACP v1 without mutating workspace config, drains stderr concurrently, rejects colliding incoming agent requests with -32601, sends session/set_config_option for configured model/reasoning and advertised plan mode, and parses standard ACP v1 toolCall/options permissions (O-22f913de, B-c85c32f6).",
+            "remaining_checks": [
+              "SC-0001 verified by EVD-0010, EVD-0026, EVD-0027",
+              "SC-0002 verified by EVD-0022, EVD-0026, EVD-0027",
+              "SC-0003 verified by EVD-0023, EVD-0026, EVD-0027",
+              "CON-0001..CON-0009 preserved and verified by EVD-0002, EVD-0003, EVD-0005, EVD-0006, EVD-0007, EVD-0009, EVD-0019, EVD-0024, EVD-0025, EVD-0026, EVD-0027"
+            ],
+            "removed_checks": [],
+            "removal_reason": "No checks or delivery obligations are removed."
+          },
+          "effects": {
+            "outcome_scope": {
+              "verdict": "absent",
+              "rationale": "Selecting The scope stands as stated keeps O-22f913de, SC-0001..SC-0003, CON-0001..CON-0009, and Input forms unchanged; all ro run CLI flags and .ro/models.json rung fields are already closed-form validated and verified within existing constraints and behaviors.",
+              "evidence_refs": [
+                "EVD-0022",
+                "EVD-0023",
+                "EVD-0024",
+                "EVD-0025",
+                "EVD-0026",
+                "EVD-0027"
+              ]
+            },
+            "destructive_irreversible": {
+              "verdict": "absent",
+              "rationale": "Keeping the stated scope performs no destructive or irreversible code, data, or state operation.",
+              "evidence_refs": [
+                "EVD-0027"
+              ]
+            },
+            "trust_regulated_data": {
+              "verdict": "absent",
+              "rationale": "No trust boundary, approval policy, SHA-256 config pinning, ReadOnlyGate invariant, or regulated-data boundary is altered; all CON-01..CON-04 and closed-input guards remain verified.",
+              "evidence_refs": [
+                "EVD-0024",
+                "EVD-0025",
+                "EVD-0026",
+                "EVD-0027"
+              ]
+            },
+            "breaking": {
+              "verdict": "absent",
+              "rationale": "No CLI, MCP, ACP v1, or .ro/models.json contract breaks; all nine preservation constraints CON-0001..CON-0009 remain verified PASS.",
+              "evidence_refs": [
+                "EVD-0002",
+                "EVD-0003",
+                "EVD-0005",
+                "EVD-0006",
+                "EVD-0007",
+                "EVD-0009",
+                "EVD-0019",
+                "EVD-0024",
+                "EVD-0025",
+                "EVD-0026",
+                "EVD-0027"
+              ]
+            },
+            "planned_break_authorization": null
+          }
+        },
+        "producer": {
+          "run_id": "EVT-000042",
+          "role": "planner",
+          "rung": {
+            "provider": "gemini",
+            "model": "gemini-4-neon-high",
+            "reasoning": "high"
+          }
+        },
+        "reviewed_fingerprint": "2fe54b8c1077d94f26a1afa8b6f8907745cb56629f9b75024a6487436d157409"
+      },
+      "created_at": "2026-12-03T14:52:11.370Z",
+      "updated_at": "2026-12-03T14:52:11.370Z"
+    },
+    {
+      "id": "EVD-0028",
+      "type": "evidence",
+      "title": "Independent proposal support for PROP-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "proposal_assessment",
+        "subject_id": "DEC-0001",
+        "proposal_id": "PROP-0001",
+        "proposal_digest": "a7df003e53925343ec5a2403f3e73a6375e42ffd07d51696b14a2a7f53f1bc1a",
+        "reviewed_fingerprint": "2fe54b8c1077d94f26a1afa8b6f8907745cb56629f9b75024a6487436d157409",
+        "provenance": {
+          "producer": {
+            "run_id": "EVT-000042",
+            "role": "planner",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "reviewer": {
+            "run_id": "RUN-fef9dbe9-70b7-4cc2-b7f9-3c65cef5196d",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            },
+            "role": "advisor"
+          },
+          "diversity": "different_family_or_vendor",
+          "tried": [
+            {
+              "rung": {
+                "provider": "gemini",
+                "model": "gemini-4-neon-high",
+                "reasoning": "high"
+              },
+              "outcome": "unreachable: producer family; a diverse advisor is reachable"
+            },
+            {
+              "rung": {
+                "provider": "claude",
+                "model": "claude-opus-5-5",
+                "reasoning": "high"
+              },
+              "outcome": "exited 0"
+            }
+          ],
+          "rotation": {
+            "round": null,
+            "rotate": [
+              0,
+              1
+            ],
+            "start_index": 0,
+            "order": [
+              0,
+              1,
+              2
+            ]
+          }
+        },
+        "request_id": "REQ-ba848df6-80c9-414d-a2fe-940b21d31fbc",
+        "report_fingerprint": "5fd4a1090e15eebf2b47babf95981861cd4075f80d51d70f424488bec19e77a3",
+        "stdout_fingerprint": "aafb2812ef4fbcab77a5a43a460bc6e9f5dbbb4085b669f76400378d18f2596c",
+        "admissible": true
+      },
+      "created_at": "2026-12-03T14:52:41.756Z",
+      "updated_at": "2026-12-03T14:52:41.756Z"
     }
   ],
   "edges": [
@@ -2316,13 +2888,19 @@
       "target": "GOAL-2026-12-ro-parity-mcp-and-acp-runner",
       "relation": "verifies",
       "created_at": "2026-12-03T14:22:09.743Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "GOAL-2026-12-ro-parity-mcp-and-acp-runner",
+      "relation": "verifies",
+      "created_at": "2026-12-03T14:45:36.715Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 27,
+    "EVD": 29,
     "FIND": 5,
-    "DEC": 1,
+    "DEC": 2,
     "RISK": 1,
     "HYP": 1,
     "REQ": 1,
@@ -2333,6 +2911,7 @@
     "REV": 3,
     "PAU": 1,
     "SC": 4,
-    "CON": 10
+    "CON": 10,
+    "PROP": 2
   }
 }
