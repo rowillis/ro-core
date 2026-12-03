@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-native-adversarial-runner",
-  "revision": 2,
-  "digest": "6b1455cab0ab9e67bebbd7d98dbf0ef1f93cc90465ef0dd7c00e036279e598a4",
+  "revision": 3,
+  "digest": "6fe3dec3e8340b267f5a7ea83c24a031b3926abc213ad63efeb3f2f47be0a472",
   "created_at": "2026-12-03T01:03:15.671Z",
-  "updated_at": "2026-12-03T01:03:16.416Z",
+  "updated_at": "2026-12-03T01:19:11.055Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-03T01:03:15.671Z",
@@ -71,10 +71,10 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
-      "test_digest": "b274db1a522b13ef87c6022d79294cfcd36d68ebc153f0b9b3653c41051a304a",
+      "test_digest": "af7f9d4eb4eff64a9041ed73aae10725387e8fc27bab0214380887f0c314d7de",
       "history": [
         {
           "at": "2026-12-03T01:03:15.671Z",
@@ -109,6 +109,92 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-03T01:19:11.055Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "test_changed",
+          "by": "controller",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [
+              "crates/ro-cli/src/acp.rs",
+              "crates/ro-cli/src/args.rs",
+              "crates/ro-cli/src/commands.rs",
+              "crates/ro-cli/src/lib.rs",
+              "crates/ro-cli/src/main.rs",
+              "crates/ro-cli/tests/ro_cli_e2e.rs",
+              "crates/ro-core/src/acceptance.rs",
+              "crates/ro-core/src/adversarial.rs",
+              "crates/ro-core/src/clock.rs",
+              "crates/ro-core/src/engine.rs",
+              "crates/ro-core/src/error.rs",
+              "crates/ro-core/src/handoff.rs",
+              "crates/ro-core/src/lib.rs",
+              "crates/ro-core/src/migrate.rs",
+              "crates/ro-core/src/traceability.rs",
+              "crates/ro-core/src/types.rs",
+              "crates/ro-core/tests/ro_core_engine.rs",
+              "crates/ro-exec/src/config_pin.rs",
+              "crates/ro-exec/src/endpoint.rs",
+              "crates/ro-exec/src/env.rs",
+              "crates/ro-exec/src/error.rs",
+              "crates/ro-exec/src/lib.rs",
+              "crates/ro-exec/src/readonly.rs",
+              "crates/ro-exec/src/runner.rs",
+              "crates/ro-exec/src/scratch.rs",
+              "crates/ro-exec/src/url.rs",
+              "crates/ro-exec/src/windows_path.rs",
+              "crates/ro-exec/src/workspace_guard.rs",
+              "crates/ro-exec/tests/con03_exec.rs",
+              "crates/ro-exec/tests/con04_pinning_and_endpoints.rs",
+              "crates/ro-integration-tests/src/bin/acp_stub_agent.rs",
+              "crates/ro-integration-tests/src/bin/adversarial_stub.rs",
+              "crates/ro-integration-tests/src/lib.rs",
+              "crates/ro-integration-tests/tests/adversarial_runner.rs",
+              "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+              "crates/ro-integration-tests/tests/windows_fs.rs",
+              "crates/ro-mcp/src/error.rs",
+              "crates/ro-mcp/src/jail.rs",
+              "crates/ro-mcp/src/lib.rs",
+              "crates/ro-mcp/src/main.rs",
+              "crates/ro-mcp/src/registry.rs",
+              "crates/ro-mcp/src/server.rs",
+              "crates/ro-mcp/src/staging.rs",
+              "crates/ro-mcp/tests/ro_mcp_con02.rs",
+              "crates/ro-surfaces/src/error.rs",
+              "crates/ro-surfaces/src/lib.rs",
+              "crates/ro-surfaces/src/manager.rs",
+              "crates/ro-surfaces/src/manifest.rs",
+              "crates/ro-surfaces/src/templates.rs",
+              "crates/ro-surfaces/tests/surface_manager.rs"
+            ],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-03T01:19:11.055Z",
+          "from": "PENDING",
+          "to": "PENDING",
+          "cause": "run_inputs_unstable",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261203T011911Z-5536429e",
+            "evidence_id": "EVD-0002",
+            "invocation_id": "RUN-20261203T011911Z-5536429e:inv-50",
+            "commit": "5536429e7015ec1a1434873bd2d7ae25356fa7ea",
+            "dirty": false,
+            "inputs_digest": "25d92ec6370e10a24c9666c63c25b46f5f55c808a671275c5eb5a5375216fb74"
+          },
+          "detail": {
+            "reason": "the run's inputs changed while it ran, so it supplies no pass; the run result's unstable_inputs names them",
+            "behaviors": [],
+            "paths": [],
+            "attribution": "none"
           }
         }
       ]
