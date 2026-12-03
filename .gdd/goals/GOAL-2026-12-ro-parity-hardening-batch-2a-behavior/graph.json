@@ -1267,6 +1267,830 @@
       },
       "created_at": "2026-12-03T22:34:00.080Z",
       "updated_at": "2026-12-03T22:34:00.080Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "1cde152a-37f3-47a2-b440-32382c4c78bb",
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012",
+            "CON-0013",
+            "CON-0014",
+            "CON-0015",
+            "CON-0016",
+            "CON-0017",
+            "CON-0018",
+            "CON-0019",
+            "CON-0020",
+            "CON-0021",
+            "CON-0022",
+            "O-18bdb603",
+            "O-1394d83e",
+            "O-fa6495fc"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027",
+            "EVD-0028",
+            "EVD-0029",
+            "EVD-0030",
+            "EVD-0031"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-ro-parity-hardening-batch-2a-behavior/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027",
+            "EVD-0028",
+            "EVD-0029",
+            "EVD-0030",
+            "EVD-0031",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+        "contract_fingerprint": "a496fca48620f761c29a2d7fddd78d1e8a65f9a52210a40c5e9cdc9ec2c9c0e0",
+        "code_fingerprint": "7a29db53eea6597049eb36a65d9b35b391d8c6a9e1015b820474b87895715dc1",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:a4c748bdb74fc9d500c749887bb37b75d662566f846d572c2ba107405b9cc5c8",
+        "transcript_fingerprint": "sha256:1e169689fe43b4902d1a47ea2318dd376d44f206054425850c25901cab0c4d86",
+        "report_path": ".gdd/reviews/GOAL-2026-12-ro-parity-hardening-batch-2a-behavior/1cde152a-37f3-47a2-b440-32382c4c78bb.report.json",
+        "rung": {
+          "provider": "gemini",
+          "model": "gemini-4-neon-high",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "findings",
+            "finding_refs": [
+              "F-1"
+            ],
+            "rationale": "Most of `ro behavior amend` is implemented cleanly (updating any combination of statement, supports, applies_to, resolves_conflict; refusing missing/unconfirmed/retired/duplicate/primary-dropping outcomes, empty statements, unknown/foreign/resolved conflicts, and Retired behaviors atomically), but `validate_applies_to_pattern` / `is_pattern_confined` fails to strip leading `./` prefixes and fails to reject `~<user>` prefixes, so escaping globs such as `.//etc/passwd`, `./C:/Windows/win.ini`, `./{/etc/passwd,src/a.rs}`, and `~root/secret.rs` succeed with exit 0 and persist to `.ro/behaviors/<B-ID>.json` instead of failing with `path_outside_workspace`.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:1042-1098",
+                "input_origin": "direct code review of validate_applies_to_pattern and is_pattern_confined",
+                "expected": "Leading `/`, Windows drive prefixes `X:`, and `~` home prefixes (including after `./` prefix or inside brace expansions) are refused with `path_outside_workspace`.",
+                "observed": "`is_pattern_confined` checks `starts_with('/')`, `== \"~\" || starts_with(\"~/\")`, and `bytes[0..2]` drive prefixes on raw `candidate.trim()` without stripping leading `./`, and omits `~<user>` forms, so `.//etc/passwd`, `./C:/Windows/win.ini`, `./{/etc/passwd,src/a.rs}`, and `~root/secret.rs` return `Ok(())`."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1184-1327",
+                "input_origin": "direct code review of RoEngine::behavior_amend",
+                "expected": "Escaping `--applies-to` globs fail closed with `path_outside_workspace` with zero changes to `.ro/behaviors/*.json`.",
+                "observed": "`behavior_amend` delegates glob confinement exclusively to `validate_applies_to_pattern`, so `./`-prefixed and `~<user>` escaping patterns pass validation and are persisted via `write_behavior_locked`."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "findings",
+            "finding_refs": [
+              "F-1"
+            ],
+            "rationale": "`ro behavior acknowledge` satisfies all requirements (Active/Defect parity, Retired and non-git `invalid_state_transition`, empty `--why` `invalid_argument`, exact git HEAD SHA recording), and `ro behavior relocate` verifies Active/Defect status and non-symlink regular workspace file matching, but `ro behavior relocate` shares the `is_pattern_confined` bypass (`F-1`): `./{/etc/passwd,src/a.rs}` and `./{C:/Windows/win.ini,src/a.rs}` succeed with exit 0 and persist into `.ro/behaviors/<B-ID>.json` (because `path_matches_pattern` strips `./` and matches the `src/a.rs` branch), `{src/a.rs,~root/secret.rs}` succeeds with exit 0, and `./C:/Windows/win.ini` / `.//etc/passwd` return `invalid_argument` instead of `path_outside_workspace`.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:1042-1158",
+                "input_origin": "direct code review of validate_applies_to_pattern and path_matches_pattern",
+                "expected": "Escaping globs passed to `ro behavior relocate --to` are rejected with `path_outside_workspace` before scanning or updating `.ro/behaviors/<B-ID>.json`.",
+                "observed": "`validate_applies_to_pattern(\"./{/etc/passwd,src/a.rs}\")` accepts both `.//etc/passwd` and `./src/a.rs`; `path_matches_pattern` then strips `./`, drops `/etc/passwd`, and matches `src/a.rs`, allowing `behavior_relocate` to succeed and persist the escaping glob. Single escaping `./C:/Windows/win.ini` passes `validate_applies_to_pattern` and fails later with `invalid_argument` instead of `path_outside_workspace`."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1329-1420",
+                "input_origin": "direct code review of RoEngine::behavior_relocate and RoEngine::behavior_acknowledge",
+                "expected": "`behavior_relocate` rejects escaping globs with `path_outside_workspace` and zero-match globs with `invalid_argument`; `behavior_acknowledge` records git HEAD SHA, timestamp, and reason on Active/Defect behaviors.",
+                "observed": "`behavior_acknowledge` enforces all rules cleanly; `behavior_relocate` delegates confinement to `validate_applies_to_pattern` and therefore inherits the `./`-prefix and `~<user>` bypass."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "`ro behavior report-conflict` writes `.ro/behavior-conflicts/<CONF-ID>.json`, refuses self-conflict, missing/retired behaviors, invalid kind, and empty rationale, displays live active conflicts in `ro behavior list --json` (and human output) and `ro goal acceptance-report`, blocks `ro audit`, `ro preflight`, and `ro goal close` whenever either endpoint's `applies_to` matches goal `changed_paths` or supported outcomes intersect primary/secondary goal outcomes, and clears blocks via `ro behavior amend --resolves-conflict` or `ro behavior retire`. The reference to `ro close-check` in SC-0003 is a wording mismatch (documented under Wording corrections) because `ro close-check` is Slice 2's deliverable (`O-18bdb603`) and `B-945b55cd` specifies `audit`/`preflight`/`goal_close`.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1422-1519",
+                "input_origin": "direct code review of behavior_report_conflict, behavior_conflict_list, and live_active_behavior_conflicts",
+                "expected": "Self-conflict, empty rationale, missing or retired behaviors are refused; valid conflicts persist under `.ro/behavior-conflicts/<CONF-ID>.json`.",
+                "observed": "All preconditions and validations run before `atomic_write_json`; retired behaviors are excluded from live conflicts and cleared on `behavior_retire`."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2639-2652",
+                "input_origin": "direct code review of audit, preflight, goal_close, and goal_relevant_active_conflicts (lines 3233-3288)",
+                "expected": "Active conflicts touching either endpoint's `applies_to` or supported outcomes block `audit`, `preflight`, and `goal_close` until resolved or retired.",
+                "observed": "`goal_relevant_active_conflicts` checks both `primary` and `against` across `supported_outcome_ids()` (vs primary + secondary goal outcomes) and `applies_to` (vs `checked_paths`), and feeds both `audit` (used by `preflight` and `goal_close`) and `before_you_accept`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Slice 1 conflict property and CLI E2E tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), covering `conflict_close_gating_isolates_all_overlap_modes_non_interference_and_retire_unblock` and `batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e`."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "findings",
+            "finding_refs": [
+              "F-1"
+            ],
+            "rationale": "Deterministic offline seeded property tests in `crates/ro-core/tests/batch_2a_slice_1_properties.rs` verify SQLite rebuild parity, Defect parity, conflict gating, and exact error codes across seeded action sequences, but Slice 1's documented implicit-invariant table (`docs/invariants/batch-2a-slice-1.md` Row I4) does NOT hold with zero counterexamples: `./`-prefixed escaping globs (`./{/etc/passwd,src/a.rs}`, `./{C:/Windows/win.ini,src/a.rs}`, `.//etc/passwd`, `./C:/Windows/win.ini`) and `~<user>` globs (`~root/secret.rs`, `{src/a.rs,~root/secret.rs}`) bypass `validate_applies_to_pattern` and persist into `.ro/behaviors/*.json`.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "docs/invariants/batch-2a-slice-1.md:12",
+                "input_origin": "comparison of Row I4 invariant claim against crates/ro-core/src/traceability.rs:1042-1098",
+                "expected": "Row I4 holds with zero counterexamples: no accepted `applies_to` or `--to` glob (or brace branch) starts with `/`, `\\`, `~`, `~/`, Windows drive `X:`, or contains `..`.",
+                "observed": "`is_pattern_confined` accepts `./`-prefixed leading `/`, `X:`, and `~` globs as well as `~<user>` globs, providing direct counterexamples that persist through `behavior_amend`, `behavior_relocate`, and `behavior_add`."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_slice_1_properties.rs:210-275",
+                "input_origin": "inspection of glob_confinement_counterexamples_and_property_test",
+                "expected": "Property tests cover escaping globs including `./`-prefixed and `~<user>` forms.",
+                "observed": "`escaping` array omits `./`-prefixed `/`, `X:`, `~`, brace-smuggled `./{/etc/passwd,src/a.rs}`, and `~<user>` forms, leaving the bypass untested."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Every bug discovered and fixed during Slice 1 development and advisor review (`validate_applies_to_pattern` brace/root/drive/tilde escapes, `FIND-0001` Defect parity, `FIND-0002` isolated conflict overlap modes and retire unblock, `FIND-0003` missing/duplicate/empty supports and multi-glob relocate atomicity) was converted into deterministic offline property/regression tests in `crates/ro-core/tests/batch_2a_slice_1_properties.rs`.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_slice_1_properties.rs:209-1370",
+                "input_origin": "direct code review of Slice 1 property test suite",
+                "expected": "Each fixed bug has a corresponding deterministic offline property test.",
+                "observed": "Suite contains fixed-seed and exhaustive tests for Row I4 counterexamples, `FIND-0001`, `FIND-0002`, and `FIND-0003`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Property tests pass offline.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`)."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "findings",
+            "finding_refs": [
+              "F-1"
+            ],
+            "rationale": "`docs/invariants/batch-2a-slice-1.md` enumerates implicit invariants I1–I10, but Row I4's proof argument is unsound and admits uneliminated counterexamples: `is_pattern_confined` neither strips leading `./` prefixes (which `path_matches_pattern` strips) nor rejects `~<user>` prefixes, allowing `./{/etc/passwd,src/a.rs}`, `./{C:/Windows/win.ini,src/a.rs}`, `.//etc/passwd`, `./C:/Windows/win.ini`, and `~root/secret.rs` to persist.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "docs/invariants/batch-2a-slice-1.md:12",
+                "input_origin": "formal audit of Row I4 proof sketch against traceability.rs",
+                "expected": "Every implicit invariant is either validly proved or has all counterexamples eliminated.",
+                "observed": "Row I4 claims no accepted pattern or branch starts with `/`, `\\`, `~`, `~/`, or Windows drive `X:`, but `is_pattern_confined` (`crates/ro-core/src/traceability.rs:1042-1055`) lets `~root/secret.rs` and `./`-prefixed escapes pass."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-29645faa`): `RoStore::open` auto-rebuild, git hygiene probing, `finding ignore` CON-01 gating, comment-only traceability and `dir/**.ext` globs, `audit`/`goal_close`/`preflight` checks, `goal accept --reviewed`, `certify run --mode ladder`, and `surfaces check` remain intact; `audit` and `preflight` add conflict gating without regressing existing checks.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2518-2832",
+                "input_origin": "direct code review of audit, preflight, and goal_close",
+                "expected": "Existing close-gate, outcome, evidence, defect, and anchor checks are preserved.",
+                "observed": "Only additive conflict close-gating was inserted at lines 2639-2651; all existing checks are unchanged."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "All workspace Rust tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0004 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-7e012129`): duplicate ID rejection, closed state transitions (including `behavior_retire` accepting `Active | Defect` and refusing `Retired`), cumulative `work_done` paths, `next()`, `outcome show`, `authority status`, and exclusive `.store.lock` around store mutations are preserved; new behavior mutators also acquire `.store.lock` exclusively.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1164-1182",
+                "input_origin": "direct code review of behavior_retire and new behavior mutators",
+                "expected": "Closed transitions and exclusive store locking are preserved.",
+                "observed": "`behavior_retire` retains `Active | Defect -> Retired` under `.store.lock` and uses `read_behavior_exact` for exact `not_found` semantics."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Existing state-machine and uniqueness tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0005 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0005",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-74ab0d91`): `crates/ro-core/src/migrate.rs` changed only by initializing `last_acknowledged: None` on migrated `BehaviorRecord` structs; multi-outcome supports, defect promotion, and lossless GDD migration logic are unchanged.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:723-736",
+                "input_origin": "direct code review of stage_behaviors diff",
+                "expected": "Migration behavior and schemas remain lossless and valid.",
+                "observed": "Only `last_acknowledged: None` was added to satisfy the optional `BehaviorRecord` field."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Migration tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0006 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0006",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-c022dbe9`): goal mutator lock serialization (`.goals-create.lock` -> `.goal.lock`) and `human_action.stale_state_refused` emission while retaining `ApprovalReceipt` were untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2848-2947",
+                "input_origin": "direct code review of goal_accept_with_reviewed and goal lock helpers",
+                "expected": "Lock ordering and stale-state refusal logic are unchanged.",
+                "observed": "No edits touched `.goals-create.lock`, `.goal.lock`, or `record_stale_state_refusal`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Concurrency and stale-state tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0007 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0007",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-21d2e70d`): `RoEngine::goal_create` duplicate goal ID rejection (`CoreError::GoalAlreadyExists`) was untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "`goal_create` duplicate rejection tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0008 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0008",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-21f4df25`): offline `SystemClock`, `#[cfg(test)]`-gated `FixedClock`, goal locking, SDEC-08 provenance, handoff capability checks, `safe_fs` confinement/anchor scanning, CON-01 approvals, `before_you_accept` across all goal statuses, and `finding_add_with_consequence` remain intact.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2480-2513",
+                "input_origin": "direct code review of before_you_accept and engine diff",
+                "expected": "Core `RoEngine` guarantees remain preserved.",
+                "observed": "`before_you_accept` remains available across all goal statuses and passes relevant active conflicts to `build_before_you_accept_report`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "All `ro_core_engine` tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0009 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0009",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-821ddea9`): `build_before_you_accept_report` still enumerates every non-`.ro`/`.gdd` changed code path unmatched by any active behavior (`uncovered_code_paths`) and every active behavior with an empty, missing, or unconfirmed outcome (`unlinked_behaviors`).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/acceptance.rs:201-323",
+                "input_origin": "direct code review of build_before_you_accept_report",
+                "expected": "`uncovered_code_paths` and `unlinked_behaviors` enumeration logic is unchanged.",
+                "observed": "Lines 201-323 are untouched; `active_behavior_conflicts` is added separately without altering uncovered/unlinked calculations."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0030",
+                "input_origin": "refreshed preservation evidence on HEAD alongside Gates at HEAD",
+                "expected": "Acceptance report tests pass.",
+                "observed": "EVD-0030 and Gates at HEAD (`T-5e72f8b2`, `run_pass`) confirm passing tests."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0010",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-8c960fe6`): `BeforeYouAcceptReport::ignored_blocking_findings` filtering, sorting, Summary row, and Ignored Blocking Findings Markdown table rendering are unchanged, and zero-conflict reports keep byte-identical Markdown and digests.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/acceptance.rs:274-283",
+                "input_origin": "direct code review of build_before_you_accept_report and render_acceptance_markdown",
+                "expected": "`ignored_blocking_findings` and its Markdown table remain unchanged.",
+                "observed": "`ignored_blocking_findings` logic is untouched; `## Active Behavior Conflicts` is emitted only when `!active_behavior_conflicts.is_empty()`."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0031",
+                "input_origin": "refreshed preservation evidence on HEAD alongside Gates at HEAD",
+                "expected": "Ignored blocking findings tests pass.",
+                "observed": "EVD-0031 and Gates at HEAD (`T-5e72f8b2`, `run_pass`) confirm passing tests."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0011",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-0bf8e637`): adding `against`, `resolves-conflict`, `supports`, and `to` to `KNOWN_OPTIONS` preserves strict closed per-command `args.validate(...)` enforcement across all Stream 1 commands and all new `behavior` subcommands; `--now`, `--certification-config`, CON-01, CON-04, ACP v1, and `ro status --goal --json` behavior are unchanged.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/args.rs:24-103",
+                "input_origin": "direct code review of args.rs and commands.rs",
+                "expected": "Per-command option/flag/positional validation remains closed across all commands.",
+                "observed": "Every command including `behavior amend|relocate|acknowledge|report-conflict` calls `args.validate(...)` with an explicit closed allowlist."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "All `ro_cli_e2e` tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0012 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0012",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-b36e6199`): `ro test run` and `ro certify run` failure record persistence and exit 1 / `ok=false` stdout formatting in `crates/ro-cli/src/commands.rs` were untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Failure-record exit-code tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0013 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0013",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-76792827`): `ro-store` atomic temp+fsync+rename writes, JSONL tail recovery, and SQLite WAL indexing are preserved; `BehaviorRecord` only adds optional `#[serde(default, skip_serializing_if = \"Option::is_none\")] last_acknowledged` with field validation.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/store.rs:52-75",
+                "input_origin": "direct code review of BehaviorRecord and BehaviorAcknowledgment",
+                "expected": "Canonical atomic persistence and SQLite WAL indexing remain backward-compatible and valid.",
+                "observed": "`last_acknowledged` is optional with `#[serde(default)]` and validated in `BehaviorRecord::validate`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "All `ro_store_contracts` tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0014 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0014",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-637ecd5f`): `RoIndex::rebuild_from_canonical` in `crates/ro-store/src/index.rs` was untouched and still acquires `.store.lock` exclusively before tail repair or index rewrite.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/index.rs:378-382",
+                "input_origin": "direct code review of RoIndex::rebuild_from_canonical",
+                "expected": "`.store.lock` is acquired exclusively before canonical rebuild.",
+                "observed": "`OsLockHandle::acquire_exclusive(ro_dir.join(\".store.lock\"), DEFAULT_LOCK_TIMEOUT)` executes before `rebuild_from_canonical_unlocked`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Store rebuild lock tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0015 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0015",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-af9be405`): `path_matches_pattern` continues to match recursive `**` glob segments across nested paths without traversal for `**/*.rs`; adding `.filter(|pat| is_pattern_confined(pat))` keeps `**/*.rs` intact because `is_pattern_confined(\"**/*.rs\")` is true.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:1139-1158",
+                "input_origin": "direct code review of path_matches_pattern",
+                "expected": "Recursive `**/*.rs` matching across nested paths without traversal is preserved.",
+                "observed": "`**/*.rs` passes `is_pattern_confined` and delegates to unchanged `single_pattern_matches` / `glob_segments_match`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Recursive glob tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0016 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0016",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-362d9391`): `ro review brief|run` and `ro certify brief|run` and certification notes rendering in `BeforeYouAcceptReport` were untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Adversarial review/certify tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0017 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0017",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-a0f76f7c`): `parse_and_validate_adversarial_report` in `crates/ro-core/src/adversarial.rs` was untouched (only two test fixtures initialized `last_acknowledged: None`).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/adversarial.rs:1170-1190",
+                "input_origin": "direct code review of adversarial.rs diff",
+                "expected": "Adversarial report parser logic is unchanged.",
+                "observed": "Only test struct literals were updated with `last_acknowledged: None`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Adversarial parser tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0018 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0018",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-bc9951a2`): `assemble_adversarial_brief` and `ro review/certify brief` were untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Adversarial brief tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0019 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0019",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-0d3e225c`): `ro mcp serve` EOF stdout suppression under `--json` was untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "MCP serve EOF tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0020 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0020",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-4c6f9b78`): `ro area add` exact caller-provided ID and display name casing output was untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:279-294",
+                "input_origin": "direct code review of cmd_area",
+                "expected": "`area add` prints exact ID and display name casing.",
+                "observed": "`cmd_area` was untouched by this diff."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "`area add` casing tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0021 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0021",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-c85c32f6`): `ro mcp serve` notification handling, non-deadlocking Solo TTY fail-closed behavior, MCP `content`/`structuredContent`, and `ro run` Exec/ACP v1 brief delivery and permission parsing were untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "MCP and ACP runner tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0022 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0022",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-c9e94d51`): `ro run --harness` mismatch refusal and omitted rung harness validation through `ReadOnlyGate` were untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "`ro run --harness` tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0023 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "O-18bdb603",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Sibling Batch 2A Slice 2 outcome (`GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro`, supporting behaviors: none) carried from the shared plan; Slice 1's changes neither contradict nor impair detached `close-check` or `.ro/close-attempts/` delivery.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": ".gdd/plans/2026-12-ro-parity-hardening-batch-2a.md:10-25",
+                "input_origin": "plan slice allocation check",
+                "expected": "Slice 1 does not break or contradict Slice 2's outcome `O-18bdb603`.",
+                "observed": "`O-18bdb603` is assigned to Slice 2 (`GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro`) with no supporting behaviors yet; Slice 1 introduces conflict gating cleanly inside `audit()` ready for Slice 2 reuse."
+              }
+            ]
+          },
+          {
+            "check_id": "O-1394d83e",
+            "result": "findings",
+            "finding_refs": [
+              "F-1"
+            ],
+            "rationale": "Primary outcome of this goal promises safe behavior lifecycle commands (`amend`, `relocate`, `acknowledge`, `report-conflict`) that preserve multi-outcome supports, SQLite indexing, workspace confinement, and audit conflict gating. Multi-outcome supports, SQLite indexing, acknowledgment, and conflict gating work as intended, but workspace confinement is violated by `F-1` (`./`-prefixed escaping globs and `~<user>` globs persist via `amend` and `relocate`).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:1042-1098",
+                "input_origin": "direct code review of glob confinement under O-1394d83e",
+                "expected": "Workspace confinement rejects all escaping glob forms before persistence.",
+                "observed": "`is_pattern_confined` allows `./`-prefixed absolute/drive/home paths (including brace-smuggled `./{/etc/passwd,src/a.rs}` through `behavior relocate`) and `~<user>` paths to persist into `.ro/behaviors/<B-ID>.json`."
+              }
+            ]
+          },
+          {
+            "check_id": "O-fa6495fc",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Sibling Batch 2A Slice 3 outcome (`GOAL-2026-12-ro-parity-hardening-batch-2a-evidence`, supporting behaviors: none) carried from the shared plan; Slice 1's changes neither contradict nor impair evidence/finding/work lifecycle delivery.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": ".gdd/plans/2026-12-ro-parity-hardening-batch-2a.md:10-25",
+                "input_origin": "plan slice allocation check",
+                "expected": "Slice 1 does not break or contradict Slice 3's outcome `O-fa6495fc`.",
+                "observed": "`O-fa6495fc` is assigned to Slice 3 (`GOAL-2026-12-ro-parity-hardening-batch-2a-evidence`) with no supporting behaviors yet; Slice 1 does not alter evidence, finding, or work lifecycle code."
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "F-1": "FIND-0004"
+        }
+      },
+      "created_at": "2026-12-03T22:44:20.170Z",
+      "updated_at": "2026-12-03T22:44:20.170Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "Workspace glob confinement in `is_pattern_confined` / `validate_applies_to_pattern` (`crates/ro-core/src/traceability.rs:1042-1098`) fails to strip leading `./` prefixes and fails to reject `~<user>` prefixes, allowing escaping globs to persist through `ro behavior amend`, `ro behavior relocate`, and `ro behavior add` (and misclassifying single `./`-prefixed escapes in `relocate` as `invalid_argument` instead of `path_outside_workspace`).",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Workspace glob confinement in `is_pattern_confined` / `validate_applies_to_pattern` (`crates/ro-core/src/traceability.rs:1042-1098`) fails to strip leading `./` prefixes and fails to reject `~<user>` prefixes, allowing escaping globs to persist through `ro behavior amend`, `ro behavior relocate`, and `ro behavior add` (and misclassifying single `./`-prefixed escapes in `relocate` as `invalid_argument` instead of `path_outside_workspace`).",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "review_id": "REV-0001",
+        "report_key": "F-1",
+        "check_ids": [
+          "SC-0001",
+          "SC-0002",
+          "SC-0004",
+          "CON-0002",
+          "O-1394d83e"
+        ],
+        "impact": {
+          "target_id": "O-1394d83e",
+          "explanation": "Directly violates workspace confinement promised by `O-1394d83e`, `SC-0001`, `SC-0002`, `SC-0004`, and `CON-0002` (Row I4 in `docs/invariants/batch-2a-slice-1.md`): out-of-workspace globs prefixed with `./` (such as `.//etc/passwd`, `./C:/Windows/win.ini`, `./{/etc/passwd,src/a.rs}`, `./{C:/Windows/win.ini,src/a.rs}`) or `~<user>` (`~root/secret.rs`, `{src/a.rs,~root/secret.rs}`) silently succeed with exit 0 and persist into `.ro/behaviors/<B-ID>.json` and `ro-index.sqlite` instead of failing closed with `path_outside_workspace`."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/traceability.rs:1042-1098",
+            "input_origin": "direct code review of is_pattern_confined and validate_applies_to_pattern",
+            "expected": "`is_pattern_confined` normalizes leading `./` segments before checking leading `/`, `~`, and Windows drive prefixes `X:`, and rejects any `~`-prefixed pattern (`~`, `~/...`, `~user/...`).",
+            "observed": "Lines 1047-1054 check `trimmed.starts_with('/') || trimmed == \"~\" || trimmed.starts_with(\"~/\")` and `bytes[0].is_ascii_alphabetic() && bytes[1] == b':'` without stripping leading `./` (whereas `path_matches_pattern` at line 1143 strips `./` via `trim_start_matches(\"./\")`), and allow `~<user>/...`."
+          },
+          {
+            "kind": "command",
+            "reference": "ro behavior amend --id B-1 --applies-to './C:/Windows/win.ini' --json",
+            "input_origin": "in-scope CLI invocation of SC-0001 with `./`-prefixed Windows drive escape (also fails identically for `.//etc/passwd` and `./~/secret.rs`, and in sibling caller `ro behavior add`)",
+            "expected": "Exits 1 with `error.code == \"path_outside_workspace\"` and leaves `.ro/behaviors/B-1.json` unchanged.",
+            "observed": "`validate_applies_to_pattern(\"./C:/Windows/win.ini\")` returns `Ok(())`; `behavior_amend` exits 0 and persists `\"./C:/Windows/win.ini\"` to `.ro/behaviors/B-1.json` and `ro-index.sqlite`."
+          },
+          {
+            "kind": "command",
+            "reference": "ro behavior relocate --id B-1 --to './{/etc/passwd,src/a.rs}' --json",
+            "input_origin": "in-scope CLI invocation of SC-0002 with `./`-prefixed brace-smuggled absolute escape (also fails identically for `./{C:/Windows/win.ini,src/a.rs}` and `./{~/secret.rs,src/a.rs}`)",
+            "expected": "Exits 1 with `error.code == \"path_outside_workspace\"` and leaves `.ro/behaviors/B-1.json` unchanged.",
+            "observed": "`validate_applies_to_pattern` expands to `[\".//etc/passwd\", \"./src/a.rs\"]` and accepts both; `path_matches_pattern` strips `./`, filters out `/etc/passwd`, and matches `src/a.rs`, so `behavior_relocate` exits 0 and persists `\"./{/etc/passwd,src/a.rs}\"`."
+          },
+          {
+            "kind": "command",
+            "reference": "ro behavior relocate --id B-1 --to './C:/Windows/win.ini' --json",
+            "input_origin": "in-scope CLI invocation of SC-0002 with single `./`-prefixed Windows drive escape (also applies to `.//etc/passwd`)",
+            "expected": "Exits 1 with `error.code == \"path_outside_workspace\"`.",
+            "observed": "Passes `validate_applies_to_pattern`, then fails workspace scan with `error.code == \"invalid_argument\"` (matched zero regular workspace files) instead of `path_outside_workspace`."
+          },
+          {
+            "kind": "command",
+            "reference": "ro behavior relocate --id B-1 --to '{src/a.rs,~root/secret.rs}' --json",
+            "input_origin": "in-scope CLI invocation with POSIX `~<user>` home escape (also persists via `ro behavior amend --id B-1 --applies-to '~root/secret.rs' --json`)",
+            "expected": "Exits 1 with `error.code == \"path_outside_workspace\"` per Row I4 in `docs/invariants/batch-2a-slice-1.md`.",
+            "observed": "`is_pattern_confined(\"~root/secret.rs\")` returns `true` (only checks `~` and `~/`), so both `behavior amend` and `behavior relocate` exit 0 and persist the `~root/secret.rs` glob."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0001",
+          "SC-0002",
+          "SC-0004",
+          "CON-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T22:44:20.170Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Fixed is_pattern_confined and validate_applies_to_pattern in crates/ro-core/src/traceability.rs to strip repeated leading ./ prefixes before confinement checks and reject all ~-prefixed home paths (~, ~/..., ~user/...) across raw globs and every brace-expanded branch; added permanent seeded property test find0004_seeded_dot_slash_and_tilde_user_glob_escape_property, CLI E2E assertions across add/amend/relocate, and Row I4 documentation in docs/invariants/batch-2a-slice-1.md.",
+          "evidence": [
+            "EVD-0032"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T22:46:33.709Z"
+        },
+        "resolution": "Fixed is_pattern_confined and validate_applies_to_pattern in crates/ro-core/src/traceability.rs to strip repeated leading ./ prefixes before confinement checks and reject all ~-prefixed home paths (~, ~/..., ~user/...) across raw globs and every brace-expanded branch; added permanent seeded property test find0004_seeded_dot_slash_and_tilde_user_glob_escape_property, CLI E2E assertions across add/amend/relocate, and Row I4 documentation in docs/invariants/batch-2a-slice-1.md."
+      },
+      "created_at": "2026-12-03T22:44:20.170Z",
+      "updated_at": "2026-12-03T22:46:33.709Z"
+    },
+    {
+      "id": "EVD-0032",
+      "type": "evidence",
+      "title": "test pass for FIND-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0004",
+        "fingerprint": "5d57ff258838c80b5fa915dfc058a43e91968ecaa0bb992be031319893267dd7",
+        "summary": "cargo test --offline -p ro-core --test batch_2a_slice_1_properties (8 passed including find0004_seeded_dot_slash_and_tilde_user_glob_escape_property) and ro_cli_e2e -- batch_2a_slice_1 (passed)",
+        "references": [
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T22:45:41.437Z",
+      "updated_at": "2026-12-03T22:45:41.437Z"
     }
   ],
   "edges": [
@@ -1647,12 +2471,24 @@
       "target": "CON-0010",
       "relation": "verifies",
       "created_at": "2026-12-03T22:34:00.080Z"
+    },
+    {
+      "source": "FIND-0004",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T22:44:20.170Z"
+    },
+    {
+      "source": "EVD-0032",
+      "target": "FIND-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:45:41.437Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 32,
-    "FIND": 4,
+    "EVD": 33,
+    "FIND": 5,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
@@ -1661,7 +2497,7 @@
     "SPEC": 1,
     "SRC": 3,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 5,
     "CON": 23

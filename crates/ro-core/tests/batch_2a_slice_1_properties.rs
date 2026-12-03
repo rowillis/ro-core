@@ -228,6 +228,17 @@ fn glob_confinement_counterexamples_and_property_test() {
         "{C:foo,src/alpha.rs}",
         "{src/alpha.rs,~/hidden}",
         "a/{b,{c,..}}/file.rs",
+        // FIND-0004 counterexamples: leading `./` prefixes and `~user` home expansions
+        "./C:/Windows/win.ini",
+        ".//etc/passwd",
+        "./~/secret.rs",
+        "././C:\\Users\\root\\secret.rs",
+        "./{/etc/passwd,src/alpha.rs}",
+        "./{C:/Windows/win.ini,src/alpha.rs}",
+        "./{~/secret.rs,src/alpha.rs}",
+        "~root/secret.rs",
+        "./~root/secret.rs",
+        "{src/alpha.rs,~root/secret.rs}",
     ];
     for bad in escaping {
         let err = validate_applies_to_pattern(bad).unwrap_err();
@@ -242,6 +253,8 @@ fn glob_confinement_counterexamples_and_property_test() {
     let invalid_syntax_or_empty = [
         "",
         "   ",
+        "./",
+        "{./,src/alpha.rs}",
         "{,src/alpha.rs}",
         "src/**/{unclosed",
         "src/**/[unclosed",
@@ -1367,4 +1380,58 @@ fn amend_and_relocate_atomicity_and_exact_error_codes_property() {
         vec!["src/alpha.rs".to_string(), "src/sub/gamma.ts".to_string()]
     );
 }
+
+#[test]
+fn find0004_seeded_dot_slash_and_tilde_user_glob_escape_property() {
+    // verifies: B-945b55cd (Standing Rule 1: FIND-0004 bug converted into deterministic offline property test)
+    let (tmp, clock, confirmed) = setup_workspace_with_outcomes(true);
+    let eng = RoEngine::open(tmp.path(), &clock)
+        .expect("open")
+        .with_tty_reader(&OK_TTY);
+    eng.behavior_add("B-F4", &confirmed[0], "Baseline rule", vec!["src/alpha.rs".into()])
+        .expect("add B-F4");
+    let ro_dir = tmp.path().join(".ro");
+    let before = snapshot_tree_files(&ro_dir.join("behaviors"));
+
+    let dot_prefixes = ["", "./", ".\\", "././", "./.\\"];
+    let escape_payloads = [
+        "/etc/passwd",
+        "//unc/share/x.rs",
+        "\\Windows\\win.ini",
+        "C:/Windows/win.ini",
+        "D:\\secret\\mod.rs",
+        "~/secret.rs",
+        "~root/secret.rs",
+        "~alice/cfg.toml",
+        "../secret.rs",
+    ];
+    let mut rng = StdRng::seed_from_u64(4004);
+    for _ in 0..80 {
+        let p = dot_prefixes[rng.gen_range(0..dot_prefixes.len())];
+        let e = escape_payloads[rng.gen_range(0..escape_payloads.len())];
+        let pat = if rng.gen_bool(0.5) {
+            format!("{p}{e}")
+        } else {
+            format!("{p}{{{e},src/alpha.rs}}")
+        };
+
+        let err_add = eng
+            .behavior_add("B-F4-BAD", &confirmed[0], "Bad add", vec![pat.clone()])
+            .unwrap_err();
+        assert_eq!(err_add.code_str(), "path_outside_workspace", "behavior_add {pat:?}");
+
+        let err_amend = eng
+            .behavior_amend("B-F4", None, None, Some(vec![pat.clone()]), None)
+            .unwrap_err();
+        assert_eq!(err_amend.code_str(), "path_outside_workspace", "behavior_amend {pat:?}");
+
+        let err_reloc = eng
+            .behavior_relocate("B-F4", vec![pat.clone()])
+            .unwrap_err();
+        assert_eq!(err_reloc.code_str(), "path_outside_workspace", "behavior_relocate {pat:?}");
+
+        assert_eq!(snapshot_tree_files(&ro_dir.join("behaviors")), before);
+    }
+}
+
 

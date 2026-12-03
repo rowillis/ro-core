@@ -5656,6 +5656,24 @@ fn batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e() {
         "path_outside_workspace",
         "amend brace escape refused",
     );
+    // FIND-0004 regressions: leading ./ and ~user escapes fail closed across add/amend/relocate
+    for esc in ["./C:/Windows/win.ini", "./{/etc/passwd,src/a.rs}", "~root/secret.rs", "{src/a.rs,~root/secret.rs}"] {
+        assert_err_json(
+            &run_ro(ws, h, &["behavior", "add", "--id", "B-ESC", "--outcome", "O-1", "--statement", "x", "--applies-to", esc, "--json"]),
+            "path_outside_workspace",
+            "add escape refused",
+        );
+        assert_err_json(
+            &run_ro(ws, h, &["behavior", "amend", "--id", "B-1", "--applies-to", esc, "--json"]),
+            "path_outside_workspace",
+            "amend escape refused",
+        );
+        assert_err_json(
+            &run_ro(ws, h, &["behavior", "relocate", "--id", "B-1", "--to", esc, "--json"]),
+            "path_outside_workspace",
+            "relocate escape refused",
+        );
+    }
 
     // Relocate B-1: zero-match & escaping refused; valid glob succeeds
     assert_err_json(

@@ -1039,12 +1039,19 @@ pub fn ensure_rel_path_within_workspace(workspace_root: &Path, rel_path: &str) -
     resolve_rel_path_within_workspace(workspace_root, rel_path).map(|_| ())
 }
 
+fn strip_leading_dot_slashes(mut s: &str) -> &str {
+    while let Some(rest) = s.strip_prefix("./") {
+        s = rest.trim_start();
+    }
+    s
+}
+
 fn is_pattern_confined(candidate: &str) -> bool {
-    let trimmed = candidate.trim();
+    let trimmed = strip_leading_dot_slashes(candidate.trim()).trim();
     if trimmed.is_empty() || trimmed.contains('\0') {
         return false;
     }
-    if trimmed.starts_with('/') || trimmed == "~" || trimmed.starts_with("~/") {
+    if trimmed.starts_with('/') || trimmed.starts_with('~') {
         return false;
     }
     let bytes = trimmed.as_bytes();
@@ -1055,7 +1062,13 @@ fn is_pattern_confined(candidate: &str) -> bool {
 }
 
 fn check_pattern_confined(raw: &str, candidate: &str) -> Result<(), CoreError> {
-    if !is_pattern_confined(candidate) {
+    let stripped = strip_leading_dot_slashes(candidate.trim()).trim();
+    if stripped.is_empty() {
+        return Err(CoreError::InvalidArgument {
+            detail: format!("invalid behavior applies_to pattern: '{raw}'"),
+        });
+    }
+    if !is_pattern_confined(stripped) {
         return Err(CoreError::PathOutsideWorkspace {
             detail: format!("applies_to pattern cannot point outside workspace: '{raw}'"),
         });
@@ -1064,7 +1077,7 @@ fn check_pattern_confined(raw: &str, candidate: &str) -> Result<(), CoreError> {
 }
 
 /// Validates an `applies_to` glob pattern so malformed braces, character classes, or path
-/// escapes (`..`, leading `/`, Windows drives, home prefixes, NUL bytes, or brace-smuggled
+/// escapes (`..`, leading `./` + `/` / drive / `~`, `~user`, NUL bytes, or brace-smuggled
 /// traversal branches) are rejected before canonical state changes.
 pub fn validate_applies_to_pattern(pattern: &str) -> Result<(), CoreError> {
     let trimmed = pattern.trim();
@@ -1087,11 +1100,6 @@ pub fn validate_applies_to_pattern(pattern: &str) -> Result<(), CoreError> {
         detail: format!("invalid applies_to pattern '{pattern}': brace expansion limit exceeded"),
     })?;
     for branch in expanded {
-        if branch.trim().is_empty() {
-            return Err(CoreError::InvalidArgument {
-                detail: format!("invalid applies_to pattern '{pattern}': empty brace branch"),
-            });
-        }
         check_pattern_confined(pattern, &branch)?;
     }
     Ok(())
