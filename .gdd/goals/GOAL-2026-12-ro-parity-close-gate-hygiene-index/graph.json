@@ -3690,6 +3690,34 @@
       },
       "created_at": "2026-12-03T06:50:57.030Z",
       "updated_at": "2026-12-03T06:50:57.030Z"
+    },
+    {
+      "id": "EVD-0050",
+      "type": "evidence",
+      "title": "independent_review pass for GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+        "fingerprint": "2f8fe193b54bf9a1b21e18070fd6864963db9646df8884e191e1570509e414d9",
+        "summary": "Review at 99e9d67 (code a275f16; clean exit-only gate T-c6bbd85e / RUN-20261203T065057Z-a275f160, rev 8): SC-0001..SC-0006 pass with dependent tests. Verified FIND-0006..FIND-0013: locked RoStore::open rebuild/cleanup, git worktree/subdir probes, CON-01 finding ignore guards, LangMode + hardened Auto traceability lexing (JS/Py quotes, raw triple quotes, Rust lifetimes), CON-* audit/preflight unowned/behavior --status all, and --reviewed/ladder pin/surfaces exit 1.",
+        "references": [
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-store/src/store.rs",
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          ".gdd/test-runs/RUN-20261203T065057Z-a275f160.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T07:10:29.861Z",
+      "updated_at": "2026-12-03T07:10:29.861Z"
     }
   ],
   "edges": [
@@ -4148,11 +4176,17 @@
       "target": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
       "relation": "verifies",
       "created_at": "2026-12-03T06:50:57.030Z"
+    },
+    {
+      "source": "EVD-0050",
+      "target": "GOAL-2026-12-ro-parity-close-gate-hygiene-index",
+      "relation": "verifies",
+      "created_at": "2026-12-03T07:10:29.861Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 50,
+    "EVD": 51,
     "FIND": 14,
     "DEC": 1,
     "RISK": 1,
