@@ -4319,7 +4319,7 @@
       "id": "DEC-0004",
       "type": "decision",
       "title": "The certifier listed a scope gap: \"GDD behavior metadata fields (`source`, `creation`, `file_grain`, `amended_by`, `last_amended`, `superseded_by`, `conflicts`, `resolved_conflicts`, `acknowledged`, `verified`, `group`, `reclassified`, `retired`) are thrown away without notice by `stage_behaviors`. `BehaviorRecord` has no field for them and the migration report does not count them. They appear in this repository's own files: all 50 `.gdd/behaviors/B-*.json` carry `source`, `creation` and `file_grain`, and 14 carry `amended_by` and `last_amended`. Neither the Input forms nor SC-0001..SC-0003 name these fields.\". Does the scope the goal's Input forms state stand?",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "question": "The certifier listed a scope gap: \"GDD behavior metadata fields (`source`, `creation`, `file_grain`, `amended_by`, `last_amended`, `superseded_by`, `conflicts`, `resolved_conflicts`, `acknowledged`, `verified`, `group`, `reclassified`, `retired`) are thrown away without notice by `stage_behaviors`. `BehaviorRecord` has no field for them and the migration report does not count them. They appear in this repository's own files: all 50 `.gdd/behaviors/B-*.json` carry `source`, `creation` and `file_grain`, and 14 carry `amended_by` and `last_amended`. Neither the Input forms nor SC-0001..SC-0003 name these fields.\". Does the scope the goal's Input forms state stand?",
         "trigger": "material_intent_change",
@@ -4329,13 +4329,112 @@
           "File it for later"
         ],
         "recommendation": null,
-        "choice": null,
+        "choice": "The scope stands as stated",
         "routing": "assessment",
         "scope_gap": "GDD behavior metadata fields (`source`, `creation`, `file_grain`, `amended_by`, `last_amended`, `superseded_by`, `conflicts`, `resolved_conflicts`, `acknowledged`, `verified`, `group`, `reclassified`, `retired`) are thrown away without notice by `stage_behaviors`. `BehaviorRecord` has no field for them and the migration report does not count them. They appear in this repository's own files: all 50 `.gdd/behaviors/B-*.json` carry `source`, `creation` and `file_grain`, and 14 carry `amended_by` and `last_amended`. Neither the Input forms nor SC-0001..SC-0003 name these fields.",
-        "evidence_id": "EVD-0043"
+        "evidence_id": "EVD-0043",
+        "agent_resolution": {
+          "by": "agent",
+          "actor": "controller",
+          "proposal_id": "PROP-0004",
+          "revision": 1,
+          "digest": "0b52b4e21b55585b1fe4da1bd1795d66748d62a73a976b6bd9061ce4a6257003",
+          "selected": "The scope stands as stated",
+          "rejected": [
+            {
+              "option": "Widen the scope",
+              "reason": "None of the 13 GDD behavior metadata fields (source, creation, file_grain, amended_by, last_amended, superseded_by, conflicts, resolved_conflicts, acknowledged, verified, group, reclassified, retired; .gdd-controller/schemas/behavior.schema.json:19-192) is promised by O-e7df118d, SC-0001..SC-0003, B-74ab0d91, goal.json input_forms (lines 121-164), or the approved batch plan (.gdd/plans/2026-12-ro-parity-hardening-batch-1.md:35,58-62). For behaviors, Slice 3 explicitly promised defect metadata (SC-0003) and, via DEC-0003, multi-outcome supports — both are fully implemented and preserved (BehaviorRecord.supports + RoIndex behavior_outcomes, BehaviorStatus::Defect + .ro/behavior-defects/<id>.json, plus .ro/behavior-plumbing/<id>.json and .ro/behaviors/verifications.jsonl). By design, ro BehaviorRecord (crates/ro-store/src/store.rs:52-65, deny_unknown_fields) models only schema_version, behavior_id, outcome_id, supports, statement, status, applies_to, created_at, and updated_at, and zero runtime code in crates/ models those 13 GDD-internal provenance/history fields — parallel to how stage_areas (migrate.rs:503-532) omits GDD approvals/history, stage_outcomes (migrate.rs:534-568) omits GDD kind/source/proposed_by/amended_by/approvals/history, and DEC-0001 settled that stage_goals omits per-goal registry.json and graph.json edges. Widening Slice 3 to add these fields to BehaviorRecord or new sidecar/report schemas would expand scope beyond the approved plan (requiring human scope_change authorization per goal.json:79), mutate contract_fingerprint, and invalidate clean-HEAD gate EVD-0042 and certification EVD-0043."
+            },
+            {
+              "option": "File it for later",
+              "reason": "Selecting File it for later in decide resolve records only the decision choice without creating a durable backlog item, while implying an unfulfilled follow-up obligation for GDD-32.1.3-internal behavior provenance/history fields that ro does not model anywhere in crates/ (BehaviorRecord in crates/ro-store/src/store.rs:52-65 intentionally omits them, just as AreaRecord and OutcomeRecord omit GDD approvals/history/proposed_by/amended_by). In this repository all 50 .gdd/behaviors/B-*.json are status=active (50/50 carry source, creation, file_grain; 14/50 carry amended_by, last_amended; 0/50 carry superseded_by, conflicts, resolved_conflicts, acknowledged, verified, group, reclassified, retired). Because ro migrate-from-gdd never modifies or deletes .gdd/ (crates/ro-core/src/migrate.rs:17), all original .gdd/behaviors/B-*.json files remain intact on disk if a future goal explicitly chooses to model or archive GDD behavior provenance."
+            }
+          ],
+          "rationale": "The stated Slice 3 scope from the approved batch plan (.gdd/plans/2026-12-ro-parity-hardening-batch-1.md:35,58-62, sha256:caa154f8acb2d93d5b6aaa89cdf526d4f5960847bb3db41a85b2f8abd1a301d9), O-e7df118d, SC-0001..SC-0003, and goal.json input_forms (lines 121-164, including the DEC-0003 widening for multi-outcome supports and custom models.json providers) stands without dropping, weakening, or deferring any promised delivery obligation. All promised GDD artifacts — models.json (including custom cli/acp providers), tests.json (with legacy-gdd-tests.json), certification.json, findings, decisions, evidence, reviews, certifications, goal authority, secondary outcomes, source_changes, specifications, checkpoints.json, ledger.json, migration-ledger.json, autonomy.json, authority.json, multi-outcome behavior supports, defect/plumbing behavior sidecars, behaviors/verifications.jsonl, and superseded/proposed/invalidated work items — are implemented, anchored by B-74ab0d91, verified on clean HEAD (EVD-0025..EVD-0036, EVD-0039..EVD-0042), and independently certified PASS (EVD-0043). Plain disclosure: stage_behaviors (crates/ro-core/src/migrate.rs:570-740) does not import, write sidecars for, or count in MigrationReport the 13 GDD behavior metadata fields (source, creation, file_grain, amended_by, last_amended, superseded_by, conflicts, resolved_conflicts, acknowledged, verified, group, reclassified, retired); across this repository's 50 active .gdd/behaviors/B-*.json files, 50/50 carry source, creation, and file_grain, 14/50 carry amended_by and last_amended, and 0/50 carry the remaining eight fields. Like GDD-only approvals/history on areas (4/4), kind/source/proposed_by/amended_by/approvals/history on outcomes (34/34), and per-goal registry.json and graph.json edges (DEC-0001), these 13 fields are GDD-internal audit/provenance fields absent from ro BehaviorRecord (crates/ro-store/src/store.rs:52-65, deny_unknown_fields) and unpromised by SC-0001..SC-0003 or input_forms. ro migrate-from-gdd never modifies or deletes .gdd/ (migrate.rs:17), so all original behavior JSON files remain intact on disk. No goal amendment or code change is required, and no promised delivery obligation or check is removed.",
+          "assessment": "EVD-0044",
+          "nonce": "8478cc0299a0fdc90885c5350e9bd55e",
+          "reviewed_fingerprint": "5c6cf8b47cf3c1fb3f49f9aadaee9bd2aa4596eb8c5d7ca5ed762c971b90a5c2",
+          "outcome_ids": [
+            "O-e7df118d"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009"
+          ],
+          "evidence_refs": [
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027",
+            "EVD-0028",
+            "EVD-0029",
+            "EVD-0030",
+            "EVD-0031",
+            "EVD-0032",
+            "EVD-0033",
+            "EVD-0034",
+            "EVD-0035",
+            "EVD-0036",
+            "EVD-0039",
+            "EVD-0040",
+            "EVD-0041",
+            "EVD-0042",
+            "EVD-0043"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "ro migrate-from-gdd deterministically converts .gdd/models.json (built-in hosted/served/local rungs plus custom described cli/acp providers), .gdd/tests.json (with legacy-gdd-tests.json), and .gdd/certification.json into valid .ro/ schemas; imports findings, decisions, evidence (including test_run into test_runs), reviews, certifications, goal authority, secondary outcomes, source_changes, specifications, and superseded/proposed/invalidated work items; imports behaviors with full multi-outcome supports (indexed in RoIndex behavior_outcomes), promotes defect metadata to BehaviorStatus::Defect with .ro/behavior-defects/<id>.json, preserves .ro/behavior-plumbing/<id>.json and behaviors/verifications.jsonl, and omits GDD-only behavior provenance/history fields not modeled in BehaviorRecord (source, creation, file_grain, amended_by, last_amended, superseded_by, conflicts, resolved_conflicts, acknowledged, verified, group, reclassified, retired); and validates/accounts for checkpoints.json, ledger.json, migration-ledger.json, autonomy.json, and authority.json without modifying .gdd/ (O-e7df118d, B-74ab0d91), while preserving CON-0001..CON-0009.",
+            "remaining_checks": [
+              "SC-0001",
+              "SC-0002",
+              "SC-0003",
+              "CON-0001",
+              "CON-0002",
+              "CON-0003",
+              "CON-0004",
+              "CON-0005",
+              "CON-0006",
+              "CON-0007",
+              "CON-0008",
+              "CON-0009",
+              "O-e7df118d"
+            ],
+            "removed_checks": [],
+            "removal_reason": "No checks are removed; all success criteria, preservation constraints, and outcome checks remain intact and verified."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Unchanged: ro migrate-from-gdd deterministically converts .gdd/models.json (including custom described cli/acp providers), .gdd/tests.json (with legacy-gdd-tests.json), and .gdd/certification.json into valid .ro/ schemas; imports findings, decisions, evidence, reviews, certifications, goal authority, secondary outcomes, source_changes, specifications, and superseded/proposed/invalidated work items; imports behaviors with full multi-outcome supports, defect/plumbing sidecars, and behaviors/verifications.jsonl while omitting the 13 unmodeled GDD-only behavior metadata fields; and validates/accounts for checkpoints.json, ledger.json, migration-ledger.json, autonomy.json, and authority.json without modifying .gdd/ (O-e7df118d, B-74ab0d91), while preserving CON-0001..CON-0009.",
+            "remaining_checks": [
+              "SC-0001",
+              "SC-0002",
+              "SC-0003",
+              "CON-0001",
+              "CON-0002",
+              "CON-0003",
+              "CON-0004",
+              "CON-0005",
+              "CON-0006",
+              "CON-0007",
+              "CON-0008",
+              "CON-0009",
+              "O-e7df118d"
+            ],
+            "removed_checks": [],
+            "removal_reason": "No checks are removed; keeping the stated Input forms scope leaves every SC-0001..SC-0003, CON-0001..CON-0009, and O-e7df118d obligation and verified check intact."
+          },
+          "amendment_digest": null,
+          "at": "2026-12-03T16:38:59.620Z"
+        },
+        "route": "agent",
+        "outcome_touched": "false"
       },
       "created_at": "2026-12-03T16:21:04.521Z",
-      "updated_at": "2026-12-03T16:21:04.521Z"
+      "updated_at": "2026-12-03T16:38:59.620Z"
     },
     {
       "id": "PROP-0004",
