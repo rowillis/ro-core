@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-parity-state-machine-uniqueness",
-  "revision": 1,
-  "digest": "6bfd52b7c205a51f637f520d9722c5e687d88f3eb83f87809079c11b20a746c9",
+  "revision": 2,
+  "digest": "d49c8ddde38f037f0b115d092ec2f2c97a290a9ccc1c335ed6cadb769bd9681a",
   "created_at": "2026-12-03T09:20:56.829Z",
-  "updated_at": "2026-12-03T09:20:56.829Z",
+  "updated_at": "2026-12-03T09:21:50.589Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-03T09:20:56.829Z",
@@ -71,7 +71,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PENDING",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "93bb62ff6d48b52f159ae0b3e6b6961a31e24013bc1e23ae728e5ec90ceea1c3",
@@ -88,6 +88,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-03T09:21:50.589Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261203T092150Z-5f8356d8",
+            "evidence_id": "EVD-0014",
+            "invocation_id": "RUN-20261203T092150Z-5f8356d8:inv-50",
+            "commit": "5f8356d8445306f4f32ad0004a1575b24ebac36b",
+            "dirty": false,
+            "inputs_digest": "e332f17be20b5370e4a25861952bf484488af52f2b62eb697356aa97781b102a"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
           }
         }
       ]
