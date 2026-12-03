@@ -328,6 +328,45 @@
       },
       "created_at": "2026-12-03T00:01:32.993Z",
       "updated_at": "2026-12-03T00:01:32.993Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+        "fingerprint": "f0d81402ed9f86b4529d03e4246f40f629bdb5976804fcc9fdd9820bd6c13c86",
+        "summary": "Certified PASS on clean HEAD 8b90eea: outcome O-9efc0e5c, SC-0001..SC-0003, CON-0001..CON-0004, B-8c960fe6, and gate RUN-20261202T235128Z-7de4f514 pass cleanly with zero minor or blocking findings.",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini-4-neon-high",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "same",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:5df4d1d18005bce76c16b320f16fe2458a75147850e52931e00739f3bbab7787",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:5df4d1d18005bce76c16b320f16fe2458a75147850e52931e00739f3bbab7787",
+          "brief_fingerprint": "sha256:5a762652a57c9c61c7041c1b81275178a912a50dc88b8e26565aad640940cb33",
+          "assessment_fingerprint": "10f889b3f6f512ada1e3b2f4ce5a7debdef368be99478212c4d9230143f4737b",
+          "result": "certified",
+          "code_fingerprint": "a08dddd7a660f23593553dd3fde55ddebfc9de43aec73e80fedbc0ec97f5b370",
+          "contract_fingerprint": "4bd1e74a703c04b14865e1195957482bc99ce4d92b31d207157cd148a865c892",
+          "receipt_event_id": "EVT-000018",
+          "receipt_fingerprint": "09f638a6b4528017fb911a77112137cb8942a58874c50bdff155e9928aab5387"
+        },
+        "notes": [
+          "In [acceptance.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/acceptance.rs#L558), `md_cell(f.resolution.as_deref().unwrap_or(\"-\"))` falls back to `\"-\"` when `resolution` is `None`, whereas a whitespace-only `Some(\"   \")` passed directly to library method `RoEngine::finding_ignore` would render an empty Markdown cell instead of `\"-\"` (CLI `ro finding ignore --why` already rejects empty/whitespace input via `ParsedArgs::req_opt`, and this matches existing `area_id` and `selected_option` rendering in the same file).",
+          "The new unit and CLI tests add findings in sequential ID order (`FIND-0001`, `FIND-0002`); deterministic ID sorting for `ignored_blocking_findings` is verified by code inspection at [acceptance.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/acceptance.rs#L258) (`ignored_blocking_findings.sort_by(|a, b| a.id.cmp(&b.id))`)."
+        ]
+      },
+      "created_at": "2026-12-03T00:08:22.840Z",
+      "updated_at": "2026-12-03T00:08:22.840Z"
     }
   ],
   "edges": [
@@ -432,11 +471,17 @@
       "target": "CON-0004",
       "relation": "verifies",
       "created_at": "2026-12-03T00:01:32.993Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "verifies",
+      "created_at": "2026-12-03T00:08:22.840Z"
     }
   ],
   "next_sequences": {
     "WORK": 2,
-    "EVD": 9,
+    "EVD": 10,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
