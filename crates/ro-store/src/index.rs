@@ -1,4 +1,5 @@
 //! Disposable SQLite WAL `ro-index` query engine.
+// governs: B-74ab0d91
 
 use std::fs;
 use std::path::Path;
@@ -93,6 +94,15 @@ impl RoIndex {
             );
             CREATE INDEX IF NOT EXISTS idx_behavior_paths_pattern
                 ON behavior_paths (path_pattern);
+
+            CREATE TABLE IF NOT EXISTS behavior_outcomes (
+                behavior_id TEXT NOT NULL,
+                outcome_id TEXT NOT NULL,
+                PRIMARY KEY (behavior_id, outcome_id),
+                FOREIGN KEY (behavior_id) REFERENCES behaviors(behavior_id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_behavior_outcomes_outcome
+                ON behavior_outcomes (outcome_id);
 
             CREATE TABLE IF NOT EXISTS events (
                 event_id TEXT PRIMARY KEY,
@@ -194,6 +204,20 @@ impl RoIndex {
                 )
                 .map_err(map_sql_err)?;
         }
+        self.conn
+            .execute(
+                "DELETE FROM behavior_outcomes WHERE behavior_id = ?1",
+                params![behavior.behavior_id],
+            )
+            .map_err(map_sql_err)?;
+        for oid in behavior.supported_outcome_ids() {
+            self.conn
+                .execute(
+                    "INSERT OR IGNORE INTO behavior_outcomes (behavior_id, outcome_id) VALUES (?1, ?2)",
+                    params![behavior.behavior_id, oid],
+                )
+                .map_err(map_sql_err)?;
+        }
         Ok(())
     }
 
@@ -269,7 +293,15 @@ impl RoIndex {
             .prepare(
                 "SELECT b.json FROM behaviors b
                  WHERE (?1 IS NULL OR b.status = ?1)
-                   AND (?2 IS NULL OR b.outcome_id = ?2)
+                   AND (
+                        ?2 IS NULL
+                        OR b.outcome_id = ?2
+                        OR EXISTS (
+                            SELECT 1 FROM behavior_outcomes bo
+                            WHERE bo.behavior_id = b.behavior_id
+                              AND bo.outcome_id = ?2
+                        )
+                   )
                    AND (
                         ?3 IS NULL OR EXISTS (
                             SELECT 1 FROM behavior_paths bp
@@ -442,6 +474,7 @@ impl RoIndex {
         self.conn
             .execute_batch(
                 "BEGIN IMMEDIATE;
+                 DELETE FROM behavior_outcomes;
                  DELETE FROM behavior_paths;
                  DELETE FROM behaviors;
                  DELETE FROM events;
