@@ -1480,6 +1480,54 @@ fn carried_32_1_3_security_invariants_acp_stdio_permission_tokenizer_brief_cap_a
     );
     assert_eq!(cfg_opt_out["permission_decisions"].as_array().unwrap().len(), 10);
     assert_eq!(cfg_opt_out["permission_decisions"][9]["optionId"], "std-allow");
+    assert_eq!(
+        cfg_opt_out["prompt_result"]["observedClientFsCapabilities"],
+        json!({ "readTextFile": false, "writeTextFile": false })
+    );
+
+    // FIND-0001 regression: agent writing >128 KiB to stderr before prompt response must not deadlock
+    let large_stderr_out = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "run",
+                "--role",
+                "advisor",
+                "--harness",
+                "claude",
+                "--brief",
+                "EMIT_LARGE_STDERR",
+                "--json",
+            ],
+        ),
+        "ro run acp-v1 drains >128KiB stderr without deadlock",
+    );
+    assert_eq!(large_stderr_out["exit_code"], 0);
+    assert!(
+        large_stderr_out["stderr"].as_str().unwrap_or("").len() >= 131_072,
+        "expected captured >128 KiB stderr without truncation below 128 KiB"
+    );
+
+    // FIND-0002 regression: agent-to-client request colliding with prompt_id must fail closed (never fake ok=true)
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "run",
+                "--role",
+                "advisor",
+                "--harness",
+                "claude",
+                "--brief",
+                "COLLIDE_FS_REQUEST_ID",
+                "--json",
+            ],
+        ),
+        "invalid_argument",
+        "fs/read_text_file",
+    );
 
     // Omitting --brief synthesizes a deterministic non-empty brief for both ACP v1 and Exec rungs
     let synth_acp = assert_ok_json(

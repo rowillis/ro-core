@@ -42,6 +42,7 @@ fn main() {
     let init = read_frame(&mut reader);
     assert_eq!(init["method"], "initialize");
     assert_eq!(init["params"]["protocolVersion"], 1);
+    let init_fs_caps = init["params"]["clientCapabilities"]["fs"].clone();
     write_frame(
         &mut writer,
         &json!({
@@ -114,6 +115,31 @@ fn main() {
         .unwrap_or("")
         .to_string();
 
+    if brief_text.contains("EMIT_LARGE_STDERR") {
+        let mut stderr = io::stderr().lock();
+        let blob = "E".repeat(131_072);
+        writeln!(stderr, "{blob}").expect("write >128KiB stderr");
+        stderr.flush().expect("flush large stderr");
+    }
+
+    if brief_text.contains("COLLIDE_FS_REQUEST_ID") {
+        write_frame(
+            &mut writer,
+            &json!({
+                "jsonrpc": "2.0",
+                "id": prompt["id"],
+                "method": "fs/read_text_file",
+                "params": {
+                    "sessionId": "sess-acp-stub-001",
+                    "path": "Cargo.toml"
+                }
+            }),
+        );
+        let mut line = String::new();
+        let _ = reader.read_line(&mut line);
+        return;
+    }
+
     let mut cases = vec![
         (101, json!({ "kind": "tool", "toolName": "read_file" })),
         (102, json!({ "kind": "tool", "toolName": "write_file" })),
@@ -171,6 +197,7 @@ fn main() {
                 "stopReason": "end_turn",
                 "observedPermissions": observed,
                 "observedConfigUpdates": config_updates,
+                "observedClientFsCapabilities": init_fs_caps,
                 "receivedBrief": brief_text,
             }
         }),
