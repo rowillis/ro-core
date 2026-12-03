@@ -52,7 +52,9 @@
       "at": "2026-12-02T12:11:34.985Z",
       "land_commit": null,
       "status": "active"
-    },
+    }
+  ],
+  "scoped_merge_history": [
     {
       "schema_version": "1.0",
       "id": "SMG-0003",
@@ -71,8 +73,9 @@
       "actor": "controller",
       "at": "2026-12-03T04:01:20.293Z",
       "land_commit": null,
-      "status": "active"
+      "status": "expired",
+      "expired_at": "2026-12-03T18:43:40.839Z",
+      "expired_reason": "release.landed"
     }
-  ],
-  "scoped_merge_history": []
+  ]
 }
