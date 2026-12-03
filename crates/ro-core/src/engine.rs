@@ -37,7 +37,7 @@ use crate::error::CoreError;
 use crate::handoff::{validate_handoff_against_repo, validate_provenance};
 use crate::traceability::{
     ensure_rel_path_within_workspace, path_matches_pattern, read_rel_path_within_workspace,
-    resolve_rel_path_within_workspace, scan_anchors_in_file,
+    resolve_rel_path_within_workspace, scan_anchors_in_file, validate_applies_to_pattern,
 };
 use crate::types::{
     validate_optional_consequence, validate_safe_id, AreaRecord, AuditReport, CertificationRecord,
@@ -855,6 +855,9 @@ impl<'a> RoEngine<'a> {
         statement: impl Into<String>,
         applies_to: Vec<String>,
     ) -> Result<BehaviorRecord, CoreError> {
+        for pat in &applies_to {
+            validate_applies_to_pattern(pat)?;
+        }
         let now = now_iso8601(self.clock);
         let rec = BehaviorRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),

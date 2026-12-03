@@ -19,8 +19,9 @@ pub struct FileAnchors {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum LangMode {
     Rust,
-    CStyleSingleQuote,
+    CStyleSingleQuote { js_regex: bool },
     HashSingleQuote,
+    Go,
     CStyleCharOnly,
     Sql,
     Markup,
@@ -34,16 +35,19 @@ fn lang_mode_for_path(rel_path: &str) -> LangMode {
         .map(|s| s.to_ascii_lowercase());
     match ext.as_deref() {
         Some("rs") => LangMode::Rust,
-        Some(
-            "js" | "jsx" | "mjs" | "cjs" | "ts" | "tsx" | "mts" | "cts" | "css" | "scss"
-            | "less" | "php" | "vue" | "svelte",
-        ) => LangMode::CStyleSingleQuote,
+        Some("js" | "jsx" | "mjs" | "cjs" | "ts" | "tsx" | "mts" | "cts") => {
+            LangMode::CStyleSingleQuote { js_regex: true }
+        }
+        Some("css" | "scss" | "less" | "php" | "vue" | "svelte") => {
+            LangMode::CStyleSingleQuote { js_regex: false }
+        }
         Some("py" | "pyi" | "sh" | "bash" | "zsh" | "rb" | "yaml" | "yml" | "toml") => {
             LangMode::HashSingleQuote
         }
+        Some("go") => LangMode::Go,
         Some(
-            "c" | "h" | "cc" | "cpp" | "cxx" | "hpp" | "hh" | "go" | "java" | "kt" | "kts"
-            | "swift" | "cs" | "zig",
+            "c" | "h" | "cc" | "cpp" | "cxx" | "hpp" | "hh" | "java" | "kt" | "kts" | "swift"
+            | "cs" | "zig",
         ) => LangMode::CStyleCharOnly,
         Some("sql") => LangMode::Sql,
         Some("md" | "markdown" | "mdx" | "html" | "htm" | "xml" | "svg") => LangMode::Markup,
@@ -114,9 +118,10 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
 
     if mode == LangMode::Markup {
         while i < len {
-            if bytes[i..].starts_with(b"```") {
+            if bytes[i..].starts_with(b"```") || bytes[i..].starts_with(b"~~~") {
+                let fence = if bytes[i] == b'`' { &b"```"[..] } else { &b"~~~"[..] };
                 i += 3;
-                while i < len && !bytes[i..].starts_with(b"```") {
+                while i < len && !bytes[i..].starts_with(fence) {
                     i += utf8_char_width_at(text, i);
                 }
                 if i < len {
@@ -145,12 +150,15 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
 
     let ordinary_dquote_single_line = matches!(
         mode,
-        LangMode::CStyleSingleQuote | LangMode::HashSingleQuote | LangMode::CStyleCharOnly
+        LangMode::CStyleSingleQuote { .. }
+            | LangMode::HashSingleQuote
+            | LangMode::Go
+            | LangMode::CStyleCharOnly
     );
 
     while i < len {
-        // 1. Python triple-quoted string literals (including optional r/u/f/b prefix):
-        //    """...""", '''...''', r"""...""", r'''...''', f"""...""", etc.
+        // 1. Triple-quoted string/text-block literals:
+        //    Python """...""" / '''...''' (with optional r/u/f/b prefix) and Java/Kotlin/Swift/C# """...""".
         //    Must run before Rust raw strings so `r"""..."""` is not parsed as `r""` + `"..."`.
         if matches!(mode, LangMode::HashSingleQuote | LangMode::Auto) {
             if let Some((quote_pos, delim)) = match_python_triple_quote_start(bytes, i) {
@@ -171,6 +179,23 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
                 }
                 continue;
             }
+        } else if mode == LangMode::CStyleCharOnly && bytes[i..].starts_with(b"\"\"\"") {
+            i += 3;
+            while i < len {
+                if bytes[i..].starts_with(b"\"\"\"") {
+                    i += 3;
+                    break;
+                }
+                if bytes[i] == b'\\' {
+                    i += 1;
+                    if i < len {
+                        i += utf8_char_width_at(text, i);
+                    }
+                    continue;
+                }
+                i += utf8_char_width_at(text, i);
+            }
+            continue;
         }
 
         // 1b. Rust raw string literals: r"...", r#"..."#, br#"..."#, cr#"..."#
@@ -245,11 +270,11 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
             continue;
         }
 
-        // 3. Backtick template/inline literals `...`
+        // 3. Backtick template/inline literals `...` (no backslash escapes in Go raw strings or SQL)
         if bytes[i] == b'`' && mode != LangMode::Rust {
             i += 1;
             while i < len {
-                if bytes[i] == b'\\' && mode != LangMode::Sql {
+                if bytes[i] == b'\\' && !matches!(mode, LangMode::Go | LangMode::Sql) {
                     i += 1;
                     if i < len {
                         i += utf8_char_width_at(text, i);
@@ -268,10 +293,10 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
         // 4. Single-quoted char/string literals (dispatched by language syntax).
         if bytes[i] == b'\'' {
             let matched = match mode {
-                LangMode::Rust | LangMode::CStyleCharOnly => {
+                LangMode::Rust | LangMode::Go | LangMode::CStyleCharOnly => {
                     match_rust_char_literal_end(text, i)
                 }
-                LangMode::CStyleSingleQuote | LangMode::HashSingleQuote => {
+                LangMode::CStyleSingleQuote { .. } | LangMode::HashSingleQuote => {
                     match_simple_single_quoted_string_end(text, i)
                 }
                 LangMode::Sql => match_sql_single_quoted_string_end(bytes, i),
@@ -307,7 +332,7 @@ fn extract_comment_segments_with_mode(text: &str, mode: LangMode) -> Vec<String>
             continue;
         }
         // 5b. JS/TS regex literals `/pattern/flags` (after checking `//` and `/*`)
-        if bytes[i] == b'/' && mode == LangMode::CStyleSingleQuote {
+        if bytes[i] == b'/' && mode == (LangMode::CStyleSingleQuote { js_regex: true }) {
             if let Some(end) = match_js_regex_literal_end(text, i) {
                 i = end;
                 continue;
@@ -459,7 +484,7 @@ fn js_slash_starts_regex(bytes: &[u8], i: usize) -> bool {
     if matches!(
         prev,
         b'(' | b'[' | b'{' | b',' | b';' | b':' | b'=' | b'?' | b'!' | b'&' | b'|' | b'^' | b'~'
-            | b'+' | b'-' | b'*' | b'%' | b'<' | b'>' | b'/'
+            | b'+' | b'-' | b'*' | b'/'
     ) {
         return true;
     }
@@ -918,9 +943,65 @@ pub fn ensure_rel_path_within_workspace(workspace_root: &Path, rel_path: &str) -
     resolve_rel_path_within_workspace(workspace_root, rel_path).map(|_| ())
 }
 
+/// Validates an `applies_to` glob pattern so malformed braces, character classes, or path traversals
+/// are rejected rather than silently failing open.
+pub fn validate_applies_to_pattern(pattern: &str) -> Result<(), CoreError> {
+    let trimmed = pattern.trim();
+    if trimmed.is_empty() || trimmed.contains('\0') {
+        return Err(CoreError::InvalidStateTransition {
+            detail: format!("invalid behavior applies_to pattern: '{pattern}'"),
+        });
+    }
+    let norm = trimmed.replace('\\', "/");
+    if norm.split('/').any(|seg| seg == "..") {
+        return Err(CoreError::InvalidStateTransition {
+            detail: format!("applies_to pattern cannot traverse outside workspace: '{pattern}'"),
+        });
+    }
+    validate_glob_syntax(&norm, 256).map_err(|msg| CoreError::InvalidStateTransition {
+        detail: format!("invalid applies_to pattern '{pattern}': {msg}"),
+    })
+}
+
+fn validate_glob_syntax(pat: &str, max_expansions: usize) -> Result<(), String> {
+    let chars: Vec<char> = pat.chars().collect();
+    let mut i = 0usize;
+    let mut brace_depth = 0usize;
+    while i < chars.len() {
+        match chars[i] {
+            '[' => {
+                let Some((_tok, next_i)) = parse_char_class(&chars, i) else {
+                    return Err("unclosed or empty character class [...]".to_string());
+                };
+                i = next_i;
+            }
+            '{' => {
+                brace_depth += 1;
+                i += 1;
+            }
+            '}' => {
+                if brace_depth == 0 {
+                    return Err("unmatched '}'".to_string());
+                }
+                brace_depth -= 1;
+                i += 1;
+            }
+            _ => i += 1,
+        }
+    }
+    if brace_depth != 0 {
+        return Err("unclosed '{'".to_string());
+    }
+    if expand_braces(pat, max_expansions).is_none() {
+        return Err(format!("brace expansion exceeds {max_expansions} branches"));
+    }
+    Ok(())
+}
+
 /// Matches a normalized forward-slash relative path against a behavior `applies_to` pattern.
 /// Supports exact paths, directory prefixes (`dir/`), recursive globs (`dir/**`, `**/*.rs`,
-/// `src/**/*.rs`), single-segment `*` wildcards, and basename suffix globs (`*.rs`).
+/// `src/**/*.rs`), single-segment `*`, `?`, `[...]` char classes, brace alternation `{a,b}`,
+/// and basename suffix globs (`*.rs`, `*.{ts,tsx}`).
 pub fn path_matches_pattern(rel_path: &str, pattern: &str) -> bool {
     let norm_path = rel_path.replace('\\', "/");
     let norm_path = norm_path.trim_start_matches("./");
@@ -930,14 +1011,28 @@ pub fn path_matches_pattern(rel_path: &str, pattern: &str) -> bool {
     if norm_path.is_empty() || norm_pat.is_empty() || norm_pat.contains("..") {
         return false;
     }
+    let Some(expanded_patterns) = expand_braces(norm_pat, 256) else {
+        return false;
+    };
+    expanded_patterns
+        .iter()
+        .any(|pat| single_pattern_matches(norm_path, pat))
+}
+
+fn single_pattern_matches(norm_path: &str, norm_pat: &str) -> bool {
+    if norm_pat.is_empty() {
+        return false;
+    }
     if norm_path == norm_pat {
         return true;
     }
     if let Some(prefix) = norm_pat.strip_suffix('/') {
         return norm_path == prefix || norm_path.starts_with(&format!("{prefix}/"));
     }
-    if let Some(suffix) = norm_pat.strip_prefix("*.") {
-        return !suffix.contains('/') && norm_path.ends_with(&format!(".{suffix}"));
+    if norm_pat.starts_with("*.") && !norm_pat.contains('/') {
+        if let Some(base) = norm_path.rsplit('/').next() {
+            return wildcard_segment_match(base, norm_pat, false);
+        }
     }
 
     let path_segs: Vec<&str> = norm_path.split('/').filter(|s| !s.is_empty()).collect();
@@ -946,6 +1041,81 @@ pub fn path_matches_pattern(rel_path: &str, pattern: &str) -> bool {
         return false;
     }
     glob_segments_match(&path_segs, &pat_segs)
+}
+
+fn expand_braces(pat: &str, limit: usize) -> Option<Vec<String>> {
+    let chars: Vec<char> = pat.chars().collect();
+    // Find first top-level `{...}` skipping `[...]` character classes.
+    let mut i = 0usize;
+    let mut open_idx = None;
+    while i < chars.len() {
+        if chars[i] == '[' {
+            if let Some((_tok, next_i)) = parse_char_class(&chars, i) {
+                i = next_i;
+                continue;
+            }
+        }
+        if chars[i] == '{' {
+            open_idx = Some(i);
+            break;
+        }
+        if chars[i] == '}' {
+            return None;
+        }
+        i += 1;
+    }
+    let Some(start) = open_idx else {
+        return Some(vec![pat.to_string()]);
+    };
+
+    let mut depth = 0usize;
+    let mut parts: Vec<String> = Vec::new();
+    let mut part_start = start + 1;
+    let mut j = start;
+    let mut close_idx = None;
+    while j < chars.len() {
+        match chars[j] {
+            '[' => {
+                if let Some((_tok, next_j)) = parse_char_class(&chars, j) {
+                    j = next_j;
+                    continue;
+                }
+            }
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    parts.push(chars[part_start..j].iter().collect());
+                    close_idx = Some(j);
+                    break;
+                }
+            }
+            ',' if depth == 1 => {
+                parts.push(chars[part_start..j].iter().collect());
+                part_start = j + 1;
+            }
+            _ => {}
+        }
+        j += 1;
+    }
+    let end = close_idx?;
+    let prefix: String = chars[..start].iter().collect();
+    let suffix: String = chars[end + 1..].iter().collect();
+    let suffix_expanded = expand_braces(&suffix, limit)?;
+
+    let mut out = Vec::new();
+    for part in parts {
+        let part_expanded = expand_braces(&part, limit)?;
+        for pe in &part_expanded {
+            for se in &suffix_expanded {
+                out.push(format!("{prefix}{pe}{se}"));
+                if out.len() > limit {
+                    return None;
+                }
+            }
+        }
+    }
+    Some(out)
 }
 
 fn glob_segments_match(path_segs: &[&str], pat_segs: &[&str]) -> bool {
@@ -961,7 +1131,7 @@ fn glob_segments_match(path_segs: &[&str], pat_segs: &[&str]) -> bool {
             let expanded = pat.replace("**", "*");
             for split_end in 1..=path_segs.len() {
                 let joined = path_segs[..split_end].join("/");
-                if wildcard_segment_match(&joined, &expanded)
+                if wildcard_segment_match(&joined, &expanded, true)
                     && glob_segments_match(&path_segs[split_end..], &pat_segs[1..])
                 {
                     return true;
@@ -970,27 +1140,136 @@ fn glob_segments_match(path_segs: &[&str], pat_segs: &[&str]) -> bool {
             false
         }
         (Some(pat), Some(seg)) => {
-            wildcard_segment_match(seg, pat) && glob_segments_match(&path_segs[1..], &pat_segs[1..])
+            wildcard_segment_match(seg, pat, false)
+                && glob_segments_match(&path_segs[1..], &pat_segs[1..])
         }
         _ => false,
     }
 }
 
-fn wildcard_segment_match(seg: &str, pat: &str) -> bool {
-    let p: Vec<u8> = pat.bytes().collect();
-    let s: Vec<u8> = seg.bytes().collect();
+#[derive(Debug, Clone)]
+enum ClassItem {
+    Single(char),
+    Range(char, char),
+}
+
+#[derive(Debug, Clone)]
+enum GlobToken {
+    Literal(char),
+    AnyOne,
+    AnySeq,
+    Class { negated: bool, items: Vec<ClassItem> },
+}
+
+fn parse_char_class(chars: &[char], start: usize) -> Option<(GlobToken, usize)> {
+    let mut i = start + 1;
+    if i >= chars.len() {
+        return None;
+    }
+    let mut negated = false;
+    if matches!(chars[i], '!' | '^') {
+        negated = true;
+        i += 1;
+    }
+    let mut items = Vec::new();
+    let mut first = true;
+    while i < chars.len() {
+        if chars[i] == ']' && !first {
+            return if items.is_empty() {
+                None
+            } else {
+                Some((GlobToken::Class { negated, items }, i + 1))
+            };
+        }
+        first = false;
+        let c = chars[i];
+        if i + 2 < chars.len() && chars[i + 1] == '-' && chars[i + 2] != ']' {
+            let end_c = chars[i + 2];
+            items.push(ClassItem::Range(c.min(end_c), c.max(end_c)));
+            i += 3;
+        } else {
+            items.push(ClassItem::Single(c));
+            i += 1;
+        }
+    }
+    None
+}
+
+fn class_matches(negated: bool, items: &[ClassItem], ch: char) -> bool {
+    let hit = items.iter().any(|item| match *item {
+        ClassItem::Single(c) => c == ch,
+        ClassItem::Range(lo, hi) => ch >= lo && ch <= hi,
+    });
+    if negated {
+        !hit
+    } else {
+        hit
+    }
+}
+
+fn compile_glob_tokens(pat: &str) -> Vec<GlobToken> {
+    let chars: Vec<char> = pat.chars().collect();
+    let mut tokens = Vec::with_capacity(chars.len());
+    let mut i = 0usize;
+    while i < chars.len() {
+        match chars[i] {
+            '*' => {
+                if !matches!(tokens.last(), Some(GlobToken::AnySeq)) {
+                    tokens.push(GlobToken::AnySeq);
+                }
+                i += 1;
+            }
+            '?' => {
+                tokens.push(GlobToken::AnyOne);
+                i += 1;
+            }
+            '[' => {
+                if let Some((tok, next_i)) = parse_char_class(&chars, i) {
+                    tokens.push(tok);
+                    i = next_i;
+                } else {
+                    tokens.push(GlobToken::Literal('['));
+                    i += 1;
+                }
+            }
+            c => {
+                tokens.push(GlobToken::Literal(c));
+                i += 1;
+            }
+        }
+    }
+    tokens
+}
+
+fn wildcard_segment_match(seg: &str, pat: &str, star_matches_slash: bool) -> bool {
+    let s: Vec<char> = seg.chars().collect();
+    let p = compile_glob_tokens(pat);
     let (mut pi, mut si) = (0usize, 0usize);
     let (mut star_p, mut match_s) = (None::<usize>, 0usize);
 
     while si < s.len() {
-        if pi < p.len() && p[pi] == s[si] {
+        let matched = if pi < p.len() {
+            match &p[pi] {
+                GlobToken::Literal(c) => *c == s[si],
+                GlobToken::AnyOne => s[si] != '/',
+                GlobToken::Class { negated, items } => s[si] != '/' && class_matches(*negated, items, s[si]),
+                GlobToken::AnySeq => false,
+            }
+        } else {
+            false
+        };
+
+        if matched {
             pi += 1;
             si += 1;
-        } else if pi < p.len() && p[pi] == b'*' {
+        } else if pi < p.len() && matches!(p[pi], GlobToken::AnySeq) {
             star_p = Some(pi);
             match_s = si;
             pi += 1;
         } else if let Some(sp) = star_p {
+            if !star_matches_slash && s[match_s] == '/' {
+                return false;
+            }
             pi = sp + 1;
             match_s += 1;
             si = match_s;
@@ -998,7 +1277,7 @@ fn wildcard_segment_match(seg: &str, pat: &str) -> bool {
             return false;
         }
     }
-    while pi < p.len() && p[pi] == b'*' {
+    while pi < p.len() && matches!(p[pi], GlobToken::AnySeq) {
         pi += 1;
     }
     pi == p.len()
@@ -1289,5 +1568,74 @@ mod tests {
             vec!["B-REAL_CPP"]
         );
         assert!(cpp_anchors.verifies.is_empty());
+    }
+
+    // verifies: B-29645faa
+    #[test]
+    fn handles_go_raw_backticks_css_jsx_markdown_tildes_and_extended_globs() {
+        // 1. Go raw backtick string ending with `\` (`strings.ReplaceAll(p, `\`, "/")`)
+        let go_src = concat!(
+            "package main\n",
+            "var norm = strings.ReplaceAll(p, `\\`, \"/\")\n",
+            "// governs: B-REAL_GO\n",
+            "// verifies: B-REAL_GO2\n",
+            "var fake = `// governs: B-FAKE_GO`;\n",
+        );
+        let go_anchors = scan_anchors_in_text_for_path("pkg/norm.go", go_src);
+        assert_eq!(
+            go_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_GO"]
+        );
+        assert_eq!(
+            go_anchors.verifies.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_GO2"]
+        );
+
+        // 2. CSS `% /`, JSX `</div>`, Markdown `~~~`, and Java `"""` text blocks
+        let css = "body { width: calc(100% / 3); /* governs: B-REAL_CSS */ }";
+        let css_anchors = scan_anchors_in_text_for_path("styles/app.css", css);
+        assert_eq!(
+            css_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_CSS"]
+        );
+
+        let jsx = "export const View = () => <div>a</div> /* governs: B-REAL_JSX */;\n";
+        let jsx_anchors = scan_anchors_in_text_for_path("src/View.tsx", jsx);
+        assert_eq!(
+            jsx_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_JSX"]
+        );
+
+        let md = "~~~\n<!-- governs: B-FAKE_MD -->\n~~~\n<!-- governs: B-REAL_MD -->\n";
+        let md_anchors = scan_anchors_in_text_for_path("docs/readme.md", md);
+        assert_eq!(
+            md_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_MD"]
+        );
+
+        let java = "String t = \"\"\"\n// governs: B-FAKE_JAVA\n\"\"\";\n// governs: B-REAL_JAVA\n";
+        let java_anchors = scan_anchors_in_text_for_path("src/App.java", java);
+        assert_eq!(
+            java_anchors.governs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["B-REAL_JAVA"]
+        );
+
+        // 3. Brace alternation `{a,b}`, `?`, and `[..]` in path_matches_pattern + validation
+        assert!(path_matches_pattern("src/index.ts", "src/**/*.{ts,tsx}"));
+        assert!(path_matches_pattern("src/ui/Button.tsx", "src/**/*.{ts,tsx}"));
+        assert!(!path_matches_pattern("src/ui/Button.js", "src/**/*.{ts,tsx}"));
+        assert!(path_matches_pattern("tests/unit.test.tsx", "{src,tests}/**/*.{ts,tsx}"));
+        assert!(path_matches_pattern("src/v2.ts", "src/v[0-9].ts"));
+        assert!(!path_matches_pattern("src/va.ts", "src/v[0-9].ts"));
+        assert!(path_matches_pattern("src/a1.ts", "src/a?.ts"));
+        assert!(!path_matches_pattern("src/a12.ts", "src/a?.ts"));
+        assert!(path_matches_pattern("src/ab.rs", "src/a[!0-9].rs"));
+        assert!(!path_matches_pattern("src/a3.rs", "src/a[!0-9].rs"));
+        assert!(path_matches_pattern("a/b/c.tsx", "*.{ts,tsx}"));
+
+        assert!(super::validate_applies_to_pattern("src/**/*.{ts,tsx}").is_ok());
+        assert!(super::validate_applies_to_pattern("src/**/{unclosed").is_err());
+        assert!(super::validate_applies_to_pattern("src/**/[unclosed").is_err());
+        assert!(super::validate_applies_to_pattern("src/**/[]").is_err());
     }
 }
