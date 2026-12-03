@@ -1710,7 +1710,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-03T02:45:59.506Z"
         },
-        "resolution": "Updated assemble_adversarial_brief in crates/ro-core/src/adversarial.rs to match BehaviorRecord.applies_to against normalized audit.checked_paths, work_items.paths, and work_items.changed_paths in addition to audit.governed_behaviors, surfaced EvidenceKind::Review rounds under Prior Rounds & Findings, and added unit + E2E tests verifying both behaviors in ro review brief and ro certify brief."
+        "resolution": "Updated assemble_adversarial_brief in crates/ro-core/src/adversarial.rs to match BehaviorRecord.applies_to against normalized audit.checked_paths, work_items.paths, and work_items.changed_paths in addition to audit.governed_behaviors, surfaced EvidenceKind::Review rounds under Prior Rounds & Findings, and added unit + E2E tests verifying both behaviors in ro review brief and ro certify brief.",
+        "independent_assessment": {
+          "finding_id": "FIND-0006",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "In ordinary ro repository workflows, a user runs ro review brief before work done or runs ro certify brief on a changed file whose author omitted a governs: comment. Previously assemble_adversarial_brief filtered active_behaviors exclusively by audit.governed_behaviors (scanned governs: anchors), printing '_None matched._' in both cases, and zero tests registered active behaviors for briefs.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/adversarial.rs:345-381",
+                "input_origin": "Normal ro workflow with active behavior applies_to matching work item path before work done or without governs: anchor",
+                "expected": "Governing active behaviors are surfaced from applies_to matches in addition to scanned governs: anchors",
+                "observed": "Now normalizes and collects audit.checked_paths, work_items.paths, and work_items.changed_paths and includes active_behaviors matching either audit.governed_behaviors or path_matches_pattern"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-171539fd",
+            "rationale": "Omitting binding governing behaviors from controller-owned adversarial briefs directly degrades O-171539fd because independent advisors and certifiers do not receive the active behavior contracts governing the goal's paths.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/adversarial.rs:345-381",
+                "input_origin": "Adversarial brief assembly for O-171539fd",
+                "expected": "Briefs include binding governing behavior statements for goal paths",
+                "observed": "Repaired implementation includes matching behaviors sorted deterministically by behavior_id"
+              }
+            ]
+          },
+          "rationale": "Coder's fixed rationale is accurate and independently verified at HEAD: crates/ro-core/src/adversarial.rs:348-381 now matches BehaviorRecord.applies_to against normalized audit.checked_paths, work_items.paths, and work_items.changed_paths in addition to audit.governed_behaviors; lines 409-435 also surface prior EvidenceKind::Review rounds; unit test assemble_brief_matches_applies_to_behaviors_without_governs_and_shows_prior_reviews (adversarial.rs:1132-1203) and E2E test brief_includes_matching_applies_to_behaviors_without_governs_anchor_e2e (adversarial_runner.rs:723-804) verify both ro review brief and ro certify brief and pass under controller gate EVD-0023.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/adversarial.rs:347-381,409-435,1132-1203",
+              "input_origin": "HEAD repair and unit test for FIND-0006",
+              "expected": "applies_to matching without governs: anchors and prior review rounds included and tested",
+              "observed": "Verified in source and unit test"
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-integration-tests/tests/adversarial_runner.rs:723-804",
+              "input_origin": "HEAD CLI E2E regression test for FIND-0006",
+              "expected": "ro review brief (pre-work-done) and ro certify brief (post-work-done, no governs: anchor) both contain B-auth01",
+              "observed": "Verified in E2E test source"
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0023",
+              "input_origin": "Controller test registry run RUN-20261203T023407Z-b6cef49c",
+              "expected": "All unit and E2E tests pass cleanly on committed code",
+              "observed": "T-c6bbd85e passed cleanly (dirty=false)"
+            }
+          ],
+          "transcript_fingerprint": "sha256:3148905427381873e56e2de088be3913bad3139f6eeb81ee693fed1c21691ea2"
+        }
       },
       "created_at": "2026-12-03T02:24:12.325Z",
       "updated_at": "2026-12-03T02:45:59.506Z"
@@ -1773,7 +1829,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-03T02:46:00.020Z"
         },
-        "resolution": "Updated write_acp_json_line and execute_adversarial_ladder in crates/ro-cli/src/acp.rs so BrokenPipe/ConnectionReset/UnexpectedEof on stdin write when zero RO_REPORT_BEGIN markers were emitted classifies the ACP v1 rung as unreachable and falls through cleanly (while still failing closed if RO_REPORT_BEGIN was already emitted), raised MAX_ACP_STDIO_FRAMES to 65536, updated stale commands.rs module doc, and added acp_v1_unreachable_rung_falls_through_including_broken_pipe_e2e."
+        "resolution": "Updated write_acp_json_line and execute_adversarial_ladder in crates/ro-cli/src/acp.rs so BrokenPipe/ConnectionReset/UnexpectedEof on stdin write when zero RO_REPORT_BEGIN markers were emitted classifies the ACP v1 rung as unreachable and falls through cleanly (while still failing closed if RO_REPORT_BEGIN was already emitted), raised MAX_ACP_STDIO_FRAMES to 65536, updated stale commands.rs module doc, and added acp_v1_unreachable_rung_falls_through_including_broken_pipe_e2e.",
+        "independent_assessment": {
+          "finding_id": "FIND-0007",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "A multi-rung ACP v1 ladder in normal product use encounters a fast-exiting unreachable first rung (e.g., missing credentials or immediate startup exit) whose stdin pipe closes before write_acp_json_line finishes writing a frame, producing BrokenPipe.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:856-871,1408-1463",
+                "input_origin": "2-rung ACP v1 ladder with unreachable rung 0 closing stdin before frame write completes",
+                "expected": "BrokenPipe/ConnectionReset/UnexpectedEof on stdin write with zero RO_REPORT_BEGIN emitted classifies rung 0 as unreachable and falls through to rung 1",
+                "observed": "write_acp_json_line now maps BrokenPipe/ConnectionReset/UnexpectedEof to 'ACP agent closed stdin unexpectedly while writing frame', and execute_adversarial_ladder treats it as allow_unreachable=true only when partial_text has no RO_REPORT_BEGIN"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-79c951b8",
+            "rationale": "Aborting the entire ladder with invalid_argument on an unreachable ACP v1 rung directly breaks O-79c951b8's promise of unreachable-only fall-through across rotated model ladders.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1408-1463",
+                "input_origin": "ACP v1 fall-through path in execute_adversarial_ladder",
+                "expected": "Falls through on unreachable stdin/stdout EOF before RO_REPORT_BEGIN while still blocking fall-through once RO_REPORT_BEGIN is emitted",
+                "observed": "Verified in execute_adversarial_ladder; preserves FIND-0004 no-verdict-shopping guard at lines 1446-1452"
+              }
+            ]
+          },
+          "rationale": "Coder's fixed rationale is accurate and independently verified at HEAD: write_acp_json_line (acp.rs:856-871) maps BrokenPipe/ConnectionReset/UnexpectedEof to 'closed stdin unexpectedly', execute_adversarial_ladder (acp.rs:1408-1463) matches both stdout and stdin unexpected-close errors for unreachable fall-through only when zero RO_REPORT_BEGIN markers were emitted, MAX_ACP_STDIO_FRAMES was raised to 65_536 (acp.rs:34), commands.rs:1 doc comment was updated, and acp_v1_unreachable_rung_falls_through_including_broken_pipe_e2e (adversarial_runner.rs:808-865) verifies a >160 KiB payload hitting BrokenPipe on rung 0 falls through cleanly to rung 1 under controller gate EVD-0023.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-cli/src/acp.rs:34,856-871,1408-1463",
+              "input_origin": "HEAD repair for FIND-0007",
+              "expected": "BrokenPipe/ConnectionReset/UnexpectedEof on ACP stdin write classified as unreachable when no report frame started",
+              "observed": "Verified in source; preserves partial_text check before fall-through"
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-integration-tests/tests/adversarial_runner.rs:808-865",
+              "input_origin": "HEAD E2E regression test acp_v1_unreachable_rung_falls_through_including_broken_pipe_e2e",
+              "expected": "2-rung ACP v1 ladder with >160 KiB brief falls through from unreachable rung 0 to healthy rung 1",
+              "observed": "Verified test asserts tried_rungs[0].status=='unreachable', tried_rungs[1].status=='answered', and effective_verdict=='pass'"
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0023",
+              "input_origin": "Controller test registry run RUN-20261203T023407Z-b6cef49c",
+              "expected": "E2E test suite passes cleanly",
+              "observed": "T-c6bbd85e passed cleanly (dirty=false)"
+            }
+          ],
+          "transcript_fingerprint": "sha256:3148905427381873e56e2de088be3913bad3139f6eeb81ee693fed1c21691ea2"
+        }
       },
       "created_at": "2026-12-03T02:24:12.325Z",
       "updated_at": "2026-12-03T02:46:00.020Z"
@@ -1836,7 +1948,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-03T02:46:00.525Z"
         },
-        "resolution": "Extended WorkspaceSnapshot::capture_git and diff in crates/ro-exec/src/workspace_guard.rs to snapshot git ls-files -v --stage -z index flags (index_flags_sha256) and .git/info directory entries, converted walk_dir_digests and digest_entry_non_following to streaming sha256_file hashing, and added tests covering --skip-worktree, --assume-unchanged, .git/info/exclude, .git/config, and .git/hooks."
+        "resolution": "Extended WorkspaceSnapshot::capture_git and diff in crates/ro-exec/src/workspace_guard.rs to snapshot git ls-files -v --stage -z index flags (index_flags_sha256) and .git/info directory entries, converted walk_dir_digests and digest_entry_non_following to streaming sha256_file hashing, and added tests covering --skip-worktree, --assume-unchanged, .git/info/exclude, .git/config, and .git/hooks.",
+        "independent_assessment": {
+          "finding_id": "FIND-0008",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "In a git repository, a misbehaving read-only advisor or certifier rung can execute git update-index --skip-worktree / --assume-unchanged or edit .git/info/exclude; previously WorkspaceSnapshot::capture_git did not snapshot index flags or .git/info and had no tests covering index flags, .git/info/exclude, .git/config, or .git/hooks.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/workspace_guard.rs:25,30,117-123,154-158,228-242",
+                "input_origin": "WorkspaceSnapshot::capture_git and diff in git workspaces",
+                "expected": "Captures git ls-files -v --stage -z index flags and .git/info directory digests and diffs them deterministically",
+                "observed": "capture_git records index_flags_sha256 from `git --no-optional-locks ls-files -v --stage -z` and walks resolved .git/info into git_info; diff reports changes in both, causing verify_unchanged to fail closed with readonly_harness_violation"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-79c951b8",
+            "rationale": "Unchecked git index flag or .git/info/exclude mutations violate O-79c951b8's guarantee that read-only rungs fail closed on any workspace or git state mutation.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/workspace_guard.rs:586-709",
+                "input_origin": "Git-mode WorkspaceSnapshot tamper tests",
+                "expected": "verify_unchanged fails closed with readonly_harness_violation on --skip-worktree, --assume-unchanged, .git/info/exclude, .git/config, and .git/hooks mutations",
+                "observed": "Verified explicit assertions for all five mutation classes"
+              }
+            ]
+          },
+          "rationale": "Coder's fixed rationale is accurate and independently verified at HEAD: WorkspaceSnapshot::capture_git and diff (crates/ro-exec/src/workspace_guard.rs:25,30,117-123,154-158,228-242) now capture git ls-files -v --stage -z (index_flags_sha256) and .git/info entries via resolve_git_path, file hashing now streams in 64 KiB chunks via sha256_file (lines 392-406), and git_snapshot_detects_tracked_untracked_ref_and_config_mutations (lines 586-709) explicitly tests --skip-worktree, --assume-unchanged, .git/info/exclude, .git/config, and .git/hooks under controller gate EVD-0023.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-exec/src/workspace_guard.rs:117-123,154-158,392-406,586-709",
+              "input_origin": "HEAD repair and tests for FIND-0008",
+              "expected": "Index flags, .git/info, .git/config, and .git/hooks mutations all fail closed with readonly_harness_violation and streaming hashing avoids whole-file reads",
+              "observed": "Verified in implementation and tests"
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0023",
+              "input_origin": "Controller test registry run RUN-20261203T023407Z-b6cef49c",
+              "expected": "All workspace_guard tests pass cleanly",
+              "observed": "T-c6bbd85e passed cleanly (dirty=false)"
+            }
+          ],
+          "transcript_fingerprint": "sha256:3148905427381873e56e2de088be3913bad3139f6eeb81ee693fed1c21691ea2"
+        }
       },
       "created_at": "2026-12-03T02:24:12.325Z",
       "updated_at": "2026-12-03T02:46:00.525Z"
@@ -1901,7 +2062,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-03T02:46:01.030Z"
         },
-        "resolution": "Updated select_rotated_rungs in crates/ro-cli/src/acp.rs to reject empty rotate[role] and validate all rotate indices upfront, extracted shared validate_models_config_file, and added unit + E2E tests rejecting empty rotate arrays, out-of-bounds indices, and unknown role keys."
+        "resolution": "Updated select_rotated_rungs in crates/ro-cli/src/acp.rs to reject empty rotate[role] and validate all rotate indices upfront, extracted shared validate_models_config_file, and added unit + E2E tests rejecting empty rotate arrays, out-of-bounds indices, and unknown role keys.",
+        "independent_assessment": {
+          "finding_id": "FIND-0009",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "A user configuring .ro/models.json or calling select_rotated_rungs can supply malformed rotate entries (unknown role key, empty rotate array, or out-of-bounds rung index). Previously select_rotated_rungs silently fell back on an empty rotate[role] array instead of failing closed, and zero tests exercised invalid rotate rejection.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:383-418,458-476",
+                "input_origin": "ModelsConfigFile with invalid rotate maps",
+                "expected": "Both validate_models_config_file and select_rotated_rungs reject empty rotate[role] and out-of-bounds indices with invalid_argument",
+                "observed": "validate_models_config_file checks AgentRole::parse, non-empty indices, and bounds; select_rotated_rungs rejects empty rot (lines 461-466) and checks every index against role_rungs.len() (lines 467-476)"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-79c951b8",
+            "rationale": "Silently ignoring an empty rotate array and lacking negative tests for ModelsConfigFile.rotate weakens CON-0002 Rule 17 closed-form config enforcement and risks silent misconfiguration of rotated model ladders under O-79c951b8.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1857-1918",
+                "input_origin": "Unit test models_rotate_validation_and_selection_reject_invalid_forms and E2E test adversarial_runner.rs:869-909",
+                "expected": "Explicit unit and E2E tests assert invalid_argument on unknown role, empty array, and OOB rotate index",
+                "observed": "Both unit and CLI E2E tests cover all three invalid forms and assert invalid_argument"
+              }
+            ]
+          },
+          "rationale": "Coder's fixed rationale is accurate and independently verified at HEAD: validate_models_config_file (acp.rs:383-418) and select_rotated_rungs (acp.rs:461-476) both fail closed with invalid_argument on empty rotate[role] and out-of-bounds indices (and unknown role keys in validate_models_config_file), verified by models_rotate_validation_and_selection_reject_invalid_forms (acp.rs:1857-1918) and models_check_rejects_invalid_rotate_forms_e2e (adversarial_runner.rs:869-909) passing under controller gate EVD-0023.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-cli/src/acp.rs:383-418,461-476,1857-1918",
+              "input_origin": "HEAD repair and unit tests for FIND-0009",
+              "expected": "Fail-closed validation in both validate_models_config_file and select_rotated_rungs with explicit negative tests",
+              "observed": "Verified in source and unit tests"
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-integration-tests/tests/adversarial_runner.rs:869-909",
+              "input_origin": "HEAD CLI E2E test models_check_rejects_invalid_rotate_forms_e2e",
+              "expected": "ro models check --json returns invalid_argument for bogus role, empty array, and OOB index",
+              "observed": "Verified in E2E test source"
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0023",
+              "input_origin": "Controller test registry run RUN-20261203T023407Z-b6cef49c",
+              "expected": "Unit and E2E tests pass cleanly",
+              "observed": "T-c6bbd85e passed cleanly (dirty=false)"
+            }
+          ],
+          "transcript_fingerprint": "sha256:3148905427381873e56e2de088be3913bad3139f6eeb81ee693fed1c21691ea2"
+        }
       },
       "created_at": "2026-12-03T02:24:12.325Z",
       "updated_at": "2026-12-03T02:46:01.030Z"
@@ -2069,6 +2286,44 @@
       },
       "created_at": "2026-12-03T02:46:01.520Z",
       "updated_at": "2026-12-03T02:46:01.520Z"
+    },
+    {
+      "id": "EVD-0030",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-native-adversarial-runner",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-native-adversarial-runner",
+        "fingerprint": "a9bfd76648a36c177367593c49d37e87e5224191031a242cb505f9b551d152ba",
+        "summary": "Round 2 adversarial certification PASSED (gemini-4-neon-high) on HEAD 6be3204 after resolving FIND-0006..FIND-0009, clean-HEAD registry RUN-20261203T023407Z-b6cef49c (EVD-0023), and 3-OS CI run 47020738055 (EVD-0024). All SC-0001..SC-0005, CON-0001..CON-0010, and 4 outcomes met.",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini-4-neon-high",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "same",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:3148905427381873e56e2de088be3913bad3139f6eeb81ee693fed1c21691ea2",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:3148905427381873e56e2de088be3913bad3139f6eeb81ee693fed1c21691ea2",
+          "brief_fingerprint": "sha256:f15ea8a37716f4bc772ab5bd8d1bf1e6d63b6d961bc4eb7af3ee456033a4a4cb",
+          "assessment_fingerprint": "8d11ded09eb247a962c053788191d1fefc85815b46ea0db89e6530e7d01ae9cf",
+          "result": "certified",
+          "code_fingerprint": "02d206855908de4d51cf1eba0062bd42b7e4f25bb844ace6211ea0c927762769",
+          "contract_fingerprint": "46463375cbf5b93413cdd5013ad351f3134edb173959e0f27a09814ec69ea3bf",
+          "receipt_event_id": "EVT-000055",
+          "receipt_fingerprint": "5bdb760774b271ea31d2cc76baa8d0567bb22db8ccc89177f8b7d94e48c883b8"
+        },
+        "notes": [
+          "`SC-0005`: 3-OS GitHub Actions CI (`EVD-0024`) is producer-claimed; local controller gate `T-c6bbd85e` (`EVD-0023`, `Gates at HEAD`) verifies the full offline Rust workspace suite on the host platform (and native Windows is out of the operating envelope under `ENV-os-windows-wsl`)."
+        ]
+      },
+      "created_at": "2026-12-03T02:53:44.010Z",
+      "updated_at": "2026-12-03T02:53:44.010Z"
     }
   ],
   "edges": [
@@ -2413,11 +2668,17 @@
       "target": "CON-0010",
       "relation": "verifies",
       "created_at": "2026-12-03T02:46:01.520Z"
+    },
+    {
+      "source": "EVD-0030",
+      "target": "GOAL-2026-12-ro-native-adversarial-runner",
+      "relation": "verifies",
+      "created_at": "2026-12-03T02:53:44.010Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 30,
+    "EVD": 31,
     "FIND": 10,
     "DEC": 1,
     "RISK": 1,
