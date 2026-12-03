@@ -15,6 +15,11 @@
       "pattern": "**/*.rs",
       "results": "exit",
       "command": "set -- {files}; cargo test --offline"
+    },
+    {
+      "pattern": "crates/ro-integration-tests/fixtures/**",
+      "results": "exit",
+      "command": "set -- {files}; cargo test --offline -p ro-integration-tests --test parity_32_1_3"
     }
   ]
 }

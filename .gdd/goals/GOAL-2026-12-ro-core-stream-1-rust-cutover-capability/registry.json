@@ -1,0 +1,243 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+  "revision": 6,
+  "digest": "a62fcb4aac9037b199949346ebd2558d4aab41df325e4bd0170127675fc3b92c",
+  "created_at": "2026-12-02T17:15:30.045Z",
+  "updated_at": "2026-12-02T18:03:06.364Z",
+  "initial_selection": {
+    "by": "agent",
+    "at": "2026-12-02T17:15:30.045Z",
+    "reason": null,
+    "imported_run_id": null,
+    "kind": "agent"
+  },
+  "entries": [
+    {
+      "entry_id": "T-a464286a",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/src/lib.rs",
+          "crates/ro-cli/src/main.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/src/clock.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/error.rs",
+          "crates/ro-core/src/handoff.rs",
+          "crates/ro-core/src/lib.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-exec/src/config_pin.rs",
+          "crates/ro-exec/src/endpoint.rs",
+          "crates/ro-exec/src/env.rs",
+          "crates/ro-exec/src/error.rs",
+          "crates/ro-exec/src/lib.rs",
+          "crates/ro-exec/src/readonly.rs",
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-exec/src/scratch.rs",
+          "crates/ro-exec/src/url.rs",
+          "crates/ro-exec/src/windows_path.rs",
+          "crates/ro-exec/tests/con03_exec.rs",
+          "crates/ro-exec/tests/con04_pinning_and_endpoints.rs",
+          "crates/ro-integration-tests/src/lib.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+          "crates/ro-integration-tests/tests/windows_fs.rs",
+          "crates/ro-mcp/src/error.rs",
+          "crates/ro-mcp/src/jail.rs",
+          "crates/ro-mcp/src/lib.rs",
+          "crates/ro-mcp/src/main.rs",
+          "crates/ro-mcp/src/registry.rs",
+          "crates/ro-mcp/src/server.rs",
+          "crates/ro-mcp/src/staging.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-surfaces/src/error.rs",
+          "crates/ro-surfaces/src/lib.rs",
+          "crates/ro-surfaces/src/manager.rs",
+          "crates/ro-surfaces/src/manifest.rs",
+          "crates/ro-surfaces/src/templates.rs",
+          "crates/ro-surfaces/tests/surface_manager.rs"
+        ],
+        "entry_pattern": "**/*.rs"
+      },
+      "status": "PASS",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "268521419ae932f09cb42aaac2d7eea708cee9aaa98228c0d85e41f4581fd3b8",
+      "history": [
+        {
+          "at": "2026-12-02T17:15:30.045Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T17:15:35.033Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T171535Z-88d1934f",
+            "evidence_id": "EVD-0003",
+            "invocation_id": "RUN-20261202T171535Z-88d1934f:inv-55",
+            "commit": "88d1934f28879ba0e2f4a21d091c9873920a906f",
+            "dirty": false,
+            "inputs_digest": "c090628de9f502429dd304f67fe256f765ca5099812ff58a514562afba9153a1"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T17:35:48.674Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify after e1ba88c ACP v1 stdio client, acp_stub_agent, and FixedClock check changes",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T17:35:54.692Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T173554Z-22767aab",
+            "evidence_id": "EVD-0006",
+            "invocation_id": "RUN-20261202T173554Z-22767aab:inv-44",
+            "commit": "22767aab17d926ab35c68b191781e80a280dcf7b",
+            "dirty": false,
+            "inputs_digest": "b21217d95291d5bf1da90447b199a9549bd1a638afadf4c1cbb11159a85bbf4d"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-02T18:02:57.684Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify after fixing FIND-0004 workspace path jail in ro-mcp staging and server",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T18:03:06.364Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T180306Z-421fd4bd",
+            "evidence_id": "EVD-0021",
+            "invocation_id": "RUN-20261202T180306Z-421fd4bd:inv-44",
+            "commit": "421fd4bd5881bcfa7e09e358c0e858bba4f39042",
+            "dirty": false,
+            "inputs_digest": "6a6cd830bcd70751dfb7f2da0e38a95d8ceab31783245289ea1aba00beae067d"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-1e9658ba",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-store/src/contracts.rs",
+          "crates/ro-store/src/error.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-store/src/lib.rs",
+          "crates/ro-store/src/lock.rs",
+          "crates/ro-store/src/safe_fs.rs",
+          "crates/ro-store/src/store.rs",
+          "crates/ro-store/src/unicode_nfd.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs"
+        ],
+        "entry_pattern": "crates/ro-store/**/*.rs"
+      },
+      "status": "PASS",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "dfed384a3708f858dfbca3f48b08fee147230fe4b218a419e5b71ff8d7949846",
+      "history": [
+        {
+          "at": "2026-12-02T17:15:30.045Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-02T17:15:35.033Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261202T171535Z-88d1934f",
+            "evidence_id": "EVD-0003",
+            "invocation_id": "RUN-20261202T171535Z-88d1934f:inv-11",
+            "commit": "88d1934f28879ba0e2f4a21d091c9873920a906f",
+            "dirty": false,
+            "inputs_digest": "8f96f6d4c98e40b3be768cb105444acf2a05e9f7c3abf62643f2f45ff3eef79a"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        }
+      ]
+    }
+  ],
+  "removed": []
+}

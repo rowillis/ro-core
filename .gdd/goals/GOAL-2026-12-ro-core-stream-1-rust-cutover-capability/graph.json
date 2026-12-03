@@ -11,145 +11,145 @@
         "outcome": "`ro mcp` provides a capability-scoped, workspace-jailed MCP server with staged `CON-01` mutations, and an automated parity suite verifies `gdd-v2` `32.1.3` gate invariants, carried security invariants, and `.gdd -> .ro` migration round-trips."
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:35:34.524Z"
     },
     {
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "`cargo test -p ro-mcp` verifies the MCP server admits only static allowlisted tools, rejects unlisted or shell-like tool names with `tool_not_allowlisted`, rejects arbitrary `--certification-config` overrides with `unpinned_config_path_forbidden`, and rejects traversal or out-of-workspace symlink paths with `path_outside_workspace`.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-mcp` verifies the MCP server admits only static allowlisted tools, rejects unlisted or shell-like tool names with `tool_not_allowlisted`, rejects arbitrary `--certification-config` overrides with `unpinned_config_path_forbidden`, and rejects traversal or out-of-workspace symlink paths with `path_outside_workspace`."
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:48:08.361Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "`cargo test -p ro-mcp` verifies read tools return workspace-scoped JSON directly while mutating tools return only a staged diff preview and `action_digest` confirmation request, committing to `.ro/` exclusively after `CON-01` verification (`approved_by != actor`).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-mcp` verifies read tools return workspace-scoped JSON directly while mutating tools return only a staged diff preview and `action_digest` confirmation request, committing to `.ro/` exclusively after `CON-01` verification (`approved_by != actor`)."
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:48:08.361Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
-      "title": "Compiled non-test `ro` CLI binaries reject `--now` with an unrecognized-flag parse refusal and non-test `ro mcp` binaries reject any synthetic `now`/clock field with `test_clock_unavailable_in_release_build`, while production crates compile `Clock`/`SystemClock` only and `FixedClock` exists strictly in `#[cfg(test)]` modules and `crates/ro-integration-tests`.",
-      "status": "pending",
+      "title": "Compiled non-test `ro` CLI binaries reject `--now`/`--now=...` with `test_clock_unavailable_in_release_build` and non-test `ro mcp` binaries reject `--now`/`--now=...` and any synthetic `now`/clock field with `test_clock_unavailable_in_release_build`, while production crates compile `Clock`/`SystemClock` only and `FixedClock` exists strictly in `#[cfg(test)]` modules and `crates/ro-integration-tests` (verified by `fixed_clock_strictly_gated_to_cfg_test_and_integration_tests`).",
+      "status": "verified",
       "attributes": {
-        "statement": "Compiled non-test `ro` CLI binaries reject `--now` with an unrecognized-flag parse refusal and non-test `ro mcp` binaries reject any synthetic `now`/clock field with `test_clock_unavailable_in_release_build`, while production crates compile `Clock`/`SystemClock` only and `FixedClock` exists strictly in `#[cfg(test)]` modules and `crates/ro-integration-tests`."
+        "statement": "Compiled non-test `ro` CLI binaries reject `--now`/`--now=...` with `test_clock_unavailable_in_release_build` and non-test `ro mcp` binaries reject `--now`/`--now=...` and any synthetic `now`/clock field with `test_clock_unavailable_in_release_build`, while production crates compile `Clock`/`SystemClock` only and `FixedClock` exists strictly in `#[cfg(test)]` modules and `crates/ro-integration-tests` (verified by `fixed_clock_strictly_gated_to_cfg_test_and_integration_tests`)."
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:48:08.361Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "`cargo test -p ro-integration-tests --test parity_32_1_3` imports the vendored `crates/ro-integration-tests/fixtures/gdd-v2-167f238/` snapshot offline via `ro migrate-from-gdd` (including deferred/OS entries and an explicit unrecognized-entry negative fixture refusing `migration_source_invalid`), verifies enumerated gate invariants (`ro status --json`/`ro next --json` counts, `ro goal close` refusal on missing anchors or unverified overlapping behaviors, `ro audit` failure on missing `code -> behavior -> outcome` links or blocking findings, `ro goal close` refusal on dirty/missing tests or stale certification, and `ro goal accept` refusal on self-approval or missing `CON-01` proof), and verifies carried `gdd-v2` `32.1.3` security invariants (ACP v1 stdio lifecycle, client-side `session/request_permission` plan/reject-all + closed non-chained read-only command tokenizer, `6 KiB`/`64 KiB` brief cap `run_brief_too_long`, and synthetic clock refusal) alongside native `CON-01`–`CON-04` replacements.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-integration-tests --test parity_32_1_3` imports the vendored `crates/ro-integration-tests/fixtures/gdd-v2-167f238/` snapshot offline via `ro migrate-from-gdd` (including deferred/OS entries and an explicit unrecognized-entry negative fixture refusing `migration_source_invalid`), verifies enumerated gate invariants (`ro status --json`/`ro next --json` counts, `ro goal close` refusal on missing anchors or unverified overlapping behaviors, `ro audit` failure on missing `code -> behavior -> outcome` links or blocking findings, `ro goal close` refusal on dirty/missing tests or stale certification, and `ro goal accept` refusal on self-approval or missing `CON-01` proof), and verifies carried `gdd-v2` `32.1.3` security invariants (ACP v1 stdio lifecycle, client-side `session/request_permission` plan/reject-all + closed non-chained read-only command tokenizer, `6 KiB`/`64 KiB` brief cap `run_brief_too_long`, and synthetic clock refusal) alongside native `CON-01`–`CON-04` replacements."
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:48:08.361Z"
     },
     {
       "id": "CON-0001",
       "type": "constraint",
       "title": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0)."
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:48:14.377Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0)."
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:48:14.377Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "[CON-05] OS file locks, durable storage, and strict archive integrity (CMP-04, CON-05): kernel flock/LockFileEx FD locks (zero PID lockfiles), temp-file + fsync (file + parent dir) + atomic rename writers, atomic event appends, disposable SQLite WAL ro-index, and Rust zip crate validation rejecting path traversal, symlinks, .git/ paths, duplicate/case-folded collisions, and content_digest mismatches (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-05, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-05] OS file locks, durable storage, and strict archive integrity (CMP-04, CON-05): kernel flock/LockFileEx FD locks (zero PID lockfiles), temp-file + fsync (file + parent dir) + atomic rename writers, atomic event appends, disposable SQLite WAL ro-index, and Rust zip crate validation rejecting path traversal, symlinks, .git/ paths, duplicate/case-folded collisions, and content_digest mismatches (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-05, commit 5580228)."
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:48:14.377Z"
     },
     {
       "id": "CON-0004",
       "type": "constraint",
       "title": "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0)."
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:48:14.377Z"
     },
     {
       "id": "CON-0005",
       "type": "constraint",
       "title": "[CON-03] Zero-shell subprocess execution, child env allowlist, safe temp dirs, and uniform read-only rungs (CMP-01, CON-03): Command::new(exe).args(argv) with structured per-arg placeholder binding (zero /bin/sh -c, cmd /c, shell: true, or string interpolation), env_clear() child env allowlist, Windows relative-PATH rejection and shell-free .cmd/.bat resolution, https://-only OS-native URL launcher, tempfile 0700/0600 temp dirs, and uniform read-only rung allowlist banning bare node, rg, git diff, and git log write escapes (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-03, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-03] Zero-shell subprocess execution, child env allowlist, safe temp dirs, and uniform read-only rungs (CMP-01, CON-03): Command::new(exe).args(argv) with structured per-arg placeholder binding (zero /bin/sh -c, cmd /c, shell: true, or string interpolation), env_clear() child env allowlist, Windows relative-PATH rejection and shell-free .cmd/.bat resolution, https://-only OS-native URL launcher, tempfile 0700/0600 temp dirs, and uniform read-only rung allowlist banning bare node, rg, git diff, and git log write escapes (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-03, commit 5580228)."
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:48:14.377Z"
     },
     {
       "id": "CON-0006",
       "type": "constraint",
       "title": "[CON-04] Digest-pinned execution configs and served-endpoint trust (CMP-01, CON-04): verify SHA-256 / CON-01 approved digests before loading test, model, or certification configs; enforce HTTPS on all non-loopback endpoints (127.0.0.1/[::1]/localhost exempt) with strict response-size caps and timeouts; never transmit api_key_env secrets to unapproved or cleartext targets (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-04, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-04] Digest-pinned execution configs and served-endpoint trust (CMP-01, CON-04): verify SHA-256 / CON-01 approved digests before loading test, model, or certification configs; enforce HTTPS on all non-loopback endpoints (127.0.0.1/[::1]/localhost exempt) with strict response-size caps and timeouts; never transmit api_key_env secrets to unapproved or cleartext targets (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-04, commit 5580228)."
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:48:14.377Z"
     },
     {
       "id": "CON-0007",
       "type": "constraint",
       "title": "[CON-02] Capability-scoped MCP server and test-only clock injection (CMP-03, CON-02, SDEC-03): explicit static allowlist MCP tool registry with zero arbitrary shell execution and zero arbitrary --certification-config paths; canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks; mutating tools stage diff preview + CON-01 confirm token only; Clock trait with SystemClock in production and FixedClock strictly behind #[cfg(test)] or test-only integration crate, --now omitted from all compiled non-test ro binaries, and ro-mcp rejecting synthetic clock fields with test_clock_unavailable_in_release_build (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-02, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-02] Capability-scoped MCP server and test-only clock injection (CMP-03, CON-02, SDEC-03): explicit static allowlist MCP tool registry with zero arbitrary shell execution and zero arbitrary --certification-config paths; canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks; mutating tools stage diff preview + CON-01 confirm token only; Clock trait with SystemClock in production and FixedClock strictly behind #[cfg(test)] or test-only integration crate, --now omitted from all compiled non-test ro binaries, and ro-mcp rejecting synthetic clock fields with test_clock_unavailable_in_release_build (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-02, commit 5580228)."
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:48:14.377Z"
     },
     {
       "id": "CON-0008",
       "type": "constraint",
       "title": "[SDEC-08-SCOPE] Stream 1 self-hosting MVP scope boundary (SDEC-08, handoff §4 #2): include init, status, next, repo/version, idea, plan, area, outcome, goal (with SDEC-08 provenance planned|tracked-unplanned|emergency-hotfix|unlinked and Deliverable Handoff intake), work, behavior (code -> behavior -> outcome traceability and source anchors), decide, config, authority (trust-root and key enrollment), evidence, finding, test registry+runner, certify, audit/close, models, run, surfaces, mcp, and migrate-from-gdd; explicitly defer release/SDEC-09 branch-and-flag governance, usage/prices cost ledger, and .gdd-app web UI parity (source: docs/ro-core-cutover-handoff.md §4 #2, commit 5e38dc0; ro-planning/architecture/decisions.md SDEC-08/SDEC-09, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[SDEC-08-SCOPE] Stream 1 self-hosting MVP scope boundary (SDEC-08, handoff §4 #2): include init, status, next, repo/version, idea, plan, area, outcome, goal (with SDEC-08 provenance planned|tracked-unplanned|emergency-hotfix|unlinked and Deliverable Handoff intake), work, behavior (code -> behavior -> outcome traceability and source anchors), decide, config, authority (trust-root and key enrollment), evidence, finding, test registry+runner, certify, audit/close, models, run, surfaces, mcp, and migrate-from-gdd; explicitly defer release/SDEC-09 branch-and-flag governance, usage/prices cost ledger, and .gdd-app web UI parity (source: docs/ro-core-cutover-handoff.md §4 #2, commit 5e38dc0; ro-planning/architecture/decisions.md SDEC-08/SDEC-09, commit 5580228)."
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:48:14.377Z"
     },
     {
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement capability-scoped workspace-jailed MCP server in ro-mcp",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -162,16 +162,23 @@
           "Cargo.lock",
           "crates/ro-mcp/**"
         ],
-        "plan_row": 467
+        "plan_row": 467,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented capability-scoped workspace-jailed MCP server in crates/ro-mcp and wired ro mcp in ro-cli with static tool allowlist, canonicalized path jail, unpinned config override refusal, staged diff + CON-01 confirmation mutations, and test_clock_unavailable_in_release_build enforcement.",
+          "scope": "in",
+          "at": "2026-12-02T17:00:31.047Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:00:39.351Z"
     },
     {
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Implement gdd-v2 32.1.3 migration round-trip, gate-invariant, and security parity integration tests in ro-integration-tests",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -184,31 +191,1708 @@
           "Cargo.lock",
           "crates/ro-integration-tests/**"
         ],
-        "plan_row": 468
+        "plan_row": 468,
+        "criterion_claim": {
+          "criterion": "SC-0004",
+          "claim": "Implemented gdd-v2 32.1.3 migration round-trip, gate-invariant, carried security-invariant, and CON-01..CON-04 parity integration suite in crates/ro-integration-tests/tests/parity_32_1_3.rs and exported test-only FixedClock in crates/ro-integration-tests/src/lib.rs.",
+          "scope": "in",
+          "at": "2026-12-02T17:11:16.842Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:11:31.459Z"
     },
     {
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify ro-mcp allowlist staged diff confirm flow and vendored gdd-v2 32.1.3 migration and parity suite",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
         "priority": 50,
         "capability": "verify",
-        "retry_count": 0,
+        "retry_count": 1,
         "retry_limit": 3,
         "paths": [
           "crates/ro-mcp/**",
           "crates/ro-integration-tests/**"
         ],
-        "plan_row": 469
+        "plan_row": 469,
+        "criterion_claim": {
+          "criterion": "SC-0002",
+          "claim": "Independently verified SC-0001..SC-0004 at HEAD 2eae6679 against passing controller gates T-a464286a (RUN-20261202T173554Z-22767aab) and T-1e9658ba, including ro_mcp_con02.rs, fixed_clock_strictly_gated_to_cfg_test_and_integration_tests, and parity_32_1_3.rs real compiled ro run ACP v1 stdio + session/request_permission via ReadOnlyGate against acp_stub_agent (FIND-0001/FIND-0002 resolved).",
+          "scope": "in",
+          "at": "2026-12-02T17:45:50.653Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T12:11:06.805Z",
-      "updated_at": "2026-12-02T12:11:06.805Z"
+      "updated_at": "2026-12-02T17:46:08.314Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "15 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/ro-cli/Cargo.toml",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/src/lib.rs",
+          "crates/ro-mcp/Cargo.toml",
+          "crates/ro-mcp/src/error.rs",
+          "crates/ro-mcp/src/jail.rs",
+          "crates/ro-mcp/src/lib.rs",
+          "crates/ro-mcp/src/main.rs",
+          "crates/ro-mcp/src/registry.rs",
+          "crates/ro-mcp/src/server.rs",
+          "crates/ro-mcp/src/staging.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "Reused Rust crate primitives (ro_store::safe_fs, ro_authority::digest, ro_core::RoEngine); controller declaration extractor does not index .rs symbols."
+        }
+      },
+      "created_at": "2026-12-02T17:00:31.047Z",
+      "updated_at": "2026-12-02T17:00:31.047Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "31d8e463d26c7ed65b1fc89ac8ba477e53351ca06b4ed6025711f487852f526e",
+        "summary": "cargo test --offline -p ro-mcp passed 6/6 tests (SC-0001 allowlist/unpinned-config/path-jail, SC-0002 read-only JSON & staged diff + CON-01 confirmation with approved_by != actor, SC-0003 compiled ro-mcp binary --now & synthetic clock refusal); cargo test --offline -p ro-cli passed 11/11 tests; ./gdd surfaces check --json reported 0 drift.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:00:39.351Z",
+      "updated_at": "2026-12-02T17:00:39.351Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "4 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "crates/ro-integration-tests/Cargo.toml",
+          "crates/ro-integration-tests/src/lib.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "Reused Rust crate primitives (ro_core::RoEngine, ro_authority::AuthorityVerifier, ro_exec::ReadOnlyGate/ZeroShellRunner/ValidatedEndpointUrl, ro_mcp::McpServer); controller declaration extractor does not index .rs symbols."
+        }
+      },
+      "created_at": "2026-12-02T17:11:16.842Z",
+      "updated_at": "2026-12-02T17:11:16.842Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "test pass for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0002",
+        "fingerprint": "31c7dc51d4bacbef0ff768fda17dd62dd34a140f87732e32a01c4e07e89a8ced",
+        "summary": "cargo test --offline -p ro-integration-tests --test parity_32_1_3 passed 5/5 (vendored gdd-v2 32.1.3 migration round-trip & migration_source_invalid negative fixture, enumerated status/next/anchor/overlap/audit/test/cert/CON-01 accept gates, ACP v1 permission gate + non-chained tokenizer + 6/64 KiB brief cap + compiled ro/ro-mcp clock refusal, CON-01..CON-04); windows_fs passed 5/5; surfaces check 0 drift.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:11:31.459Z",
+      "updated_at": "2026-12-02T17:11:31.459Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "fingerprint": "sha256:db5a99d63c4fa7ad0fb5215e764cad1a0e1ae42a974ff480ee5a1ded26822464",
+        "commit": "88d1934f28879ba0e2f4a21d091c9873920a906f",
+        "dirty": false,
+        "tests": 2,
+        "passed": 2,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 252455,
+        "run_id": "RUN-20261202T171535Z-88d1934f",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "5f25bcca1ecd30665e7135c563f9ad28389d6095d726faa3a081dddd508c64c3",
+        "entries_pass": 2,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 2,
+        "summary": "Controller ran 2 selected registry entries and scored 2 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T171535Z-88d1934f.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "168b1895aefac32b64e32f9db7517098f44a88e529c1b2065fe8eb62856866fa"
+      },
+      "created_at": "2026-12-02T17:15:35.033Z",
+      "updated_at": "2026-12-02T17:15:35.033Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "Parity suite's ACP v1 stdio lifecycle and client-side session/request_permission plan/reject-all checks exercise test-local scaffolding, not shipped ro code",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "Parity suite's ACP v1 stdio lifecycle and client-side session/request_permission plan/reject-all checks exercise test-local scaffolding, not shipped ro code",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0004 requires the parity suite to verify carried 32.1.3 ACP security invariants. In crates/ro-integration-tests/tests/parity_32_1_3.rs the 'ACP v1 stdio lifecycle' step only builds initialize/session/new JSON literals and asserts the test's own values (init_frame protocolVersion == 1, session_new method == session/new); no ro process is driven over stdio. The session/request_permission plan/reject-all dispatcher (handle_acp_request_permission, ~line 1188) is defined inside the test file. No crate under crates/*/src handles request_permission, session/new, or ACP JSON-RPC framing; ro run (crates/ro-cli/src/acp.rs execute_acp_run) only spawns the pinned rung argv with RO_ACP_PROTOCOL=1 and captures stdout/stderr. These assertions would still pass if ro shipped no ACP client at all. Only the ReadOnlyGate tokenizer part of that step tests product code. Fix: ship an ACP v1 stdio client path in ro (initialize -> session/new -> session/prompt, answering session/request_permission with plan/reject-all through ReadOnlyGate) and drive it from the parity suite against a stub agent process, or amend SC-0004 to drop the ACP lifecycle/permission-client invariants.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000023",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T17:21:20.216Z",
+          "by": "controller"
+        },
+        "resolution": "Implemented real ACP v1 JSON-RPC stdio client (initialize -> session/new -> session/prompt + session/request_permission via ReadOnlyGate::authorize) in crates/ro-cli/src/acp.rs (RungProtocol::AcpV1, e1ba88c) and replaced test-local ACP scaffolding in parity_32_1_3.rs with real compiled ro run invocations against crates/ro-integration-tests/src/bin/acp_stub_agent.rs; verified by clean test run RUN-20261202T173554Z-22767aab."
+      },
+      "created_at": "2026-12-02T17:21:20.216Z",
+      "updated_at": "2026-12-02T17:40:20.499Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "Compiled ro CLI refuses --now with test_clock_unavailable_in_release_build, not the unrecognized-flag parse refusal SC-0003 names; FixedClock cfg(test) placement has no enforcing test",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Compiled ro CLI refuses --now with test_clock_unavailable_in_release_build, not the unrecognized-flag parse refusal SC-0003 names; FixedClock cfg(test) placement has no enforcing test",
+        "subject_id": "WORK-0003",
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Non-blocking: the intent (no synthetic clock in release ro) holds. crates/ro-cli/src/args.rs ParsedArgs::parse refuses --now/--now= before parsing with CliError::TestClockUnavailable, and ro_cli_e2e.rs plus parity_32_1_3.rs assert test_clock_unavailable_in_release_build. SC-0003 assigns that code to ro mcp and an unrecognized-flag refusal to ro. Either amend SC-0003's wording to match the shipped code, or change the CLI to the generic unrecognized-flag refusal. Separately, FixedClock is #[cfg(test)]-gated in ro-core/src/clock.rs and ro-authority/src/clock.rs and otherwise lives only in ro-integration-tests (checked by grep), but no test would fail if a non-test FixedClock were added to a production crate.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000023",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T17:21:28.690Z",
+          "by": "controller"
+        },
+        "resolution": "Settled DEC-0001 via PROP-0001 and independent assessment EVD-0005, amending SC-0003 to align exact --now error code (test_clock_unavailable_in_release_build) with shipped B-0bf8e637, and added parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests; verified by RUN-20261202T173554Z-22767aab."
+      },
+      "created_at": "2026-12-02T17:21:28.690Z",
+      "updated_at": "2026-12-02T17:40:20.941Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "test fail for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0003",
+        "fingerprint": "f09de4f9707ef21f5112f1decb18759a4d334461f5a347fe2049844e29c5e6a8",
+        "summary": "Advisor review at 1be0b8c, no rerun (gates T-a464286a/T-1e9658ba pass). Pass: ro_mcp_con02.rs covers SC-0001 allowlist/config/jail refusals and SC-0002 staged envelope, self-approval refusal, CON-01 commit. Pass: parity migration round-trip, negatives, gate invariants. Fail: SC-0004 ACP stdio lifecycle and request_permission checks test only test-local code; ro has no ACP client (blocking finding). Advisory: SC-0003 --now refusal wording.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:21:43.705Z",
+      "updated_at": "2026-12-02T17:21:43.705Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "test failure for WORK-0003",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor review at 1be0b8c, no rerun (gates T-a464286a/T-1e9658ba pass). Pass: ro_mcp_con02.rs covers SC-0001 allowlist/config/jail refusals and SC-0002 staged envelope, self-approval refusal, CON-01 commit. Pass: parity migration round-trip, negatives, gate invariants. Fail: SC-0004 ACP stdio lifecycle and request_permission checks test only test-local code; ro has no ACP client (blocking finding). Advisory: SC-0003 --now refusal wording.",
+        "subject_id": "WORK-0003",
+        "evidence_id": "EVD-0004",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T17:21:43.705Z",
+          "by": "controller"
+        },
+        "resolution": "Root findings FIND-0001 and FIND-0002 resolved (e1ba88c ACP v1 stdio client + stub agent + FixedClock check; SC-0003 amended via DEC-0001/PROP-0001/EVD-0005); clean workspace test run RUN-20261202T173554Z-22767aab passed (EVD-0006). Ready for WORK-0003 advisor re-verification."
+      },
+      "created_at": "2026-12-02T17:21:43.705Z",
+      "updated_at": "2026-12-02T17:40:30.618Z"
+    },
+    {
+      "id": "DEC-0001",
+      "type": "decision",
+      "title": "Align SC-0003 exact CLI --now refusal error code wording with shipped test_clock_unavailable_in_release_build (FIND-0002)",
+      "status": "resolved",
+      "attributes": {
+        "question": "Align SC-0003 exact CLI --now refusal error code wording with shipped test_clock_unavailable_in_release_build (FIND-0002)",
+        "trigger": "high_consequence_unresolved_ambiguity",
+        "options": [
+          "Amend SC-0003 to name test_clock_unavailable_in_release_build for both ro and ro mcp (with fixed_clock_strictly_gated_to_cfg_test_and_integration_tests)",
+          "Change shipped ro CLI Args::parse to return generic unrecognized-flag refusal instead of test_clock_unavailable_in_release_build"
+        ],
+        "routing": "assessment",
+        "recommendation": null,
+        "choice": "Amend SC-0003 to name test_clock_unavailable_in_release_build for both ro and ro mcp (with fixed_clock_strictly_gated_to_cfg_test_and_integration_tests)",
+        "agent_resolution": {
+          "by": "agent",
+          "actor": "controller",
+          "proposal_id": "PROP-0001",
+          "revision": 1,
+          "digest": "4d1b696bf47f0c5f10f348077bdb236c5a8bf54e3a762dfbd9b5fd1ae6e98f95",
+          "selected": "Amend SC-0003 to name test_clock_unavailable_in_release_build for both ro and ro mcp (with fixed_clock_strictly_gated_to_cfg_test_and_integration_tests)",
+          "rejected": [
+            {
+              "option": "Change shipped ro CLI Args::parse to return generic unrecognized-flag refusal instead of test_clock_unavailable_in_release_build",
+              "reason": "Active governing behavior B-0bf8e637 (ratified in GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust) explicitly specifies that compiled ro refuses --now/--now=... with test_clock_unavailable_in_release_build, verified by crates/ro-cli/tests/ro_cli_e2e.rs and crates/ro-integration-tests/tests/parity_32_1_3.rs. Replacing CliError::TestClockUnavailable with generic invalid_argument would break B-0bf8e637 and weaken machine-readable CON-02 refusal specificity without adding any security guarantee."
+            }
+          ],
+          "rationale": "Aligning SC-0003 wording with shipped ro CLI and ro-mcp behavior preserves both delivered outcomes (O-3d12e5f4, O-c4c044ec) and every mandatory constraint (CON-0001 through CON-0008). Compiled non-test ro binaries reject --now/--now=... before parsing with the dedicated CON-02 error code test_clock_unavailable_in_release_build (matching active governing behavior B-0bf8e637), non-test ro mcp binaries reject --now/--now=... and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build, and parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests enforces that FixedClock never appears outside #[cfg(test)] in any production crate.",
+          "assessment": "EVD-0005",
+          "nonce": "68c018692b5009b733580b7df3de0f5f",
+          "reviewed_fingerprint": "57bce997e006d687fcd65912ce6a95002589b513530508aad1951512a42b258a",
+          "outcome_ids": [
+            "O-3d12e5f4",
+            "O-c4c044ec"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008"
+          ],
+          "evidence_refs": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "Compiled non-test ro CLI binaries reject --now before parsing (currently described in SC-0003 as an unrecognized-flag parse refusal, shipped as test_clock_unavailable_in_release_build per B-0bf8e637), non-test ro mcp binaries reject synthetic now/clock fields with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only with FixedClock strictly in #[cfg(test)] and crates/ro-integration-tests.",
+            "remaining_checks": [
+              "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+              "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+              "parity_32_1_3 verifies compiled ro and ro-mcp synthetic clock refusals end-to-end"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Baseline SC-0003 coverage prior to amendment; no checks removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Compiled non-test ro CLI binaries reject --now/--now=... with test_clock_unavailable_in_release_build (matching active behavior B-0bf8e637), non-test ro mcp binaries reject --now/--now=... and any synthetic now/clock field with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only while FixedClock exists strictly in #[cfg(test)] modules and crates/ro-integration-tests as enforced by fixed_clock_strictly_gated_to_cfg_test_and_integration_tests.",
+            "remaining_checks": [
+              "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+              "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+              "parity_32_1_3 verifies compiled ro and ro-mcp --now and synthetic now/clock refusals with test_clock_unavailable_in_release_build",
+              "parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests verifies FixedClock never appears outside #[cfg(test)] in production crate sources"
+            ],
+            "removed_checks": [
+              "Generic unrecognized-flag error code wording on compiled non-test ro CLI --now refusal"
+            ],
+            "removal_reason": "Replacing the generic unrecognized-flag wording with the dedicated test_clock_unavailable_in_release_build error code removes no outcome or CON-02 security obligation: --now remains unconditionally refused before CLI argument parsing, matches ratified active behavior B-0bf8e637, and adds explicit automated test enforcement (fixed_clock_strictly_gated_to_cfg_test_and_integration_tests) for FixedClock placement."
+          },
+          "amendment_digest": "550c259a51bbe3ea4cba7d16389b38599dfe130f4f634396977ff5b6a9305543",
+          "at": "2026-12-02T17:35:33.923Z"
+        },
+        "route": "agent",
+        "outcome_touched": "false",
+        "proposal_application": {
+          "decision_id": "DEC-0001",
+          "proposal_id": "PROP-0001",
+          "proposal_digest": "4d1b696bf47f0c5f10f348077bdb236c5a8bf54e3a762dfbd9b5fd1ae6e98f95",
+          "amendment_digest": "550c259a51bbe3ea4cba7d16389b38599dfe130f4f634396977ff5b6a9305543",
+          "resolution": {
+            "by": "agent",
+            "actor": "controller",
+            "proposal_id": "PROP-0001",
+            "revision": 1,
+            "digest": "4d1b696bf47f0c5f10f348077bdb236c5a8bf54e3a762dfbd9b5fd1ae6e98f95",
+            "selected": "Amend SC-0003 to name test_clock_unavailable_in_release_build for both ro and ro mcp (with fixed_clock_strictly_gated_to_cfg_test_and_integration_tests)",
+            "rejected": [
+              {
+                "option": "Change shipped ro CLI Args::parse to return generic unrecognized-flag refusal instead of test_clock_unavailable_in_release_build",
+                "reason": "Active governing behavior B-0bf8e637 (ratified in GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust) explicitly specifies that compiled ro refuses --now/--now=... with test_clock_unavailable_in_release_build, verified by crates/ro-cli/tests/ro_cli_e2e.rs and crates/ro-integration-tests/tests/parity_32_1_3.rs. Replacing CliError::TestClockUnavailable with generic invalid_argument would break B-0bf8e637 and weaken machine-readable CON-02 refusal specificity without adding any security guarantee."
+              }
+            ],
+            "rationale": "Aligning SC-0003 wording with shipped ro CLI and ro-mcp behavior preserves both delivered outcomes (O-3d12e5f4, O-c4c044ec) and every mandatory constraint (CON-0001 through CON-0008). Compiled non-test ro binaries reject --now/--now=... before parsing with the dedicated CON-02 error code test_clock_unavailable_in_release_build (matching active governing behavior B-0bf8e637), non-test ro mcp binaries reject --now/--now=... and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build, and parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests enforces that FixedClock never appears outside #[cfg(test)] in any production crate.",
+            "assessment": "EVD-0005",
+            "nonce": "68c018692b5009b733580b7df3de0f5f",
+            "reviewed_fingerprint": "57bce997e006d687fcd65912ce6a95002589b513530508aad1951512a42b258a",
+            "outcome_ids": [
+              "O-3d12e5f4",
+              "O-c4c044ec"
+            ],
+            "constraint_ids": [
+              "CON-0001",
+              "CON-0002",
+              "CON-0003",
+              "CON-0004",
+              "CON-0005",
+              "CON-0006",
+              "CON-0007",
+              "CON-0008"
+            ],
+            "evidence_refs": [
+              "EVD-0001",
+              "EVD-0002",
+              "EVD-0003",
+              "EVD-0004"
+            ],
+            "coverage_before": {
+              "delivered_behavior": "Compiled non-test ro CLI binaries reject --now before parsing (currently described in SC-0003 as an unrecognized-flag parse refusal, shipped as test_clock_unavailable_in_release_build per B-0bf8e637), non-test ro mcp binaries reject synthetic now/clock fields with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only with FixedClock strictly in #[cfg(test)] and crates/ro-integration-tests.",
+              "remaining_checks": [
+                "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+                "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+                "parity_32_1_3 verifies compiled ro and ro-mcp synthetic clock refusals end-to-end"
+              ],
+              "removed_checks": [],
+              "removal_reason": "Baseline SC-0003 coverage prior to amendment; no checks removed."
+            },
+            "coverage_after": {
+              "delivered_behavior": "Compiled non-test ro CLI binaries reject --now/--now=... with test_clock_unavailable_in_release_build (matching active behavior B-0bf8e637), non-test ro mcp binaries reject --now/--now=... and any synthetic now/clock field with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only while FixedClock exists strictly in #[cfg(test)] modules and crates/ro-integration-tests as enforced by fixed_clock_strictly_gated_to_cfg_test_and_integration_tests.",
+              "remaining_checks": [
+                "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+                "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+                "parity_32_1_3 verifies compiled ro and ro-mcp --now and synthetic now/clock refusals with test_clock_unavailable_in_release_build",
+                "parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests verifies FixedClock never appears outside #[cfg(test)] in production crate sources"
+              ],
+              "removed_checks": [
+                "Generic unrecognized-flag error code wording on compiled non-test ro CLI --now refusal"
+              ],
+              "removal_reason": "Replacing the generic unrecognized-flag wording with the dedicated test_clock_unavailable_in_release_build error code removes no outcome or CON-02 security obligation: --now remains unconditionally refused before CLI argument parsing, matches ratified active behavior B-0bf8e637, and adds explicit automated test enforcement (fixed_clock_strictly_gated_to_cfg_test_and_integration_tests) for FixedClock placement."
+            },
+            "amendment_digest": "550c259a51bbe3ea4cba7d16389b38599dfe130f4f634396977ff5b6a9305543",
+            "at": "2026-12-02T17:35:33.923Z"
+          },
+          "assessment": "EVD-0005",
+          "reviewed_fingerprint": "57bce997e006d687fcd65912ce6a95002589b513530508aad1951512a42b258a",
+          "mappings": {},
+          "coverage_before": {
+            "delivered_behavior": "Compiled non-test ro CLI binaries reject --now before parsing (currently described in SC-0003 as an unrecognized-flag parse refusal, shipped as test_clock_unavailable_in_release_build per B-0bf8e637), non-test ro mcp binaries reject synthetic now/clock fields with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only with FixedClock strictly in #[cfg(test)] and crates/ro-integration-tests.",
+            "remaining_checks": [
+              "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+              "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+              "parity_32_1_3 verifies compiled ro and ro-mcp synthetic clock refusals end-to-end"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Baseline SC-0003 coverage prior to amendment; no checks removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Compiled non-test ro CLI binaries reject --now/--now=... with test_clock_unavailable_in_release_build (matching active behavior B-0bf8e637), non-test ro mcp binaries reject --now/--now=... and any synthetic now/clock field with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only while FixedClock exists strictly in #[cfg(test)] modules and crates/ro-integration-tests as enforced by fixed_clock_strictly_gated_to_cfg_test_and_integration_tests.",
+            "remaining_checks": [
+              "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+              "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+              "parity_32_1_3 verifies compiled ro and ro-mcp --now and synthetic now/clock refusals with test_clock_unavailable_in_release_build",
+              "parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests verifies FixedClock never appears outside #[cfg(test)] in production crate sources"
+            ],
+            "removed_checks": [
+              "Generic unrecognized-flag error code wording on compiled non-test ro CLI --now refusal"
+            ],
+            "removal_reason": "Replacing the generic unrecognized-flag wording with the dedicated test_clock_unavailable_in_release_build error code removes no outcome or CON-02 security obligation: --now remains unconditionally refused before CLI argument parsing, matches ratified active behavior B-0bf8e637, and adds explicit automated test enforcement (fixed_clock_strictly_gated_to_cfg_test_and_integration_tests) for FixedClock placement."
+          },
+          "operation_id": "op-f3be59b12fa4de26f2e2773a",
+          "at": "2026-12-02T17:35:34.524Z"
+        }
+      },
+      "created_at": "2026-12-02T17:28:13.080Z",
+      "updated_at": "2026-12-02T17:35:33.923Z"
+    },
+    {
+      "id": "PROP-0001",
+      "type": "specification",
+      "title": "Proposal for DEC-0001",
+      "status": "proposed",
+      "attributes": {
+        "protocol": "gdd-bound-proposal/1",
+        "decision_id": "DEC-0001",
+        "revision": 1,
+        "digest": "4d1b696bf47f0c5f10f348077bdb236c5a8bf54e3a762dfbd9b5fd1ae6e98f95",
+        "payload": {
+          "protocol": "gdd-decision-proposal/1",
+          "selected": "Amend SC-0003 to name test_clock_unavailable_in_release_build for both ro and ro mcp (with fixed_clock_strictly_gated_to_cfg_test_and_integration_tests)",
+          "rejected": [
+            {
+              "option": "Change shipped ro CLI Args::parse to return generic unrecognized-flag refusal instead of test_clock_unavailable_in_release_build",
+              "reason": "Active governing behavior B-0bf8e637 (ratified in GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust) explicitly specifies that compiled ro refuses --now/--now=... with test_clock_unavailable_in_release_build, verified by crates/ro-cli/tests/ro_cli_e2e.rs and crates/ro-integration-tests/tests/parity_32_1_3.rs. Replacing CliError::TestClockUnavailable with generic invalid_argument would break B-0bf8e637 and weaken machine-readable CON-02 refusal specificity without adding any security guarantee."
+            }
+          ],
+          "rationale": "Aligning SC-0003 wording with shipped ro CLI and ro-mcp behavior preserves both delivered outcomes (O-3d12e5f4, O-c4c044ec) and every mandatory constraint (CON-0001 through CON-0008). Compiled non-test ro binaries reject --now/--now=... before parsing with the dedicated CON-02 error code test_clock_unavailable_in_release_build (matching active governing behavior B-0bf8e637), non-test ro mcp binaries reject --now/--now=... and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build, and parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests enforces that FixedClock never appears outside #[cfg(test)] in any production crate.",
+          "outcome_ids": [
+            "O-3d12e5f4",
+            "O-c4c044ec"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008"
+          ],
+          "evidence_refs": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "Compiled non-test ro CLI binaries reject --now before parsing (currently described in SC-0003 as an unrecognized-flag parse refusal, shipped as test_clock_unavailable_in_release_build per B-0bf8e637), non-test ro mcp binaries reject synthetic now/clock fields with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only with FixedClock strictly in #[cfg(test)] and crates/ro-integration-tests.",
+            "remaining_checks": [
+              "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+              "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+              "parity_32_1_3 verifies compiled ro and ro-mcp synthetic clock refusals end-to-end"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Baseline SC-0003 coverage prior to amendment; no checks removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Compiled non-test ro CLI binaries reject --now/--now=... with test_clock_unavailable_in_release_build (matching active behavior B-0bf8e637), non-test ro mcp binaries reject --now/--now=... and any synthetic now/clock field with test_clock_unavailable_in_release_build, and production crates compile Clock/SystemClock only while FixedClock exists strictly in #[cfg(test)] modules and crates/ro-integration-tests as enforced by fixed_clock_strictly_gated_to_cfg_test_and_integration_tests.",
+            "remaining_checks": [
+              "ro_cli_e2e::execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now verifies compiled ro refuses --now and --now=... with test_clock_unavailable_in_release_build",
+              "ro_mcp_con02 verifies compiled ro-mcp refuses --now and synthetic now/clock JSON-RPC fields with test_clock_unavailable_in_release_build",
+              "parity_32_1_3 verifies compiled ro and ro-mcp --now and synthetic now/clock refusals with test_clock_unavailable_in_release_build",
+              "parity_32_1_3::fixed_clock_strictly_gated_to_cfg_test_and_integration_tests verifies FixedClock never appears outside #[cfg(test)] in production crate sources"
+            ],
+            "removed_checks": [
+              "Generic unrecognized-flag error code wording on compiled non-test ro CLI --now refusal"
+            ],
+            "removal_reason": "Replacing the generic unrecognized-flag wording with the dedicated test_clock_unavailable_in_release_build error code removes no outcome or CON-02 security obligation: --now remains unconditionally refused before CLI argument parsing, matches ratified active behavior B-0bf8e637, and adds explicit automated test enforcement (fixed_clock_strictly_gated_to_cfg_test_and_integration_tests) for FixedClock placement."
+          },
+          "effects": {
+            "outcome_scope": {
+              "verdict": "absent",
+              "rationale": "No delivered outcome (O-3d12e5f4, O-c4c044ec) or goal scope changes; compiled non-test ro and ro mcp binaries both unconditionally refuse synthetic clock injection and production crates remain SystemClock-only.",
+              "evidence_refs": [
+                "EVD-0001",
+                "EVD-0002",
+                "EVD-0004"
+              ]
+            },
+            "destructive_irreversible": {
+              "verdict": "absent",
+              "rationale": "Amending SC-0003 criterion text is a reversible goal metadata update with no destructive or irreversible filesystem, state, or external side effects.",
+              "evidence_refs": [
+                "EVD-0001",
+                "EVD-0002"
+              ]
+            },
+            "trust_regulated_data": {
+              "verdict": "absent",
+              "rationale": "No trust boundary, approval policy, credential handling, or regulated data flow is weakened; CON-02 synthetic-clock rejection remains enforced at binary entry before parsing.",
+              "evidence_refs": [
+                "EVD-0001",
+                "EVD-0002",
+                "EVD-0003"
+              ]
+            },
+            "breaking": {
+              "verdict": "absent",
+              "rationale": "Aligning SC-0003 with shipped CliError::TestClockUnavailable (test_clock_unavailable_in_release_build) preserves active governing behavior B-0bf8e637 and existing CLI/MCP/parity tests without breaking any contract.",
+              "evidence_refs": [
+                "EVD-0001",
+                "EVD-0002",
+                "EVD-0004"
+              ]
+            },
+            "planned_break_authorization": null
+          },
+          "amendment": [
+            {
+              "operation": "amend_success",
+              "target": "SC-0003",
+              "before": "Compiled non-test `ro` CLI binaries reject `--now` with an unrecognized-flag parse refusal and non-test `ro mcp` binaries reject any synthetic `now`/clock field with `test_clock_unavailable_in_release_build`, while production crates compile `Clock`/`SystemClock` only and `FixedClock` exists strictly in `#[cfg(test)]` modules and `crates/ro-integration-tests`.",
+              "after": "Compiled non-test `ro` CLI binaries reject `--now`/`--now=...` with `test_clock_unavailable_in_release_build` and non-test `ro mcp` binaries reject `--now`/`--now=...` and any synthetic `now`/clock field with `test_clock_unavailable_in_release_build`, while production crates compile `Clock`/`SystemClock` only and `FixedClock` exists strictly in `#[cfg(test)]` modules and `crates/ro-integration-tests` (verified by `fixed_clock_strictly_gated_to_cfg_test_and_integration_tests`)."
+            }
+          ]
+        },
+        "producer": {
+          "run_id": "EVT-000032",
+          "role": "planner",
+          "rung": {
+            "provider": "gemini",
+            "model": "gemini-4-neon-high",
+            "reasoning": "high"
+          }
+        },
+        "reviewed_fingerprint": "57bce997e006d687fcd65912ce6a95002589b513530508aad1951512a42b258a"
+      },
+      "created_at": "2026-12-02T17:33:44.171Z",
+      "updated_at": "2026-12-02T17:33:44.171Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "Independent proposal support for PROP-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "proposal_assessment",
+        "subject_id": "DEC-0001",
+        "proposal_id": "PROP-0001",
+        "proposal_digest": "4d1b696bf47f0c5f10f348077bdb236c5a8bf54e3a762dfbd9b5fd1ae6e98f95",
+        "reviewed_fingerprint": "57bce997e006d687fcd65912ce6a95002589b513530508aad1951512a42b258a",
+        "provenance": {
+          "producer": {
+            "run_id": "EVT-000032",
+            "role": "planner",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "reviewer": {
+            "run_id": "RUN-e20ada42-ea1a-4718-8844-be654ebfdbd3",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            },
+            "role": "advisor"
+          },
+          "diversity": "different_family_or_vendor",
+          "tried": [
+            {
+              "rung": {
+                "provider": "gemini",
+                "model": "gemini-4-neon-high",
+                "reasoning": "high"
+              },
+              "outcome": "unreachable: producer family; a diverse advisor is reachable"
+            },
+            {
+              "rung": {
+                "provider": "claude",
+                "model": "claude-opus-5-5",
+                "reasoning": "high"
+              },
+              "outcome": "exited 0"
+            }
+          ],
+          "rotation": {
+            "round": null,
+            "rotate": [
+              0,
+              1
+            ],
+            "start_index": 0,
+            "order": [
+              0,
+              1,
+              2
+            ]
+          }
+        },
+        "request_id": "REQ-760cb9f6-e565-4857-8fad-e189d5094764",
+        "report_fingerprint": "3ad2d43048c4d0df17d96540c39a3c24e18d7e00e15ce7157ec0c66048669356",
+        "stdout_fingerprint": "93f5c8f97845788c6e872a977bc73258c3cd0fe0049d27381e2d192c922a8b03",
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:34:19.219Z",
+      "updated_at": "2026-12-02T17:34:19.219Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "fingerprint": "sha256:4fe3e1f360781d7aac53e5dc4d8f7b530e1a081e5fdc01877da694395dcd8c86",
+        "commit": "22767aab17d926ab35c68b191781e80a280dcf7b",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 254711,
+        "run_id": "RUN-20261202T173554Z-22767aab",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 4,
+        "registry_digest": "96df3cfb08aa4414309691a8ed931c14dd8b629b9d985133f4a7350587964bf1",
+        "entries_pass": 2,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 2,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T173554Z-22767aab.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "168b1895aefac32b64e32f9db7517098f44a88e529c1b2065fe8eb62856866fa"
+      },
+      "created_at": "2026-12-02T17:35:54.692Z",
+      "updated_at": "2026-12-02T17:35:54.692Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "test pass for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0003",
+        "fingerprint": "2ed3011de135a8f5cf26d6d76745d3f50bd9e4795e3e196a52e46168c55e1d2e",
+        "summary": "Advisor review at 2eae6679 against passing gates T-a464286a (RUN-20261202T173554Z-22767aab) and T-1e9658ba, no rerun; surfaces check 0 drift. SC-0001/SC-0002 verified in ro_mcp_con02.rs; amended SC-0003 verified in ro_mcp_con02.rs and parity_32_1_3.rs (incl. FixedClock cfg(test) check); SC-0004 verified in parity_32_1_3.rs including real compiled ro run ACP v1 stdio + session/request_permission via ReadOnlyGate against acp_stub_agent (FIND-0001 resolved). Zero findings.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:46:08.314Z",
+      "updated_at": "2026-12-02T17:46:08.314Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "c3622cc765f0436859bff23fbb2a6a3b37187a23d7bebd1fc0c9508797ce83b5",
+        "summary": "Advisor review at 94bb890, no rerun; gates T-a464286a, T-1e9658ba pass (registry rev 4). SC-0001/SC-0002: ro_mcp_con02 sc0001_*/sc0002_* (refusal codes, symlink jail, staged envelope, .ro unchanged until distinct-approver confirm, approval_self_forbidden). SC-0003: ro_mcp_con02 sc0003 + parity_32_1_3 --now refusals and fixed_clock_strictly_gated_to_cfg_test_and_integration_tests. SC-0004: parity_32_1_3 migration, negative fixture, gates, ACP via compiled ro + acp_stub_agent.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:48:08.361Z",
+      "updated_at": "2026-12-02T17:48:08.361Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "7723065f8859f61d3a025a818f7348939d6795b218fdfd7a7939b734b1f90c96",
+        "summary": "Advisor review at 94bb890, no rerun; gates T-a464286a, T-1e9658ba pass (registry rev 4). SC-0001/SC-0002: ro_mcp_con02 sc0001_*/sc0002_* (refusal codes, symlink jail, staged envelope, .ro unchanged until distinct-approver confirm, approval_self_forbidden). SC-0003: ro_mcp_con02 sc0003 + parity_32_1_3 --now refusals and fixed_clock_strictly_gated_to_cfg_test_and_integration_tests. SC-0004: parity_32_1_3 migration, negative fixture, gates, ACP via compiled ro + acp_stub_agent.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:48:08.361Z",
+      "updated_at": "2026-12-02T17:48:08.361Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "0e6540caa39a96b7393b15a0368f0e569a635ce1fd2579b39bdabd57ac476c83",
+        "summary": "Advisor review at 94bb890, no rerun; gates T-a464286a, T-1e9658ba pass (registry rev 4). SC-0001/SC-0002: ro_mcp_con02 sc0001_*/sc0002_* (refusal codes, symlink jail, staged envelope, .ro unchanged until distinct-approver confirm, approval_self_forbidden). SC-0003: ro_mcp_con02 sc0003 + parity_32_1_3 --now refusals and fixed_clock_strictly_gated_to_cfg_test_and_integration_tests. SC-0004: parity_32_1_3 migration, negative fixture, gates, ACP via compiled ro + acp_stub_agent.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:48:08.361Z",
+      "updated_at": "2026-12-02T17:48:08.361Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "test pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "f96358893241ec2adbc61102109a3e547df71a67b9f0469259c02c6e64141c3a",
+        "summary": "Advisor review at 94bb890, no rerun; gates T-a464286a, T-1e9658ba pass (registry rev 4). SC-0001/SC-0002: ro_mcp_con02 sc0001_*/sc0002_* (refusal codes, symlink jail, staged envelope, .ro unchanged until distinct-approver confirm, approval_self_forbidden). SC-0003: ro_mcp_con02 sc0003 + parity_32_1_3 --now refusals and fixed_clock_strictly_gated_to_cfg_test_and_integration_tests. SC-0004: parity_32_1_3 migration, negative fixture, gates, ACP via compiled ro + acp_stub_agent.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:48:08.361Z",
+      "updated_at": "2026-12-02T17:48:08.361Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "1a59debd25a34d8d5178a272610678c08c070f7f0da1c573148e0cfb93b65619",
+        "summary": "Advisor review at 94bb890, no rerun; gates T-a464286a, T-1e9658ba pass. CON-0001: only .github/workflows/ci.yml touched among GDD surfaces; tests use TempDir. CON-0002: parity runs compiled ro with node off PATH. CON-0003: ro-store gate T-1e9658ba. CON-0004/0006: ro_mcp_con02 + parity native_con01_through_con04. CON-0005: ro-mcp spawns no process. CON-0007: SC-0001..0003 tests. CON-0008: mcp and migrate-from-gdd in scope, no deferred features added.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:48:14.377Z",
+      "updated_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "7f6083ee7d2b1606c7cf1ccc05758bd6ed0570db99bd029761b0bc495d6cd04b",
+        "summary": "Advisor review at 94bb890, no rerun; gates T-a464286a, T-1e9658ba pass. CON-0001: only .github/workflows/ci.yml touched among GDD surfaces; tests use TempDir. CON-0002: parity runs compiled ro with node off PATH. CON-0003: ro-store gate T-1e9658ba. CON-0004/0006: ro_mcp_con02 + parity native_con01_through_con04. CON-0005: ro-mcp spawns no process. CON-0007: SC-0001..0003 tests. CON-0008: mcp and migrate-from-gdd in scope, no deferred features added.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:48:14.377Z",
+      "updated_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "test pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "656c542d8e80f3f04d6970afc6bd549403a59ca85d72892e7dd51bfb4c928c3b",
+        "summary": "Advisor review at 94bb890, no rerun; gates T-a464286a, T-1e9658ba pass. CON-0001: only .github/workflows/ci.yml touched among GDD surfaces; tests use TempDir. CON-0002: parity runs compiled ro with node off PATH. CON-0003: ro-store gate T-1e9658ba. CON-0004/0006: ro_mcp_con02 + parity native_con01_through_con04. CON-0005: ro-mcp spawns no process. CON-0007: SC-0001..0003 tests. CON-0008: mcp and migrate-from-gdd in scope, no deferred features added.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:48:14.377Z",
+      "updated_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "1f6bde4c1ea06d8771f543117ffb4c66148267303464861fc4600e748fbd6907",
+        "summary": "Advisor review at 94bb890, no rerun; gates T-a464286a, T-1e9658ba pass. CON-0001: only .github/workflows/ci.yml touched among GDD surfaces; tests use TempDir. CON-0002: parity runs compiled ro with node off PATH. CON-0003: ro-store gate T-1e9658ba. CON-0004/0006: ro_mcp_con02 + parity native_con01_through_con04. CON-0005: ro-mcp spawns no process. CON-0007: SC-0001..0003 tests. CON-0008: mcp and migrate-from-gdd in scope, no deferred features added.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:48:14.377Z",
+      "updated_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "test pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "98768c499f419924b49a76c9b7b5d8ad5fc26d499498b4585f48a79ca1d8422d",
+        "summary": "Advisor review at 94bb890, no rerun; gates T-a464286a, T-1e9658ba pass. CON-0001: only .github/workflows/ci.yml touched among GDD surfaces; tests use TempDir. CON-0002: parity runs compiled ro with node off PATH. CON-0003: ro-store gate T-1e9658ba. CON-0004/0006: ro_mcp_con02 + parity native_con01_through_con04. CON-0005: ro-mcp spawns no process. CON-0007: SC-0001..0003 tests. CON-0008: mcp and migrate-from-gdd in scope, no deferred features added.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:48:14.377Z",
+      "updated_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "2c23599faad1bd2bee0a604c0245812e4b83b46389f9eed00940877db1bcea09",
+        "summary": "Advisor review at 94bb890, no rerun; gates T-a464286a, T-1e9658ba pass. CON-0001: only .github/workflows/ci.yml touched among GDD surfaces; tests use TempDir. CON-0002: parity runs compiled ro with node off PATH. CON-0003: ro-store gate T-1e9658ba. CON-0004/0006: ro_mcp_con02 + parity native_con01_through_con04. CON-0005: ro-mcp spawns no process. CON-0007: SC-0001..0003 tests. CON-0008: mcp and migrate-from-gdd in scope, no deferred features added.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:48:14.377Z",
+      "updated_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "6b7aa2e7b54a2324fa5f1c0207753d0575791a3ff2766bfe9e93bdb9c60c5fd7",
+        "summary": "Advisor review at 94bb890, no rerun; gates T-a464286a, T-1e9658ba pass. CON-0001: only .github/workflows/ci.yml touched among GDD surfaces; tests use TempDir. CON-0002: parity runs compiled ro with node off PATH. CON-0003: ro-store gate T-1e9658ba. CON-0004/0006: ro_mcp_con02 + parity native_con01_through_con04. CON-0005: ro-mcp spawns no process. CON-0007: SC-0001..0003 tests. CON-0008: mcp and migrate-from-gdd in scope, no deferred features added.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:48:14.377Z",
+      "updated_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "eb06feaf52e3bef4528b1c8bf75a76ffc33f16d541ebeb9e7e7834896422436b",
+        "summary": "Advisor review at 94bb890, no rerun; gates T-a464286a, T-1e9658ba pass. CON-0001: only .github/workflows/ci.yml touched among GDD surfaces; tests use TempDir. CON-0002: parity runs compiled ro with node off PATH. CON-0003: ro-store gate T-1e9658ba. CON-0004/0006: ro_mcp_con02 + parity native_con01_through_con04. CON-0005: ro-mcp spawns no process. CON-0007: SC-0001..0003 tests. CON-0008: mcp and migrate-from-gdd in scope, no deferred features added.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:48:14.377Z",
+      "updated_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "independent_review pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "fingerprint": "168b1895aefac32b64e32f9db7517098f44a88e529c1b2065fe8eb62856866fa",
+        "summary": "Independent advisor review at 94bb890 (claude-opus-5-5, round 8): all 4 criteria and 8 constraints checked against passing gates T-a464286a/T-1e9658ba and the tests in ro_mcp_con02.rs and parity_32_1_3.rs; FIND-0001..0003 stay resolved; zero new findings.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T17:48:14.805Z",
+      "updated_at": "2026-12-02T17:48:14.805Z"
+    },
+    {
+      "id": "WORK-0004",
+      "type": "work_item",
+      "title": "Document Slice 6 CLI behavior amendment deviation for B-0bf8e637",
+      "status": "done",
+      "attributes": {
+        "kind": "documentation",
+        "provenance": "engineering",
+        "priority": 50,
+        "capability": "document",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Recorded B-0bf8e637 behavior amendment covering ro mcp wiring, --certification-config refusal, and ACP v1 stdio client for Slice 6 CLI parity",
+          "scope": "in",
+          "at": "2026-12-02T17:51:18.524Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T17:50:51.784Z",
+      "updated_at": "2026-12-02T17:51:18.524Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "20c17e96-c230-4153-8d32-b8f11680ffc2",
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "O-c4c044ec",
+            "O-3d12e5f4"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-capability/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVT-000040",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "a6f0f798faeacf79166e680116a42f9921e05407",
+        "contract_fingerprint": "efaff340db33308b73e9669a7e395888a617ae233be18f6a4434add5d31cc9e6",
+        "code_fingerprint": "d5394f422c2ec19a15efae13c5da236dfb6dbfbc4aa4d34bacdb586e757741ae",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:7c22a08cf5055713d0ae67dd6e8488725c7180fe7a629914151b884837d88abd",
+        "transcript_fingerprint": "sha256:e1c7257da76e28e9ca32b5cebf1dbdc4e48a194c5b3f7bfb107e35095709fb03",
+        "report_path": ".gdd/reviews/GOAL-2026-12-ro-core-stream-1-rust-cutover-capability/20c17e96-c230-4153-8d32-b8f11680ffc2.report.json",
+        "rung": {
+          "provider": "gemini",
+          "model": "gemini-4-neon-high",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "findings",
+            "finding_refs": [
+              "F-mcp-staging-path-jail-bypass"
+            ],
+            "rationale": "Static 15-tool allowlist refusal (tool_not_allowlisted), unpinned config override refusal (unpinned_config_path_forbidden), and ro_workspace_read / ro_work_add.paths jail checks are implemented and pass under T-a464286a, but StagingStore::stage and tool_stage_behavior_add bypass jail.rs by calling raw fs::read(&workspace_root.join(target_rel_path)) without resolve_jailed_path or O_NOFOLLOW, allowing traversal via behavior_id and out-of-workspace symlink reads during staging instead of rejecting with path_outside_workspace.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/server.rs:445-482",
+                "input_origin": "MCP tools/call ro_behavior_add with traversal behavior_id or symlinked .ro/behaviors/<id>.json",
+                "expected": "Reject traversal and out-of-workspace symlink paths with path_outside_workspace before any filesystem read",
+                "observed": "tool_stage_behavior_add interpolates unvalidated behavior_id directly into .ro/behaviors/{behavior_id}.json and passes it to StagingStore::stage without calling resolve_jailed_path"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/staging.rs:100,279-282",
+                "input_origin": "Any staged mutation whose target_rel_path contains traversal or resolves through an out-of-workspace symlink",
+                "expected": "Enforce resolve_jailed_path and O_NOFOLLOW/FILE_FLAG_OPEN_REPARSE_POINT and refuse with path_outside_workspace",
+                "observed": "StagingStore::stage calls file_sha256_if_exists(&workspace_root.join(target_rel_path)) using raw std::fs::read before envelope.validate(), following symlinks and traversing outside workspace_root"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Read tools return workspace-scoped JSON directly via readonly_response, while mutating tools stage StagedMutationEnvelope previews with action_digest without touching .ro/ and commit strictly through ro_stage_confirm -> engine.verify_human_action (CON-01, enforcing approved_by != actor in Regulated mode). Covered by ro_mcp_con02.rs under passing controller gate T-a464286a.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/server.rs:266-622",
+                "input_origin": "ReadOnly and StagedMutation MCP tool handlers",
+                "expected": "Read tools return workspace JSON directly; mutating tools stage diff preview + action_digest and commit only after CON-01 verification",
+                "observed": "Read tools return readonly_response directly; mutating tools call staging.stage without writing .ro/; ro_stage_confirm requires CON-01 verify_human_action before apply_payload"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a cargo test --offline",
+                "expected": "ro_mcp_con02 sc0002_* tests pass on clean commit",
+                "observed": "T-a464286a passed (RUN-20261202T173554Z-22767aab, dirty: false) covering crates/ro-mcp/tests/ro_mcp_con02.rs:370-802"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Compiled non-test ro and ro-mcp binaries reject --now/--now=... with test_clock_unavailable_in_release_build; ro-mcp/ro mcp stdio rejects synthetic now/clock JSON-RPC keys recursively with test_clock_unavailable_in_release_build; production crates compile Clock/SystemClock only with FixedClock strictly behind #[cfg(test)] or in crates/ro-integration-tests, enforced by fixed_clock_strictly_gated_to_cfg_test_and_integration_tests under passing gate T-a464286a.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/args.rs:144-146",
+                "input_origin": "ro --now / --now=...",
+                "expected": "Refuse with test_clock_unavailable_in_release_build",
+                "observed": "ParsedArgs::parse returns CliError::TestClockUnavailable (code test_clock_unavailable_in_release_build) before parsing"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/main.rs:39-44",
+                "input_origin": "ro-mcp --now / --now=...",
+                "expected": "Refuse with test_clock_unavailable_in_release_build",
+                "observed": "run_binary exits 2 with JSON error code test_clock_unavailable_in_release_build"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/jail.rs:44-64",
+                "input_origin": "JSON-RPC request containing now/clock synthetic fields",
+                "expected": "Refuse with test_clock_unavailable_in_release_build",
+                "observed": "reject_synthetic_clock_fields runs at top of McpServer::handle_json_rpc (server.rs:114) and rejects all FORBIDDEN_CLOCK_FIELDS"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a cargo test --offline",
+                "expected": "ro_mcp_con02 sc0003, ro_cli_e2e --now, and parity_32_1_3 fixed_clock_strictly_gated_to_cfg_test_and_integration_tests pass",
+                "observed": "T-a464286a passed on clean commit verifying all SC-0003 tests including crates/ro-integration-tests/tests/parity_32_1_3.rs:1932-1992"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "parity_32_1_3.rs imports the vendored crates/ro-integration-tests/fixtures/gdd-v2-167f238/ snapshot offline without Node in PATH, checks deferred/OS entries and migration_source_invalid negative fixtures, verifies all enumerated status/next/anchor/overlap/audit/test/certify/CON-01 close and accept gates, drives real compiled ro run ACP v1 stdio lifecycle and ReadOnlyGate-backed session/request_permission against compiled acp_stub_agent, tests 6 KiB/64 KiB brief caps and clock refusal, and verifies native CON-01..CON-04 replacements under passing gate T-a464286a.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/parity_32_1_3.rs:383-1916",
+                "input_origin": "cargo test -p ro-integration-tests --test parity_32_1_3",
+                "expected": "Offline migration round-trip, negative fixtures, enumerated gates, real ACP v1 stdio lifecycle + permission gate, brief caps, clock refusal, and CON-01..CON-04 parity",
+                "observed": "All five parity tests plus compiled acp_stub_agent exercise shipped ro, ro-mcp, ro-core, ro-authority, and ro-exec code offline in TempDir with Node stripped from PATH"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:472-807",
+                "input_origin": "ro run with protocol acp-v1",
+                "expected": "Execute initialize -> session/new -> session/prompt over zero-shell stdio and enforce plan/reject-all via ReadOnlyGate",
+                "observed": "run_acp_v1_stdio and handle_acp_request_permission implement the full ACP v1 stdio loop backed by ReadOnlyGate::authorize"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a cargo test --offline",
+                "expected": "parity_32_1_3 passes on clean commit",
+                "observed": "T-a464286a passed (RUN-20261202T173554Z-22767aab, dirty: false)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "No repo-root GDD 32.1.3 surfaces were overwritten (only permitted additive .github/workflows/ci.yml exists), ro-core templates remain under crates/ro-surfaces/templates/, all ro/.ro/ integration tests in ro_mcp_con02.rs and parity_32_1_3.rs run inside tempfile::TempDir, and T-1e9658ba verified zero drift via ./gdd surfaces check --json.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-1e9658ba surfaces check",
+                "expected": "Zero drift, orphans, or nested conflicts on repo-root GDD surfaces",
+                "observed": "T-1e9658ba passed with ./gdd surfaces check --json asserting empty drift, orphans, and nested arrays"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/tests/ro_mcp_con02.rs:99-101",
+                "input_origin": "ro-mcp and parity integration tests",
+                "expected": "All ro/.ro/ tests execute inside tempfile::TempDir",
+                "observed": "setup_repo and every parity_32_1_3.rs test create isolated TempDir workspaces and homes without touching repo root"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Standalone offline Rust ro binary runs with zero Node.js runtime dependency (verified by path_without_node in parity_32_1_3.rs), manages canonical .ro/ state with deterministic one-time ro migrate-from-gdd, and resolves pinned suite-contracts offline via Cargo.toml and Cargo.lock.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "Cargo.toml:11",
+                "input_origin": "Workspace dependency resolution",
+                "expected": "Pinned suite-contracts seam resolved offline",
+                "observed": "suite-contracts pinned to rev a4f0e0bab022f91f2a87603a899e007f0371e0de and built under cargo test --offline"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/parity_32_1_3.rs:214-247",
+                "input_origin": "Compiled ro invocation with Node stripped from PATH",
+                "expected": "Zero Node.js runtime dependency",
+                "observed": "run_ro filters all node directories from PATH and succeeds offline across migration, gate, and ACP tests"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a cargo test --offline",
+                "expected": "Offline workspace test suite passes",
+                "observed": "T-a464286a passed on clean commit"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "All .ro/ writes from ro-mcp and ro-cli go through RoEngine/RoStore (OS kernel locks, atomic fsync+rename writers, atomic JSONL appends, disposable SQLite WAL index), and ro-store CON-05 archive and storage tests pass under T-1e9658ba.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/staging.rs:203-277",
+                "input_origin": "Staged mutation commits in ro-mcp",
+                "expected": "Delegate all canonical .ro/ writes to RoEngine/RoStore",
+                "observed": "apply_payload calls RoEngine methods exclusively with no direct .ro/ file writes"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-1e9658ba cargo test --offline -p ro-store",
+                "expected": "CON-05 store/lock/index/archive tests pass",
+                "observed": "T-1e9658ba passed (RUN-20261202T171535Z-88d1934f, dirty: false)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro-mcp confirmation and ro CLI human-gated commands route through RoEngine::verify_human_action and AuthorityVerifier (Ed25519 PersonSignedToken/SuiteSessionToken bound to action_digest, Solo /dev/tty or CONIN$ only, Regulated rejection of TTY-only and self-approval with host trust root, ApprovalReceipt log, and nonce replay rejection). Verified under T-a464286a.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/staging.rs:184-199",
+                "input_origin": "ro_stage_confirm",
+                "expected": "Verify CON-01 proof before committing staged mutation",
+                "observed": "confirm_and_commit invokes engine.verify_human_action before apply_payload; on failure .ro/ is untouched"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-authority/src/verifier.rs:331-508",
+                "input_origin": "AuthorityVerifier::verify_and_record",
+                "expected": "Enforce Solo TTY vs Regulated cryptographic proof, approved_by != actor, Four-Eyes SoD, host trust root, and nonce replay checks",
+                "observed": "verify_submission_against_policy enforces all CON-01 checks prior to persist_verified_approval"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a cargo test --offline",
+                "expected": "ro-authority, ro_mcp_con02, and parity_32_1_3 CON-01 tests pass",
+                "observed": "T-a464286a passed on clean commit"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0005",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro-mcp spawns no subprocesses, and ro-cli's run_zero_shell and run_acp_v1_stdio enforce Command::new(exe).args(argv), validate_no_shell_wrapper, env_clear() via EnvAllowlist (including Windows PATH validation), 0700 ScratchDir HOME, and uniform ReadOnlyGate enforcement across all harnesses and read-only roles. Verified under T-a464286a.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:640-678",
+                "input_origin": "ACP v1 stdio subprocess launch",
+                "expected": "Zero-shell execution with validate_no_shell_wrapper, ScratchDir HOME, and env_clear() EnvAllowlist",
+                "observed": "run_acp_v1_stdio validates CommandSpec with validate_no_shell_wrapper, resolves EnvAllowlist with ScratchDir, and calls Command::new().args().env_clear().envs()"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:472-557",
+                "input_origin": "ACP session/request_permission for read-only roles",
+                "expected": "Uniform ReadOnlyGate blocking shell chains, bare node/rg, and git write escapes",
+                "observed": "handle_acp_request_permission delegates all read-only role tool/command checks to ReadOnlyGate::authorize and rejects unknown kinds fail-closed"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a cargo test --offline",
+                "expected": "CON-03 tests across ro-exec, ro-cli, and parity_32_1_3 pass",
+                "observed": "T-a464286a passed on clean commit"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0006",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Execution configs (tests, models, certification) require SHA-256 CON-01 pin verification before loading, unpinned CLI passthrough/endpoint/api_key_env and --certification-config overrides are refused, and ValidatedEndpointUrl enforces HTTPS on non-loopback endpoints with secret-transmission guards. Verified under T-a464286a.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:211-257,340-363",
+                "input_origin": "ro test run, ro certify run, ro run",
+                "expected": "Verify SHA-256 config pin and HTTPS/loopback endpoints and refuse unpinned overrides",
+                "observed": "load_pinned_command_config and load_and_validate_models_config verify CON-04 pins and ValidatedEndpointUrl before running; explicit passthrough/api_key_env/endpoint overrides fail with config_unapproved"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a cargo test --offline",
+                "expected": "CON-04 tests across ro-exec, ro-cli, ro-mcp, and parity_32_1_3 pass",
+                "observed": "T-a464286a passed on clean commit"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0007",
+            "result": "findings",
+            "finding_refs": [
+              "F-mcp-staging-path-jail-bypass"
+            ],
+            "rationale": "Static tool allowlist, --certification-config refusal, staged CON-01 mutation flow, and test-only clock injection (SystemClock in production, FixedClock strictly behind #[cfg(test)]/ro-integration-tests, --now and synthetic clock refusal) are met, but ro-mcp fails CON-02's workspace-confined I/O requirement because StagingStore::stage reads &workspace_root.join(target_rel_path) via raw std::fs::read without resolve_jailed_path or O_NOFOLLOW, and tool_stage_behavior_add does not validate behavior_id against path traversal.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/server.rs:445-482",
+                "input_origin": "MCP ro_behavior_add with behavior_id traversal or symlink target",
+                "expected": "Canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks with path_outside_workspace",
+                "observed": "tool_stage_behavior_add constructs target_rel from unvalidated behavior_id without resolve_jailed_path"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/staging.rs:100,279-282",
+                "input_origin": "StagedMutationEnvelope before_digest calculation",
+                "expected": "Use resolve_jailed_path and O_NOFOLLOW/FILE_FLAG_OPEN_REPARSE_POINT",
+                "observed": "file_sha256_if_exists calls raw fs::read on workspace_root.join(target_rel_path), following symlinks and traversing outside workspace_root"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0008",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "All 26 Stream 1 MVP commands (including mcp and migrate-from-gdd) are implemented in ro-cli/src/commands.rs while deferred release/SDEC-09, usage/prices cost ledger, and web UI features remain omitted and cleanly skipped during migration.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:48-85",
+                "input_origin": "ro CLI command dispatch",
+                "expected": "Expose all in-scope Stream 1 commands and defer release/usage/prices/web UI",
+                "observed": "dispatch routes all 26 in-scope Stream 1 commands including mcp and migrate-from-gdd and rejects any unrecognized/deferred command with invalid_argument"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:50-65",
+                "input_origin": "ro migrate-from-gdd deferred entries",
+                "expected": "Skip deferred 32.1.3 entries cleanly",
+                "observed": "DEFERRED_ENTRIES skips releases, usage, prices.json, sessions, test-runs, runs, reviews, close-attempts, context.json, storage.json, .certify-last.json, .certify-receipts.json, session-todo.md, and .sessions.lock"
+              }
+            ]
+          },
+          {
+            "check_id": "O-c4c044ec",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The standalone offline Rust ro binary operates with zero Node.js runtime dependency, manages canonical .ro/ state, enforces code -> behavior -> outcome traceability and anchors, supports SDEC-08 Deliverable Handoff intake with mandatory Goal provenance, and deterministically migrates legacy .gdd/ snapshots via ro migrate-from-gdd, verified by passing gates T-a464286a and T-1e9658ba.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "T-a464286a and T-1e9658ba",
+                "expected": "All workspace and ro-store tests pass offline on clean commit",
+                "observed": "Both required gates passed at HEAD (registry revision 4)"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/parity_32_1_3.rs:383-1665",
+                "input_origin": "Offline parity suite with Node stripped from PATH",
+                "expected": "Migration, traceability/anchor/close/accept gates, and ACP v1 stdio lifecycle succeed offline",
+                "observed": "parity_32_1_3 exercises compiled ro without Node in PATH across all O-c4c044ec capabilities"
+              }
+            ]
+          },
+          {
+            "check_id": "O-3d12e5f4",
+            "result": "findings",
+            "finding_refs": [
+              "F-mcp-staging-path-jail-bypass"
+            ],
+            "rationale": "SHA-256 surface manifest ownership (CON-06), #[cfg(test)]-only FixedClock isolation, and Linux/macOS/windows-latest CI (.github/workflows/ci.yml) are in place, but ro mcp does not fully enforce workspace-jailed I/O (CON-02) because StagingStore::stage and tool_stage_behavior_add bypass jail.rs with raw fs::read(&workspace_root.join(target_rel_path)).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/staging.rs:100,279-282",
+                "input_origin": "ro-mcp / ro mcp staged mutation tools",
+                "expected": "Workspace-jailed I/O rejecting traversal and out-of-workspace symlinks with path_outside_workspace",
+                "observed": "file_sha256_if_exists performs unjailed fs::read that follows out-of-workspace symlinks and traverses via unvalidated behavior_id in tool_stage_behavior_add (server.rs:450-482)"
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "F-mcp-staging-path-jail-bypass": "FIND-0004"
+        }
+      },
+      "created_at": "2026-12-02T18:01:04.987Z",
+      "updated_at": "2026-12-02T18:01:04.987Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "ro-mcp bypasses the workspace path jail in StagingStore::stage (crates/ro-mcp/src/staging.rs:100,279-282) and tool_stage_behavior_add (crates/ro-mcp/src/server.rs:445-482) by calling raw fs::read(&workspace_root.join(target_rel_path)) without resolve_jailed_path or O_NOFOLLOW, allowing (1) path traversal reads outside workspace_root via behavior_id in ro_behavior_add without returning path_outside_workspace and (2) out-of-workspace symlink following and SHA-256 exfiltration in before_digest for ro_behavior_add and sibling staged-mutation tools (ro_work_add, ro_work_done, ro_goal_propose_amend, ro_finding_add).",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "ro-mcp bypasses the workspace path jail in StagingStore::stage (crates/ro-mcp/src/staging.rs:100,279-282) and tool_stage_behavior_add (crates/ro-mcp/src/server.rs:445-482) by calling raw fs::read(&workspace_root.join(target_rel_path)) without resolve_jailed_path or O_NOFOLLOW, allowing (1) path traversal reads outside workspace_root via behavior_id in ro_behavior_add without returning path_outside_workspace and (2) out-of-workspace symlink following and SHA-256 exfiltration in before_digest for ro_behavior_add and sibling staged-mutation tools (ro_work_add, ro_work_done, ro_goal_propose_amend, ro_finding_add).",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "review_id": "REV-0001",
+        "report_key": "F-mcp-staging-path-jail-bypass",
+        "check_ids": [
+          "SC-0001",
+          "CON-0007",
+          "O-3d12e5f4"
+        ],
+        "impact": {
+          "target_id": "O-3d12e5f4",
+          "explanation": "Realistic use bar: a real run of compiled ro-mcp or ro mcp serve receiving a normal MCP JSON-RPC tools/call request for ro_behavior_add (either with a traversal behavior_id like \"../../../outside\" or targeting a symlinked .ro/behaviors/escape.json pointing outside the workspace, or any staged mutation targeting a symlinked .ro/goals/<id>/detail.json) immediately executes unjailed std::fs::read outside the workspace root in staging.rs:100,280. Causal outcome/constraint impact bar: this directly violates SC-0001 (reject traversal and out-of-workspace symlink paths with path_outside_workspace), CON-0007 / CON-02 (canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks), and O-3d12e5f4 (ro mcp enforces workspace-jailed I/O) by reading external files and returning their SHA-256 in before_digest rather than failing closed with path_outside_workspace."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-mcp/src/server.rs:445-482",
+            "input_origin": "MCP tools/call ro_behavior_add",
+            "expected": "Validate behavior_id and target_rel via resolve_jailed_path before staging, refusing traversal or symlink escapes with path_outside_workspace",
+            "observed": "tool_stage_behavior_add validates only applies_to, then builds target_rel = format!(\".ro/behaviors/{behavior_id}.json\") from unvalidated behavior_id and calls self.staging.stage(...)"
+          },
+          {
+            "kind": "code",
+            "reference": "crates/ro-mcp/src/staging.rs:100,279-282",
+            "input_origin": "StagingStore::stage before_digest calculation for ro_behavior_add, ro_work_add, ro_work_done, ro_goal_propose_amend, and ro_finding_add",
+            "expected": "Resolve target_rel_path through jail::resolve_jailed_path and read via jail::read_jailed_file (O_NOFOLLOW/FILE_FLAG_OPEN_REPARSE_POINT), refusing traversal and symlinks with path_outside_workspace",
+            "observed": "StagingStore::stage calls file_sha256_if_exists(&workspace_root.join(target_rel_path)) which runs std::fs::read(path) directly before envelope.validate() (line 132), following symlinks and resolving .. components outside workspace_root"
+          },
+          {
+            "kind": "command",
+            "reference": "printf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"ro_behavior_add\",\"arguments\":{\"behavior_id\":\"escape\",\"outcome_id\":\"OUT-mcp\",\"statement\":\"s\",\"applies_to\":[\"src/sample.rs\"],\"actor\":\"mcp-agent\"}}}' | target/debug/ro-mcp --workspace <ws> --home <home>  # with <ws>/.ro/behaviors/escape.json -> ../outside-secret.txt",
+            "input_origin": "Out-of-workspace symlink at <ws>/.ro/behaviors/escape.json pointing to ../outside-secret.txt",
+            "expected": "JSON-RPC error with error.data.code == \"path_outside_workspace\" and zero reads of ../outside-secret.txt",
+            "observed": "StagingStore::stage follows the symlink via raw fs::read (staging.rs:100,280), passes envelope.validate(), and returns staged=true with envelope.changes[0].before_digest equal to the SHA-256 of ../outside-secret.txt"
+          },
+          {
+            "kind": "command",
+            "reference": "printf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"ro_behavior_add\",\"arguments\":{\"behavior_id\":\"../../../outside\",\"outcome_id\":\"OUT-mcp\",\"statement\":\"s\",\"applies_to\":[\"src/sample.rs\"],\"actor\":\"mcp-agent\"}}}' | target/debug/ro-mcp --workspace <ws> --home <home>  # with <parent>/outside.json existing outside <ws>",
+            "input_origin": "Traversal behavior_id \"../../../outside\" supplied to ro_behavior_add",
+            "expected": "JSON-RPC error with error.data.code == \"path_outside_workspace\" before any filesystem read",
+            "observed": "StagingStore::stage executes fs::read(<ws>/.ro/behaviors/../../../outside.json) outside workspace_root at staging.rs:100,280 prior to envelope.validate(), and never returns path_outside_workspace (either returning staged=true with the external file's before_digest or mapping envelope validation failure to invalid_params)"
+          },
+          {
+            "kind": "command",
+            "reference": "printf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"ro_work_add\",\"arguments\":{\"goal_id\":\"GOAL-mcp-1\",\"title\":\"t\",\"capability\":\"implement\",\"paths\":[\"src/sample.rs\"],\"actor\":\"mcp-agent\"}}}' | target/debug/ro-mcp --workspace <ws> --home <home>  # with <ws>/.ro/goals/GOAL-mcp-1/detail.json -> ../outside-detail.json",
+            "input_origin": "Sibling staged mutation tools (ro_work_add, ro_work_done, ro_goal_propose_amend, ro_finding_add) when .ro/goals/<goal_id>/detail.json is an out-of-workspace symlink",
+            "expected": "JSON-RPC error with error.data.code == \"path_outside_workspace\"",
+            "observed": "file_sha256_if_exists in staging.rs:100,280 follows the symlink via raw fs::read without O_NOFOLLOW or resolve_jailed_path"
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0001",
+          "CON-0007"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T18:01:04.987Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Replaced raw fs::read in crates/ro-mcp/src/staging.rs with jail::resolve_jailed_path and read_jailed_file (O_NOFOLLOW); validated behavior_id and goal detail target_rel before engine access across all staged mutation tools in crates/ro-mcp/src/server.rs; added regression tests in crates/ro-mcp/tests/ro_mcp_con02.rs (421fd4b, RUN-20261202T180306Z-421fd4bd).",
+          "evidence": [
+            "EVD-0021"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T18:07:43.482Z"
+        },
+        "resolution": "Replaced raw fs::read in crates/ro-mcp/src/staging.rs with jail::resolve_jailed_path and read_jailed_file (O_NOFOLLOW); validated behavior_id and goal detail target_rel before engine access across all staged mutation tools in crates/ro-mcp/src/server.rs; added regression tests in crates/ro-mcp/tests/ro_mcp_con02.rs (421fd4b, RUN-20261202T180306Z-421fd4bd).",
+        "independent_assessment": {
+          "finding_id": "FIND-0004",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Under normal product use, a compiled ro-mcp or ro mcp serve process receiving a standard MCP JSON-RPC tools/call request for ro_behavior_add with a traversal behavior_id (e.g., \"../../../outside\") or targeting an out-of-workspace symlink at .ro/behaviors/escape.json or .ro/goals/<goal_id>/detail.json previously executed raw std::fs::read(&workspace_root.join(target_rel_path)) in StagingStore::stage before validation, reading external files outside the workspace root.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/server.rs:447-493",
+                "input_origin": "Normal MCP tools/call ro_behavior_add request with user-supplied behavior_id",
+                "expected": "Validate behavior_id and target_rel inside the workspace jail before any filesystem read",
+                "observed": "Original implementation bypassed resolve_jailed_path on target_rel and called raw fs::read in StagingStore::stage; repaired at HEAD in server.rs:462-470 and staging.rs:100,279-295"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-3d12e5f4",
+            "rationale": "Bypassing the workspace path jail in staged-mutation tools directly contradicted O-3d12e5f4 (ro mcp enforces workspace-jailed I/O under CON-02), SC-0001 (reject traversal and out-of-workspace symlink paths with path_outside_workspace), and CON-0007 by following external symlinks and returning their SHA-256 in before_digest.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-mcp/src/staging.rs:100,279-295",
+                "input_origin": "before_digest computation in StagingStore::stage",
+                "expected": "Fail closed with path_outside_workspace without reading files outside workspace_root",
+                "observed": "Before repair, raw fs::read followed symlinks and traversal components outside workspace_root into before_digest, directly breaking O-3d12e5f4 workspace-jailed I/O"
+              }
+            ]
+          },
+          "rationale": "The coder's fixed adjudication (commit 421fd4b, EVD-0021) is independently verified as complete at HEAD with no remaining siblings: crates/ro-mcp/src/staging.rs:100,279-295 replaced raw fs::read with jailed_file_sha256_if_exists calling jail::resolve_jailed_path (per-component symlink/reparse check + canonicalization) and jail::read_jailed_file (O_NOFOLLOW/FILE_FLAG_OPEN_REPARSE_POINT); crates/ro-mcp/src/server.rs validates target_rel via resolve_jailed_path before engine access across all 5 staged-mutation tools (lines 372-373, 418-419, 462-470 including explicit behavior_id separator/traversal guard, 502-503, 543-544); sibling read tools either filter SQLite index records in memory (ro_status/ro_next), validate safe IDs via ro-store::store::validate_safe_id (ro_goal_get/ro_audit), or jail paths directly (ro_behavior_list/ro_workspace_read); and crates/ro-mcp/tests/ro_mcp_con02.rs:369-476 adds regression tests for traversal behavior_id, symlinked .ro/behaviors/escape.json, and symlinked .ro/goals/GOAL-mcp-1/detail.json across ro_work_add, ro_work_done, ro_goal_propose_amend, and ro_finding_add, all passing under clean controller gate T-a464286a (EVD-0021 / Gates at HEAD).",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-mcp/src/staging.rs:100,279-295",
+              "input_origin": "HEAD inspection of StagingStore::stage and jailed_file_sha256_if_exists",
+              "expected": "All before_digest reads confined to workspace via resolve_jailed_path and O_NOFOLLOW read_jailed_file",
+              "observed": "jailed_file_sha256_if_exists resolves target_rel_path through jail::resolve_jailed_path, checks symlink_metadata, and reads strictly via jail::read_jailed_file (O_NOFOLLOW/FILE_FLAG_OPEN_REPARSE_POINT)"
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-mcp/src/server.rs:372-545",
+              "input_origin": "HEAD inspection of all 5 staged-mutation handlers and sibling read tools",
+              "expected": "Every staged-mutation handler validates behavior_id/target_rel via resolve_jailed_path before engine access",
+              "observed": "ro_work_add (372-373), ro_work_done (418-419), ro_behavior_add (462-470), ro_goal_propose_amend (502-503), and ro_finding_add (543-544) all call resolve_jailed_path before open_engine/goal_get/staging.stage; sibling read tools use validate_safe_id (crates/ro-store/src/store.rs:115-129,198-200) or jail helpers"
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-mcp/tests/ro_mcp_con02.rs:369-476",
+              "input_origin": "HEAD inspection of FIND-0004 regression tests",
+              "expected": "Regression tests verify path_outside_workspace for traversal behavior_id, symlinked behavior target, and symlinked detail.json across all sibling staged tools",
+              "observed": "Tests assert error_code == path_outside_workspace for behavior_id \"../../../secret\", symlinked .ro/behaviors/escape.json, and symlinked .ro/goals/GOAL-mcp-1/detail.json on ro_work_add, ro_work_done, ro_goal_propose_amend, and ro_finding_add"
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0021",
+              "input_origin": "Controller test run RUN-20261202T180306Z-421fd4bd for T-a464286a",
+              "expected": "Clean controller test pass after FIND-0004 fix",
+              "observed": "T-a464286a recorded PASS at commit 421fd4bd5881bcfa7e09e358c0e858bba4f39042 (dirty: false)"
+            },
+            {
+              "kind": "record",
+              "reference": ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-capability/registry.json",
+              "input_origin": "Goal test registry revision 6",
+              "expected": "T-a464286a covers modified ro-mcp files and is PASS on clean commit",
+              "observed": "Revision 6 digest a62fcb4aac9037b199949346ebd2558d4aab41df325e4bd0170127675fc3b92c lists crates/ro-mcp/src/staging.rs, crates/ro-mcp/src/server.rs, and crates/ro-mcp/tests/ro_mcp_con02.rs under T-a464286a with status PASS (EVD-0021)"
+            }
+          ],
+          "transcript_fingerprint": "sha256:ab5c759755fbfbd3a4362b3790de3656a7f722f8236ec420fe38df329ea0a6da"
+        }
+      },
+      "created_at": "2026-12-02T18:01:04.987Z",
+      "updated_at": "2026-12-02T18:07:43.482Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "fingerprint": "sha256:4fe3e1f360781d7aac53e5dc4d8f7b530e1a081e5fdc01877da694395dcd8c86",
+        "commit": "421fd4bd5881bcfa7e09e358c0e858bba4f39042",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 253112,
+        "run_id": "RUN-20261202T180306Z-421fd4bd",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 6,
+        "registry_digest": "a62fcb4aac9037b199949346ebd2558d4aab41df325e4bd0170127675fc3b92c",
+        "entries_pass": 2,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 2,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T180306Z-421fd4bd.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "168b1895aefac32b64e32f9db7517098f44a88e529c1b2065fe8eb62856866fa"
+      },
+      "created_at": "2026-12-02T18:03:06.364Z",
+      "updated_at": "2026-12-02T18:03:06.364Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-capability: [commands.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-cli/src/commands.rs#L2033-L2049) (`cmd_mcp` / `B-0bf8e637`): `ro mcp` / `ro mcp serve` accepts `--json` (unconditionally allowed by `ParsedArgs::validate`), and after `serve_stdio` exits on EOF `run_cli` prints a trailing non-JSON-RPC JSON object `{\"command\":\"mcp\",\"ok\":true,\"served\":true}` to stdout; also neither `ro mcp manifest|serve` nor `ro --certification-config` is exercised directly via the compiled `ro` binary in [ro_cli_e2e.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-cli/tests/ro_cli_e2e.rs). Reproducing command: `printf '' | target/debug/ro mcp serve --workspace <ws> --home <home> --json`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[commands.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-cli/src/commands.rs#L2033-L2049) (`cmd_mcp` / `B-0bf8e637`): `ro mcp` / `ro mcp serve` accepts `--json` (unconditionally allowed by `ParsedArgs::validate`), and after `serve_stdio` exits on EOF `run_cli` prints a trailing non-JSON-RPC JSON object `{\"command\":\"mcp\",\"ok\":true,\"served\":true}` to stdout; also neither `ro mcp manifest|serve` nor `ro --certification-config` is exercised directly via the compiled `ro` binary in [ro_cli_e2e.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-cli/tests/ro_cli_e2e.rs). Reproducing command: `printf '' | target/debug/ro mcp serve --workspace <ws> --home <home> --json`.",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+          "round": 1,
+          "transcript_fingerprint": "sha256:ab5c759755fbfbd3a4362b3790de3656a7f722f8236ec420fe38df329ea0a6da"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T18:14:19.937Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T18:14:19.937Z",
+      "updated_at": "2026-12-02T18:14:19.937Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-capability: [parity_32_1_3.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-integration-tests/tests/parity_32_1_3.rs#L138-L145) (`compiled_bins`): checks only `candidate_ro.is_file() && candidate_ro_mcp.is_file()` before skipping `cargo build --offline --bin ro --bin ro-mcp`, so an incremental `cargo test --offline -p ro-integration-tests --test parity_32_1_3` run after editing `crates/ro-cli` or `crates/ro-mcp` without rebuilding them first can test stale `target/debug/ro` / `target/debug/ro-mcp` binaries. Reproducing command: build workspace once, modify `crates/ro-cli/src/args.rs`, then run `cargo test --offline -p ro-integration-tests --test parity_32_1_3`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[parity_32_1_3.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-integration-tests/tests/parity_32_1_3.rs#L138-L145) (`compiled_bins`): checks only `candidate_ro.is_file() && candidate_ro_mcp.is_file()` before skipping `cargo build --offline --bin ro --bin ro-mcp`, so an incremental `cargo test --offline -p ro-integration-tests --test parity_32_1_3` run after editing `crates/ro-cli` or `crates/ro-mcp` without rebuilding them first can test stale `target/debug/ro` / `target/debug/ro-mcp` binaries. Reproducing command: build workspace once, modify `crates/ro-cli/src/args.rs`, then run `cargo test --offline -p ro-integration-tests --test parity_32_1_3`.",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+          "round": 1,
+          "transcript_fingerprint": "sha256:ab5c759755fbfbd3a4362b3790de3656a7f722f8236ec420fe38df329ea0a6da"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T18:14:19.937Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T18:14:19.937Z",
+      "updated_at": "2026-12-02T18:14:19.937Z"
+    },
+    {
+      "id": "EVD-0022",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+        "fingerprint": "168b1895aefac32b64e32f9db7517098f44a88e529c1b2065fe8eb62856866fa",
+        "summary": "Independent Slice 6 certification passed round 1 on clean commit b2c1673 (EVD-0021 RUN-20261202T180306Z-421fd4bd; FIND-0004 verified fixed; all criteria SC-0001..SC-0004, CON-0001..CON-0008, O-c4c044ec, and O-3d12e5f4 satisfied).",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini-4-neon-high",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "same",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:ab5c759755fbfbd3a4362b3790de3656a7f722f8236ec420fe38df329ea0a6da",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:ab5c759755fbfbd3a4362b3790de3656a7f722f8236ec420fe38df329ea0a6da",
+          "brief_fingerprint": "sha256:aa20ed3167455249f7bb646080a745c29af53f86a050463a385833e2b60554e8",
+          "assessment_fingerprint": "72f781d6c0d026a076aa69d57667516660104065b6fedd10aa429b1f9862f6ef",
+          "result": "certified",
+          "code_fingerprint": "0d01e56f771b67636087831c3da267394a11398b5a0526725da01b66143cc6a4",
+          "contract_fingerprint": "efaff340db33308b73e9669a7e395888a617ae233be18f6a4434add5d31cc9e6",
+          "receipt_event_id": "EVT-000072",
+          "receipt_fingerprint": "9bb068f9341175b4ad48937ffc088538f6c989213fc5079a60f450319a612dcc"
+        },
+        "notes": [
+          "[commands.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-cli/src/commands.rs#L1) module doc comment still reads `all 25 Stream 1 ro CLI commands` after adding `mcp` (now 26 commands in `dispatch` and `B-0bf8e637`).",
+          "[ro_mcp_con02.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-mcp/tests/ro_mcp_con02.rs#L655) test function name includes `expiry`, though the test body covers digest mismatch, replay, Solo TTY, and all tools without advancing the clock past `DEFAULT_STAGE_TTL_SECS` to assert `stage_expired`.",
+          "[args.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-cli/src/args.rs#L147-L153) maps `--certification-config` to `unpinned_config_path_forbidden`, while `--models-config` and `--tests-config` return `invalid_argument` on `ro` (whereas [main.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-mcp/src/main.rs#L45-L56) in `ro-mcp` maps all three to `unpinned_config_path_forbidden`).",
+          "[acp_stub_agent.rs](file:///Users/rodneywillis/development/ro-core-wt-s6/crates/ro-integration-tests/src/bin/acp_stub_agent.rs) is compiled and exercised under `T-a464286a` (`cargo test --offline` via `CARGO_BIN_EXE_acp_stub_agent` in `parity_32_1_3.rs`), though it was not listed in `T-a464286a.identity.files` in `registry.json` or `work done` changed paths.",
+          "The retained `REV-0001` gap `gaps:1480c6452178829df4f65a813d30e6e2e7b4c8b3feb097cd72fe900e431b0bdc` is explicitly withdrawn via the structured `corrections` entry below after independently verifying the repair and regression tests at HEAD under `EVD-0021` / `Gates at HEAD`.",
+          "Retained non-blocking minor findings and notes from `REV-0001` carry forward automatically without affecting certification."
+        ]
+      },
+      "created_at": "2026-12-02T18:14:38.566Z",
+      "updated_at": "2026-12-02T18:14:38.566Z"
     }
   ],
   "edges": [
@@ -301,23 +1985,198 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
       "relation": "derived_from",
       "created_at": "2026-12-02T12:11:06.805Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T17:00:31.047Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-02T17:00:31.047Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:00:39.351Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T17:11:16.842Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-02T17:11:16.842Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:11:31.459Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:15:35.033Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:21:43.705Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:35:54.692Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T17:45:50.653Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:46:08.314Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:48:08.361Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:48:08.361Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:48:08.361Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:48:08.361Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:48:14.377Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+      "relation": "verifies",
+      "created_at": "2026-12-02T17:48:14.805Z"
+    },
+    {
+      "source": "WORK-0004",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T17:50:51.784Z"
+    },
+    {
+      "source": "WORK-0004",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T17:50:51.784Z"
+    },
+    {
+      "source": "FIND-0004",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T18:01:04.987Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+      "relation": "verifies",
+      "created_at": "2026-12-02T18:03:06.364Z"
+    },
+    {
+      "source": "EVD-0022",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability",
+      "relation": "verifies",
+      "created_at": "2026-12-02T18:14:38.566Z"
     }
   ],
   "next_sequences": {
-    "WORK": 4,
-    "EVD": 1,
-    "FIND": 1,
-    "DEC": 1,
+    "WORK": 5,
+    "EVD": 23,
+    "FIND": 7,
+    "DEC": 2,
     "RISK": 1,
     "HYP": 1,
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 3,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 5,
-    "CON": 9
+    "CON": 9,
+    "PROP": 2
   }
 }

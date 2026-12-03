@@ -283,6 +283,16 @@ fn expand_shim_vars(
         out = out.replace("%_prog%", prog);
     }
 
+    // Refuse any unrecognized `%VAR%` variable references BEFORE substituting `shim_dir`,
+    // so legitimate `%` characters in the repository/directory path (e.g. `repo %100%`)
+    // are preserved rather than misidentified as unexpanded batch variables.
+    let remainder = out.replace("%~dp0", "").replace("%dp0%", "");
+    if remainder.contains('%') {
+        return Err(ExecError::shim_failed(format!(
+            "unrecognized variable expansion in shim token: {out}"
+        )));
+    }
+
     let dir_str = shim_dir.to_string_lossy();
     let dir_no_trailing = dir_str.trim_end_matches(['/', '\\']);
 
@@ -303,13 +313,6 @@ fn expand_shim_vars(
         if !cfg!(windows) {
             out = out.replace('\\', "/");
         }
-    }
-
-    // Refuse any remaining unexpanded `%VAR%` variable references.
-    if out.contains('%') {
-        return Err(ExecError::shim_failed(format!(
-            "unrecognized variable expansion in shim token: {out}"
-        )));
     }
 
     Ok(out)

@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0",
+  "id": "B-c4f986cd",
+  "statement": "Managed ro-surfaces templates instruct agents to author narrow present-tense outcomes, short single-guarantee behaviors with thorough code coverage, --consequence on non-blocking findings, and ro goal acceptance-report before human acceptance.",
+  "status": "active",
+  "applies_to": ["crates/ro-surfaces/templates/skills/ro/SKILL.md","crates/ro-surfaces/templates/skills/ro-plan/SKILL.md","crates/ro-surfaces/templates/skills/ro-goal/SKILL.md","crates/ro-surfaces/templates/skills/ro-run/SKILL.md","crates/ro-surfaces/templates/commands/ro.md","crates/ro-surfaces/templates/github/copilot-instructions.md","crates/ro-surfaces/tests/surface_manager.rs"],
+  "creation": {
+    "at": "2026-12-02T22:27:45.743Z",
+    "head_commit": "c5b3336da581ff1480f6252627c06eb9c521668c",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:3d213f007c385ecc2575b3b8f665cc42f8b233932eb08447b464baf746712d13",
+    "declarations": []
+  },
+  "supports": ["O-5a919dd4"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-acceptance-ux"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-surfaces/templates/skills/ro/SKILL.md",
+      "why": "Adds narrow present-tense outcome, short behavior, consequence, and acceptance-report guidance."
+    },
+    {
+      "path": "crates/ro-surfaces/templates/skills/ro-plan/SKILL.md",
+      "why": "Guides planning toward narrow outcomes and short single-guarantee behaviors."
+    },
+    {
+      "path": "crates/ro-surfaces/templates/skills/ro-goal/SKILL.md",
+      "why": "Guides goal linking to narrow present-tense outcomes and pre-accept report review."
+    },
+    {
+      "path": "crates/ro-surfaces/templates/skills/ro-run/SKILL.md",
+      "why": "Instructs runners on coverage, --consequence, and ro goal acceptance-report."
+    },
+    {
+      "path": "crates/ro-surfaces/templates/commands/ro.md",
+      "why": "Updates /ro command checklist with --consequence, uncovered/unlinked checks, and narrow outcomes."
+    },
+    {
+      "path": "crates/ro-surfaces/templates/github/copilot-instructions.md",
+      "why": "Aligns repository copilot template with narrow outcomes, behaviors, and acceptance reports."
+    },
+    {
+      "path": "crates/ro-surfaces/tests/surface_manager.rs",
+      "why": "Asserts all 6 synced templates contain the Slice 2 authoring and acceptance phrases."
+    }
+  ],
+  "created_at": "2026-12-02T22:27:45.743Z",
+  "updated_at": "2026-12-02T22:27:45.743Z"
+}

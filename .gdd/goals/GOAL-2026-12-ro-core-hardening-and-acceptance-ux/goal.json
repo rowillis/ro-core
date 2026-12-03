@@ -1,0 +1,227 @@
+{
+  "schema_version": "1.0",
+  "id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+  "title": "Ro-core-hardening-and-acceptance-ux: Resolve All 14 Stream 1 Non-Blocking Findings with Narrow Outcomes and Behaviors",
+  "outcome": "All 14 non-blocking findings from Stream 1 Slices 1–6 (`FIND-0011`–`0013`, `FIND-0008`–`0009`, Slice 4 `FIND-0006`, `FIND-0014`–`0019`, Slice 6 `FIND-0005`–`0006`) are fixed, covered by 16 narrow confirmed outcomes and behaviors, and verified across concurrent, CLI, MCP, library API, and cross-platform checks.",
+  "success": [
+    {
+      "id": "SC-0001",
+      "statement": "Concurrent mutations against the same goal preserve every added work item without lost updates, concurrent post-verification races retain the `ApprovalReceipt` with a stale-state refusal event and return `invalid_state_transition`, canonical index rebuilds refuse with `lock_contention_timeout` while `.store.lock` is held and succeed once released, OS lock acquisition handles `Duration::MAX` without panicking, and shared OS locks allow concurrent readers while excluding exclusive writers across POSIX and Windows."
+    },
+    {
+      "id": "SC-0002",
+      "statement": "`ro goal create` with an already-existing goal identifier refuses with `goal_already_exists` leaving prior state untouched, `.ro/config-pins.json` saves atomically without leaving broken pin files, `ro migrate-from-gdd` imports GDD `32.1.3`+ `\"verified\"` criteria as `satisfied: true` and honors `goal.json` status even when `graph.json` lacks a `\"goal\"` node, and `**/*.rs` globs match nested source files across `ro behavior list` and `ro audit`."
+    },
+    {
+      "id": "SC-0003",
+      "statement": "Child environment resolution rejects `HOME` and `PATH` as `api_key_env` with `env_var_not_allowlisted`, HTTP loopback health probes against a slow-drip local listener time out within the configured total wall-clock budget, and surface synchronization rejects empty `generator_version` or empty template `id` with `surface_manifest_invalid` without creating files on disk."
+    },
+    {
+      "id": "SC-0004",
+      "statement": "`ro run --role R --harness H` fails closed when `(R, H)` is absent from pinned `models.json` while omitted `--harness` resolves the first matching rung for `R`, validates `rung.harness` before `ReadOnlyGate`, and enforces identical read-only gate refusals with or without `--harness`; `ro area add` preserves exact ID and name casing on stdout; failed `ro test run` and `ro certify run` persist failure records and exit `1` on stdout with `\"ok\": false` while keeping child `exit_code` intact; `ro mcp serve --json` produces zero non-JSON-RPC output on EOF; compiled `ro` CLI checks verify `ro mcp manifest|serve` and `ro --certification-config` refusal directly; and the `32.1.3` parity harness always builds current workspace binaries before executing."
+    }
+  ],
+  "constraints": [
+    {
+      "statement": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0).",
+      "id": "CON-0001"
+    },
+    {
+      "statement": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0).",
+      "id": "CON-0002"
+    },
+    {
+      "statement": "[CON-05] OS file locks, durable storage, and strict archive integrity (CMP-04, CON-05): kernel flock/LockFileEx FD locks (zero PID lockfiles), temp-file + fsync (file + parent dir) + atomic rename writers, atomic event appends, disposable SQLite WAL ro-index, and Rust zip crate validation rejecting path traversal, symlinks, .git/ paths, duplicate/case-folded collisions, and content_digest mismatches (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-05, commit 5580228).",
+      "id": "CON-0003"
+    },
+    {
+      "statement": "[CON-01] Out-of-band human approval and confirmation tokens (CMP-02, CON-01, SDEC-02): Ed25519 person-signed tokens bound to action_digest plus Ed25519 SuiteSessionToken; Solo mode allows direct /dev/tty or CONIN$ interactive confirmation and refuses non-TTY/agent-piped shells; Regulated mode strictly rejects TTY-only approval and enforces cryptographic/session tokens + approved_by != actor + Four-Eyes SoD + tamper-resistant host trust root; immutable ApprovalReceipt audit log and nonce replay rejection (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-01, commit 5580228; docs/ro-core-cutover-handoff.md §4 #3, commit 5e38dc0).",
+      "id": "CON-0004"
+    },
+    {
+      "statement": "[CON-03] Zero-shell subprocess execution, child env allowlist, safe temp dirs, and uniform read-only rungs (CMP-01, CON-03): Command::new(exe).args(argv) with structured per-arg placeholder binding (zero /bin/sh -c, cmd /c, shell: true, or string interpolation), env_clear() child env allowlist, Windows relative-PATH rejection and shell-free .cmd/.bat resolution, https://-only OS-native URL launcher, tempfile 0700/0600 temp dirs, and uniform read-only rung allowlist banning bare node, rg, git diff, and git log write escapes (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-03, commit 5580228).",
+      "id": "CON-0005"
+    },
+    {
+      "statement": "[CON-04] Digest-pinned execution configs and served-endpoint trust (CMP-01, CON-04): verify SHA-256 / CON-01 approved digests before loading test, model, or certification configs; enforce HTTPS on all non-loopback endpoints (127.0.0.1/[::1]/localhost exempt) with strict response-size caps and timeouts; never transmit api_key_env secrets to unapproved or cleartext targets (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-04, commit 5580228).",
+      "id": "CON-0006"
+    },
+    {
+      "statement": "[CON-06] Manifest-owned surfaces and real Windows CI coverage (CMP-05, CMP-06, CON-06): SHA-256 manifest ownership tracking (never brittle comment-header matching) refusing silent overwrite of customized/unowned files; cross-platform CI matrix (ubuntu-latest, macos-latest, windows-latest) with ro-integration-tests windows_fs covering NTFS symlinks/junctions, O_NOFOLLOW/reparse-point safety, paths with spaces/#/% and case-insensitive collision/skip rules (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-06, commit 5580228).",
+      "id": "CON-0007"
+    },
+    {
+      "statement": "[CON-02] Capability-scoped MCP server and test-only clock injection (CMP-03, CON-02, SDEC-03): explicit static allowlist MCP tool registry with zero arbitrary shell execution and zero arbitrary --certification-config paths; canonicalized workspace-confined I/O rejecting traversal and out-of-workspace symlinks; mutating tools stage diff preview + CON-01 confirm token only; Clock trait with SystemClock in production and FixedClock strictly behind #[cfg(test)] or test-only integration crate, --now omitted from all compiled non-test ro binaries, and ro-mcp rejecting synthetic clock fields with test_clock_unavailable_in_release_build (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-02, commit 5580228).",
+      "id": "CON-0008"
+    },
+    {
+      "statement": "[SDEC-08-SCOPE] Stream 1 self-hosting MVP scope boundary (SDEC-08, handoff §4 #2): include init, status, next, repo/version, idea, plan, area, outcome, goal (with SDEC-08 provenance planned|tracked-unplanned|emergency-hotfix|unlinked and Deliverable Handoff intake), work, behavior (code -> behavior -> outcome traceability and source anchors), decide, config, authority (trust-root and key enrollment), evidence, finding, test registry+runner, certify, audit/close, models, run, surfaces, mcp, and migrate-from-gdd; explicitly defer release/SDEC-09 branch-and-flag governance, usage/prices cost ledger, and .gdd-app web UI parity (source: docs/ro-core-cutover-handoff.md §4 #2, commit 5e38dc0; ro-planning/architecture/decisions.md SDEC-08/SDEC-09, commit 5580228).",
+      "id": "CON-0009"
+    },
+    {
+      "statement": "ro-store enforces mutual exclusion via OS kernel file-descriptor locks behind OsLockHandle, returns lock_contention_timeout on contended handles, releases locks on abrupt child exit, and creates zero PID lockfiles.",
+      "behavior_id": "B-33d7a639",
+      "id": "CON-0010"
+    },
+    {
+      "statement": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
+      "behavior_id": "B-76792827",
+      "id": "CON-0011"
+    },
+    {
+      "statement": "ro-exec isolates child environments with env_clear() and an explicit allowlist (PATH, isolated HOME, single api_key_env, RO_*), creates POSIX 0700/0600 tempfile scratch storage, and restricts URL launches strictly to https:// hosts.",
+      "behavior_id": "B-f561e319",
+      "id": "CON-0012"
+    },
+    {
+      "statement": "ro-exec verifies tests, models, and certification configs against approved SHA-256 pins (config_unapproved/config_digest_mismatch) and restricts endpoint probes and secret transmission to HTTPS or explicit loopback targets within a 10s/1 MiB cap.",
+      "behavior_id": "B-69609a91",
+      "id": "CON-0013"
+    },
+    {
+      "statement": "SurfaceManager and SurfaceManifest package skill and command templates under crates/ro-surfaces/templates/, persist SHA-256 digests in .ro/surfaces-manifest.json, refuse local user drift (SurfaceHashDrift) and unowned targets (SurfaceUnownedConflict) before writing, reject unknown SurfaceTarget values (UnknownSurfaceTarget) and case/duplicate path collisions, and refuse symlinks and Windows NTFS junctions/reparse points via ro_store::safe_fs.",
+      "behavior_id": "B-f84248fd",
+      "id": "CON-0014"
+    },
+    {
+      "statement": "Offline parity suite (`parity_32_1_3`) with compiled `acp_stub_agent` and vendored `gdd-v2` `32.1.3` snapshot validates deterministic `.gdd -> .ro` migration (including `migration_source_invalid`), enumerated `status`/`next`/`audit`/anchor/overlap/test/certify/`CON-01` close and accept gates, real `ro run` ACP v1 stdio lifecycle (`initialize` -> `session/new` -> `session/prompt` + `session/request_permission` plan/reject-all via `ReadOnlyGate`), brief caps (`run_brief_too_long`), release clock refusal + `FixedClock` `#[cfg(test)]` isolation, and native `CON-01`–`CON-04` invariants inside isolated tempdirs with Node absent from PATH.",
+      "behavior_id": "B-06ae8a8c",
+      "id": "CON-0015"
+    }
+  ],
+  "scope": {
+    "in": [],
+    "out": []
+  },
+  "risk": {
+    "level": "lightweight",
+    "triggers": [
+      "authority_expansion_or_external_commitment"
+    ]
+  },
+  "authority": {
+    "autonomous_repairs": true,
+    "scope_change": "human",
+    "preauthorized_actions": [],
+    "autonomous": {
+      "id": "AUT-0001",
+      "granted_by": "Rodney Willis",
+      "repository_grant": null,
+      "plan": ".gdd/plans/2026-12-ro-core-hardening-and-acceptance-ux.md",
+      "plan_approved_by": "Rodney Willis",
+      "plan_digest": "sha256:74ca218d1b927bd322215ecdaa57d289e42078682f0216a81119933faaf0a661",
+      "covers": [
+        "behavior amend",
+        "behavior remove",
+        "behavior report-defect",
+        "behavior capture --defect",
+        "work add --kind defect",
+        "finding waive",
+        "goal amend (criteria, constraints, promises)"
+      ],
+      "at": "2026-12-02T20:35:09.082Z"
+    }
+  },
+  "base_commit": "c16c1747db1426419f4e1aa268a07fa44fbdad30",
+  "priority": {
+    "band": "next",
+    "rank": 2,
+    "source": "read-time-default"
+  },
+  "status": "accepted",
+  "branch": "goal/goal-2026-12-ro-core-hardening-and-acceptance-ux",
+  "integration_branch": "release/rel-2026-12-ro-core-hardening-and-acceptance-ux",
+  "created_at": "2026-12-02T20:35:09.082Z",
+  "updated_at": "2026-12-03T00:14:47.982Z",
+  "origin": {
+    "idea_id": "IDEA-2026-12-ro-core-hardening-and-acceptance-ux",
+    "plan": ".gdd/plans/2026-12-ro-core-hardening-and-acceptance-ux.md",
+    "plan_digest": "sha256:74ca218d1b927bd322215ecdaa57d289e42078682f0216a81119933faaf0a661"
+  },
+  "certification_required": true,
+  "test_registry_required": true,
+  "input_forms": [
+    {
+      "input": "Existing goal identifier on `ro goal create --id`",
+      "usage": "caller-supplied string",
+      "accepts": "canonical goal ID not already present in `.ro/goals/`",
+      "because": "silently overwriting an existing goal destroys active work items and counters",
+      "otherwise": "`goal_already_exists`"
+    },
+    {
+      "input": "GDD `32.1.3`+ migration snapshot",
+      "usage": "`.gdd/` directory read by `migrate_from_gdd`",
+      "accepts": "valid JSON/JSONL goal and `graph.json` records including `\"verified\"` criterion status and canonical `goal.json` status with or without a `\"goal\"` node",
+      "because": "already-verified criteria and goal states must survive cutover intact",
+      "otherwise": "`migration_source_invalid`"
+    },
+    {
+      "input": "Behavior `applies_to` glob pattern",
+      "usage": "string pattern matched by `path_matches_pattern`",
+      "accepts": "forward-slash normalized paths, exact paths, `dir/`, `dir/**`, `*.ext`, and recursive `**/*.ext` / `prefix/**/*.ext` globs without `..` traversal",
+      "because": "recursive behavior globs must enforce traceability consistently across nested crates",
+      "otherwise": "`false` (no match) or `path_outside_workspace` for unsafe paths"
+    },
+    {
+      "input": "`--harness` on `ro run`",
+      "usage": "optional CLI flag paired with `--role`",
+      "accepts": "omitted (selects first rung for `--role` in pinned `.ro/models.json`) or closed `AgentHarness` variant explicitly configured for `(role, harness)`",
+      "because": "silent fallback when explicit `--harness` is wrong dispatches an unintended model/provider",
+      "otherwise": "`invalid_argument`"
+    },
+    {
+      "input": "`api_key_env` in `EnvAllowlist`",
+      "usage": "pinned config field in `.ro/models.json` or library call",
+      "accepts": "non-empty env var name excluding reserved `HOME`, `PATH`, `USERPROFILE`, `PATHEXT` (case-insensitive)",
+      "because": "forwarding host `HOME`/`PATH` breaks child environment isolation",
+      "otherwise": "`env_var_not_allowlisted`"
+    },
+    {
+      "input": "`generator_version` and template `id` in `SurfaceManager::with_templates`",
+      "usage": "library inputs",
+      "accepts": "non-empty trimmed strings",
+      "because": "invalid metadata must reject before writing any surface file to disk",
+      "otherwise": "`surface_manifest_invalid`"
+    },
+    {
+      "input": "`--json` on `ro mcp serve`",
+      "usage": "CLI boolean flag",
+      "accepts": "suppressed for trailing CLI summary output while MCP JSON-RPC frames stream on stdout",
+      "because": "trailing non-JSON-RPC JSON corrupts stdio MCP transport",
+      "otherwise": "invalid CLI flags fail with `invalid_argument`"
+    },
+    {
+      "input": "`--consequence` on `ro finding add` and `consequence` on `ro_finding_add`",
+      "usage": "optional UTF-8 string (valid on both `advisory` and `blocking` findings)",
+      "accepts": "non-empty trimmed UTF-8 text free of ASCII control characters (`< 0x20` or `0x7f`), or omitted/`None` (which triggers `consequence_missing: true` in `BeforeYouAcceptReport`)",
+      "because": "human approvers need safe, scannable consequences in Markdown tables",
+      "otherwise": "`invalid_argument` on CLI or `invalid_params` on MCP"
+    },
+    {
+      "input": "`--output` path on `ro goal acceptance-report`",
+      "usage": "optional filesystem path",
+      "accepts": "non-empty workspace-confined file path outside `.ro/` and `.gdd/` metadata prefixes and not an existing directory (resolved safely without symlink escapes, overwriting target file if present)",
+      "because": "report export must never corrupt `.ro/`/`.gdd/` state or write outside the repository workspace",
+      "otherwise": "`path_outside_workspace` or `invalid_argument`"
+    }
+  ],
+  "outcomes": [
+    "O-0c7b6d6f",
+    "O-b60cff19",
+    "O-29204322",
+    "O-8c81a2bc",
+    "O-9b4992a9",
+    "O-2a6e6f7d",
+    "O-8da72293",
+    "O-9325807b",
+    "O-923bb115",
+    "O-9d980a88",
+    "O-a3fe68d8",
+    "O-9d60abad",
+    "O-1e794015",
+    "O-2174e4f9",
+    "O-5232aef8",
+    "O-454ce1de"
+  ],
+  "landed_at": "2026-12-02T22:02:19.649Z"
+}

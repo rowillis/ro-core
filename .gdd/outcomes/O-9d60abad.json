@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "id": "O-9d60abad",
+  "statement": "Child environment allowlisting refuses reserved HOME and PATH names as api_key_env so rung credentials cannot override isolated paths.",
+  "area_id": "AREA-authority-and-execution",
+  "status": "confirmed",
+  "kind": "delivered",
+  "source": {"goal_ids":["GOAL-2026-12-ro-core-hardening-and-acceptance-ux"],"idea_ids":[],"plans":[]},
+  "proposed_by": {
+    "actor": "controller",
+    "goal_id": null,
+    "at": "2026-12-02T20:16:07.945Z"
+  },
+  "amended_by": [],
+  "approvals": [
+    {
+      "action": "confirm",
+      "approved_by": "Rodney Willis",
+      "at": "2026-12-02T20:16:08.161Z"
+    }
+  ],
+  "history": [
+    {
+      "at": "2026-12-02T20:16:07.945Z",
+      "actor": "controller",
+      "action": "propose"
+    },
+    {
+      "at": "2026-12-02T20:16:08.161Z",
+      "actor": "controller",
+      "action": "confirm",
+      "approved_by": "Rodney Willis"
+    }
+  ],
+  "created_at": "2026-12-02T20:16:07.945Z",
+  "updated_at": "2026-12-02T20:35:09.082Z"
+}

@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0",
+  "id": "REL-2026-12-ro-core-hardening-and-acceptance-ux",
+  "branch": "release/rel-2026-12-ro-core-hardening-and-acceptance-ux",
+  "name": "Ro-core Hardening and Acceptance UX (Slices 1-2)",
+  "kind": "batch",
+  "goal_ids": [
+    "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+    "GOAL-2026-12-ro-core-acceptance-ux"
+  ],
+  "status": "complete",
+  "created_at": "2026-12-02T20:35:19.553Z",
+  "deployed_at": null,
+  "order": [
+    {
+      "goal": "GOAL-2026-12-ro-core-acceptance-ux",
+      "after": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux",
+      "recorded_by": "controller",
+      "recorded_at": "2026-12-02T20:35:19.739Z"
+    }
+  ],
+  "composition_evidence": [
+    {
+      "summary": "Verified both landed slices (hardening + acceptance UX) on release/rel-2026-12-ro-core-hardening-and-acceptance-ux at dd967ec with live 3-OS CI run 46990241056 passing across ubuntu-latest, macos-latest, and windows-latest.",
+      "verdict": "pass",
+      "full_run": {
+        "source": "gdd",
+        "id_or_url": "RUN-20261202T230130Z-dd967ec9",
+        "commit": "dd967ec9044356516c5854ca331bdf4c114aa598",
+        "verdict": "pass"
+      },
+      "counts": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "todo": 0,
+        "available": false
+      },
+      "failing_names": [],
+      "gates": [],
+      "references": [],
+      "baseline": {
+        "GOAL-2026-12-ro-core-acceptance-ux": "EVT-000041",
+        "GOAL-2026-12-ro-core-hardening-and-acceptance-ux": "EVT-000057"
+      },
+      "fingerprint": "f810a052e7e4c03da95aa4ff9467685fe5e4b695187a44cc61fcb2404571564a",
+      "recorded_by": "controller",
+      "recorded_at": "2026-12-02T23:01:30.672Z"
+    }
+  ]
+}

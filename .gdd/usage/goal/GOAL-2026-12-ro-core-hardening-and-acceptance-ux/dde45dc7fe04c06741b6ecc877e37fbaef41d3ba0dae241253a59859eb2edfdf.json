@@ -1,0 +1,118 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "kind": "goal",
+    "id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux"
+  },
+  "node_id": null,
+  "round": null,
+  "role": "advisor",
+  "provider": "gemini",
+  "model": "gemini-4-neon-high",
+  "reasoning": null,
+  "source": "read",
+  "attribution": "given",
+  "backfilled": false,
+  "started_at": "2026-12-02T21:38:22.000Z",
+  "ended_at": "2026-12-02T21:39:09.000Z",
+  "tokens": {
+    "input": 132009,
+    "cache_read": 403827,
+    "output": 3307
+  },
+  "as_reported": {
+    "input_tokens": 132009,
+    "cache_read_tokens": 403827,
+    "output_tokens": 3307
+  },
+  "turns": 7,
+  "turn_lines": [
+    {
+      "n": 1,
+      "tokens": {
+        "input": 23749,
+        "cache_read": 0,
+        "output": 433
+      },
+      "started_at": "2026-12-02T21:38:22.000Z",
+      "ended_at": "2026-12-02T21:38:23.000Z",
+      "duration_ms": 1000
+    },
+    {
+      "n": 2,
+      "tokens": {
+        "input": 6315,
+        "cache_read": 23750,
+        "output": 246
+      },
+      "started_at": "2026-12-02T21:38:23.000Z",
+      "ended_at": "2026-12-02T21:38:31.000Z",
+      "duration_ms": 8000
+    },
+    {
+      "n": 3,
+      "tokens": {
+        "input": 16851,
+        "cache_read": 30066,
+        "output": 320
+      },
+      "started_at": "2026-12-02T21:38:31.000Z",
+      "ended_at": "2026-12-02T21:38:36.000Z",
+      "duration_ms": 5000
+    },
+    {
+      "n": 4,
+      "tokens": {
+        "input": 32158,
+        "cache_read": 46918,
+        "output": 288
+      },
+      "started_at": "2026-12-02T21:38:36.000Z",
+      "ended_at": "2026-12-02T21:38:42.000Z",
+      "duration_ms": 6000
+    },
+    {
+      "n": 5,
+      "tokens": {
+        "input": 17711,
+        "cache_read": 79077,
+        "output": 1136
+      },
+      "started_at": "2026-12-02T21:38:42.000Z",
+      "ended_at": "2026-12-02T21:38:48.000Z",
+      "duration_ms": 6000
+    },
+    {
+      "n": 6,
+      "tokens": {
+        "input": 32487,
+        "cache_read": 96789,
+        "output": 446
+      },
+      "started_at": "2026-12-02T21:38:48.000Z",
+      "ended_at": "2026-12-02T21:39:00.000Z",
+      "duration_ms": 12000
+    },
+    {
+      "n": 7,
+      "tokens": {
+        "input": 2738,
+        "cache_read": 127227,
+        "output": 438
+      },
+      "started_at": "2026-12-02T21:39:00.000Z",
+      "ended_at": "2026-12-02T21:39:09.000Z",
+      "duration_ms": 9000
+    }
+  ],
+  "tool_uses": 18,
+  "time_ms": {
+    "model": 47000
+  },
+  "worker": {
+    "session_id": "ade94f0f-7a4f-4547-a963-739462ad6311"
+  },
+  "transcript_sha256": "5a645e0f08a17f99da80061eefb8a16b5dea18890538ce6db3b0e00fb6195e1a",
+  "recorded_by": "controller",
+  "recorded_at": "2026-12-02T21:38:20.072Z"
+}

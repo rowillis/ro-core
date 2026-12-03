@@ -17,95 +17,95 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "`cargo test -p ro-surfaces` verifies surface templates remain packaged inside `crates/ro-surfaces/templates/`, generates managed agent surfaces into `tempfile::TempDir` with `.ro/surfaces-manifest.json` SHA-256 entries, detects local drift (`surface_hash_drift`), and refuses to overwrite unowned pre-existing files (`surface_unowned_conflict`).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-surfaces` verifies surface templates remain packaged inside `crates/ro-surfaces/templates/`, generates managed agent surfaces into `tempfile::TempDir` with `.ro/surfaces-manifest.json` SHA-256 entries, detects local drift (`surface_hash_drift`), and refuses to overwrite unowned pre-existing files (`surface_unowned_conflict`)."
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T13:06:50.487Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "`./gdd surfaces check --json` at the repository root remains clean (`\"drift\": []`, `\"orphans\": []`, `\"nested\": []`) after `crates/ro-surfaces`, `Cargo.toml`, and `.github/workflows/ci.yml` land, confirming zero overwrite of root `.agents/`, `.claude/`, `.codex/`, `.pi/`, `.grok/`, `.github/prompts/`, `.github/agents/`, `.github/copilot-instructions.md`, or `.github/workflows/gdd.yml`.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`./gdd surfaces check --json` at the repository root remains clean (`\"drift\": []`, `\"orphans\": []`, `\"nested\": []`) after `crates/ro-surfaces`, `Cargo.toml`, and `.github/workflows/ci.yml` land, confirming zero overwrite of root `.agents/`, `.claude/`, `.codex/`, `.pi/`, `.grok/`, `.github/prompts/`, `.github/agents/`, `.github/copilot-instructions.md`, or `.github/workflows/gdd.yml`."
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T13:06:50.487Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "After Rodney Willis pushes both repos and the coordinator pre-warms Cargo's GitHub Git cache at Checkpoint 2, Slice 4 updates `Cargo.toml` and `Cargo.lock` to `https://github.com/rowillis/ro-suite.git` (`rev = \"<sha>\"`) offline; `.github/workflows/ci.yml` passes `cargo test --workspace` (including `ro-store` `LockFileEx`, `ro-authority` `CONIN$`, and `ro-exec` Windows `.cmd`/`PATH` tests) on `ubuntu-latest`, `macos-latest`, and `windows-latest` at the last source commit `<src-sha>`, with person-attested CI run URL + `<src-sha>` recorded and `git diff <src-sha>..HEAD -- . ':!.gdd'` empty at close.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "After Rodney Willis pushes both repos and the coordinator pre-warms Cargo's GitHub Git cache at Checkpoint 2, Slice 4 updates `Cargo.toml` and `Cargo.lock` to `https://github.com/rowillis/ro-suite.git` (`rev = \"<sha>\"`) offline; `.github/workflows/ci.yml` passes `cargo test --workspace` (including `ro-store` `LockFileEx`, `ro-authority` `CONIN$`, and `ro-exec` Windows `.cmd`/`PATH` tests) on `ubuntu-latest`, `macos-latest`, and `windows-latest` at the last source commit `<src-sha>`, with person-attested CI run URL + `<src-sha>` recorded and `git diff <src-sha>..HEAD -- . ':!.gdd'` empty at close."
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T13:00:58.422Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "`cargo test -p ro-integration-tests --test windows_fs` passes locally on POSIX and on `windows-latest` in GitHub Actions CI at `<src-sha>`, covering NTFS directory junctions and symlinks/reparse points (`O_NOFOLLOW`-equivalent safe open), repository paths containing spaces, `#`, and `%`, and case-insensitive collision and skip rules.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`cargo test -p ro-integration-tests --test windows_fs` passes locally on POSIX and on `windows-latest` in GitHub Actions CI at `<src-sha>`, covering NTFS directory junctions and symlinks/reparse points (`O_NOFOLLOW`-equivalent safe open), repository paths containing spaces, `#`, and `%`, and case-insensitive collision and skip rules."
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T13:00:58.422Z"
     },
     {
       "id": "CON-0001",
       "type": "constraint",
       "title": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-BOOTSTRAP] Bootstrap isolation while GDD 32.1.3 governs ro-core: never overwrite repo-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml, AGENTS.md, CLAUDE.md, gdd, gdd.cmd, .gdd-controller/); additive .github/workflows/ci.yml is permitted; keep ro-core templates inside crates/ro-surfaces/templates/; run all ro/.ro/ integration tests inside tempfile::TempDir (source: docs/ro-core-cutover-handoff.md §3, commit 5e38dc0)."
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T13:06:50.487Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[GLOBAL-RUST-OFFLINE] Standalone Rust offline-first engine (SDEC-07, SDEC-04): zero Node.js runtime dependency when running ro, native .ro/ state directory with one-time ro migrate-from-gdd importer, clean ergonomic ro CLI/JSON parity with gdd-v2 32.1.3 gate invariants, and shared contract seam in ../ro-suite/crates/suite-contracts (source: ro-planning/architecture/decisions.md SDEC-04/SDEC-07 commit 5580228; docs/ro-core-cutover-handoff.md §4 #1/#4/#5 commit 5e38dc0)."
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T13:06:50.487Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "[CON-03] Zero-shell subprocess execution, child env allowlist, safe temp dirs, and uniform read-only rungs (CMP-01, CON-03): Command::new(exe).args(argv) with structured per-arg placeholder binding (zero /bin/sh -c, cmd /c, shell: true, or string interpolation), env_clear() child env allowlist, Windows relative-PATH rejection and shell-free .cmd/.bat resolution, https://-only OS-native URL launcher, tempfile 0700/0600 temp dirs, and uniform read-only rung allowlist banning bare node, rg, git diff, and git log write escapes (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-03, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-03] Zero-shell subprocess execution, child env allowlist, safe temp dirs, and uniform read-only rungs (CMP-01, CON-03): Command::new(exe).args(argv) with structured per-arg placeholder binding (zero /bin/sh -c, cmd /c, shell: true, or string interpolation), env_clear() child env allowlist, Windows relative-PATH rejection and shell-free .cmd/.bat resolution, https://-only OS-native URL launcher, tempfile 0700/0600 temp dirs, and uniform read-only rung allowlist banning bare node, rg, git diff, and git log write escapes (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-03, commit 5580228)."
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T13:06:50.487Z"
     },
     {
       "id": "CON-0004",
       "type": "constraint",
       "title": "[CON-06] Manifest-owned surfaces and real Windows CI coverage (CMP-05, CMP-06, CON-06): SHA-256 manifest ownership tracking (never brittle comment-header matching) refusing silent overwrite of customized/unowned files; cross-platform CI matrix (ubuntu-latest, macos-latest, windows-latest) with ro-integration-tests windows_fs covering NTFS symlinks/junctions, O_NOFOLLOW/reparse-point safety, paths with spaces/#/% and case-insensitive collision/skip rules (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-06, commit 5580228).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "[CON-06] Manifest-owned surfaces and real Windows CI coverage (CMP-05, CMP-06, CON-06): SHA-256 manifest ownership tracking (never brittle comment-header matching) refusing silent overwrite of customized/unowned files; cross-platform CI matrix (ubuntu-latest, macos-latest, windows-latest) with ro-integration-tests windows_fs covering NTFS symlinks/junctions, O_NOFOLLOW/reparse-point safety, paths with spaces/#/% and case-insensitive collision/skip rules (source: ro-planning/contracts/ro-core-hardening-contracts.md CON-06, commit 5580228)."
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T13:00:58.422Z"
     },
     {
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement SHA-256 manifest-owned surface manager and crate-local templates in ro-surfaces",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -118,16 +118,23 @@
           "Cargo.lock",
           "crates/ro-surfaces/**"
         ],
-        "plan_row": 459
+        "plan_row": 459,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented ro-surfaces crate with crate-local templates under crates/ro-surfaces/templates/, SHA-256 manifest ownership (.ro/surfaces-manifest.json), atomic preflight drift/unowned conflict refusal (surface_hash_drift, surface_unowned_conflict), closed-set surface target validation, symlink rejection, and TempDir integration tests.",
+          "scope": "in",
+          "at": "2026-12-02T12:18:03.583Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T12:18:15.645Z"
     },
     {
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Update suite-contracts to GitHub URL, add cross-platform CI matrix, create ro-integration-tests windows_fs suite, and remediate any Windows-exposed Batch 1 issues",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -144,31 +151,1290 @@
           "crates/ro-authority/**",
           "crates/ro-exec/**"
         ],
-        "plan_row": 460
+        "plan_row": 460,
+        "criterion_claim": {
+          "criterion": "SC-0003",
+          "claim": "Switched suite-contracts to pinned GitHub URL offline in Cargo.toml/Cargo.lock, added cross-platform GitHub Actions CI matrix (.github/workflows/ci.yml for ubuntu-latest/macos-latest/windows-latest) with clean root GDD surfaces, added ro-store safe_fs primitives (O_NOFOLLOW/FILE_FLAG_OPEN_REPARSE_POINT, case-insensitive collision and skip rules) and ro-integration-tests windows_fs suite, fixed ro-exec percent-in-path Windows shim expansion, and added live Windows CONIN$ and .cmd/PATH tests.",
+          "scope": "in",
+          "at": "2026-12-02T12:28:37.393Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T12:28:46.477Z"
     },
     {
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Verify manifest surface drift protection and Windows/POSIX filesystem safety",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
         "priority": 50,
         "capability": "verify",
-        "retry_count": 0,
+        "retry_count": 1,
         "retry_limit": 3,
         "paths": [
           "crates/ro-surfaces/**",
           "crates/ro-integration-tests/**"
         ],
-        "plan_row": 461
+        "plan_row": 461,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Verified at HEAD 4de3139 (no source diff vs src-sha 2ddd8ad): ro-surfaces TempDir tests cover template packaging, .ro/surfaces-manifest.json SHA-256 entries, surface_hash_drift and surface_unowned_conflict, passing in gate EVD-0007 and CI run 46886648709; windows_fs junction/collision coverage and a clean gdd surfaces check also confirmed.",
+          "scope": "in",
+          "at": "2026-12-02T13:02:34.266Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-02T12:11:04.970Z",
-      "updated_at": "2026-12-02T12:11:04.970Z"
+      "updated_at": "2026-12-02T13:02:38.575Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "15 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/ro-surfaces/Cargo.toml",
+          "crates/ro-surfaces/src/error.rs",
+          "crates/ro-surfaces/src/lib.rs",
+          "crates/ro-surfaces/src/manager.rs",
+          "crates/ro-surfaces/src/manifest.rs",
+          "crates/ro-surfaces/src/templates.rs",
+          "crates/ro-surfaces/templates/commands/ro.md",
+          "crates/ro-surfaces/templates/github/copilot-instructions.md",
+          "crates/ro-surfaces/templates/skills/ro-goal/SKILL.md",
+          "crates/ro-surfaces/templates/skills/ro-plan/SKILL.md",
+          "crates/ro-surfaces/templates/skills/ro-run/SKILL.md",
+          "crates/ro-surfaces/templates/skills/ro/SKILL.md",
+          "crates/ro-surfaces/tests/surface_manager.rs"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "reused ro_store::atomic::{atomic_write_bytes, atomic_write_json, read_json, sha256_hex} from crates/ro-store/src/atomic.rs"
+        }
+      },
+      "created_at": "2026-12-02T12:18:03.583Z",
+      "updated_at": "2026-12-02T12:18:03.583Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "19df455952e940951dfbbf9ab9fca1a37aabfe455691c6d2d9283a695d644be0",
+        "summary": "./gdd surfaces check --json at repository root: ok=true, rendered=71, drift=[], orphans=[], nested=[] after crates/ro-surfaces and Cargo.toml/Cargo.lock changes.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T12:18:15.645Z",
+      "updated_at": "2026-12-02T12:18:15.645Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "19df455952e940951dfbbf9ab9fca1a37aabfe455691c6d2d9283a695d644be0",
+        "summary": "cargo test -p ro-surfaces --offline: TDD red->green (0/8 before impl; 9/9 passed, 0 warnings after) covering crates/ro-surfaces/templates/ packaging, TempDir .ro/surfaces-manifest.json SHA-256 sync/check, surface_hash_drift, surface_unowned_conflict, atomic v1->v2 upgrades, closed-set unknown_surface_target, manifest/path/case-collision validation, and symlink refusal.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T12:18:23.024Z",
+      "updated_at": "2026-12-02T12:18:23.024Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "13 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          ".github/workflows/ci.yml",
+          "Cargo.lock",
+          "Cargo.toml",
+          "crates/ro-authority/tests/con01_authority.rs",
+          "crates/ro-exec/src/windows_path.rs",
+          "crates/ro-exec/tests/con03_exec.rs",
+          "crates/ro-integration-tests/Cargo.toml",
+          "crates/ro-integration-tests/src/lib.rs",
+          "crates/ro-integration-tests/tests/windows_fs.rs",
+          "crates/ro-store/src/archive.rs",
+          "crates/ro-store/src/error.rs",
+          "crates/ro-store/src/lib.rs",
+          "crates/ro-store/src/safe_fs.rs"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "Reused existing crate-internal unicode_nfd::to_nfd and ro-store/ro-surfaces/ro-exec APIs"
+        }
+      },
+      "created_at": "2026-12-02T12:28:37.393Z",
+      "updated_at": "2026-12-02T12:28:37.393Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "test pass for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0002",
+        "fingerprint": "602a28eba613569672e5f4124f2db06b0a93b2ee2d03d9be4cbad4d9aa55a839",
+        "summary": "cargo test --offline --locked -p ro-store -p ro-authority -p ro-exec -p ro-integration-tests passed (ro-store 18/18, ro-authority 11/11, ro-exec 17/17 including new percent-in-path shim regression test observed failing before fix, ro-integration-tests windows_fs 5/5); ./gdd surfaces check --json returned rendered=71, drift=[], orphans=[], nested=[]",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T12:28:46.477Z",
+      "updated_at": "2026-12-02T12:28:46.477Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+        "fingerprint": "sha256:8a39bdf7495cb73b2f5a1896da37dd8e8b3aedfa193c829450c36ceb222b8e0c",
+        "commit": "c87fe11546502aa4425c43aa89f281b6b695ded0",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 25832,
+        "run_id": "RUN-20261202T124121Z-c87fe115",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "3060ac70e8e0dab4e34a26f8e65b19a85812d099a162af9b296d2edbbf3c54ed",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T124121Z-c87fe115.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "3dad0f4cab73bf5b3d1a118287068de3c063aacf91739776a538803ca0faf758"
+      },
+      "created_at": "2026-12-02T12:41:21.455Z",
+      "updated_at": "2026-12-02T12:41:21.455Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "test fail for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0003",
+        "fingerprint": "037fbc1f29710c6476ccf96c1ea0a6640f274182dd3e208ec23b88348a0cc42c",
+        "summary": "POSIX probes pass at d03c45c4 (ro-surfaces 9/9, windows_fs 5/5, gdd surfaces check rendered=71 drift=[]). Verification fails: (1) ro-surfaces uses FileType::is_symlink() which misses Windows NTFS junctions and breaks windows_fs on windows-latest; (2) collision/test gaps in safe_fs/ro-surfaces/windows_fs; (3) no GitHub Actions ubuntu/macos/windows-latest CI run URL + src-sha recorded for SC-0003/SC-0004 (EVD-0004 is POSIX exit-only).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T12:49:43.185Z",
+      "updated_at": "2026-12-02T12:49:43.185Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "test failure for WORK-0003",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "POSIX probes pass at d03c45c4 (ro-surfaces 9/9, windows_fs 5/5, gdd surfaces check rendered=71 drift=[]). Verification fails: (1) ro-surfaces uses FileType::is_symlink() which misses Windows NTFS junctions and breaks windows_fs on windows-latest; (2) collision/test gaps in safe_fs/ro-surfaces/windows_fs; (3) no GitHub Actions ubuntu/macos/windows-latest CI run URL + src-sha recorded for SC-0003/SC-0004 (EVD-0004 is POSIX exit-only).",
+        "subject_id": "WORK-0003",
+        "evidence_id": "EVD-0005",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T12:49:43.185Z",
+          "by": "controller"
+        },
+        "resolution": "Fixed code and test defects from FIND-0002 (ro-surfaces NTFS junction/reparse-point and nofollow reads) and FIND-0003 (directory-casing collisions, ro-surfaces collision/duplicate checks, CI symlink assertion). Verified with cargo test --offline --locked -p ro-store -p ro-surfaces -p ro-integration-tests (18/18, 10/10, 5/5) and ./gdd surfaces check --json (drift=[]). Live GitHub Actions CI matrix + person-attested URL/<src-sha> remain tracked by FIND-0004."
+      },
+      "created_at": "2026-12-02T12:49:43.185Z",
+      "updated_at": "2026-12-02T12:58:21.421Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "ro-surfaces uses FileType::is_symlink() instead of ro_store::safe_fs::is_symlink_or_reparse_point, allowing Windows NTFS directory junctions to bypass traversal checks and fail windows_fs CI",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "ro-surfaces uses FileType::is_symlink() instead of ro_store::safe_fs::is_symlink_or_reparse_point, allowing Windows NTFS directory junctions to bypass traversal checks and fail windows_fs CI",
+        "subject_id": "WORK-0001",
+        "affected_node_ids": [
+          "SC-0001",
+          "SC-0004",
+          "CON-0004"
+        ],
+        "blocking_claim": {
+          "reason": "On Rust 1.75+ (workspace rustc 1.100.0; CI stable), FileType::is_symlink() returns false for Windows NTFS directory junctions (IO_REPARSE_TAG_MOUNT_POINT from mklink /J). crates/ro-surfaces/src/manifest.rs:115,197 and manager.rs:145,264,298 check meta.file_type().is_symlink() and use fs::read/read_json instead of reusing ro_store::safe_fs::is_symlink_or_reparse_point and open_file_nofollow/open_workspace_file_nofollow. On windows-latest, SurfaceManager::sync_all() traverses the .agents NTFS junction in crates/ro-integration-tests/tests/windows_fs.rs:193-211, writes outside the workspace, and fails the test.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000023",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T12:50:11.135Z",
+          "by": "controller"
+        },
+        "resolution": "Replaced FileType::is_symlink() and fs::read/read_json in crates/ro-surfaces/src/manifest.rs and manager.rs with ro_store::safe_fs::is_symlink_or_reparse_point, metadata_is_symlink_or_reparse_point, and open_workspace_file_nofollow, and mapped StoreError::SymlinkOrReparsePointForbidden to SurfaceError::SurfaceSymlinkForbidden so Windows NTFS directory junctions and reparse points are refused."
+      },
+      "created_at": "2026-12-02T12:50:11.135Z",
+      "updated_at": "2026-12-02T12:57:39.447Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "Case-insensitive collision and Windows symlink test gaps in ro-store safe_fs, ro-surfaces, and ro-integration-tests windows_fs",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "Case-insensitive collision and Windows symlink test gaps in ro-store safe_fs, ro-surfaces, and ro-integration-tests windows_fs",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0004",
+          "CON-0004"
+        ],
+        "blocking_claim": {
+          "reason": "(1) crates/ro-store/src/safe_fs.rs:211-254 (check_case_insensitive_collisions) and archive.rs:137-175 miss directory-casing collisions across distinct filenames (e.g. Dir/a.txt vs dir/b.txt returns Ok(()) even though Dir/ and dir/ collide on Windows NTFS and macOS APFS). (2) crates/ro-surfaces/src/manifest.rs:160 and manager.rs:120-136 use to_ascii_lowercase() instead of ro_store::safe_fs::fold_path_for_collision (missing Unicode NFC/NFD collisions) and sync_selected ignores duplicate identical rel_path templates. (3) crates/ro-integration-tests/tests/windows_fs.rs:215,233 wraps symlink_file/symlink_dir in if .is_ok(), silently skipping NTFS symlink checks if symlink creation fails on windows-latest CI instead of failing when CI is set.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000023",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T12:50:32.763Z",
+          "by": "controller"
+        },
+        "resolution": "Fixed directory-casing and Unicode NFC/NFD directory collisions across distinct filenames in ro-store safe_fs.rs and archive.rs; switched ro-surfaces manifest.rs and manager.rs to reuse check_case_insensitive_collisions and reject duplicate rel_path templates; made windows_fs.rs fail when CI is set if NTFS symlink creation fails. Verified red->green with cargo test --offline --locked -p ro-store -p ro-surfaces -p ro-integration-tests."
+      },
+      "created_at": "2026-12-02T12:50:32.763Z",
+      "updated_at": "2026-12-02T12:57:59.218Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "Live GitHub Actions CI matrix (ubuntu-latest, macos-latest, windows-latest) has not been executed or recorded at <src-sha> for SC-0003 and SC-0004",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "Live GitHub Actions CI matrix (ubuntu-latest, macos-latest, windows-latest) has not been executed or recorded at <src-sha> for SC-0003 and SC-0004",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003",
+          "SC-0004",
+          "CON-0004"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0003 and SC-0004 require .github/workflows/ci.yml to pass cargo test --workspace (including ro-store LockFileEx, ro-authority CONIN$, ro-exec Windows .cmd/PATH tests) and ro-integration-tests --test windows_fs on ubuntu-latest, macos-latest, and windows-latest at the last source commit <src-sha>, with person-attested CI run URL + <src-sha> recorded and git diff <src-sha>..HEAD -- . ':!.gdd' empty. WORK-0002 claimed SC-0003 with local POSIX evidence only (EVD-0003), and controller gate EVD-0004 (T-82d64a57) is POSIX exit-only; no #[cfg(windows)] code has compiled or passed on windows-latest and no CI run URL + <src-sha> is recorded in graph.json or events.jsonl.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000023",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-02T12:51:36.006Z",
+          "by": "controller"
+        },
+        "resolution": "Executed live GitHub Actions 3-OS CI matrix (ubuntu-latest, macos-latest, windows-latest) at headSha 8e61801509218af9f4682547a0f1f8658decec90 (src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80); all 3 runners succeeded in run https://github.com/rowillis/ro-core/actions/runs/46886648709."
+      },
+      "created_at": "2026-12-02T12:51:36.006Z",
+      "updated_at": "2026-12-02T13:01:05.547Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test pass for FIND-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0001",
+        "fingerprint": "22ec3f8b7e82c55f47e4dd6ae82cc4dda7d213430b9bc944bb67a33125af2c7b",
+        "summary": "TDD red->green: observed new collision/duplicate tests fail before fix (ro-surfaces 2 failed, windows_fs 1 failed); after fixing FIND-0002 and FIND-0003, cargo test --offline --locked -p ro-store -p ro-surfaces -p ro-integration-tests passed (ro-store 18/18, ro-surfaces 10/10, ro-integration-tests windows_fs 5/5, 0 warnings) and ./gdd surfaces check --json returned ok=true, rendered=71, drift=[], orphans=[], nested=[]. Live GitHub Actions CI matrix remains tracked by FIND-0004.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T12:57:30.157Z",
+      "updated_at": "2026-12-02T12:57:30.157Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+        "fingerprint": "sha256:8a39bdf7495cb73b2f5a1896da37dd8e8b3aedfa193c829450c36ceb222b8e0c",
+        "commit": "8e61801509218af9f4682547a0f1f8658decec90",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 26059,
+        "run_id": "RUN-20261202T125917Z-8e618015",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 3,
+        "registry_digest": "a94e638a8691a8d92cf42cefeebeac7c1374317f29a44f988493304afacf7e0e",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T125917Z-8e618015.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "3dad0f4cab73bf5b3d1a118287068de3c063aacf91739776a538803ca0faf758"
+      },
+      "created_at": "2026-12-02T12:59:17.129Z",
+      "updated_at": "2026-12-02T12:59:17.129Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "838a7773f403476b6f86491e51423a370cbe9c4c2a318378074c1bfd27434eac",
+        "summary": "GitHub Actions CI run 46886648709 completed with conclusion=success at headSha 8e61801509218af9f4682547a0f1f8658decec90 (source tree identical to src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80): Test (ubuntu-latest) passed in 44s, Test (macos-latest) passed in 50s, Test (windows-latest) passed in 1m22s.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:00:58.422Z",
+      "updated_at": "2026-12-02T13:00:58.422Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "test pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "64112d59ca9596d2173fee4e0551a28506ce273047171e5958a74ece61fa819c",
+        "summary": "GitHub Actions CI run 46886648709 completed with conclusion=success at headSha 8e61801509218af9f4682547a0f1f8658decec90 (source tree identical to src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80): Test (ubuntu-latest) passed in 44s, Test (macos-latest) passed in 50s, Test (windows-latest) passed in 1m22s.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:00:58.422Z",
+      "updated_at": "2026-12-02T13:00:58.422Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "089e7a1d1d12a49113962c75f0f18a209afe9a17bb38a11c0f7bcfa65ea00f8b",
+        "summary": "GitHub Actions CI run 46886648709 completed with conclusion=success at headSha 8e61801509218af9f4682547a0f1f8658decec90 (source tree identical to src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80): Test (ubuntu-latest) passed in 44s, Test (macos-latest) passed in 50s, Test (windows-latest) passed in 1m22s.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:00:58.422Z",
+      "updated_at": "2026-12-02T13:00:58.422Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "test pass for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0002",
+        "fingerprint": "602a28eba613569672e5f4124f2db06b0a93b2ee2d03d9be4cbad4d9aa55a839",
+        "summary": "GitHub Actions CI run 46886648709 completed with conclusion=success at headSha 8e61801509218af9f4682547a0f1f8658decec90 (source tree identical to src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80): Test (ubuntu-latest) passed in 44s, Test (macos-latest) passed in 50s, Test (windows-latest) passed in 1m22s.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:00:58.422Z",
+      "updated_at": "2026-12-02T13:00:58.422Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "test pass for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0003",
+        "fingerprint": "4c0a1b9e6b097381d4ea55662d1cb6a846d185af61f9a6938581cbb089a3ce32",
+        "summary": "HEAD 4de3139: no source diff vs src-sha 2ddd8ad, so gate EVD-0007 (T-82d64a57, rev 3, pass at 8e61801) and CI run 46886648709 (3-OS, on origin) cover it; gdd surfaces check: drift/orphans/nested empty. Review: ro-surfaces uses reparse-point checks per path component + nofollow reads + preflight; collision checks; TempDir drift/unowned/symlink tests; cfg(windows) mklink /J junction test. Local cargo and gh re-run not permitted here.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:02:38.575Z",
+      "updated_at": "2026-12-02T13:02:38.575Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "579c709de9354a6a3f94598f7080099f3b6bde9c7c285d46bf7353af6a34e0c1",
+        "summary": "Advisor review at c8f28be9 (no src diff vs 8e618015): SC-0001 ro-surfaces templates/, TempDir SHA-256 manifest, surface_hash_drift & surface_unowned_conflict verified via code review, gate EVD-0007 (exit-only pass) & 3-OS CI 46886648709; SC-0002/CON-0001 ./gdd surfaces check --json clean (rendered=71, drift/orphans/nested=[]), no root .ro/; CON-0002 offline Rust GitHub pin; CON-0003 zero-shell/shim %VAR% checks intact (local cargo EPERM).",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T125917Z-8e618015.json",
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:06:50.487Z",
+      "updated_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "b095690ae7687a9db010f227f33d8f275d282fa33be51a388feae9efa67c586f",
+        "summary": "Advisor review at c8f28be9 (no src diff vs 8e618015): SC-0001 ro-surfaces templates/, TempDir SHA-256 manifest, surface_hash_drift & surface_unowned_conflict verified via code review, gate EVD-0007 (exit-only pass) & 3-OS CI 46886648709; SC-0002/CON-0001 ./gdd surfaces check --json clean (rendered=71, drift/orphans/nested=[]), no root .ro/; CON-0002 offline Rust GitHub pin; CON-0003 zero-shell/shim %VAR% checks intact (local cargo EPERM).",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T125917Z-8e618015.json",
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:06:50.487Z",
+      "updated_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "1a59debd25a34d8d5178a272610678c08c070f7f0da1c573148e0cfb93b65619",
+        "summary": "Advisor review at c8f28be9 (no src diff vs 8e618015): SC-0001 ro-surfaces templates/, TempDir SHA-256 manifest, surface_hash_drift & surface_unowned_conflict verified via code review, gate EVD-0007 (exit-only pass) & 3-OS CI 46886648709; SC-0002/CON-0001 ./gdd surfaces check --json clean (rendered=71, drift/orphans/nested=[]), no root .ro/; CON-0002 offline Rust GitHub pin; CON-0003 zero-shell/shim %VAR% checks intact (local cargo EPERM).",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T125917Z-8e618015.json",
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:06:50.487Z",
+      "updated_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "7f6083ee7d2b1606c7cf1ccc05758bd6ed0570db99bd029761b0bc495d6cd04b",
+        "summary": "Advisor review at c8f28be9 (no src diff vs 8e618015): SC-0001 ro-surfaces templates/, TempDir SHA-256 manifest, surface_hash_drift & surface_unowned_conflict verified via code review, gate EVD-0007 (exit-only pass) & 3-OS CI 46886648709; SC-0002/CON-0001 ./gdd surfaces check --json clean (rendered=71, drift/orphans/nested=[]), no root .ro/; CON-0002 offline Rust GitHub pin; CON-0003 zero-shell/shim %VAR% checks intact (local cargo EPERM).",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T125917Z-8e618015.json",
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:06:50.487Z",
+      "updated_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "98768c499f419924b49a76c9b7b5d8ad5fc26d499498b4585f48a79ca1d8422d",
+        "summary": "Advisor review at c8f28be9 (no src diff vs 8e618015): SC-0001 ro-surfaces templates/, TempDir SHA-256 manifest, surface_hash_drift & surface_unowned_conflict verified via code review, gate EVD-0007 (exit-only pass) & 3-OS CI 46886648709; SC-0002/CON-0001 ./gdd surfaces check --json clean (rendered=71, drift/orphans/nested=[]), no root .ro/; CON-0002 offline Rust GitHub pin; CON-0003 zero-shell/shim %VAR% checks intact (local cargo EPERM).",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T125917Z-8e618015.json",
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:06:50.487Z",
+      "updated_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "e0451a55-e906-4f6c-946b-8d3ddf158109",
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "O-3d12e5f4"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "c8b3cd75ed6d77e50aba7a0fc65c8bf0f94280b6",
+        "contract_fingerprint": "0504cf441fa7081a909e56981bb343766d23e869941019e02ce581d80bb4bba0",
+        "code_fingerprint": "6a5fe30631fb2901eb8a5569a330b3a6b7471b6266af80cda1c092226075facf",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:936aea9afacf1ff8315d079e183d4d392844b42f881133835a2002fd3a19852c",
+        "transcript_fingerprint": "sha256:82277dbdb20934f40c292a3de10c8fe314c05d19e25f6b10977ecf8d78c1c7ea",
+        "report_path": ".gdd/reviews/GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/e0451a55-e906-4f6c-946b-8d3ddf158109.report.json",
+        "rung": {
+          "provider": "gemini",
+          "model": "gemini-4-neon-high",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "crates/ro-surfaces packages all 6 skill, command, and Copilot templates under crates/ro-surfaces/templates/, generates managed agent surfaces into tempfile::TempDir with SHA-256 digests in .ro/surfaces-manifest.json, fails closed before writing on local drift (surface_hash_drift) and unowned pre-existing files (surface_unowned_conflict, ignoring spoofed comment headers), validates closed-set SurfaceTarget values (unknown_surface_target) and case/Unicode/directory collisions, and rejects symlinks and Windows NTFS reparse points via ro_store::safe_fs. Covered by 10 integration tests in crates/ro-surfaces/tests/surface_manager.rs, passing controller gate EVD-0007 (T-82d64a57, cargo test --offline at clean commit 8e618015, valid at HEAD c8b3cd75), and independent review EVD-0013.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-surfaces/src/manager.rs:136-383",
+                "input_origin": "repository source at HEAD",
+                "expected": "Atomic preflight validating paths, collisions, symlinks/reparse points, ownership, and SHA-256 drift before writing surfaces or .ro/surfaces-manifest.json",
+                "observed": "SurfaceManager::sync_selected, check, and verify_clean enforce preflight validation, SurfaceHashDrift (surface_hash_drift), SurfaceUnownedConflict (surface_unowned_conflict), and nofollow reads via ro_store::safe_fs before atomic writes."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-surfaces/tests/surface_manager.rs:1-486",
+                "input_origin": "repository tests at HEAD",
+                "expected": "TempDir tests verifying template packaging under crates/ro-surfaces/templates/, .ro/surfaces-manifest.json SHA-256 entries, surface_hash_drift, and surface_unowned_conflict",
+                "observed": "10 tests in surface_manager.rs verify template packaging, TempDir sync/check, drift refusal, unowned conflict refusal (including spoofed headers), atomic upgrades, unknown_surface_target, manifest/collision validation, and symlink rejection."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller certification brief",
+                "expected": "Controller test gate passing at HEAD covering crates/ro-surfaces",
+                "observed": "T-82d64a57 (group **/*.rs, 20 files including crates/ro-surfaces/tests/surface_manager.rs) is PASS (run_pass, exit-only, registry revision 3) at HEAD c8b3cd75ed6d77e50aba7a0fc65c8bf0f94280b6 via EVD-0007."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0013",
+                "input_origin": "controller graph record",
+                "expected": "Passing independent_review evidence for SC-0001",
+                "observed": "EVD-0013 records independent_review pass for SC-0001."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The goal's diff modifies zero repository-root GDD surfaces (.agents/, .claude/, .codex/, .pi/, .grok/, .github/prompts/, .github/agents/, .github/copilot-instructions.md, .github/workflows/gdd.yml), creates no repo-root .ro/ directory, and adds only .github/workflows/ci.yml alongside untouched .github/workflows/gdd.yml. Two independent advisor reviews (EVD-0012 and EVD-0014) executed ./gdd surfaces check --json after the final source commit and confirmed ok=true, rendered=71, drift=[], orphans=[], nested=[]. (Note: the missing controller test-registry selection for crates/ro-store/**/*.rs is routed under Gaps routed back.)",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": ".github/workflows/ci.yml:1-31",
+                "input_origin": "repository source and brief diff at HEAD",
+                "expected": "Additive .github/workflows/ci.yml with zero edits to root GDD surfaces or .github/workflows/gdd.yml",
+                "observed": "Changed paths contain only .github/workflows/ci.yml, Cargo.toml, Cargo.lock, and crates/{ro-surfaces,ro-store,ro-exec,ro-authority,ro-integration-tests}; zero root GDD surface files were touched."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0014",
+                "input_origin": "controller graph record",
+                "expected": "Independent verification that ./gdd surfaces check --json is clean at repository root",
+                "observed": "EVD-0014 records independent_review pass for SC-0002 confirming ./gdd surfaces check --json returned rendered=71 with drift=[], orphans=[], nested=[]."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001"
+            ],
+            "rationale": "Cargo.toml and Cargo.lock are updated offline to https://github.com/rowillis/ro-suite.git rev a4f0e0bab022f91f2a87603a899e007f0371e0de (verified offline on POSIX by EVD-0007), and .github/workflows/ci.yml defines the ubuntu-latest, macos-latest, and windows-latest matrix running cargo test --workspace --locked (covering ro-store LockFileEx, ro-authority Win32ConinBackend CONIN$, and ro-exec Windows .cmd/PATH tests). However, SC-0003 explicitly requires a person-attested CI run URL + <src-sha> recorded; EVD-0008..EVD-0011 are unattested agent/producer claims in graph.json and events.jsonl with zero person attestation, no independent_review evidence exists for SC-0003, and local controller gate EVD-0007 runs only macOS POSIX tests.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "Cargo.toml:11",
+                "input_origin": "repository source at HEAD",
+                "expected": "suite-contracts pinned to https://github.com/rowillis/ro-suite.git with exact rev",
+                "observed": "suite-contracts = { git = \"https://github.com/rowillis/ro-suite.git\", rev = \"a4f0e0bab022f91f2a87603a899e007f0371e0de\" } matching Cargo.lock:875-877."
+              },
+              {
+                "kind": "code",
+                "reference": ".github/workflows/ci.yml:19-31",
+                "input_origin": "repository source at HEAD",
+                "expected": "3-OS GitHub Actions matrix running cargo test --workspace --locked",
+                "observed": "Workflow defines os: [ubuntu-latest, macos-latest, windows-latest] running cargo test --workspace --locked and cargo test -p ro-integration-tests --test windows_fs --locked."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0008",
+                "input_origin": "controller graph record (producer claim)",
+                "expected": "Person-attested CI run URL + <src-sha> confirming 3-OS GitHub Actions CI pass",
+                "observed": "EVD-0008 is an unattested producer claim (kind: test, recorded in EVT-000041 without person attestation or human decision) citing run 46886648709."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller certification brief",
+                "expected": "Controller-verified evidence covering all required platforms or person attestation for remote CI",
+                "observed": "EVD-0007 (T-82d64a57) ran cargo test --offline only on the local macOS POSIX host (exit-only); no windows-latest or ubuntu-latest execution is verified by controller gates."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001"
+            ],
+            "rationale": "crates/ro-integration-tests/tests/windows_fs.rs implements comprehensive coverage for O_NOFOLLOW/FILE_FLAG_OPEN_REPARSE_POINT safe open, POSIX symlinks, Windows NTFS junctions (mklink /J) and symlinks (failing closed when CI is set), spaces/#/% workspace paths across store/locks/surfaces/shims, ASCII/Unicode NFD-NFC/directory-casing collisions, and case-insensitive SkipRules. Local POSIX execution is verified by controller gate EVD-0007, but the required windows-latest GitHub Actions CI pass at <src-sha> rests solely on unattested producer claim EVD-0009 (no person attestation and no independent_review record for SC-0004).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/windows_fs.rs:55-507",
+                "input_origin": "repository tests at HEAD",
+                "expected": "Integration tests covering NTFS junctions/symlinks, O_NOFOLLOW-equivalent safe open, spaces/#/% paths, and case-insensitive collision and skip rules",
+                "observed": "All 6 tests (including #[cfg(windows)] windows_ntfs_junctions_and_symlinks_refused_by_nofollow_safe_open) are implemented and use TempDir isolation."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller certification brief",
+                "expected": "Local POSIX pass verified by controller gate",
+                "observed": "T-82d64a57 (including crates/ro-integration-tests/tests/windows_fs.rs) is PASS via EVD-0007 on the local macOS POSIX host."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0009",
+                "input_origin": "controller graph record (producer claim)",
+                "expected": "Person-attested or controller-verified windows-latest CI pass at <src-sha>",
+                "observed": "EVD-0009 is an unattested producer claim (kind: test, no person attestation, no independent_review) citing run 46886648709."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Bootstrap isolation is preserved: zero repo-root GDD surfaces or controller files were modified, no repo-root .ro/ directory exists, .github/workflows/ci.yml is strictly additive alongside untouched .github/workflows/gdd.yml, all ro-core templates reside in crates/ro-surfaces/templates/, and all ro-surfaces and windows_fs integration tests isolate writes inside tempfile::TempDir. Confirmed by code inspection and independent review EVD-0015.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-surfaces/src/templates.rs:105-185",
+                "input_origin": "repository source at HEAD",
+                "expected": "Templates kept inside crates/ro-surfaces/templates/ and never written to repo root",
+                "observed": "All 6 embedded templates load from ../templates/ and builtin_templates() targets managed roots only under a caller-supplied workspace_root (TempDir in all tests)."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0015",
+                "input_origin": "controller graph record",
+                "expected": "Independent verification of [GLOBAL-BOOTSTRAP] isolation",
+                "observed": "EVD-0015 records independent_review pass for CON-0001 confirming clean root GDD surfaces and no repo-root .ro/."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Within Slice 4's scope, all added and modified crates (ro-surfaces, ro-store, ro-exec, ro-authority, ro-integration-tests) are pure Rust with zero Node.js runtime dependency, persist surface ownership natively under .ro/surfaces-manifest.json, and resolve suite-contracts offline from pinned GitHub rev a4f0e0bab022f91f2a87603a899e007f0371e0de in Cargo.toml and Cargo.lock (verified offline by controller gate EVD-0007 and independent review EVD-0016; ro CLI and ro migrate-from-gdd belong to Slice 5).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-surfaces/Cargo.toml:1-14",
+                "input_origin": "repository source at HEAD",
+                "expected": "Pure Rust dependencies with zero Node.js runtime dependency",
+                "observed": "ro-surfaces depends only on ro-store, serde, serde_json, thiserror (and dev-dep tempfile)."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller certification brief",
+                "expected": "Offline cargo test passes with pinned suite-contracts",
+                "observed": "EVD-0007 passed cargo test --offline cleanly at 8e618015 (T-82d64a57 PASS at HEAD)."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0016",
+                "input_origin": "controller graph record",
+                "expected": "Independent verification of [GLOBAL-RUST-OFFLINE]",
+                "observed": "EVD-0016 records independent_review pass for CON-0002."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Zero production shell invocations exist in ro-surfaces, ro-store, or ro-exec; crates/ro-exec/src/windows_path.rs preserves unrecognized %VAR% rejection (including via %_prog%) before substituting shim_dir so paths containing % resolve safely while still enforcing validate_no_shell_wrapper, and crates/ro-exec/tests/con03_exec.rs adds regression and live #[cfg(windows)] relative-PATH/shim tests. (cmd /C mklink /J in crates/ro-integration-tests/tests/windows_fs.rs:155,197 is strictly a Windows test fixture creating NTFS junctions.) Verified by code inspection, EVD-0007, and EVD-0017.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/windows_path.rs:272-319",
+                "input_origin": "repository source at HEAD",
+                "expected": "Unrecognized %VAR% rejected before shim_dir substitution without weakening shell-wrapper refusal",
+                "observed": "expand_shim_vars expands %_prog%, strips %~dp0/%dp0% and rejects any remaining '%' before substituting shim_dir; parse_windows_shim_content still calls validate_no_shell_wrapper."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/tests/con03_exec.rs:606-683",
+                "input_origin": "repository tests at HEAD",
+                "expected": "Tests covering spaces/#/% shim paths, unrecognized %VAR% refusal, and Windows relative-PATH/shell-free shim execution",
+                "observed": "resolves_windows_shims_inside_paths_with_spaces_hash_and_percent and #[cfg(windows)] windows_live_cmd_shim_and_relative_path_rejection cover all paths."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0017",
+                "input_origin": "controller graph record",
+                "expected": "Independent verification of [CON-03]",
+                "observed": "EVD-0017 records independent_review pass for CON-0003."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001"
+            ],
+            "rationale": "The SHA-256 manifest surface ownership implementation in crates/ro-surfaces, cross-platform safe_fs/archive helpers in crates/ro-store, windows_fs integration suite in crates/ro-integration-tests, and .github/workflows/ci.yml workflow definition satisfy the code requirements of [CON-06] and pass POSIX tests under EVD-0007. However, real Windows CI coverage on windows-latest (and ubuntu-latest) required by [CON-06] is supported only by unattested producer claim EVD-0010, with no person attestation (required by SC-0003) and no independent_review evidence for CON-0004.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/safe_fs.rs:29-380",
+                "input_origin": "repository source at HEAD",
+                "expected": "Cross-platform O_NOFOLLOW/FILE_FLAG_OPEN_REPARSE_POINT, junction/reparse-point detection, Unicode NFD + case-insensitive collision checks, and SkipRules",
+                "observed": "All safe_fs primitives are implemented and reused by crates/ro-store/src/archive.rs and crates/ro-surfaces/src/{manifest.rs,manager.rs}."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller graph record (producer claim)",
+                "expected": "Person-attested or controller-verified 3-OS CI pass covering windows-latest",
+                "observed": "EVD-0010 is an unattested producer claim (kind: test, no person attestation, no independent_review) citing run 46886648709."
+              }
+            ]
+          },
+          {
+            "check_id": "O-3d12e5f4",
+            "result": "findings",
+            "finding_refs": [
+              "F-0001"
+            ],
+            "rationale": "O-3d12e5f4 is shared across Slice 4 (ro-surfaces SHA-256 ownership and Linux/macOS/windows-latest CI) and Slice 6 (ro mcp CON-02). For Slice 4's portion, SHA-256 manifest-owned agent surfaces without overwriting user edits are implemented and verified by EVD-0007 and EVD-0013, and POSIX cross-platform filesystem tests pass in EVD-0007. However, O-3d12e5f4's promise that Linux, macOS, and real windows-latest CI verify cross-platform filesystem safety (CON-06) cannot be treated as established while the 3-OS GitHub Actions run (46886648709) exists only as unattested producer claims EVD-0008..EVD-0011 without the person attestation required by SC-0003.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "EVD-0008",
+                "input_origin": "controller graph record (producer claim)",
+                "expected": "Verified or person-attested Linux, macOS, and real windows-latest CI pass",
+                "observed": "EVD-0008..EVD-0011 are agent-recorded producer claims without person attestation; local controller gate EVD-0007 only verified macOS POSIX."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller certification brief",
+                "expected": "Controller-verified gate evidence at HEAD",
+                "observed": "T-82d64a57 passed on macOS POSIX via EVD-0007 (exit-only); Linux and windows-latest CI execution remain unattested."
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "F-0001": "FIND-0005"
+        }
+      },
+      "created_at": "2026-12-02T13:20:13.603Z",
+      "updated_at": "2026-12-02T13:20:13.603Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "Missing person attestation and controller/independent verification for the 3-OS GitHub Actions CI run (ubuntu-latest, macos-latest, windows-latest) required by SC-0003, SC-0004, CON-0004, and O-3d12e5f4",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Missing person attestation and controller/independent verification for the 3-OS GitHub Actions CI run (ubuntu-latest, macos-latest, windows-latest) required by SC-0003, SC-0004, CON-0004, and O-3d12e5f4",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+        "review_id": "REV-0001",
+        "report_key": "F-0001",
+        "check_ids": [
+          "SC-0003",
+          "SC-0004",
+          "CON-0004",
+          "O-3d12e5f4"
+        ],
+        "impact": {
+          "target_id": "O-3d12e5f4",
+          "explanation": "Both bars are met: (1) Realistic use — inspecting the goal's canonical records (.gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/graph.json and events.jsonl) during normal certification and close shows that CI run https://github.com/rowillis/ro-core/actions/runs/46886648709 and src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80 were recorded solely as unattested producer claims (EVD-0008..EVD-0011 in EVT-000041) with zero person attestation (no human-attributed record or approved_by attestation from Rodney Willis), no independent_review evidence on SC-0003/SC-0004/CON-0004, and only local macOS POSIX coverage from controller gate EVD-0007 (T-82d64a57). (2) Causal outcome and criterion impact — SC-0003 explicitly requires 'person-attested CI run URL + <src-sha> recorded' precisely because offline local gates and sandboxed reviewers cannot verify remote GitHub Actions runners; without person attestation, the windows-latest and ubuntu-latest execution of #[cfg(windows)] LockFileEx, Win32ConinBackend CONIN$, .cmd/PATH, and windows_fs NTFS junction/symlink tests promised by SC-0003, SC-0004, CON-0004, and O-3d12e5f4 rests solely on an unverified producer claim."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/graph.json:558-632",
+            "input_origin": "canonical goal graph at HEAD",
+            "expected": "Person-attested CI run URL + <src-sha> recorded for SC-0003, SC-0004, and CON-0004",
+            "observed": "EVD-0008, EVD-0009, EVD-0010, and EVD-0011 are ordinary kind: 'test' records with no person attestation field, human decision, or person attribution."
+          },
+          {
+            "kind": "code",
+            "reference": ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/events.jsonl:41",
+            "input_origin": "canonical goal event log at HEAD",
+            "expected": "Human/person attestation event recording CI run URL + <src-sha>",
+            "observed": "EVT-000041 records EVD-0008..EVD-0011 as actor 'controller' with kind 'test' and no person attestation; EVT-000054 records independent_review only for SC-0001, SC-0002, CON-0001, CON-0002, and CON-0003."
+          },
+          {
+            "kind": "record",
+            "reference": "Gates at HEAD",
+            "input_origin": "controller certification brief",
+            "expected": "Controller-verified 3-OS CI evidence or person-attested CI run URL + <src-sha>",
+            "observed": "Gates at HEAD contains only T-82d64a57 (EVD-0007, local macOS POSIX cargo test --offline, exit-only); EVD-0008..EVD-0011 are explicitly classified under Producer claims."
+          },
+          {
+            "kind": "command",
+            "reference": "grep -n -E \"EVD-0008|approved_by|attest\" .gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/events.jsonl .gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/graph.json",
+            "input_origin": "read-only inspection of canonical goal records",
+            "expected": "At least one person-attested record (e.g., approved_by / human decision answer) attesting CI run URL 46886648709 and src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80",
+            "observed": "Zero person-attested records exist for CI run 46886648709 or <src-sha>; only agent-recorded EVD-0008..EVD-0011 appear."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0003",
+          "SC-0004",
+          "CON-0004"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T13:20:13.603Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Recorded person-attested 3-OS GitHub Actions CI run https://github.com/rowillis/ro-core/actions/runs/46886648709 at src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80 (--approved-by 'Rodney Willis', EVD-0019..EVD-0021) and added crates/ro-store/**/*.rs registry pass T-1e9658ba.",
+          "evidence": [
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-02T13:58:03.174Z"
+        },
+        "resolution": "Recorded person-attested 3-OS GitHub Actions CI run https://github.com/rowillis/ro-core/actions/runs/46886648709 at src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80 (--approved-by 'Rodney Willis', EVD-0019..EVD-0021) and added crates/ro-store/**/*.rs registry pass T-1e9658ba.",
+        "independent_assessment": {
+          "finding_id": "FIND-0005",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "When REV-0001 ran, normal certification and close inspection of canonical goal records (graph.json and events.jsonl) showed CI run 46886648709 and src-sha 2ddd8ade recorded solely in unattested agent test claims EVD-0008..EVD-0011 with zero person attestation.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/graph.json:558-632",
+                "input_origin": "canonical goal graph at HEAD",
+                "expected": "Person-attested CI run URL + <src-sha> record prior to REV-0001",
+                "observed": "EVD-0008..EVD-0011 recorded at EVT-000041 contained no person attestation or attribution to Rodney Willis."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-3d12e5f4",
+            "rationale": "SC-0003 explicitly requires a person-attested CI run URL + <src-sha> because offline local gates cannot execute remote ubuntu-latest and windows-latest GitHub Actions runners; without person attestation, the 3-OS CI verification promised by SC-0003, SC-0004, CON-0004, and O-3d12e5f4 lacked required authority.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": ".gdd/goals/GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/goal.json:15-22",
+                "input_origin": "canonical goal contract at HEAD",
+                "expected": "SC-0003 and SC-0004 require real 3-OS CI with person-attested CI run URL + <src-sha> recorded",
+                "observed": "SC-0003 requires 'with person-attested CI run URL + <src-sha> recorded and git diff <src-sha>..HEAD -- . ':!.gdd' empty at close'."
+              }
+            ]
+          },
+          "rationale": "The coder's fixed adjudication is verified. Following REV-0001, EVD-0019 (SC-0003), EVD-0020 (SC-0004), and EVD-0021 (CON-0004) were recorded at EVT-000060 with Rodney Willis's explicit person attestation of GitHub Actions CI run https://github.com/rowillis/ro-core/actions/runs/46886648709 passing on ubuntu-latest (44s), macos-latest (50s), and windows-latest (1m22s) at headSha 8e61801509218af9f4682547a0f1f8658decec90 (src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80, empty source diff to HEAD). Independent inspection of .gdd-controller/commands/goals-graph.mjs:724-960 confirms that GDD 32.1.3's `gdd evidence record --kind test` does not store a separate `approved_by` field (only `--kind certification --manual` reads `--approved-by`), so recording Rodney Willis's attestation in `summary` and `references` is the canonical form supported by the controller. In addition, independent advisor run EVT-000062..EVT-000065 (EVD-0022) verified Cargo.toml/Cargo.lock, ci.yml, non-ignored Windows tests, EVD-0019, commit ancestry 2ddd8ad -> 8e61801, and empty git diff outside .gdd/, and controller gate EVD-0018 (T-1e9658ba) was added and passed alongside EVD-0007 (T-82d64a57) at HEAD 365209f2, confirming zero source drift since 8e618015.",
+          "evidence": [
+            {
+              "kind": "record",
+              "reference": "EVD-0019",
+              "input_origin": "controller graph record",
+              "expected": "Person-attested CI run URL + <src-sha> recorded for SC-0003",
+              "observed": "EVD-0019 records Rodney Willis's person attestation for https://github.com/rowillis/ro-core/actions/runs/46886648709 at headSha 8e618015 / src-sha 2ddd8ade."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0020",
+              "input_origin": "controller graph record",
+              "expected": "Person-attested CI run URL + <src-sha> recorded for SC-0004",
+              "observed": "EVD-0020 records Rodney Willis's person attestation for windows_fs on windows-latest/ubuntu-latest/macos-latest in run 46886648709."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0021",
+              "input_origin": "controller graph record",
+              "expected": "Person-attested CI run URL + <src-sha> recorded for CON-0004",
+              "observed": "EVD-0021 records Rodney Willis's person attestation for 3-OS CI coverage under CON-0004."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0022",
+              "input_origin": "controller graph record",
+              "expected": "Independent verification of Cargo pin, ci.yml, Windows tests, EVD-0019, and empty source diff since src-sha",
+              "observed": "EVD-0022 (claude-opus-5-5 advisor run EVT-000062..EVT-000065) independently verified all SC-0003 artifacts and empty git diff 2ddd8ad..8e61801 and 2ddd8ad..HEAD outside .gdd/."
+            },
+            {
+              "kind": "code",
+              "reference": ".gdd-controller/commands/goals-graph.mjs:724-960",
+              "input_origin": "GDD 32.1.3 controller source",
+              "expected": "Verify how `gdd evidence record --kind test` records person attestation",
+              "observed": "`evidence record` only reads `--approved-by` for `--kind certification --manual`; for `--kind test`, person attestation is stored in `summary` and `references`."
+            },
+            {
+              "kind": "record",
+              "reference": "Gates at HEAD",
+              "input_origin": "controller certification brief",
+              "expected": "Controller test registry passes for both **/*.rs and crates/ro-store/**/*.rs at HEAD",
+              "observed": "T-82d64a57 (EVD-0007, 8e618015) and T-1e9658ba (EVD-0018, b1094eb8) are both PASS at HEAD 365209f233908c691294053f393ad2ac092eceb1."
+            }
+          ],
+          "transcript_fingerprint": "sha256:78ee95c816b07fc1e4e75012db0a956e93715d76dce30f2a8a918ebfe807d87b"
+        }
+      },
+      "created_at": "2026-12-02T13:20:13.603Z",
+      "updated_at": "2026-12-02T13:58:03.174Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+        "fingerprint": "sha256:beaf94c66837716666c28eeddf583ef5cc6437e5982aba66c817b2e7cda32bed",
+        "commit": "b1094eb84691d9919a4024e60a39a9e3dec011db",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 4644,
+        "run_id": "RUN-20261202T132154Z-b1094eb8",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 5,
+        "registry_digest": "2ae36bb52a63bfb1426524e0240c367b41415f3ce0107a9434caae7065f222ad",
+        "entries_pass": 2,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 2,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T132154Z-b1094eb8.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "3dad0f4cab73bf5b3d1a118287068de3c063aacf91739776a538803ca0faf758"
+      },
+      "created_at": "2026-12-02T13:21:54.523Z",
+      "updated_at": "2026-12-02T13:21:54.523Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "838a7773f403476b6f86491e51423a370cbe9c4c2a318378074c1bfd27434eac",
+        "summary": "Person-attested by Rodney Willis: GitHub Actions CI run https://github.com/rowillis/ro-core/actions/runs/46886648709 passed on ubuntu-latest (44s), macos-latest (50s), and windows-latest (1m22s) at headSha 8e61801509218af9f4682547a0f1f8658decec90 (last source commit src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80, git diff src-sha..HEAD -- . ':!.gdd' empty), executing cargo test --workspace --locked and cargo test -p ro-integration-tests --test windows_fs --locked.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:57:49.995Z",
+      "updated_at": "2026-12-02T13:57:49.995Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "test pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "64112d59ca9596d2173fee4e0551a28506ce273047171e5958a74ece61fa819c",
+        "summary": "Person-attested by Rodney Willis: GitHub Actions CI run https://github.com/rowillis/ro-core/actions/runs/46886648709 passed on ubuntu-latest (44s), macos-latest (50s), and windows-latest (1m22s) at headSha 8e61801509218af9f4682547a0f1f8658decec90 (last source commit src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80, git diff src-sha..HEAD -- . ':!.gdd' empty), executing cargo test --workspace --locked and cargo test -p ro-integration-tests --test windows_fs --locked.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:57:49.995Z",
+      "updated_at": "2026-12-02T13:57:49.995Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "089e7a1d1d12a49113962c75f0f18a209afe9a17bb38a11c0f7bcfa65ea00f8b",
+        "summary": "Person-attested by Rodney Willis: GitHub Actions CI run https://github.com/rowillis/ro-core/actions/runs/46886648709 passed on ubuntu-latest (44s), macos-latest (50s), and windows-latest (1m22s) at headSha 8e61801509218af9f4682547a0f1f8658decec90 (last source commit src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80, git diff src-sha..HEAD -- . ':!.gdd' empty), executing cargo test --workspace --locked and cargo test -p ro-integration-tests --test windows_fs --locked.",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/46886648709"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:57:49.995Z",
+      "updated_at": "2026-12-02T13:57:49.995Z"
+    },
+    {
+      "id": "EVD-0022",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "838a7773f403476b6f86491e51423a370cbe9c4c2a318378074c1bfd27434eac",
+        "summary": "Advisor check at HEAD bb258df: Cargo.toml/Cargo.lock pin suite-contracts to github.com/rowillis/ro-suite.git rev a4f0e0ba; ci.yml runs cargo test --workspace --locked + windows_fs on ubuntu/macos/windows-latest; LockFileEx, CONIN$, .cmd/PATH Windows tests present, none #[ignore]; EVD-0019 attests run 46886648709 at 8e61801 (src-sha 2ddd8ad, ancestor); git diff 2ddd8ad..8e61801 and 2ddd8ad..HEAD -- . ':!.gdd' empty.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-02T13:58:52.937Z",
+      "updated_at": "2026-12-02T13:58:52.937Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest: [manager.rs](file:///Users/rodneywillis/development/ro-core-wt-s4/crates/ro-surfaces/src/manager.rs#L136-L282) (`SC-0001`, `CON-0004`): `SurfaceManager::sync_selected` does not validate that `self.generator_version` and each `tpl.id` are non-empty during its preflight pass; if a library caller uses `SurfaceManager::with_templates(tmp.path(), \"\", templates)` (not reachable via `SurfaceManager::new`), template files are written to disk before `SurfaceManifest::save` rejects the manifest with `SurfaceManifestInvalid`. Reproducing probe: invoke `SurfaceManager::with_templates(tmp.path(), \"\", templates::builtin_templates()).sync_all()` and observe files created on disk despite `Err(SurfaceManifestInvalid)`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[manager.rs](file:///Users/rodneywillis/development/ro-core-wt-s4/crates/ro-surfaces/src/manager.rs#L136-L282) (`SC-0001`, `CON-0004`): `SurfaceManager::sync_selected` does not validate that `self.generator_version` and each `tpl.id` are non-empty during its preflight pass; if a library caller uses `SurfaceManager::with_templates(tmp.path(), \"\", templates)` (not reachable via `SurfaceManager::new`), template files are written to disk before `SurfaceManifest::save` rejects the manifest with `SurfaceManifestInvalid`. Reproducing probe: invoke `SurfaceManager::with_templates(tmp.path(), \"\", templates::builtin_templates()).sync_all()` and observe files created on disk despite `Err(SurfaceManifestInvalid)`.",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+          "round": 1,
+          "transcript_fingerprint": "sha256:78ee95c816b07fc1e4e75012db0a956e93715d76dce30f2a8a918ebfe807d87b"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-02T14:10:33.119Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T14:10:33.119Z",
+      "updated_at": "2026-12-02T14:10:33.119Z"
+    },
+    {
+      "id": "EVD-0023",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+        "fingerprint": "3dad0f4cab73bf5b3d1a118287068de3c063aacf91739776a538803ca0faf758",
+        "summary": "Independent certification PASS (round 1, gemini-4-neon-high) across SC-0001..SC-0004, CON-0001..CON-0004, FIND-0005, EVD-0007 (T-82d64a57), EVD-0018 (T-1e9658ba), EVD-0019..0021 (person-attested CI run 46886648709 at src-sha 2ddd8ade037b379b53f26e9e36f53a410bad6f80), EVD-0013..0017, and EVD-0022.",
+        "references": [
+          ".gdd/reviews/GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest/ac047703-98d9-46fa-8a9a-b67b69f5a881.report.json"
+        ],
+        "admissible": true,
+        "producer": "gemini-4-neon-high",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "same",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:78ee95c816b07fc1e4e75012db0a956e93715d76dce30f2a8a918ebfe807d87b",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:78ee95c816b07fc1e4e75012db0a956e93715d76dce30f2a8a918ebfe807d87b",
+          "brief_fingerprint": "sha256:b5b70e784f64d83911d885a4fb4dc668bbd403f05f90c3e45a7e174f63648f13",
+          "assessment_fingerprint": "fd3e0ba4868ca83bb16bb33a8ad12cc0e58ecdeba495c135c97ebe126d862053",
+          "result": "certified",
+          "code_fingerprint": "6a5fe30631fb2901eb8a5569a330b3a6b7471b6266af80cda1c092226075facf",
+          "contract_fingerprint": "0504cf441fa7081a909e56981bb343766d23e869941019e02ce581d80bb4bba0",
+          "receipt_event_id": "EVT-000072",
+          "receipt_fingerprint": "8298f8106f497349cde852f09ca9499c3e7a7bbeca89c6e43bc5ca0c808c14aa"
+        },
+        "notes": [
+          "`O-3d12e5f4` is a multi-goal outcome ([O-3d12e5f4.json](file:///Users/rodneywillis/development/ro-core-wt-s4/.gdd/outcomes/O-3d12e5f4.json#L8)): Slice 4 (`GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest`) delivers `ro-surfaces` SHA-256 ownership and Linux/macOS/`windows-latest` CI (`CON-06`), while Slice 6 (`GOAL-2026-12-ro-core-stream-1-rust-cutover-capability`) delivers `ro mcp` (`CON-02`).",
+          "In [windows_path.rs](file:///Users/rodneywillis/development/ro-core-wt-s4/crates/ro-exec/src/windows_path.rs#L299-L316), `expand_shim_vars` substitutes `%~dp0` before `%dp0%` (so a directory name literally containing `%dp0%` would undergo a second replacement) and matches `%~dp0`/`%dp0%`/`%_prog%` case-sensitively rather than case-insensitively.",
+          "The repository's bundled-default envelope entry `ENV-os-windows-wsl` applies to the local GDD controller itself, whereas `SC-0003`, `SC-0004`, and `CON-0004` explicitly require remote `windows-latest` GitHub Actions CI attested in `.gdd` records; `F-0001` is judged strictly on the missing person-attested record inside `.gdd`.",
+          "In GDD 32.1.3 ([goals-graph.mjs](file:///Users/rodneywillis/development/ro-core-wt-s4/.gdd-controller/commands/goals-graph.mjs#L724-L960)), `gdd evidence record --kind test` does not persist an `approved_by` field (only `--kind certification --manual` reads `--approved-by`); therefore `EVD-0019`–`EVD-0021` carry Rodney Willis's person attestation in `summary` and `references`, which satisfies `SC-0003` within this controller version."
+        ]
+      },
+      "created_at": "2026-12-02T14:11:27.835Z",
+      "updated_at": "2026-12-02T14:11:27.835Z"
     }
   ],
   "edges": [
@@ -237,21 +1503,195 @@
       "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
       "relation": "derived_from",
       "created_at": "2026-12-02T12:11:04.970Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T12:18:03.583Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-02T12:18:03.583Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T12:18:15.645Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T12:18:23.024Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0003",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T12:28:37.393Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-02T12:28:37.393Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T12:28:46.477Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "verifies",
+      "created_at": "2026-12-02T12:41:21.455Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T12:49:43.185Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "FIND-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T12:57:30.157Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "verifies",
+      "created_at": "2026-12-02T12:59:17.129Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:00:58.422Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:00:58.422Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:00:58.422Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:00:58.422Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T13:02:34.266Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:02:38.575Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:06:50.487Z"
+    },
+    {
+      "source": "FIND-0005",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T13:20:13.603Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:21:54.523Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:57:49.995Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:57:49.995Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:57:49.995Z"
+    },
+    {
+      "source": "EVD-0022",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-02T13:58:52.937Z"
+    },
+    {
+      "source": "EVD-0023",
+      "target": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
+      "relation": "verifies",
+      "created_at": "2026-12-02T14:11:27.835Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 1,
-    "FIND": 1,
+    "EVD": 24,
+    "FIND": 7,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 3,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 5,
     "CON": 5

@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "id": "B-821ddea9",
+  "statement": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
+  "status": "active",
+  "applies_to": ["crates/ro-core/src/acceptance.rs","crates/ro-core/src/engine.rs","crates/ro-core/tests/ro_core_engine.rs","crates/ro-cli/tests/ro_cli_e2e.rs"],
+  "creation": {
+    "at": "2026-12-02T22:27:45.385Z",
+    "head_commit": "c5b3336da581ff1480f6252627c06eb9c521668c",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:d5fd44672245abf8f4507aec48e6337cf3ed129756a09692357e12025da8286b",
+    "declarations": []
+  },
+  "supports": ["O-73877149"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-acceptance-ux"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-core/src/acceptance.rs",
+      "why": "Computes uncovered_code_paths and unlinked_behaviors tables on BeforeYouAcceptReport."
+    },
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Loads all outcomes and active behaviors into build_before_you_accept_report."
+    },
+    {
+      "path": "crates/ro-core/tests/ro_core_engine.rs",
+      "why": "Tests uncovered path detection and empty/missing/unconfirmed outcome link reasons."
+    },
+    {
+      "path": "crates/ro-cli/tests/ro_cli_e2e.rs",
+      "why": "Tests uncovered/unlinked report sections on CLI acceptance-report output."
+    }
+  ],
+  "created_at": "2026-12-02T22:27:45.385Z",
+  "updated_at": "2026-12-02T22:27:45.385Z"
+}

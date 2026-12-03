@@ -90,7 +90,7 @@ impl OsLockHandle {
             .truncate(false)
             .open(&path)?;
 
-        let deadline = Instant::now() + options.timeout;
+        let deadline = Instant::now().checked_add(options.timeout);
         let poll = if options.poll_interval.is_zero() {
             DEFAULT_POLL_INTERVAL
         } else {
@@ -103,15 +103,19 @@ impl OsLockHandle {
             }
 
             let now = Instant::now();
-            if now >= deadline {
-                return Err(StoreError::LockContentionTimeout {
-                    path: path.display().to_string(),
-                    timeout_ms: options.timeout.as_millis() as u64,
-                });
-            }
+            if let Some(deadline) = deadline {
+                if now >= deadline {
+                    return Err(StoreError::LockContentionTimeout {
+                        path: path.display().to_string(),
+                        timeout_ms: u64::try_from(options.timeout.as_millis()).unwrap_or(u64::MAX),
+                    });
+                }
 
-            let remaining = deadline.saturating_duration_since(now);
-            thread::sleep(remaining.min(poll));
+                let remaining = deadline.saturating_duration_since(now);
+                thread::sleep(remaining.min(poll));
+            } else {
+                thread::sleep(poll);
+            }
         }
     }
 

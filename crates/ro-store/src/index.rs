@@ -7,6 +7,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::atomic::{read_json, read_jsonl_events, repair_jsonl_tail};
 use crate::error::StoreError;
+use crate::lock::{OsLockHandle, DEFAULT_LOCK_TIMEOUT};
 use crate::store::{
     BehaviorFilter, BehaviorRecord, BehaviorStatus, EventFilter, EventRecord, GoalFilter,
     GoalRecord, GoalStatus, RebuildStats,
@@ -340,8 +341,20 @@ impl RoIndex {
         Ok(results)
     }
 
-    /// Rebuilds the disposable SQLite WAL index cleanly from canonical `.ro/` files.
+    /// Rebuilds the disposable SQLite WAL index cleanly from canonical `.ro/` files while
+    /// acquiring the canonical `.store.lock` exclusively first.
     pub fn rebuild_from_canonical(&self, ro_dir: &Path) -> Result<RebuildStats, StoreError> {
+        let _guard =
+            OsLockHandle::acquire_exclusive(ro_dir.join(".store.lock"), DEFAULT_LOCK_TIMEOUT)?;
+        self.rebuild_from_canonical_unlocked(ro_dir)
+    }
+
+    /// Rebuilds the disposable SQLite WAL index cleanly from canonical `.ro/` files; callers must
+    /// already hold `.store.lock` exclusively.
+    pub(crate) fn rebuild_from_canonical_unlocked(
+        &self,
+        ro_dir: &Path,
+    ) -> Result<RebuildStats, StoreError> {
         let mut goals = Vec::new();
         let mut events = Vec::new();
         let goals_dir = ro_dir.join("goals");

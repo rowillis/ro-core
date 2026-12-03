@@ -663,6 +663,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "ro-cli"
+version = "0.1.0"
+dependencies = [
+ "ro-authority",
+ "ro-core",
+ "ro-exec",
+ "ro-mcp",
+ "ro-store",
+ "serde",
+ "serde_json",
+ "suite-contracts",
+ "tempfile",
+]
+
+[[package]]
+name = "ro-core"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "ro-authority",
+ "ro-exec",
+ "ro-store",
+ "ro-surfaces",
+ "serde",
+ "serde_json",
+ "sha2",
+ "suite-contracts",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "ro-exec"
 version = "0.1.0"
 dependencies = [
@@ -670,6 +702,40 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "ro-integration-tests"
+version = "0.1.0"
+dependencies = [
+ "ro-authority",
+ "ro-core",
+ "ro-exec",
+ "ro-mcp",
+ "ro-store",
+ "ro-surfaces",
+ "serde_json",
+ "suite-contracts",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
+name = "ro-mcp"
+version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "hex",
+ "rand",
+ "ro-authority",
+ "ro-core",
+ "ro-store",
+ "serde",
+ "serde_json",
+ "sha2",
+ "suite-contracts",
  "tempfile",
  "thiserror",
 ]
@@ -689,6 +755,17 @@ dependencies = [
  "thiserror",
  "windows-sys 0.59.0",
  "zip",
+]
+
+[[package]]
+name = "ro-surfaces"
+version = "0.1.0"
+dependencies = [
+ "ro-store",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
 ]
 
 [[package]]
@@ -850,7 +927,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "suite-contracts"
 version = "0.1.0"
-source = "git+file:///Users/rodneywillis/development/ro-suite?rev=a4f0e0bab022f91f2a87603a899e007f0371e0de#a4f0e0bab022f91f2a87603a899e007f0371e0de"
+source = "git+https://github.com/rowillis/ro-suite.git?rev=a4f0e0bab022f91f2a87603a899e007f0371e0de#a4f0e0bab022f91f2a87603a899e007f0371e0de"
 dependencies = [
  "serde",
  "serde_json",

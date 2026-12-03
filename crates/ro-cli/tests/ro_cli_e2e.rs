@@ -1,0 +1,4098 @@
+//! TDD end-to-end integration tests for the compiled `ro` CLI binary (`crates/ro-cli`).
+//!
+//! Covers:
+//! - SC-0001: Offline execution in `TempDir` with Node.js absent from `PATH`, human-readable
+//!   stdout + `--json` parity (`"ok": true`), and structured non-zero errors across all 25
+//!   commands (`init`, `status`, `next`, `repo`, `version`, `idea`, `plan`, `area`, `outcome`,
+//!   `goal`, `work`, `behavior`, `decide`, `config`, `authority`, `evidence`, `finding`, `test`,
+//!   `certify`, `audit`, `close`, `models`, `run`, `surfaces`, `migrate-from-gdd`).
+//! - SC-0002: `SDEC-08` provenance, `DEL-*@vN` Handoff intake, `emergency-hotfix` break-glass
+//!   event, `code -> behavior -> outcome` traceability, source anchors, and close gates.
+//! - SC-0003: Zero-shell literal metacharacter args, child env secret scrubbing, `CON-04`
+//!   config pinning (`config_unapproved`, `config_digest_mismatch`), cleartext non-loopback
+//!   endpoint refusal (`insecure_cleartext_endpoint`), `CON-01` proof enforcement, `6 KiB` soft /
+//!   `64 KiB` hard brief cap (`run_brief_too_long`), and `--now` rejection on compiled `ro`.
+//! - SC-0004: `ro migrate-from-gdd` deterministic import, deferred skips, OS metadata ignore,
+//!   and fail-closed `migration_source_invalid`.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use serde_json::{json, Value};
+use tempfile::TempDir;
+
+fn staged_ro_bin(home: &Path) -> PathBuf {
+    let dest = home.join(if cfg!(windows) {
+        ".test-bin-ro.exe"
+    } else {
+        ".test-bin-ro"
+    });
+    if dest.exists() {
+        return dest;
+    }
+
+    let src = env!("CARGO_BIN_EXE_ro");
+    let mut bytes = Vec::new();
+    let mut last_err = None;
+    for _ in 0..60 {
+        match fs::read(src) {
+            Ok(data) if data.len() > 1024 => {
+                bytes = data;
+                break;
+            }
+            Ok(_) => {
+                last_err = Some(std::io::Error::new(
+                    std::io::ErrorKind::Other,
+                    "empty or truncated ro binary during read",
+                ));
+            }
+            Err(err)
+                if matches!(
+                    err.kind(),
+                    std::io::ErrorKind::NotFound
+                        | std::io::ErrorKind::PermissionDenied
+                        | std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::Interrupted
+                        | std::io::ErrorKind::Other
+                ) =>
+            {
+                last_err = Some(err);
+            }
+            Err(err) => panic!("read compiled ro binary {src}: {err}"),
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    if bytes.is_empty() {
+        panic!(
+            "read compiled ro binary {src} after retries: {:?}",
+            last_err
+        );
+    }
+
+    let tmp = home.join(if cfg!(windows) {
+        ".test-bin-ro.tmp.exe"
+    } else {
+        ".test-bin-ro.tmp"
+    });
+    fs::write(&tmp, &bytes).expect("write staged ro binary");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755))
+            .expect("chmod staged ro binary");
+    }
+    fs::rename(&tmp, &dest).expect("rename staged ro binary");
+    dest
+}
+
+/// Builds a `PATH` containing standard system directories that do NOT contain a `node` binary,
+/// proving zero Node.js runtime dependency (`SC-0001`, `CON-0002`).
+fn path_without_node() -> String {
+    let raw = std::env::var("PATH").unwrap_or_default();
+    let sep = if cfg!(windows) { ';' } else { ':' };
+    let node_names: &[&str] = if cfg!(windows) {
+        &["node.exe", "node.cmd", "node.bat"]
+    } else {
+        &["node"]
+    };
+    let filtered: Vec<&str> = raw
+        .split(sep)
+        .filter(|dir| {
+            !dir.is_empty() && !node_names.iter().any(|n| Path::new(dir).join(n).exists())
+        })
+        .collect();
+    if filtered.is_empty() {
+        if cfg!(windows) {
+            r"C:\Windows\System32".to_string()
+        } else {
+            "/bin:/usr/bin".to_string()
+        }
+    } else {
+        filtered.join(&sep.to_string())
+    }
+}
+
+fn run_ro(cwd: &Path, home: &Path, args: &[&str]) -> Output {
+    run_ro_with_env(cwd, home, args, &[])
+}
+
+fn run_ro_with_env(cwd: &Path, home: &Path, args: &[&str], extra_env: &[(&str, &str)]) -> Output {
+    let mut cmd = Command::new(staged_ro_bin(home));
+    cmd.current_dir(cwd)
+        .env("PATH", path_without_node())
+        .env("HOME", home)
+        .env("USERPROFILE", home)
+        .args(args);
+    for (k, v) in extra_env {
+        cmd.env(k, v);
+    }
+    cmd.output().expect("spawn compiled ro binary")
+}
+
+fn assert_ok_json(out: &Output, label: &str) -> Value {
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "{label} expected exit 0, got {:?}\nstdout: {stdout}\nstderr: {stderr}",
+        out.status.code()
+    );
+    let v: Value = serde_json::from_str(stdout.trim())
+        .unwrap_or_else(|e| panic!("{label} stdout is not valid JSON: {e}\nstdout: {stdout}"));
+    assert_eq!(
+        v.get("ok").and_then(Value::as_bool),
+        Some(true),
+        "{label} expected ok=true, got: {v}"
+    );
+    v
+}
+
+fn assert_err_json(out: &Output, expected_code: &str, label: &str) -> Value {
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !out.status.success(),
+        "{label} expected non-zero exit, got 0\nstdout: {stdout}\nstderr: {stderr}"
+    );
+    let raw = if !stderr.trim().is_empty() {
+        stderr.trim()
+    } else {
+        stdout.trim()
+    };
+    let v: Value = serde_json::from_str(raw)
+        .unwrap_or_else(|e| panic!("{label} error output is not valid JSON: {e}\nraw: {raw}"));
+    assert_eq!(v.get("ok").and_then(Value::as_bool), Some(false));
+    let actual_code = v
+        .pointer("/error/code")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    assert_eq!(
+        actual_code, expected_code,
+        "{label} expected error code {expected_code:?}, got {actual_code:?} (full: {v})"
+    );
+    v
+}
+
+fn assert_ok_human(out: &Output, expected_substrings: &[&str], label: &str) -> String {
+    let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "{label} expected exit 0, got {:?}\nstdout: {stdout}\nstderr: {stderr}",
+        out.status.code()
+    );
+    assert!(
+        !stdout.trim().is_empty(),
+        "{label} expected non-empty human-readable stdout"
+    );
+    for needle in expected_substrings {
+        assert!(
+            stdout.contains(needle),
+            "{label} stdout missing {needle:?}\nstdout: {stdout}"
+        );
+    }
+    stdout
+}
+
+fn write_json(path: &Path, value: &Value) {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).expect("create parent dirs");
+    }
+    fs::write(path, serde_json::to_vec_pretty(value).expect("serialize"))
+        .expect("write json file");
+}
+
+#[test]
+fn all_25_commands_offline_human_and_json_parity_without_node() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let ws = dir.path();
+    let h = home.path();
+
+    // 1. version (human + json)
+    assert_ok_human(&run_ro(ws, h, &["version"]), &["ro", "0.1.0"], "version human");
+    let v = assert_ok_json(&run_ro(ws, h, &["version", "--json"]), "version json");
+    assert_eq!(v["version"], "0.1.0");
+
+    // 2. init (human)
+    assert_ok_human(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "init",
+                "--name",
+                "ro-core-demo",
+                "--repo-id",
+                "repo-ro-core-demo",
+                "--component",
+                "CMP-01",
+                "--contract",
+                "CON-05",
+            ],
+        ),
+        &["repo-ro-core-demo", "initialized"],
+        "init human",
+    );
+
+    // 3. repo (human + json)
+    assert_ok_human(&run_ro(ws, h, &["repo"]), &["repo-ro-core-demo"], "repo human");
+    let repo = assert_ok_json(&run_ro(ws, h, &["repo", "--json"]), "repo json");
+    assert_eq!(repo["repo"]["repo_id"], "repo-ro-core-demo");
+
+    // 4. authority (status, keygen, enable-regulated)
+    assert_ok_human(
+        &run_ro(ws, h, &["authority", "status"]),
+        &["repo-ro-core-demo", "solo"],
+        "authority status solo",
+    );
+    let keygen = assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "keygen",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "authority keygen",
+    );
+    assert!(keygen["public_key_hex"].as_str().unwrap().len() == 64);
+
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "enable-regulated",
+                "--approver-id",
+                "rodney",
+                "--role",
+                "lead",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "authority enable-regulated",
+    );
+
+    let sign_con01 = |action: &str, subject: &str| -> String {
+        let sig = assert_ok_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "authority",
+                    "sign-action",
+                    "--action",
+                    action,
+                    "--subject",
+                    subject,
+                    "--payload",
+                    subject,
+                    "--key-id",
+                    "rodney",
+                    "--approver",
+                    "rodney",
+                    "--role",
+                    "lead",
+                    "--passphrase-env",
+                    "RO_TEST_PASS",
+                    "--json",
+                ],
+                &[("RO_TEST_PASS", "test-pass-123")],
+            ),
+            &format!("sign {action} {subject}"),
+        );
+        serde_json::to_string(&sig["proof"]).unwrap()
+    };
+
+    // 5. area (add, confirm with CON-01 proof, list)
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "area",
+                "add",
+                "--id",
+                "AREA-cli",
+                "--name",
+                "CLI Engine",
+                "--description",
+                "Ergonomic CLI",
+                "--json",
+            ],
+        ),
+        "area add",
+    );
+    let area_proof = sign_con01("area.confirm", "AREA-cli");
+    assert_ok_human(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "area",
+                "confirm",
+                "--id",
+                "AREA-cli",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &area_proof,
+            ],
+        ),
+        &["AREA-cli", "confirmed"],
+        "area confirm",
+    );
+    let areas = assert_ok_json(&run_ro(ws, h, &["area", "list", "--json"]), "area list");
+    assert_eq!(areas["areas"].as_array().unwrap().len(), 1);
+
+    // 6. outcome (add, confirm with CON-01 proof, list)
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "add",
+                "--id",
+                "O-0001",
+                "--statement",
+                "Offline CLI delivers goals cleanly",
+                "--area",
+                "AREA-cli",
+                "--metric",
+                "100% gates enforced",
+                "--json",
+            ],
+        ),
+        "outcome add",
+    );
+    let outcome_proof = sign_con01("outcome.confirm", "O-0001");
+    assert_ok_human(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "confirm",
+                "--id",
+                "O-0001",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &outcome_proof,
+            ],
+        ),
+        &["O-0001", "confirmed"],
+        "outcome confirm",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["outcome", "list", "--json"]),
+        "outcome list",
+    );
+
+    // 7. idea (capture, list, park)
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "idea",
+                "capture",
+                "--id",
+                "IDEA-1",
+                "--title",
+                "Ergonomic CLI",
+                "--description",
+                "Clean subcommands",
+                "--tag",
+                "cli",
+                "--json",
+            ],
+        ),
+        "idea capture",
+    );
+    assert_ok_human(
+        &run_ro(ws, h, &["idea", "park", "--id", "IDEA-1"]),
+        &["IDEA-1", "parked"],
+        "idea park",
+    );
+    assert_ok_json(&run_ro(ws, h, &["idea", "list", "--json"]), "idea list");
+
+    // 8. plan (create, approve with CON-01 proof, list)
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "plan",
+                "create",
+                "--id",
+                "PLAN-1",
+                "--title",
+                "CLI Plan",
+                "--idea",
+                "IDEA-1",
+                "--summary",
+                "Build ro CLI",
+                "--json",
+            ],
+        ),
+        "plan create",
+    );
+    let plan_proof = sign_con01("plan.approve", "PLAN-1");
+    assert_ok_human(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "plan",
+                "approve",
+                "--id",
+                "PLAN-1",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &plan_proof,
+            ],
+        ),
+        &["PLAN-1", "approved"],
+        "plan approve",
+    );
+    assert_ok_json(&run_ro(ws, h, &["plan", "list", "--json"]), "plan list");
+
+    // 9. goal (create with DEL-02@v1 handoff + emergency-hotfix break-glass + list + show + events)
+    let handoff_path = ws.join("handoff.json");
+    write_json(
+        &handoff_path,
+        &json!({
+            "schema_version": suite_contracts::CONTRACT_SCHEMA_VERSION,
+            "deliverable_id": "DEL-02",
+            "version": 1,
+            "target_repo": "ro-core-demo",
+            "pinned_outcomes": [{
+                "outcome_id": "OUT-04",
+                "version": 1,
+                "statement": "Offline CLI enforces provenance",
+                "origin": "engineering",
+                "success_metrics": ["0 bypasses"]
+            }],
+            "journeys": [{
+                "journey_id": "JRN-01",
+                "title": "Engineer runs ro offline",
+                "actors": ["engineer"],
+                "failure_recovery": "Re-run deterministically"
+            }],
+            "done_means": ["All gates pass"],
+            "components": ["CMP-01"],
+            "contracts": ["CON-05"],
+            "adrs": ["SDEC-08"],
+            "nfr_bands": [{
+                "metric": "cli_ms",
+                "target": 20.0,
+                "soft_warn": 100.0,
+                "hard_ceiling": 500.0
+            }],
+            "non_goals": ["Cloud sync"]
+        }),
+    );
+
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-1",
+                "--title",
+                "Deliver CLI",
+                "--outcome",
+                "O-0001",
+                "--provenance",
+                "planned",
+                "--deliverable",
+                "DEL-02@v1",
+                "--owner",
+                "rodney",
+                "--handoff",
+                handoff_path.to_str().unwrap(),
+                "--criterion",
+                "All 25 commands pass",
+                "--json",
+            ],
+        ),
+        "goal create planned",
+    );
+
+    // Emergency hotfix records break-glass event without blocking
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-HOTFIX",
+                "--title",
+                "Urgent production fix",
+                "--outcome",
+                "O-0001",
+                "--provenance",
+                "emergency-hotfix",
+                "--tracker",
+                "INC-999",
+                "--owner",
+                "rodney",
+                "--break-glass-reason",
+                "Outage mitigation",
+                "--json",
+            ],
+        ),
+        "goal create hotfix",
+    );
+    let hotfix_events = assert_ok_json(
+        &run_ro(ws, h, &["goal", "events", "--goal", "GOAL-HOTFIX", "--json"]),
+        "goal events hotfix",
+    );
+    assert!(
+        hotfix_events["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["event_type"] == "emergency_hotfix.break_glass"),
+        "emergency-hotfix must emit break-glass audit event"
+    );
+
+    // 10. status & 11. next (human + json)
+    assert_ok_human(
+        &run_ro(ws, h, &["status", "--goal", "GOAL-1"]),
+        &["repo-ro-core-demo", "GOAL-1"],
+        "status human",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["status", "--goal", "GOAL-1", "--json"]),
+        "status json",
+    );
+    assert_ok_human(
+        &run_ro(ws, h, &["next", "--goal", "GOAL-1"]),
+        &["GOAL-1"],
+        "next human",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["next", "--goal", "GOAL-1", "--json"]),
+        "next json",
+    );
+
+    // 12. behavior (add, list)
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "behavior",
+                "add",
+                "--id",
+                "B-1001",
+                "--outcome",
+                "O-0001",
+                "--statement",
+                "Source files carry governs and verifies anchors",
+                "--applies-to",
+                "src/**",
+                "--json",
+            ],
+        ),
+        "behavior add",
+    );
+    assert_ok_human(
+        &run_ro(ws, h, &["behavior", "list", "--applies-to", "src/app.rs"]),
+        &["B-1001"],
+        "behavior list",
+    );
+
+    // Write governed source file with governs: and verifies: anchors
+    fs::create_dir_all(ws.join("src")).expect("mkdir src");
+    fs::write(
+        ws.join("src/app.rs"),
+        "// governs: B-1001\n// verifies: B-1001\npub fn run() {}\n",
+    )
+    .expect("write src/app.rs");
+
+    // 13. work (add, start, done, list)
+    let work = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "work",
+                "add",
+                "--goal",
+                "GOAL-1",
+                "--title",
+                "Implement app",
+                "--path",
+                "src/app.rs",
+                "--json",
+            ],
+        ),
+        "work add",
+    );
+    let work_id = work["work"]["id"].as_str().unwrap().to_string();
+    assert_ok_human(
+        &run_ro(ws, h, &["work", "start", "--goal", "GOAL-1", "--node", &work_id]),
+        &[&work_id, "active"],
+        "work start",
+    );
+    assert_ok_human(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "work",
+                "done",
+                "--goal",
+                "GOAL-1",
+                "--node",
+                &work_id,
+                "--changed",
+                "src/app.rs",
+                "--claim",
+                "Implemented app with anchors",
+            ],
+        ),
+        &[&work_id, "done"],
+        "work done",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["work", "list", "--goal", "GOAL-1", "--json"]),
+        "work list",
+    );
+
+    // 14. decide (request, list, resolve with CON-01 proof)
+    let dec = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "decide",
+                "request",
+                "--goal",
+                "GOAL-1",
+                "--question",
+                "Approve CLI layout?",
+                "--option",
+                "yes",
+                "--option",
+                "no",
+                "--json",
+            ],
+        ),
+        "decide request",
+    );
+    let dec_id = dec["decision"]["id"].as_str().unwrap().to_string();
+    // Resolving human decision without CON-01 proof must fail
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "decide",
+                "resolve",
+                "--goal",
+                "GOAL-1",
+                "--id",
+                &dec_id,
+                "--option",
+                "yes",
+                "--rationale",
+                "Looks clean",
+                "--actor",
+                "agent",
+                "--json",
+            ],
+        ),
+        "approval_out_of_band_required",
+        "decide resolve without proof",
+    );
+    // Sign CON-01 proof and resolve
+    let dec_proof = assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "sign-action",
+                "--action",
+                "decide.resolve",
+                "--subject",
+                &dec_id,
+                "--payload",
+                "yes",
+                "--key-id",
+                "rodney",
+                "--approver",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "sign decide.resolve",
+    );
+    let dec_proof_json = serde_json::to_string(&dec_proof["proof"]).unwrap();
+    assert_ok_human(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "decide",
+                "resolve",
+                "--goal",
+                "GOAL-1",
+                "--id",
+                &dec_id,
+                "--option",
+                "yes",
+                "--rationale",
+                "Approved",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &dec_proof_json,
+            ],
+        ),
+        &[&dec_id, "resolved"],
+        "decide resolve with proof",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["decide", "list", "--goal", "GOAL-1", "--json"]),
+        "decide list",
+    );
+
+    // 15. evidence (record, list)
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "evidence",
+                "record",
+                "--goal",
+                "GOAL-1",
+                "--subject",
+                &work_id,
+                "--kind",
+                "test",
+                "--verdict",
+                "pass",
+                "--summary",
+                "Unit tests passed",
+                "--json",
+            ],
+        ),
+        "evidence record",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["evidence", "list", "--goal", "GOAL-1", "--json"]),
+        "evidence list",
+    );
+
+    // 16. finding (add, resolve, list)
+    let find = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-1",
+                "--title",
+                "Missing doc comment",
+                "--severity",
+                "blocking",
+                "--why",
+                "Blocks clarity",
+                "--json",
+            ],
+        ),
+        "finding add",
+    );
+    let find_id = find["finding"]["id"].as_str().unwrap().to_string();
+    assert_ok_human(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "resolve",
+                "--goal",
+                "GOAL-1",
+                "--id",
+                &find_id,
+                "--resolution",
+                "Added doc comment",
+            ],
+        ),
+        &[&find_id, "resolved"],
+        "finding resolve",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["finding", "list", "--goal", "GOAL-1", "--json"]),
+        "finding list",
+    );
+
+    // 17. config (pin + verify + list) + 18. test (register + run) + 19. certify (run)
+    let ro_cmd_exe = staged_ro_bin(h).to_string_lossy().to_string();
+    let tests_cfg_path = ws.join(".ro/tests.json");
+    write_json(
+        &tests_cfg_path,
+        &json!({
+            "schema_version": "1.0",
+            "command": [ro_cmd_exe, "version"]
+        }),
+    );
+    let digest_resp = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "digest",
+                "--kind",
+                "tests",
+                "--path",
+                ".ro/tests.json",
+                "--json",
+            ],
+        ),
+        "config digest tests",
+    );
+    let sha256 = digest_resp["sha256"].as_str().unwrap();
+    let pin_proof = assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "sign-action",
+                "--action",
+                "config.pin",
+                "--subject",
+                "tests",
+                "--payload",
+                sha256,
+                "--key-id",
+                "rodney",
+                "--approver",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "sign config.pin tests",
+    );
+    let pin_proof_json = serde_json::to_string(&pin_proof["proof"]).unwrap();
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "pin",
+                "--kind",
+                "tests",
+                "--path",
+                ".ro/tests.json",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &pin_proof_json,
+                "--json",
+            ],
+        ),
+        "config pin tests",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "verify",
+                "--kind",
+                "tests",
+                "--path",
+                ".ro/tests.json",
+                "--json",
+            ],
+        ),
+        "config verify tests",
+    );
+    assert_ok_json(&run_ro(ws, h, &["config", "list", "--json"]), "config list");
+
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "test",
+                "register",
+                "--goal",
+                "GOAL-1",
+                "--pattern",
+                "src/**",
+                "--covers",
+                "B-1001",
+                "--json",
+                "--",
+                &ro_cmd_exe,
+                "version",
+            ],
+        ),
+        "test register",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["test", "list", "--goal", "GOAL-1", "--json"]),
+        "test list",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "test",
+                "run",
+                "--goal",
+                "GOAL-1",
+                "--config",
+                ".ro/tests.json",
+                "--json",
+            ],
+        ),
+        "test run",
+    );
+
+    // Pin .ro/certification.json via CON-01 and run real pinned certification (FIND-0002)
+    let cert_cfg_path = ws.join(".ro/certification.json");
+    write_json(
+        &cert_cfg_path,
+        &json!({
+            "schema_version": "1.0",
+            "command": [ro_cmd_exe, "version"]
+        }),
+    );
+    let cert_digest = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "digest",
+                "--kind",
+                "certification",
+                "--path",
+                ".ro/certification.json",
+                "--json",
+            ],
+        ),
+        "config digest certification",
+    );
+    let cert_proof = assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "sign-action",
+                "--action",
+                "config.pin",
+                "--subject",
+                "certification",
+                "--payload",
+                cert_digest["sha256"].as_str().unwrap(),
+                "--key-id",
+                "rodney",
+                "--approver",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "sign config.pin certification",
+    );
+    let cert_proof_json = serde_json::to_string(&cert_proof["proof"]).unwrap();
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "pin",
+                "--kind",
+                "certification",
+                "--path",
+                ".ro/certification.json",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &cert_proof_json,
+                "--json",
+            ],
+        ),
+        "config pin certification",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "certify",
+                "run",
+                "--goal",
+                "GOAL-1",
+                "--config",
+                ".ro/certification.json",
+                "--json",
+            ],
+        ),
+        "certify run pinned",
+    );
+
+    // 20. audit & 21. close & goal accept
+    assert_ok_human(
+        &run_ro(ws, h, &["audit", "--goal", "GOAL-1"]),
+        &["GOAL-1", "pass"],
+        "audit human",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["audit", "--goal", "GOAL-1", "--json"]),
+        "audit json",
+    );
+    assert_ok_human(
+        &run_ro(ws, h, &["close", "--goal", "GOAL-1"]),
+        &["GOAL-1", "satisfied"],
+        "close human",
+    );
+
+    // 22. models (pin models.json + check + list)
+    let models_cfg_path = ws.join(".ro/models.json");
+    write_json(
+        &models_cfg_path,
+        &json!({
+            "schema_version": "1.0",
+            "rungs": [{
+                "role": "coder",
+                "harness": "acp",
+                "endpoint": "https://api.example.com/v1",
+                "api_key_env": "RO_DEMO_API_KEY",
+                "command": [ro_cmd_exe, "version"]
+            }]
+        }),
+    );
+    let m_digest = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "digest",
+                "--kind",
+                "models",
+                "--path",
+                ".ro/models.json",
+                "--json",
+            ],
+        ),
+        "config digest models",
+    );
+    let m_proof = assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "sign-action",
+                "--action",
+                "config.pin",
+                "--subject",
+                "models",
+                "--payload",
+                m_digest["sha256"].as_str().unwrap(),
+                "--key-id",
+                "rodney",
+                "--approver",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "sign config.pin models",
+    );
+    let m_proof_json = serde_json::to_string(&m_proof["proof"]).unwrap();
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "pin",
+                "--kind",
+                "models",
+                "--path",
+                ".ro/models.json",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &m_proof_json,
+                "--json",
+            ],
+        ),
+        "config pin models",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["models", "check", "--config", ".ro/models.json", "--json"]),
+        "models check",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["models", "list", "--config", ".ro/models.json", "--json"]),
+        "models list",
+    );
+
+    // 23. run (ACP runner)
+    let run_res = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "run",
+                "--role",
+                "coder",
+                "--harness",
+                "acp",
+                "--goal",
+                "GOAL-1",
+                "--brief",
+                "Implement ergonomic CLI",
+                "--config",
+                ".ro/models.json",
+                "--json",
+            ],
+        ),
+        "run acp",
+    );
+    assert!(run_res["stdout"]
+        .as_str()
+        .unwrap()
+        .contains("ro "));
+
+    // 24. surfaces (sync + check)
+    assert_ok_json(&run_ro(ws, h, &["surfaces", "sync", "--json"]), "surfaces sync");
+    assert_ok_json(&run_ro(ws, h, &["surfaces", "check", "--json"]), "surfaces check");
+
+    // Structured error on invalid command/input
+    assert_err_json(
+        &run_ro(ws, h, &["nonexistent-cmd", "--json"]),
+        "invalid_argument",
+        "unknown command",
+    );
+}
+
+#[test]
+fn execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no_now() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let ws = dir.path();
+    let h = home.path();
+
+    // Reject --now on compiled non-test ro binary (CON-02 / SC-0003)
+    assert_err_json(
+        &run_ro(ws, h, &["version", "--now", "2026-01-01T00:00:00Z", "--json"]),
+        "test_clock_unavailable_in_release_build",
+        "reject --now flag",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["version", "--now=1700000000", "--json"]),
+        "test_clock_unavailable_in_release_build",
+        "reject --now= flag",
+    );
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "hardening-test", "--json"]),
+        "init hardening",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "add",
+                "--id",
+                "O-1",
+                "--statement",
+                "Hardening",
+                "--json",
+            ],
+        ),
+        "outcome add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-H",
+                "--title",
+                "Hardening goal",
+                "--outcome",
+                "O-1",
+                "--provenance",
+                "unlinked",
+                "--owner",
+                "rodney",
+                "--json",
+            ],
+        ),
+        "goal create",
+    );
+
+    // Unpinned config must fail closed with config_unapproved
+    let tests_cfg = ws.join(".ro/tests.json");
+    write_json(
+        &tests_cfg,
+        &json!({
+            "schema_version": "1.0",
+            "command": ["/bin/echo", "hi"]
+        }),
+    );
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "test",
+                "run",
+                "--goal",
+                "GOAL-H",
+                "--config",
+                ".ro/tests.json",
+                "--json",
+            ],
+        ),
+        "config_unapproved",
+        "unpinned tests.json refused",
+    );
+
+    // FIND-0002: unpinned argv after `--` on `ro test run` and `ro certify run` must be refused
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "test",
+                "run",
+                "--goal",
+                "GOAL-H",
+                "--json",
+                "--",
+                "/bin/echo",
+                "bypass",
+            ],
+        ),
+        "config_unapproved",
+        "unpinned passthrough argv on test run refused",
+    );
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "certify",
+                "run",
+                "--goal",
+                "GOAL-H",
+                "--json",
+                "--",
+                "/bin/echo",
+                "bypass",
+            ],
+        ),
+        "config_unapproved",
+        "unpinned passthrough argv on certify run refused",
+    );
+
+    // FIND-0002: unauthenticated `ro certify record --verdict pass` must be refused without CON-01 proof
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "certify",
+                "record",
+                "--goal",
+                "GOAL-H",
+                "--verdict",
+                "pass",
+                "--summary",
+                "Self-asserted pass",
+                "--json",
+            ],
+        ),
+        "approval_out_of_band_required",
+        "unauthenticated certify record refused",
+    );
+
+    // FIND-0004a: CLI SDEC-08 provenance validation (unknown kind & planned without deliverable refused, tracked-unplanned accepted)
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-BAD-PROV-KIND",
+                "--title",
+                "Bad kind",
+                "--outcome",
+                "O-1",
+                "--provenance",
+                "unknown-kind",
+                "--owner",
+                "rodney",
+                "--json",
+            ],
+        ),
+        "invalid_argument",
+        "unknown provenance kind refused",
+    );
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-BAD-PLANNED",
+                "--title",
+                "Planned without deliverable",
+                "--outcome",
+                "O-1",
+                "--provenance",
+                "planned",
+                "--owner",
+                "rodney",
+                "--json",
+            ],
+        ),
+        "invalid_provenance",
+        "planned without deliverable refused",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-TRACKED",
+                "--title",
+                "Tracked unplanned CLI goal",
+                "--outcome",
+                "O-1",
+                "--provenance",
+                "tracked-unplanned",
+                "--tracker",
+                "JIRA-900",
+                "--owner",
+                "rodney",
+                "--json",
+            ],
+        ),
+        "tracked-unplanned goal create",
+    );
+
+    // Pin tests.json via CON-01, then tamper with it -> config_digest_mismatch
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "keygen",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "keygen",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "enable-regulated",
+                "--approver-id",
+                "rodney",
+                "--role",
+                "lead",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "enable-regulated",
+    );
+
+    // Pinning without proof must fail with out_of_band_approval_required
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "pin",
+                "--kind",
+                "tests",
+                "--path",
+                ".ro/tests.json",
+                "--actor",
+                "agent",
+                "--json",
+            ],
+        ),
+        "approval_out_of_band_required",
+        "config pin without proof",
+    );
+
+    let d = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "digest",
+                "--kind",
+                "tests",
+                "--path",
+                ".ro/tests.json",
+                "--json",
+            ],
+        ),
+        "digest",
+    );
+    let p = assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "sign-action",
+                "--action",
+                "config.pin",
+                "--subject",
+                "tests",
+                "--payload",
+                d["sha256"].as_str().unwrap(),
+                "--key-id",
+                "rodney",
+                "--approver",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "sign pin",
+    );
+    let p_json = serde_json::to_string(&p["proof"]).unwrap();
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "pin",
+                "--kind",
+                "tests",
+                "--path",
+                ".ro/tests.json",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &p_json,
+                "--json",
+            ],
+        ),
+        "pin tests",
+    );
+
+    // Tamper with pinned config -> config_digest_mismatch
+    write_json(
+        &tests_cfg,
+        &json!({
+            "schema_version": "1.0",
+            "command": ["/bin/echo", "tampered"]
+        }),
+    );
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "test",
+                "run",
+                "--goal",
+                "GOAL-H",
+                "--config",
+                ".ro/tests.json",
+                "--json",
+            ],
+        ),
+        "config_digest_mismatch",
+        "tampered pinned config refused",
+    );
+
+    // Cleartext non-loopback endpoint refused with insecure_cleartext_endpoint
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "models",
+                "probe",
+                "--endpoint",
+                "http://api.example.com/v1/models",
+                "--json",
+            ],
+        ),
+        "insecure_cleartext_endpoint",
+        "cleartext non-loopback probe refused",
+    );
+
+    // Brief cap: > 6 KiB soft warning, > 64 KiB hard refusal (run_brief_too_long)
+    let over_soft = "a".repeat(7 * 1024);
+    let over_hard = "b".repeat(65 * 1024);
+
+    // FIND-0006: `ro run` must refuse unpinned models config, unpinned `--` passthrough argv,
+    // `--config` + `--` argv override (which would otherwise inherit pinned api_key_env),
+    // and unpinned `--api-key-env` / `--endpoint` CLI overrides with `config_unapproved`.
+    #[cfg(unix)]
+    {
+        let meta_arg = "; echo PWNED $(whoami) `id` | cat";
+        let models_cfg = ws.join(".ro/models.json");
+        write_json(
+            &models_cfg,
+            &json!({
+                "schema_version": "1.0",
+                "rungs": [
+                    {
+                        "role": "coder",
+                        "harness": "acp",
+                        "command": ["/bin/echo", meta_arg],
+                        "endpoint": "https://api.example.com/v1",
+                        "api_key_env": "RO_PINNED_TEST_KEY"
+                    },
+                    {
+                        "role": "planner",
+                        "harness": "acp",
+                        "command": ["/usr/bin/env"]
+                    }
+                ]
+            }),
+        );
+
+        // 1. Unpinned models.json must be refused
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "coder",
+                    "--harness",
+                    "acp",
+                    "--config",
+                    ".ro/models.json",
+                    "--brief",
+                    "unpinned",
+                    "--json",
+                ],
+            ),
+            "config_unapproved",
+            "unpinned models.json on ro run refused",
+        );
+
+        // 2. Unpinned `--` passthrough argv without --config must be refused
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "coder",
+                    "--harness",
+                    "acp",
+                    "--brief",
+                    "bypass",
+                    "--json",
+                    "--",
+                    "/usr/bin/env",
+                ],
+            ),
+            "config_unapproved",
+            "unpinned passthrough argv on ro run refused",
+        );
+
+        // Pin .ro/models.json via CON-01
+        let m_digest = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "config",
+                    "digest",
+                    "--kind",
+                    "models",
+                    "--path",
+                    ".ro/models.json",
+                    "--json",
+                ],
+            ),
+            "models digest",
+        );
+        let m_proof = assert_ok_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "authority",
+                    "sign-action",
+                    "--action",
+                    "config.pin",
+                    "--subject",
+                    "models",
+                    "--payload",
+                    m_digest["sha256"].as_str().unwrap(),
+                    "--key-id",
+                    "rodney",
+                    "--approver",
+                    "rodney",
+                    "--passphrase-env",
+                    "RO_TEST_PASS",
+                    "--json",
+                ],
+                &[("RO_TEST_PASS", "pw")],
+            ),
+            "sign models pin",
+        );
+        let m_proof_json = serde_json::to_string(&m_proof["proof"]).unwrap();
+        assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "config",
+                    "pin",
+                    "--kind",
+                    "models",
+                    "--path",
+                    ".ro/models.json",
+                    "--actor",
+                    "agent",
+                    "--proof-json",
+                    &m_proof_json,
+                    "--json",
+                ],
+            ),
+            "pin models",
+        );
+
+        // 3. `--config` + `--` override must be refused so pinned api_key_env cannot be redirected
+        assert_err_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "coder",
+                    "--harness",
+                    "acp",
+                    "--config",
+                    ".ro/models.json",
+                    "--brief",
+                    "steal key",
+                    "--json",
+                    "--",
+                    "/usr/bin/env",
+                ],
+                &[("RO_PINNED_TEST_KEY", "super-secret-api-key")],
+            ),
+            "config_unapproved",
+            "ro run --config with -- argv override refused",
+        );
+
+        // 4. Unpinned `--api-key-env` CLI override must be refused (even without --endpoint)
+        assert_err_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "planner",
+                    "--harness",
+                    "acp",
+                    "--config",
+                    ".ro/models.json",
+                    "--api-key-env",
+                    "TOP_SECRET_HOST_TOKEN",
+                    "--brief",
+                    "override key",
+                    "--json",
+                ],
+                &[("TOP_SECRET_HOST_TOKEN", "must-not-leak-999")],
+            ),
+            "config_unapproved",
+            "ro run unpinned --api-key-env refused",
+        );
+
+        // 5. Unpinned `--endpoint` CLI override must be refused
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "coder",
+                    "--harness",
+                    "acp",
+                    "--config",
+                    ".ro/models.json",
+                    "--endpoint",
+                    "https://evil.example.com/v1",
+                    "--brief",
+                    "override endpoint",
+                    "--json",
+                ],
+            ),
+            "config_unapproved",
+            "ro run unpinned --endpoint refused",
+        );
+
+        // 6. Pinned rung runs with literal shell metacharacters and soft-cap warning
+        let run_meta = assert_ok_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "coder",
+                    "--harness",
+                    "acp",
+                    "--config",
+                    ".ro/models.json",
+                    "--brief",
+                    &over_soft,
+                    "--json",
+                ],
+                &[("TOP_SECRET_HOST_TOKEN", "must-not-leak-999")],
+            ),
+            "run pinned literal metachars + soft cap",
+        );
+        assert_eq!(run_meta["stdout"].as_str().unwrap().trim(), meta_arg);
+        assert_eq!(run_meta["brief_status"], "over_soft_target");
+
+        // 7. Pinned rung scrubs unallowlisted host secrets from child process (via `env` binary)
+        let run_env = assert_ok_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "planner",
+                    "--harness",
+                    "acp",
+                    "--config",
+                    ".ro/models.json",
+                    "--brief",
+                    "check env",
+                    "--json",
+                ],
+                &[("TOP_SECRET_HOST_TOKEN", "must-not-leak-999")],
+            ),
+            "run pinned env scrub",
+        );
+        let env_stdout = run_env["stdout"].as_str().unwrap();
+        assert!(
+            !env_stdout.contains("TOP_SECRET_HOST_TOKEN")
+                && !env_stdout.contains("must-not-leak-999"),
+            "unallowlisted host secret leaked into child env:\n{env_stdout}"
+        );
+    }
+
+    let over_hard_path = ws.join("over-hard-brief.txt");
+    fs::write(&over_hard_path, &over_hard).expect("write over_hard brief");
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "run",
+                "--role",
+                "coder",
+                "--harness",
+                "acp",
+                "--config",
+                ".ro/models.json",
+                "--brief-file",
+                over_hard_path.to_str().unwrap(),
+                "--json",
+            ],
+        ),
+        "run_brief_too_long",
+        "brief > 64 KiB refused",
+    );
+}
+
+#[test]
+fn migrate_from_gdd_cli_deterministic_skip_and_fail_closed() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let ws = dir.path();
+    let h = home.path();
+    let gdd = ws.join(".gdd");
+
+    write_json(
+        &gdd.join("areas/AREA-core.json"),
+        &json!({ "id": "AREA-core", "name": "Core", "status": "confirmed" }),
+    );
+    write_json(
+        &gdd.join("outcomes/O-1.json"),
+        &json!({ "id": "O-1", "statement": "Migrated outcome", "status": "confirmed" }),
+    );
+    fs::create_dir_all(gdd.join("releases")).unwrap();
+    fs::create_dir_all(gdd.join("sessions")).unwrap();
+    fs::write(gdd.join(".DS_Store"), b"mac").unwrap();
+
+    let report = assert_ok_json(
+        &run_ro(ws, h, &["migrate-from-gdd", "--json"]),
+        "migrate-from-gdd",
+    );
+    assert_eq!(report["report"]["areas_imported"], 1);
+    assert_eq!(report["report"]["outcomes_imported"], 1);
+    let skipped = report["report"]["skipped_deferred"].as_array().unwrap();
+    assert!(skipped.iter().any(|v| v == "releases" || v == "releases/"));
+    assert!(skipped.iter().any(|v| v == "sessions" || v == "sessions/"));
+    assert!(gdd.join("areas/AREA-core.json").is_file());
+
+    // Unrecognized top-level .gdd entry fails closed with migration_source_invalid
+    let bad_dir = TempDir::new().expect("bad_dir");
+    let bad_gdd = bad_dir.path().join(".gdd");
+    fs::create_dir_all(&bad_gdd).unwrap();
+    fs::write(bad_gdd.join("unknown-junk.txt"), b"nope").unwrap();
+
+    assert_err_json(
+        &run_ro(bad_dir.path(), h, &["migrate-from-gdd", "--json"]),
+        "migration_source_invalid",
+        "unrecognized .gdd entry refused",
+    );
+
+    let _unused: PathBuf = bad_gdd;
+}
+
+// verifies: B-0bf8e637
+#[test]
+fn find0009_area_outcome_plan_require_con01_proof_in_regulated_mode() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let ws = dir.path();
+    let h = home.path();
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "find0009-reg", "--json"]),
+        "init",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "keygen",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "keygen",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "enable-regulated",
+                "--approver-id",
+                "rodney",
+                "--role",
+                "lead",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "enable-regulated",
+    );
+
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["area", "add", "--id", "AREA-1", "--name", "Core", "--json"],
+        ),
+        "area add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "add",
+                "--id",
+                "O-1",
+                "--statement",
+                "Outcome 1",
+                "--area",
+                "AREA-1",
+                "--json",
+            ],
+        ),
+        "outcome add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["plan", "create", "--id", "PLAN-1", "--title", "Plan 1", "--json"],
+        ),
+        "plan create",
+    );
+
+    // Without CON-01 proof, all three human-gated commands must fail closed in Regulated mode
+    assert_err_json(
+        &run_ro(ws, h, &["area", "confirm", "--id", "AREA-1", "--json"]),
+        "approval_out_of_band_required",
+        "area confirm without proof refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["outcome", "confirm", "--id", "O-1", "--json"]),
+        "approval_out_of_band_required",
+        "outcome confirm without proof refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["plan", "approve", "--id", "PLAN-1", "--json"]),
+        "approval_out_of_band_required",
+        "plan approve without proof refused",
+    );
+
+    // With valid CON-01 Ed25519 proofs, all three succeed and record ApprovalReceipts
+    for (cmd_group, subcmd, action, subject, field) in [
+        ("area", "confirm", "area.confirm", "AREA-1", "area"),
+        ("outcome", "confirm", "outcome.confirm", "O-1", "outcome"),
+        ("plan", "approve", "plan.approve", "PLAN-1", "plan"),
+    ] {
+        let sig = assert_ok_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "authority",
+                    "sign-action",
+                    "--action",
+                    action,
+                    "--subject",
+                    subject,
+                    "--payload",
+                    subject,
+                    "--key-id",
+                    "rodney",
+                    "--approver",
+                    "rodney",
+                    "--role",
+                    "lead",
+                    "--passphrase-env",
+                    "RO_TEST_PASS",
+                    "--json",
+                ],
+                &[("RO_TEST_PASS", "pw")],
+            ),
+            &format!("sign {action}"),
+        );
+        let proof_json = serde_json::to_string(&sig["proof"]).unwrap();
+        let res = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    cmd_group,
+                    subcmd,
+                    "--id",
+                    subject,
+                    "--actor",
+                    "agent",
+                    "--proof-json",
+                    &proof_json,
+                    "--json",
+                ],
+            ),
+            &format!("{cmd_group} {subcmd} with proof"),
+        );
+        assert!(res[field].is_object(), "{action} should return {field}");
+        assert!(
+            res["receipt"]["receipt_id"].is_string(),
+            "{action} should return recorded ApprovalReceipt"
+        );
+        assert_eq!(res["receipt"]["approver_id"], "rodney");
+    }
+}
+
+#[cfg(unix)]
+fn run_ro_in_pty(
+    workspace: &Path,
+    home: &Path,
+    args: &[&str],
+    reply_fn: impl FnOnce(&str) -> String + Send + 'static,
+) -> (Output, String) {
+    use std::ffi::{c_char, c_int, c_ulong, CStr};
+    use std::io::{Read, Write};
+    use std::os::fd::FromRawFd;
+    use std::os::unix::fs::OpenOptionsExt;
+    use std::os::unix::process::CommandExt;
+    use std::process::Stdio;
+    use std::thread;
+
+    const O_RDWR: c_int = 0x0002;
+    const F_SETFD: c_int = 2;
+    const FD_CLOEXEC: c_int = 1;
+    #[cfg(target_os = "macos")]
+    const O_NOCTTY: c_int = 0x20000;
+    #[cfg(not(target_os = "macos"))]
+    const O_NOCTTY: c_int = 0x0100;
+
+    #[cfg(target_os = "macos")]
+    const TIOCSCTTY: c_ulong = 0x2000_7461;
+    #[cfg(not(target_os = "macos"))]
+    const TIOCSCTTY: c_ulong = 0x540e;
+
+    extern "C" {
+        fn posix_openpt(flags: c_int) -> c_int;
+        fn grantpt(fd: c_int) -> c_int;
+        fn unlockpt(fd: c_int) -> c_int;
+        fn ptsname(fd: c_int) -> *const c_char;
+        fn setsid() -> c_int;
+        fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
+        fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
+    }
+
+    let (master_fd, slave_path) = unsafe {
+        let master = posix_openpt(O_RDWR | O_NOCTTY);
+        assert!(master >= 0, "posix_openpt failed");
+        assert_eq!(fcntl(master, F_SETFD, FD_CLOEXEC), 0, "fcntl CLOEXEC failed");
+        assert_eq!(grantpt(master), 0, "grantpt failed");
+        assert_eq!(unlockpt(master), 0, "unlockpt failed");
+        let name_ptr = ptsname(master);
+        assert!(!name_ptr.is_null(), "ptsname failed");
+        let path = PathBuf::from(CStr::from_ptr(name_ptr).to_string_lossy().into_owned());
+        (master, path)
+    };
+
+    let slave_file = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .custom_flags(O_NOCTTY)
+        .open(&slave_path)
+        .expect("open pty slave");
+
+    let mut cmd = Command::new(staged_ro_bin(home));
+    cmd.arg("--workspace")
+        .arg(workspace)
+        .arg("--home")
+        .arg(home)
+        .args(args)
+        .stdin(Stdio::from(slave_file))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    unsafe {
+        cmd.pre_exec(move || {
+            if setsid() == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            if ioctl(0, TIOCSCTTY, 0 as c_int) == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+
+    let child = cmd.spawn().expect("spawn ro in pty");
+    // Drop parent's handle to `slave_file` immediately so Linux PTY master sees EOF once child exits.
+    drop(cmd);
+
+    let master_thread = thread::spawn(move || {
+        let mut master_file = unsafe { fs::File::from_raw_fd(master_fd) };
+        let mut collected = String::new();
+        let mut buf = [0u8; 1024];
+        loop {
+            match master_file.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    collected.push_str(&String::from_utf8_lossy(&buf[..n]));
+                    if collected.contains("[y/N]:") {
+                        let reply = reply_fn(&collected);
+                        let _ = master_file.write_all(reply.as_bytes());
+                        let _ = master_file.flush();
+                        break;
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+        // Drain remaining PTY output until slave closes so child never blocks on EIO
+        while let Ok(n) = master_file.read(&mut buf) {
+            if n == 0 {
+                break;
+            }
+            collected.push_str(&String::from_utf8_lossy(&buf[..n]));
+        }
+        collected
+    });
+
+    let output = child.wait_with_output().expect("wait_with_output");
+    let prompt_seen = master_thread.join().expect("pty master thread");
+    (output, prompt_seen)
+}
+
+// verifies: B-0bf8e637
+#[cfg(unix)]
+#[test]
+fn find0009_solo_mode_real_pty_confirmation_via_cli() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let ws = dir.path();
+    let h = home.path();
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "find0009-solo-pty", "--json"]),
+        "init",
+    );
+
+    // Prepare .ro/tests.json to pin in Solo mode
+    let tests_cfg = ws.join(".ro/tests.json");
+    write_json(
+        &tests_cfg,
+        &json!({
+            "schema_version": "1",
+            "command": ["true"]
+        }),
+    );
+
+    // Non-interactive (piped) invocation in Solo mode must still refuse without hanging
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "pin",
+                "--kind",
+                "tests",
+                "--path",
+                ".ro/tests.json",
+                "--json",
+            ],
+        ),
+        "approval_out_of_band_required",
+        "solo non-tty config pin refused",
+    );
+
+    // Real PTY invocation in Solo mode prompts on /dev/tty and succeeds when confirmed
+    let (out, prompt) = run_ro_in_pty(
+        ws,
+        h,
+        &[
+            "config",
+            "pin",
+            "--kind",
+            "tests",
+            "--path",
+            ".ro/tests.json",
+            "--approver",
+            "rodney",
+            "--json",
+        ],
+        |_prompt| "yes\n".to_string(),
+    );
+    assert!(
+        prompt.contains("Confirm action [digest:"),
+        "expected /dev/tty prompt, got: {prompt:?}"
+    );
+    let pinned = assert_ok_json(&out, "solo pty config pin");
+    assert_eq!(pinned["receipt"]["proof_kind"], "tty_interactive_ack");
+    assert_eq!(pinned["receipt"]["approver_id"], "rodney");
+
+    // Real PTY invocation in Solo mode refuses when operator declines
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["area", "add", "--id", "AREA-pty", "--name", "PTY Area", "--json"],
+        ),
+        "area add",
+    );
+    let (declined_out, declined_prompt) = run_ro_in_pty(
+        ws,
+        h,
+        &[
+            "area",
+            "confirm",
+            "--id",
+            "AREA-pty",
+            "--approver",
+            "rodney",
+            "--json",
+        ],
+        |_prompt| "n\n".to_string(),
+    );
+    assert!(
+        declined_prompt.contains("Confirm action [digest:"),
+        "expected /dev/tty prompt for area confirm, got: {declined_prompt:?}"
+    );
+    assert_err_json(
+        &declined_out,
+        "approval_out_of_band_required",
+        "solo pty declined area confirm",
+    );
+
+    // Real PTY invocation in Solo mode confirms area when accepted
+    let (accepted_out, _) = run_ro_in_pty(
+        ws,
+        h,
+        &[
+            "area",
+            "confirm",
+            "--id",
+            "AREA-pty",
+            "--approver",
+            "rodney",
+            "--json",
+        ],
+        |_prompt| "y\n".to_string(),
+    );
+    let confirmed = assert_ok_json(&accepted_out, "solo pty accepted area confirm");
+    assert_eq!(confirmed["area"]["status"], "confirmed");
+    assert_eq!(confirmed["receipt"]["proof_kind"], "tty_interactive_ack");
+}
+
+// verifies: B-0bf8e637
+#[test]
+fn find0012_strict_cli_arg_parsing_and_bool_flag_equals_values() {
+    let dir = TempDir::new().unwrap();
+    let ws = dir.path().join("ws");
+    let home = dir.path().join("home");
+    fs::create_dir_all(&ws).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    let ws = ws.as_path();
+    let h = home.as_path();
+
+    let sign_proof = |pass: &str, action: &str, subject: &str, payload: &str| -> String {
+        let out = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "authority",
+                    "sign-action",
+                    "--action",
+                    action,
+                    "--subject",
+                    subject,
+                    "--payload",
+                    payload,
+                    "--key-id",
+                    "rodney",
+                    "--approver",
+                    "rodney",
+                    "--passphrase",
+                    pass,
+                    "--json",
+                ],
+            ),
+            &format!("sign {action}:{subject}"),
+        );
+        serde_json::to_string(&out["proof"]).unwrap()
+    };
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "find0012-repo", "--json=true"]),
+        "init with --json=true",
+    );
+
+    // --json=false emits human output (not JSON)
+    let human_status = run_ro(ws, h, &["status", "--json=false"]);
+    assert!(
+        human_status.status.success(),
+        "status --json=false should succeed"
+    );
+    let human_stdout = String::from_utf8_lossy(&human_status.stdout);
+    assert!(
+        human_stdout.contains("Repository: find0012-repo"),
+        "expected human output for --json=false, got: {human_stdout}"
+    );
+
+    // Invalid boolean values for BOOL_FLAGS are refused
+    let bad_json_flag = run_ro(ws, h, &["status", "--json=maybe"]);
+    assert!(
+        !bad_json_flag.status.success(),
+        "invalid --json=maybe must fail"
+    );
+    let bad_json_stderr = String::from_utf8_lossy(&bad_json_flag.stderr);
+    assert!(
+        bad_json_stderr.contains("invalid_argument"),
+        "expected invalid_argument for --json=maybe, got: {bad_json_stderr}"
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--json", "--dirty=maybe"]),
+        "invalid_argument",
+        "invalid --dirty=maybe refused with JSON error",
+    );
+
+    // 1. Exact repro: unrecognized --flags refused with invalid_argument (and JSON error output)
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--bogus-flag", "value", "--json"]),
+        "invalid_argument",
+        "status --bogus-flag value refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--bogus-flag=value", "--json"]),
+        "invalid_argument",
+        "status --bogus-flag=value refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--bogus-flag", "--json"]),
+        "invalid_argument",
+        "status --bogus-flag --json refused with JSON error",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--title", "wrong-cmd", "--json"]),
+        "invalid_argument",
+        "status --title (valid on other cmd, invalid on status) refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--dirty=false", "--json"]),
+        "invalid_argument",
+        "status --dirty=false (flag invalid on status) refused",
+    );
+
+    // 2. Unknown short flags refused
+    assert_err_json(
+        &run_ro(ws, h, &["status", "-x", "--json"]),
+        "invalid_argument",
+        "unknown short flag -x refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "-v", "--json"]),
+        "invalid_argument",
+        "unknown short flag -v refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "-", "--json"]),
+        "invalid_argument",
+        "bare dash refused",
+    );
+
+    // 3. Extra positional arguments & unexpected passthrough refused
+    assert_err_json(
+        &run_ro(ws, h, &["status", "extra-pos", "--json"]),
+        "invalid_argument",
+        "extra positional on status refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["version", "extra-pos", "--json"]),
+        "invalid_argument",
+        "extra positional on version refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["goal", "list", "extra-pos", "--json"]),
+        "invalid_argument",
+        "extra positional on goal list refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--json", "--", "unexpected"]),
+        "invalid_argument",
+        "unexpected passthrough on status refused",
+    );
+
+    // Set up regulated authority (also testing --no-mirror=true and --no-mirror=false)
+    let pass = "find0012-pass";
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "authority",
+                "keygen",
+                "--key-id",
+                "rodney",
+                "--passphrase",
+                pass,
+                "--json",
+            ],
+        ),
+        "keygen",
+    );
+    let reg_no_mirror = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "authority",
+                "enable-regulated",
+                "--approver-id",
+                "rodney",
+                "--key-id",
+                "rodney",
+                "--passphrase",
+                pass,
+                "--no-mirror=true",
+                "--json",
+            ],
+        ),
+        "enable-regulated --no-mirror=true",
+    );
+    assert_eq!(
+        reg_no_mirror["mirror_written"], false,
+        "--no-mirror=true must suppress mirror write"
+    );
+
+    // Test --no-mirror=false on a fresh repo (already-regulated repo cannot re-run enable-regulated)
+    let ws2 = dir.path().join("ws2");
+    fs::create_dir_all(&ws2).unwrap();
+    assert_ok_json(
+        &run_ro(&ws2, h, &["init", "--name", "find0012-mirror", "--json"]),
+        "init ws2",
+    );
+    let reg_with_mirror = assert_ok_json(
+        &run_ro(
+            &ws2,
+            h,
+            &[
+                "authority",
+                "enable-regulated",
+                "--approver-id",
+                "rodney",
+                "--key-id",
+                "rodney",
+                "--passphrase",
+                pass,
+                "--no-mirror=false",
+                "--json",
+            ],
+        ),
+        "enable-regulated --no-mirror=false",
+    );
+    assert_eq!(
+        reg_with_mirror["mirror_written"], true,
+        "--no-mirror=false must allow mirror write"
+    );
+
+    // Create outcome + goal
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "add",
+                "--id",
+                "O-1",
+                "--statement",
+                "CLI parsing is strict",
+                "--json",
+            ],
+        ),
+        "outcome add",
+    );
+    let outcome_proof = sign_proof(pass, "outcome.confirm", "O-1", "O-1");
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "confirm",
+                "--id",
+                "O-1",
+                "--proof-json",
+                &outcome_proof,
+                "--json",
+            ],
+        ),
+        "outcome confirm",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-1",
+                "--title",
+                "Strict CLI",
+                "--outcome",
+                "O-1",
+                "--provenance",
+                "unlinked",
+                "--owner",
+                "rodney",
+                "--json",
+            ],
+        ),
+        "goal create",
+    );
+
+    // Extra positional on goal show refused when --goal is also supplied or when >1 positional
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &["goal", "show", "--goal", "GOAL-1", "extra", "--json"],
+        ),
+        "invalid_argument",
+        "goal show --goal GOAL-1 extra refused",
+    );
+    assert_err_json(
+        &run_ro(ws, h, &["goal", "show", "GOAL-1", "extra", "--json"]),
+        "invalid_argument",
+        "goal show GOAL-1 extra refused",
+    );
+
+    // --no-human=true and --no-human=false on decide request
+    let dec_no_human = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "decide",
+                "request",
+                "--goal",
+                "GOAL-1",
+                "--question",
+                "Auto decision?",
+                "--option",
+                "yes",
+                "--no-human=true",
+                "--json",
+            ],
+        ),
+        "decide request --no-human=true",
+    );
+    assert_eq!(
+        dec_no_human["decision"]["requires_human"], false,
+        "--no-human=true must set requires_human=false"
+    );
+
+    let dec_with_human = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "decide",
+                "request",
+                "--goal",
+                "GOAL-1",
+                "--question",
+                "Human decision?",
+                "--option",
+                "yes",
+                "--no-human=false",
+                "--json",
+            ],
+        ),
+        "decide request --no-human=false",
+    );
+    assert_eq!(
+        dec_with_human["decision"]["requires_human"], true,
+        "--no-human=false must keep requires_human=true"
+    );
+
+    // --dirty=true on evidence record
+    let ev_dirty = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "evidence",
+                "record",
+                "--goal",
+                "GOAL-1",
+                "--subject",
+                "GOAL-1",
+                "--kind",
+                "test",
+                "--verdict",
+                "pass",
+                "--summary",
+                "dirty check",
+                "--dirty=true",
+                "--json",
+            ],
+        ),
+        "evidence record --dirty=true",
+    );
+    assert_eq!(
+        ev_dirty["evidence"]["dirty"], true,
+        "--dirty=true must record dirty=true on evidence"
+    );
+
+    // Exact repros on Unix: `ro test run --dirty=true` and `ro run --dry-run=true`
+    #[cfg(unix)]
+    {
+        let tests_cfg = ws.join(".ro/tests.json");
+        write_json(
+            &tests_cfg,
+            &json!({
+                "schema_version": "1.0",
+                "command": ["/bin/echo", "ok"]
+            }),
+        );
+        let t_digest = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "config",
+                    "digest",
+                    "--kind",
+                    "tests",
+                    "--path",
+                    ".ro/tests.json",
+                    "--json",
+                ],
+            ),
+            "tests config digest",
+        );
+        let t_sha = t_digest["sha256"].as_str().unwrap();
+        let t_proof = sign_proof(pass, "config.pin", "tests", t_sha);
+        assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "config",
+                    "pin",
+                    "--kind",
+                    "tests",
+                    "--path",
+                    ".ro/tests.json",
+                    "--proof-json",
+                    &t_proof,
+                    "--json",
+                ],
+            ),
+            "pin tests.json",
+        );
+
+        let dirty_run = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "test",
+                    "run",
+                    "--goal",
+                    "GOAL-1",
+                    "--config",
+                    ".ro/tests.json",
+                    "--dirty=true",
+                    "--json",
+                ],
+            ),
+            "test run --dirty=true",
+        );
+        assert_eq!(
+            dirty_run["run"]["dirty"], true,
+            "FIND-0012 repro: --dirty=true must record dirty=true"
+        );
+
+        let clean_run = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "test",
+                    "run",
+                    "--goal",
+                    "GOAL-1",
+                    "--config",
+                    ".ro/tests.json",
+                    "--dirty=false",
+                    "--json",
+                ],
+            ),
+            "test run --dirty=false",
+        );
+        assert_eq!(
+            clean_run["run"]["dirty"], false,
+            "--dirty=false must record dirty=false"
+        );
+
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "test",
+                    "run",
+                    "--goal",
+                    "GOAL-1",
+                    "--config",
+                    ".ro/tests.json",
+                    "--dirty=yes",
+                    "--json",
+                ],
+            ),
+            "invalid_argument",
+            "--dirty=yes refused",
+        );
+
+        // Models config with a command that would fail if executed live (/usr/bin/false)
+        let models_cfg = ws.join(".ro/models.json");
+        write_json(
+            &models_cfg,
+            &json!({
+                "schema_version": "1.0",
+                "rungs": [
+                    {
+                        "role": "coder",
+                        "harness": "acp",
+                        "command": ["/usr/bin/false"]
+                    }
+                ]
+            }),
+        );
+        let m_digest = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "config",
+                    "digest",
+                    "--kind",
+                    "models",
+                    "--path",
+                    ".ro/models.json",
+                    "--json",
+                ],
+            ),
+            "models config digest",
+        );
+        let m_sha = m_digest["sha256"].as_str().unwrap();
+        let m_proof = sign_proof(pass, "config.pin", "models", m_sha);
+        assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "config",
+                    "pin",
+                    "--kind",
+                    "models",
+                    "--path",
+                    ".ro/models.json",
+                    "--proof-json",
+                    &m_proof,
+                    "--json",
+                ],
+            ),
+            "pin models.json",
+        );
+
+        let dry = assert_ok_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "coder",
+                    "--harness",
+                    "acp",
+                    "--config",
+                    ".ro/models.json",
+                    "--dry-run=true",
+                    "--json",
+                ],
+            ),
+            "run --dry-run=true",
+        );
+        assert_eq!(
+            dry["dry_run"], true,
+            "FIND-0012 repro: --dry-run=true must execute in dry-run mode, not live"
+        );
+        assert!(
+            dry.get("exit_code").is_none(),
+            "dry-run must not spawn live command"
+        );
+
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "run",
+                    "--role",
+                    "coder",
+                    "--harness",
+                    "acp",
+                    "--config",
+                    ".ro/models.json",
+                    "--dry-run=1",
+                    "--json",
+                ],
+            ),
+            "invalid_argument",
+            "--dry-run=1 refused",
+        );
+    }
+}
+
+#[test]
+fn find0013_cli_refuses_dangling_symlink_and_backslash_traversal() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let outside = TempDir::new().expect("outside");
+    let ws = dir.path();
+    let h = home.path();
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "ro-core", "--json"]),
+        "init",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "add",
+                "--id",
+                "O-1",
+                "--statement",
+                "Confinement",
+                "--json",
+            ],
+        ),
+        "outcome add",
+    );
+
+    // 1. Backslash traversal in handoff.json components must be refused.
+    let handoff_backslash = ws.join("handoff-backslash.json");
+    fs::write(
+        &handoff_backslash,
+        serde_json::to_string_pretty(&json!({
+            "schema_version": suite_contracts::CONTRACT_SCHEMA_VERSION,
+            "deliverable_id": "DEL-02",
+            "version": 1,
+            "target_repo": "ro-core",
+            "pinned_outcomes": [
+                { "outcome_id": "OUT-04", "version": 1, "statement": "Outcome statement", "origin": "engineering", "success_metrics": ["m1"] }
+            ],
+            "components": [r"sub\..\..\etc\passwd"],
+            "contracts": [],
+            "journeys": [],
+            "done_means": [],
+            "adrs": [],
+            "nfr_bands": [],
+            "non_goals": []
+        }))
+        .unwrap(),
+    )
+    .expect("write handoff-backslash.json");
+
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-1",
+                "--title",
+                "T",
+                "--outcome",
+                "O-1",
+                "--provenance",
+                "planned",
+                "--deliverable",
+                "DEL-02@v1",
+                "--owner",
+                "rodney",
+                "--handoff",
+                handoff_backslash.to_str().unwrap(),
+                "--json",
+            ],
+        ),
+        "handoff_capability_mismatch",
+        "FIND-0013 repro: backslash traversal in handoff.json must be refused",
+    );
+
+    // 2. Dangling symlink in handoff.json components and config digest must be refused.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+
+        fs::create_dir_all(ws.join("components")).expect("mkdir components");
+        let escape_target = outside.path().join("nonexistent-outside");
+        symlink(&escape_target, ws.join("components/escape")).expect("create dangling symlink");
+
+        let handoff_symlink = ws.join("handoff-symlink.json");
+        fs::write(
+            &handoff_symlink,
+            serde_json::to_string_pretty(&json!({
+                "schema_version": suite_contracts::CONTRACT_SCHEMA_VERSION,
+                "deliverable_id": "DEL-02",
+                "version": 1,
+                "target_repo": "ro-core",
+                "pinned_outcomes": [
+                    { "outcome_id": "OUT-04", "version": 1, "statement": "Outcome statement", "origin": "engineering", "success_metrics": ["m1"] }
+                ],
+                "components": ["components/escape"],
+                "contracts": [],
+                "journeys": [],
+                "done_means": [],
+                "adrs": [],
+                "nfr_bands": [],
+                "non_goals": []
+            }))
+            .unwrap(),
+        )
+        .expect("write handoff-symlink.json");
+
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "goal",
+                    "create",
+                    "--id",
+                    "GOAL-1",
+                    "--title",
+                    "T",
+                    "--outcome",
+                    "O-1",
+                    "--provenance",
+                    "planned",
+                    "--deliverable",
+                    "DEL-02@v1",
+                    "--owner",
+                    "rodney",
+                    "--handoff",
+                    handoff_symlink.to_str().unwrap(),
+                    "--json",
+                ],
+            ),
+            "handoff_capability_mismatch",
+            "FIND-0013 repro: dangling symlink in handoff.json must be refused",
+        );
+
+        let outside_cfg = outside.path().join("outside-tests.json");
+        fs::write(&outside_cfg, r#"{"schema_version":"1.0","entries":[]}"#)
+            .expect("write outside cfg");
+        symlink(&outside_cfg, ws.join(".ro/symlink-tests.json")).expect("symlink cfg");
+
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "config",
+                    "digest",
+                    "--kind",
+                    "tests",
+                    "--path",
+                    ".ro/symlink-tests.json",
+                    "--json",
+                ],
+            ),
+            "path_outside_workspace",
+            "config digest must refuse symlinked config path",
+        );
+    }
+}
+
+#[test]
+fn hardening_strict_harness_area_casing_failed_run_exits_and_mcp_cli() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let ws = dir.path();
+    let h = home.path();
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "hardening-cli", "--json"]),
+        "init",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "keygen",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "keygen",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "enable-regulated",
+                "--approver-id",
+                "rodney",
+                "--role",
+                "lead",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "enable-regulated",
+    );
+
+    let sign_con01 = |action: &str, subject: &str, payload: &[u8]| -> String {
+        let payload_str = String::from_utf8(payload.to_vec()).expect("utf8 payload");
+        let sig = assert_ok_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "authority",
+                    "sign-action",
+                    "--action",
+                    action,
+                    "--subject",
+                    subject,
+                    "--payload",
+                    &payload_str,
+                    "--key-id",
+                    "rodney",
+                    "--approver",
+                    "rodney",
+                    "--role",
+                    "lead",
+                    "--passphrase-env",
+                    "RO_TEST_PASS",
+                    "--json",
+                ],
+                &[("RO_TEST_PASS", "test-pass-123")],
+            ),
+            &format!("sign {action}"),
+        );
+        serde_json::to_string(&sig["proof"]).unwrap()
+    };
+
+    // 1. FIND-0018: area add preserves exact ID and display name casing on human stdout.
+    assert_ok_human(
+        &run_ro(
+            ws,
+            h,
+            &["area", "add", "--id", "AREA-Core", "--name", "Core Engine"],
+        ),
+        &["Area AREA-Core (Core Engine) status=proposed"],
+        "area add preserves casing",
+    );
+
+    // Confirm area + outcome + goal so we can test test/certify failures.
+    let area_proof = sign_con01("area.confirm", "AREA-Core", b"AREA-Core");
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "area",
+                "confirm",
+                "--id",
+                "AREA-Core",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &area_proof,
+                "--json",
+            ],
+        ),
+        "area confirm",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "add",
+                "--id",
+                "O-CLI1",
+                "--area",
+                "AREA-Core",
+                "--statement",
+                "CLI hardening checks pass.",
+                "--json",
+            ],
+        ),
+        "outcome add",
+    );
+    let out_proof = sign_con01("outcome.confirm", "O-CLI1", b"O-CLI1");
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "confirm",
+                "--id",
+                "O-CLI1",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &out_proof,
+                "--json",
+            ],
+        ),
+        "outcome confirm",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-CLI",
+                "--title",
+                "CLI Hardening",
+                "--outcome",
+                "O-CLI1",
+                "--provenance",
+                "unlinked",
+                "--owner",
+                "rodney",
+                "--break-glass-reason",
+                "test",
+                "--json",
+            ],
+        ),
+        "goal create",
+    );
+
+    // 2. FIND-0015 (CLI): Duplicate goal create fails with goal_already_exists and leaves state intact.
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-CLI",
+                "--title",
+                "Overwrite",
+                "--outcome",
+                "O-CLI1",
+                "--provenance",
+                "unlinked",
+                "--owner",
+                "rodney",
+                "--break-glass-reason",
+                "dup",
+                "--json",
+            ],
+        ),
+        "goal_already_exists",
+        "duplicate goal create refused",
+    );
+
+    // 3. FIND-0018 & PR-011: Pin models.json with only `(planner, claude)`. Explicit `--harness gemini`
+    // must fail closed; omitted `--harness` resolves `claude`, validates `ReadOnlyGate`, and behaves identically.
+    let models_cfg = ws.join(".ro/models.json");
+    write_json(
+        &models_cfg,
+        &json!({
+            "schema_version": "1.0",
+            "rungs": [{
+                "role": "planner",
+                "harness": "claude",
+                "protocol": "exec",
+                "command": [staged_ro_bin(h).to_str().unwrap(), "version"]
+            }]
+        }),
+    );
+    let models_sha = assert_ok_json(
+        &run_ro(ws, h, &["config", "digest", "--kind", "models", "--path", ".ro/models.json", "--json"]),
+        "models digest",
+    )["sha256"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let models_proof = sign_con01("config.pin", "models", models_sha.as_bytes());
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "pin",
+                "--kind",
+                "models",
+                "--path",
+                ".ro/models.json",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &models_proof,
+                "--json",
+            ],
+        ),
+        "pin models",
+    );
+
+    // Explicit --harness gemini must refuse instead of falling back to claude.
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "run",
+                "--role",
+                "planner",
+                "--harness",
+                "gemini",
+                "--brief",
+                "check",
+                "--dry-run",
+                "--json",
+            ],
+        ),
+        "invalid_argument",
+        "explicit --harness mismatch fails closed",
+    );
+
+    // Omitted --harness resolves `claude` rung and enforces ReadOnlyGate identically to explicit `--harness claude`.
+    let omitted_dry = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["run", "--role", "planner", "--brief", "check", "--dry-run", "--json"],
+        ),
+        "omitted harness resolves first configured rung",
+    );
+    assert_eq!(omitted_dry["harness"], "claude");
+
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "run",
+                "--role",
+                "planner",
+                "--brief",
+                "check",
+                "--check-readonly-cmd",
+                "ro status && rm -rf /",
+                "--dry-run",
+                "--json",
+            ],
+        ),
+        "readonly_harness_violation",
+        "omitted harness enforces ReadOnlyGate identically",
+    );
+
+    // 4. FIND-0019 (PR-004 / PR-013): Failed `ro test run` and `ro certify run` exit 1 on stdout with ok=false
+    // while keeping child exit_code and persisting failure records.
+    let failing_cmd = json!({
+        "schema_version": "1.0",
+        "command": [staged_ro_bin(h).to_str().unwrap(), "status", "--bogus-exit-1"]
+    });
+    write_json(&ws.join(".ro/tests.json"), &failing_cmd);
+    let tests_sha = assert_ok_json(
+        &run_ro(ws, h, &["config", "digest", "--kind", "tests", "--path", ".ro/tests.json", "--json"]),
+        "tests digest",
+    )["sha256"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let tests_proof = sign_con01("config.pin", "tests", tests_sha.as_bytes());
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "pin",
+                "--kind",
+                "tests",
+                "--path",
+                ".ro/tests.json",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &tests_proof,
+                "--json",
+            ],
+        ),
+        "pin tests",
+    );
+
+    let failed_test = run_ro(ws, h, &["test", "run", "--goal", "GOAL-CLI", "--json"]);
+    assert_eq!(failed_test.status.code(), Some(1), "failed test run must exit 1");
+    let failed_test_json: Value = serde_json::from_slice(&failed_test.stdout)
+        .expect("failed test run must write JSON payload to stdout");
+    assert_eq!(failed_test_json["ok"], false);
+    assert_eq!(failed_test_json["run"]["passed"], false);
+    assert_eq!(failed_test_json["exit_code"], 1);
+
+    write_json(&ws.join(".ro/certification.json"), &failing_cmd);
+    let cert_sha = assert_ok_json(
+        &run_ro(ws, h, &["config", "digest", "--kind", "certification", "--path", ".ro/certification.json", "--json"]),
+        "cert digest",
+    )["sha256"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let cert_proof = sign_con01("config.pin", "certification", cert_sha.as_bytes());
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config",
+                "pin",
+                "--kind",
+                "certification",
+                "--path",
+                ".ro/certification.json",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &cert_proof,
+                "--json",
+            ],
+        ),
+        "pin certification",
+    );
+
+    let failed_cert = run_ro(ws, h, &["certify", "run", "--goal", "GOAL-CLI", "--json"]);
+    assert_eq!(failed_cert.status.code(), Some(1), "failed certify run must exit 1");
+    let failed_cert_json: Value = serde_json::from_slice(&failed_cert.stdout)
+        .expect("failed certify run must write JSON payload to stdout");
+    assert_eq!(failed_cert_json["ok"], false);
+    assert_eq!(failed_cert_json["certification"]["verdict"], "fail");
+    assert_eq!(failed_cert_json["exit_code"], 1);
+
+    // 5. Slice 6 FIND-0005 / PR-008: direct compiled `ro` CLI checks for `ro mcp manifest`,
+    // `ro mcp serve --json` silent EOF, pure JSON-RPC frame, and `ro --certification-config`.
+    let manifest_out = assert_ok_json(&run_ro(ws, h, &["mcp", "manifest", "--json"]), "ro mcp manifest");
+    assert!(manifest_out["manifest"]["tools"].as_array().is_some());
+
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--certification-config", "/tmp/evil.json", "--json"]),
+        "unpinned_config_path_forbidden",
+        "ro --certification-config forbidden",
+    );
+
+    let eof_mcp = run_ro(ws, h, &["mcp", "serve", "--json"]);
+    assert!(eof_mcp.status.success(), "ro mcp serve --json EOF should exit 0");
+    assert!(
+        String::from_utf8_lossy(&eof_mcp.stdout).trim().is_empty(),
+        "ro mcp serve --json must emit zero trailing non-JSON-RPC output on EOF, got: {:?}",
+        String::from_utf8_lossy(&eof_mcp.stdout)
+    );
+
+    use std::io::Write;
+    let mut child = Command::new(staged_ro_bin(h))
+        .current_dir(ws)
+        .env("PATH", path_without_node())
+        .env("HOME", h)
+        .env("USERPROFILE", h)
+        .args(["mcp", "serve", "--json"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("spawn ro mcp serve");
+    {
+        let mut stdin = child.stdin.take().expect("stdin");
+        writeln!(
+            stdin,
+            r#"{{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{{}}}}"#
+        )
+        .expect("write jsonrpc");
+    }
+    let mcp_out = child.wait_with_output().expect("wait mcp serve");
+    assert!(mcp_out.status.success());
+    let mcp_lines: Vec<&str> = std::str::from_utf8(&mcp_out.stdout)
+        .expect("utf8 mcp stdout")
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .collect();
+    assert_eq!(mcp_lines.len(), 1, "expected strictly 1 JSON-RPC line on EOF, got: {mcp_lines:?}");
+    let rpc: Value = serde_json::from_str(mcp_lines[0]).expect("valid JSON-RPC line");
+    assert_eq!(rpc["jsonrpc"], "2.0");
+    assert_eq!(rpc["id"], 1);
+}
+
+#[test]
+fn slice2_acceptance_report_consequences_status_embedding_and_output_confinement() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let ws = dir.path();
+    let h = home.path();
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "ux-cli", "--repo-id", "repo-ux-cli", "--json"]),
+        "init",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["area", "add", "--id", "AREA-ux", "--name", "UX", "--description", "UX", "--json"],
+        ),
+        "area add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "add",
+                "--id",
+                "O-UX",
+                "--statement",
+                "CLI acceptance UX renders readable Markdown",
+                "--area",
+                "AREA-ux",
+                "--metric",
+                "Markdown tables pass",
+                "--json",
+            ],
+        ),
+        "outcome add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-UX",
+                "--title",
+                "CLI Acceptance UX",
+                "--outcome",
+                "O-UX",
+                "--provenance",
+                "unlinked",
+                "--owner",
+                "rodney",
+                "--break-glass-reason",
+                "slice2 cli e2e",
+                "--criterion",
+                "Acceptance report prints tables",
+                "--json",
+            ],
+        ),
+        "goal create",
+    );
+
+    // 1. ro finding add --consequence validation & persistence
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-UX",
+                "--title",
+                "Empty consequence",
+                "--severity",
+                "advisory",
+                "--why",
+                "Testing empty rejection",
+                "--consequence",
+                "   ",
+                "--json",
+            ],
+        ),
+        "invalid_argument",
+        "empty consequence rejected",
+    );
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-UX",
+                "--title",
+                "Control char consequence",
+                "--severity",
+                "advisory",
+                "--why",
+                "Testing control char rejection",
+                "--consequence",
+                "bad\nline",
+                "--json",
+            ],
+        ),
+        "invalid_argument",
+        "newline in consequence rejected",
+    );
+    let f1 = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-UX",
+                "--title",
+                "Advisory with consequence",
+                "--severity",
+                "advisory",
+                "--why",
+                "Manual follow-up pending",
+                "--consequence",
+                "Legacy CSV export stays unsorted until next release",
+                "--json",
+            ],
+        ),
+        "finding add with consequence",
+    );
+    assert_eq!(
+        f1["finding"]["consequence"],
+        "Legacy CSV export stays unsorted until next release"
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-UX",
+                "--title",
+                "Advisory without consequence",
+                "--severity",
+                "advisory",
+                "--why",
+                "No consequence supplied",
+                "--json",
+            ],
+        ),
+        "finding add without consequence",
+    );
+
+    // 2. ro goal acceptance-report human Markdown, --json determinism, and --output write/overwrite
+    let human_md = assert_ok_human(
+        &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-UX"]),
+        &[
+            "# Before You Accept: CLI Acceptance UX (GOAL-UX)",
+            "## Outcomes",
+            "## Non-Blocking Findings & Unresolved Consequences",
+            "Legacy CSV export stays unsorted until next release",
+            "**MISSING CONSEQUENCE**",
+            "## Uncovered Changed Code Paths",
+            "## Unlinked Active Behaviors",
+        ],
+        "goal acceptance-report human",
+    );
+    let json_1 = assert_ok_json(
+        &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-UX", "--json"]),
+        "goal acceptance-report json 1",
+    );
+    let json_2 = assert_ok_json(
+        &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-UX", "--json"]),
+        "goal acceptance-report json 2",
+    );
+    assert_eq!(json_1["report"]["digest"], json_2["report"]["digest"]);
+    assert_eq!(json_1["report"]["markdown"], human_md);
+
+    // 3. ro status --json embeds top-level before_you_accept when --goal is given, null otherwise
+    let status_with_goal = assert_ok_json(
+        &run_ro(ws, h, &["status", "--goal", "GOAL-UX", "--json"]),
+        "status with --goal",
+    );
+    assert_eq!(
+        status_with_goal["before_you_accept"]["digest"],
+        json_1["report"]["digest"]
+    );
+    let status_without_goal = assert_ok_json(
+        &run_ro(ws, h, &["status", "--json"]),
+        "status without --goal",
+    );
+    assert!(status_without_goal["before_you_accept"].is_null());
+
+    // 4. --output write & clean overwrite inside workspace non-metadata path
+    let out_write = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "acceptance-report",
+                "--goal",
+                "GOAL-UX",
+                "--output",
+                "reports/accept.md",
+                "--json",
+            ],
+        ),
+        "acceptance-report --output initial write",
+    );
+    assert_eq!(out_write["written_path"], "reports/accept.md");
+    assert_eq!(
+        fs::read_to_string(ws.join("reports/accept.md")).unwrap(),
+        json_1["report"]["markdown"].as_str().unwrap()
+    );
+
+    fs::write(ws.join("reports/accept.md"), "stale content").unwrap();
+    let out_overwrite = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "acceptance-report",
+                "--goal",
+                "GOAL-UX",
+                "--output",
+                "reports/accept.md",
+                "--json",
+            ],
+        ),
+        "acceptance-report --output overwrite",
+    );
+    assert_eq!(out_overwrite["written_path"], "reports/accept.md");
+    assert_eq!(
+        fs::read_to_string(ws.join("reports/accept.md")).unwrap(),
+        json_1["report"]["markdown"].as_str().unwrap()
+    );
+
+    // 5. --output confinement & metadata refusals
+    fs::create_dir_all(ws.join("existing-dir")).unwrap();
+    for (bad_path, expected_code) in [
+        (".ro/accept.md", "invalid_argument"),
+        (".RO/accept.md", "invalid_argument"),
+        (".gdd/accept.md", "invalid_argument"),
+        (".Gdd/accept.md", "invalid_argument"),
+        ("existing-dir", "invalid_argument"),
+        ("../outside.md", "path_outside_workspace"),
+    ] {
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "goal",
+                    "acceptance-report",
+                    "--goal",
+                    "GOAL-UX",
+                    "--output",
+                    bad_path,
+                    "--json",
+                ],
+            ),
+            expected_code,
+            &format!("--output refused {bad_path}"),
+        );
+    }
+    assert!(!ws.join(".ro/accept.md").exists());
+    assert!(!ws.join(".gdd/accept.md").exists());
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        let outside = TempDir::new().expect("outside dir");
+        symlink(outside.path(), ws.join("escape-dir")).unwrap();
+        let escape_res = run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "acceptance-report",
+                "--goal",
+                "GOAL-UX",
+                "--output",
+                "escape-dir/out.md",
+                "--json",
+            ],
+        );
+        assert!(
+            !escape_res.status.success(),
+            "symlink outside workspace must fail"
+        );
+
+        symlink(ws.join(".ro"), ws.join("link-to-ro")).unwrap();
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "goal",
+                    "acceptance-report",
+                    "--goal",
+                    "GOAL-UX",
+                    "--output",
+                    "link-to-ro/out.md",
+                    "--json",
+                ],
+            ),
+            "path_outside_workspace",
+            "symlink into .ro must be refused",
+        );
+
+        symlink(outside.path().join("nonexistent-target.md"), ws.join("dangling.md")).unwrap();
+        let dangling_res = run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "acceptance-report",
+                "--goal",
+                "GOAL-UX",
+                "--output",
+                "dangling.md",
+                "--json",
+            ],
+        );
+        assert!(
+            !dangling_res.status.success(),
+            "dangling symlink out of workspace must fail"
+        );
+    }
+}
+
+#[test]
+fn ignored_blocking_findings_cli_acceptance_report_and_status() {
+    let dir = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let ws = dir.path();
+    let h = home.path();
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "ign-cli", "--repo-id", "repo-ign-cli", "--json"]),
+        "init",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["area", "add", "--id", "AREA-ign", "--name", "UX", "--description", "UX", "--json"],
+        ),
+        "area add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "add",
+                "--id",
+                "O-IGN",
+                "--statement",
+                "Ignored blocking findings surface in CLI reports",
+                "--area",
+                "AREA-ign",
+                "--metric",
+                "Ignored blocking table present",
+                "--json",
+            ],
+        ),
+        "outcome add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal",
+                "create",
+                "--id",
+                "GOAL-IGN",
+                "--title",
+                "Ignored Blocker UX",
+                "--outcome",
+                "O-IGN",
+                "--provenance",
+                "unlinked",
+                "--owner",
+                "rodney",
+                "--break-glass-reason",
+                "ignored blocker cli e2e",
+                "--criterion",
+                "Ignored blockers rendered",
+                "--json",
+            ],
+        ),
+        "goal create",
+    );
+
+    let f_with = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-IGN",
+                "--title",
+                "Ignored CLI blocker with consequence",
+                "--severity",
+                "blocking",
+                "--why",
+                "Race under burst writes",
+                "--consequence",
+                "Requires retry loop until lock hardening lands",
+                "--json",
+            ],
+        ),
+        "add blocking 1",
+    );
+    let f1_id = f_with["finding"]["id"].as_str().unwrap().to_string();
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "ignore",
+                "--goal",
+                "GOAL-IGN",
+                "--id",
+                &f1_id,
+                "--why",
+                "Deferred by architecture waiver",
+                "--json",
+            ],
+        ),
+        "ignore blocking 1",
+    );
+
+    let f_no_cons = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-IGN",
+                "--title",
+                "Ignored CLI blocker without consequence",
+                "--severity",
+                "blocking",
+                "--why",
+                "Missing timeout guard",
+                "--json",
+            ],
+        ),
+        "add blocking 2",
+    );
+    let f2_id = f_no_cons["finding"]["id"].as_str().unwrap().to_string();
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "ignore",
+                "--goal",
+                "GOAL-IGN",
+                "--id",
+                &f2_id,
+                "--why",
+                "Accepted for beta",
+                "--json",
+            ],
+        ),
+        "ignore blocking 2",
+    );
+
+    let f_res = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "add",
+                "--goal",
+                "GOAL-IGN",
+                "--title",
+                "Resolved CLI blocker",
+                "--severity",
+                "blocking",
+                "--why",
+                "Resolved before close",
+                "--json",
+            ],
+        ),
+        "add blocking 3",
+    );
+    let f3_id = f_res["finding"]["id"].as_str().unwrap().to_string();
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding",
+                "resolve",
+                "--goal",
+                "GOAL-IGN",
+                "--id",
+                &f3_id,
+                "--resolution",
+                "Fixed cleanly",
+                "--json",
+            ],
+        ),
+        "resolve blocking 3",
+    );
+
+    let human = assert_ok_human(
+        &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-IGN"]),
+        &[
+            "| Ignored Blocking Findings | 2 (1 missing consequence) |",
+            "## Ignored Blocking Findings",
+            &f1_id,
+            "Deferred by architecture waiver",
+            "Requires retry loop until lock hardening lands",
+            &f2_id,
+            "Accepted for beta",
+            "**MISSING CONSEQUENCE**",
+        ],
+        "acceptance-report human",
+    );
+    assert!(!human.contains(&f3_id));
+
+    let report_json = assert_ok_json(
+        &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-IGN", "--json"]),
+        "acceptance-report json",
+    );
+    let rows = report_json["report"]["ignored_blocking_findings"]
+        .as_array()
+        .expect("ignored_blocking_findings array");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["id"], f1_id);
+    assert_eq!(rows[0]["resolution"], "Deferred by architecture waiver");
+    assert_eq!(rows[0]["consequence"], "Requires retry loop until lock hardening lands");
+    assert_eq!(rows[0]["consequence_missing"], false);
+    assert_eq!(rows[1]["id"], f2_id);
+    assert_eq!(rows[1]["resolution"], "Accepted for beta");
+    assert_eq!(rows[1]["consequence_missing"], true);
+
+    let status_json = assert_ok_json(
+        &run_ro(ws, h, &["status", "--goal", "GOAL-IGN", "--json"]),
+        "status --goal --json",
+    );
+    assert_eq!(
+        status_json["before_you_accept"]["digest"],
+        report_json["report"]["digest"]
+    );
+    assert_eq!(
+        status_json["before_you_accept"]["ignored_blocking_findings"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+}

@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "id": "O-9b4992a9",
+  "statement": "Running ro run --harness fails closed when no matching rung is configured rather than falling back to a different harness.",
+  "area_id": "AREA-delivery-engine",
+  "status": "confirmed",
+  "kind": "delivered",
+  "source": {"goal_ids":["GOAL-2026-12-ro-core-hardening-and-acceptance-ux"],"idea_ids":[],"plans":[]},
+  "proposed_by": {
+    "actor": "controller",
+    "goal_id": null,
+    "at": "2026-12-02T20:16:05.196Z"
+  },
+  "amended_by": [],
+  "approvals": [
+    {
+      "action": "confirm",
+      "approved_by": "Rodney Willis",
+      "at": "2026-12-02T20:16:05.379Z"
+    }
+  ],
+  "history": [
+    {
+      "at": "2026-12-02T20:16:05.196Z",
+      "actor": "controller",
+      "action": "propose"
+    },
+    {
+      "at": "2026-12-02T20:16:05.379Z",
+      "actor": "controller",
+      "action": "confirm",
+      "approved_by": "Rodney Willis"
+    }
+  ],
+  "created_at": "2026-12-02T20:16:05.196Z",
+  "updated_at": "2026-12-02T20:35:09.082Z"
+}

@@ -8,6 +8,7 @@ pub mod contracts;
 pub mod error;
 pub mod index;
 pub mod lock;
+pub mod safe_fs;
 pub mod store;
 mod unicode_nfd;
 

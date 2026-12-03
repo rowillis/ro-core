@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "id": "B-c9e94d51",
+  "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+  "status": "active",
+  "applies_to": ["crates/ro-cli/src/acp.rs","crates/ro-cli/src/commands.rs"],
+  "creation": {
+    "at": "2026-12-02T21:18:45.954Z",
+    "head_commit": "cfab0758c7ac29da5764622849b7c965dd0fa27f",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:afa1f2965113513ee5041181280b652d9bae916860e7d5f24077853862f878ab",
+    "declarations": []
+  },
+  "supports": ["O-9b4992a9"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-core-hardening-and-acceptance-ux"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-cli/src/acp.rs",
+      "why": "Single Rust module not splittable"
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "Single Rust module not splittable"
+    }
+  ],
+  "created_at": "2026-12-02T21:18:45.954Z",
+  "updated_at": "2026-12-02T21:18:45.954Z"
+}

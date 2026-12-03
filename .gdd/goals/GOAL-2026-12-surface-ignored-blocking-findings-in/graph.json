@@ -1,0 +1,499 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+  "nodes": [
+    {
+      "id": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "type": "goal",
+      "title": "Surface Ignored Blocking Findings in Before You Accept Reports",
+      "status": "active",
+      "attributes": {
+        "outcome": "Every Before you accept report explicitly surfaces ignored blocking findings with their ignore rationale and unresolved consequences so a person never accepts a goal with hidden ignored blockers."
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with each finding's ignore rationale (resolution) and consequence/consequence_missing flag, without including resolved blocking findings or mixing them into non_blocking_findings.",
+      "status": "verified",
+      "attributes": {
+        "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with each finding's ignore rationale (resolution) and consequence/consequence_missing flag, without including resolved blocking findings or mixing them into non_blocking_findings."
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-03T00:01:28.807Z"
+    },
+    {
+      "id": "SC-0002",
+      "type": "success_criterion",
+      "title": "The rendered Before you accept Markdown includes an Ignored Blocking Findings count in the Summary table and a dedicated Ignored Blocking Findings table after Non-Blocking Findings & Unresolved Consequences showing ID, Title, Why, Ignore Rationale, and Consequence if Left Unresolved (**MISSING CONSEQUENCE** when absent), with deterministic LF SHA-256 digest.",
+      "status": "verified",
+      "attributes": {
+        "statement": "The rendered Before you accept Markdown includes an Ignored Blocking Findings count in the Summary table and a dedicated Ignored Blocking Findings table after Non-Blocking Findings & Unresolved Consequences showing ID, Title, Why, Ignore Rationale, and Consequence if Left Unresolved (**MISSING CONSEQUENCE** when absent), with deterministic LF SHA-256 digest."
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-03T00:01:28.807Z"
+    },
+    {
+      "id": "SC-0003",
+      "type": "success_criterion",
+      "title": "Unit and CLI E2E tests verify ignored blocking findings (with and without consequence) appear in both JSON and Markdown output across ro goal acceptance-report and ro status --goal --json, while resolved blocking findings do not.",
+      "status": "verified",
+      "attributes": {
+        "statement": "Unit and CLI E2E tests verify ignored blocking findings (with and without consequence) appear in both JSON and Markdown output across ro goal acceptance-report and ro status --goal --json, while resolved blocking findings do not."
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-03T00:01:28.807Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "Bootstrap isolation: never overwrite repo-root GDD 32.1.3 surfaces or .gdd-controller/; keep all ro tests inside tempfile::TempDir.",
+      "status": "verified",
+      "attributes": {
+        "statement": "Bootstrap isolation: never overwrite repo-root GDD 32.1.3 surfaces or .gdd-controller/; keep all ro tests inside tempfile::TempDir."
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-03T00:01:32.993Z"
+    },
+    {
+      "id": "CON-0002",
+      "type": "constraint",
+      "title": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
+      "status": "verified",
+      "attributes": {
+        "statement": "RoEngine::before_you_accept, ro goal acceptance-report --goal <ID> [--output <PATH>], and ro status --goal <ID> --json render deterministic ID-sorted Markdown tables with an LF-normalized SHA-256 digest while confining --output writes to workspace non-metadata paths and keeping MCP ro_status unchanged.",
+        "behavior_id": "B-e329adf1"
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-03T00:01:32.993Z"
+    },
+    {
+      "id": "CON-0003",
+      "type": "constraint",
+      "title": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
+      "status": "verified",
+      "attributes": {
+        "statement": "FindingRecord.consequence, ro finding add --consequence <text>, and MCP ro_finding_add persist trimmed finding consequences (rejecting empty or control-character inputs), decode legacy .ro/ findings safely, and flag unresolved non-blocking findings missing a consequence.",
+        "behavior_id": "B-1c3cce70"
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-03T00:01:32.993Z"
+    },
+    {
+      "id": "CON-0004",
+      "type": "constraint",
+      "title": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
+      "status": "verified",
+      "attributes": {
+        "statement": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
+        "behavior_id": "B-821ddea9"
+      },
+      "created_at": "2026-12-02T23:49:31.464Z",
+      "updated_at": "2026-12-03T00:01:32.993Z"
+    },
+    {
+      "id": "WORK-0001",
+      "type": "work_item",
+      "title": "Add ignored_blocking_findings to BeforeYouAcceptReport and regression tests",
+      "status": "done",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "engineering",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Added ignored_blocking_findings (Blocking + Ignored sorted by ID) with resolution and consequence_missing on BeforeYouAcceptReport, Summary count row, and Ignored Blocking Findings Markdown table with full unit and CLI E2E coverage (RUN-20261202T235128Z-7de4f514).",
+          "scope": "in",
+          "at": "2026-12-03T00:00:21.132Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-02T23:49:42.764Z",
+      "updated_at": "2026-12-03T00:00:21.132Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+        "fingerprint": "sha256:84206521131eca4af4e8e3d9a822824522f7357048129f3eb61b27d66eed06e7",
+        "commit": "7de4f5144588bc76c4ce8e25ac80016a9baafc57",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 504878,
+        "run_id": "RUN-20261202T235128Z-7de4f514",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "a0c7123c15353553e0695d9820c2cce37d819b49b915a58d06655d36a7b1b88e",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261202T235128Z-7de4f514.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "f0d81402ed9f86b4529d03e4246f40f629bdb5976804fcc9fdd9820bd6c13c86"
+      },
+      "created_at": "2026-12-02T23:51:28.222Z",
+      "updated_at": "2026-12-02T23:51:28.222Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "3 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-core/tests/ro_core_engine.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-03T00:00:21.132Z",
+      "updated_at": "2026-12-03T00:00:21.132Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "cb0758ae3957ac7ab23ea6e6161b735571eec27c747553ec7f2fd1c9c427e73c",
+        "summary": "Advisor review of afacf27 (source same at 0188c48): Blocking+Ignored rows ID-sorted with resolution and consequence flags; Summary row and post-Non-Blocking table with MISSING CONSEQUENCE fallback; resolved excluded. Tests before_you_accept_surfaces_ignored_blocking_findings_with_rationale_and_consequence and ignored_blocking_findings_cli_acceptance_report_and_status fail to compile without the change; passed in controller run RUN-20261202T235128Z-7de4f514 at 7de4f51. No cargo probes run here.",
+        "references": [
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "RUN-20261202T235128Z-7de4f514"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T00:01:28.807Z",
+      "updated_at": "2026-12-03T00:01:28.807Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "71d325c41a71f396c01e38f71a63756ad1d11420d34f9faa198102b34cba842e",
+        "summary": "Advisor review of afacf27 (source same at 0188c48): Blocking+Ignored rows ID-sorted with resolution and consequence flags; Summary row and post-Non-Blocking table with MISSING CONSEQUENCE fallback; resolved excluded. Tests before_you_accept_surfaces_ignored_blocking_findings_with_rationale_and_consequence and ignored_blocking_findings_cli_acceptance_report_and_status fail to compile without the change; passed in controller run RUN-20261202T235128Z-7de4f514 at 7de4f51. No cargo probes run here.",
+        "references": [
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "RUN-20261202T235128Z-7de4f514"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T00:01:28.807Z",
+      "updated_at": "2026-12-03T00:01:28.807Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "e24ac268ce1f783a09d96da9e86b6f49ecd28f32cbeadb38b204adcd13d8f3f4",
+        "summary": "Advisor review of afacf27 (source same at 0188c48): Blocking+Ignored rows ID-sorted with resolution and consequence flags; Summary row and post-Non-Blocking table with MISSING CONSEQUENCE fallback; resolved excluded. Tests before_you_accept_surfaces_ignored_blocking_findings_with_rationale_and_consequence and ignored_blocking_findings_cli_acceptance_report_and_status fail to compile without the change; passed in controller run RUN-20261202T235128Z-7de4f514 at 7de4f51. No cargo probes run here.",
+        "references": [
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "RUN-20261202T235128Z-7de4f514"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T00:01:28.807Z",
+      "updated_at": "2026-12-03T00:01:28.807Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "3907d871a18cce498639258d2c93ebd8437815ff44209a8bb98fe37c7b50a6e4",
+        "summary": "Advisor review: afacf27 touches only acceptance.rs and two test files; new tests use TempDir; no MCP or repo-root surface changes (MCP never reads BeforeYouAcceptReport). Existing tests slice2_acceptance_report_consequences_status_embedding_and_output_confinement, before_you_accept_report_consequences_uncovered_paths_and_unlinked_behaviors, slice2_mcp_finding_add_consequence_validation_and_ro_status_shape_preserved passed in RUN-20261202T235128Z-7de4f514 at 7de4f51.",
+        "references": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "RUN-20261202T235128Z-7de4f514"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T00:01:32.993Z",
+      "updated_at": "2026-12-03T00:01:32.993Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "22819f2af1b60a7ccca8cf3b4a5cab2f4b10651727910fe22b371cba38c3eca2",
+        "summary": "Advisor review: afacf27 touches only acceptance.rs and two test files; new tests use TempDir; no MCP or repo-root surface changes (MCP never reads BeforeYouAcceptReport). Existing tests slice2_acceptance_report_consequences_status_embedding_and_output_confinement, before_you_accept_report_consequences_uncovered_paths_and_unlinked_behaviors, slice2_mcp_finding_add_consequence_validation_and_ro_status_shape_preserved passed in RUN-20261202T235128Z-7de4f514 at 7de4f51.",
+        "references": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "RUN-20261202T235128Z-7de4f514"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:8113e0f53e78796498f4b270680cbf1484b662b0c620f862297637887f170ce2"
+      },
+      "created_at": "2026-12-03T00:01:32.993Z",
+      "updated_at": "2026-12-03T00:01:32.993Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "ef3df31e5f6419a1b79146ab83e04cb6e9cf84cdd0d299ebe839597082fbcf5a",
+        "summary": "Advisor review: afacf27 touches only acceptance.rs and two test files; new tests use TempDir; no MCP or repo-root surface changes (MCP never reads BeforeYouAcceptReport). Existing tests slice2_acceptance_report_consequences_status_embedding_and_output_confinement, before_you_accept_report_consequences_uncovered_paths_and_unlinked_behaviors, slice2_mcp_finding_add_consequence_validation_and_ro_status_shape_preserved passed in RUN-20261202T235128Z-7de4f514 at 7de4f51.",
+        "references": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "RUN-20261202T235128Z-7de4f514"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e2610b0495a506370d7d871deeae18ad316a1ebe36e481b1ddff5ccd3ac429f3"
+      },
+      "created_at": "2026-12-03T00:01:32.993Z",
+      "updated_at": "2026-12-03T00:01:32.993Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "cceecbbeec06016b283282bc85df821c40fc17b667e61e68bce9f6c3bc6f0494",
+        "summary": "Advisor review: afacf27 touches only acceptance.rs and two test files; new tests use TempDir; no MCP or repo-root surface changes (MCP never reads BeforeYouAcceptReport). Existing tests slice2_acceptance_report_consequences_status_embedding_and_output_confinement, before_you_accept_report_consequences_uncovered_paths_and_unlinked_behaviors, slice2_mcp_finding_add_consequence_validation_and_ro_status_shape_preserved passed in RUN-20261202T235128Z-7de4f514 at 7de4f51.",
+        "references": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "RUN-20261202T235128Z-7de4f514"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:3975312e7db3150781ad69e398c3cd5abbe4f8ca45e4c05c82b9c466f733d65d"
+      },
+      "created_at": "2026-12-03T00:01:32.993Z",
+      "updated_at": "2026-12-03T00:01:32.993Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+        "fingerprint": "f0d81402ed9f86b4529d03e4246f40f629bdb5976804fcc9fdd9820bd6c13c86",
+        "summary": "Certified PASS on clean HEAD 8b90eea: outcome O-9efc0e5c, SC-0001..SC-0003, CON-0001..CON-0004, B-8c960fe6, and gate RUN-20261202T235128Z-7de4f514 pass cleanly with zero minor or blocking findings.",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini-4-neon-high",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "same",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:5df4d1d18005bce76c16b320f16fe2458a75147850e52931e00739f3bbab7787",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:5df4d1d18005bce76c16b320f16fe2458a75147850e52931e00739f3bbab7787",
+          "brief_fingerprint": "sha256:5a762652a57c9c61c7041c1b81275178a912a50dc88b8e26565aad640940cb33",
+          "assessment_fingerprint": "10f889b3f6f512ada1e3b2f4ce5a7debdef368be99478212c4d9230143f4737b",
+          "result": "certified",
+          "code_fingerprint": "a08dddd7a660f23593553dd3fde55ddebfc9de43aec73e80fedbc0ec97f5b370",
+          "contract_fingerprint": "4bd1e74a703c04b14865e1195957482bc99ce4d92b31d207157cd148a865c892",
+          "receipt_event_id": "EVT-000018",
+          "receipt_fingerprint": "09f638a6b4528017fb911a77112137cb8942a58874c50bdff155e9928aab5387"
+        },
+        "notes": [
+          "In [acceptance.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/acceptance.rs#L558), `md_cell(f.resolution.as_deref().unwrap_or(\"-\"))` falls back to `\"-\"` when `resolution` is `None`, whereas a whitespace-only `Some(\"   \")` passed directly to library method `RoEngine::finding_ignore` would render an empty Markdown cell instead of `\"-\"` (CLI `ro finding ignore --why` already rejects empty/whitespace input via `ParsedArgs::req_opt`, and this matches existing `area_id` and `selected_option` rendering in the same file).",
+          "The new unit and CLI tests add findings in sequential ID order (`FIND-0001`, `FIND-0002`); deterministic ID sorting for `ignored_blocking_findings` is verified by code inspection at [acceptance.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/acceptance.rs#L258) (`ignored_blocking_findings.sort_by(|a, b| a.id.cmp(&b.id))`)."
+        ]
+      },
+      "created_at": "2026-12-03T00:08:22.840Z",
+      "updated_at": "2026-12-03T00:08:22.840Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "source": "CON-0004",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "derived_from",
+      "created_at": "2026-12-02T23:49:31.464Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-02T23:49:42.764Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "verifies",
+      "created_at": "2026-12-02T23:51:28.222Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-03T00:00:21.132Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T00:01:28.807Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T00:01:28.807Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T00:01:28.807Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T00:01:32.993Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T00:01:32.993Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T00:01:32.993Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T00:01:32.993Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "GOAL-2026-12-surface-ignored-blocking-findings-in",
+      "relation": "verifies",
+      "created_at": "2026-12-03T00:08:22.840Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 2,
+    "EVD": 10,
+    "FIND": 1,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 2,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 4,
+    "CON": 5
+  }
+}

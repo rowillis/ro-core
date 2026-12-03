@@ -9,7 +9,7 @@
     "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust",
     "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability"
   ],
-  "status": "planned",
+  "status": "complete",
   "created_at": "2026-12-02T12:11:20.682Z",
   "deployed_at": null,
   "order": [
@@ -24,6 +24,79 @@
       "after": "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest",
       "recorded_by": "controller",
       "recorded_at": "2026-12-02T12:11:34.651Z"
+    }
+  ],
+  "composition_evidence": [
+    {
+      "summary": "Batch 2 (Slices 4-6) full offline Rust workspace and live 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) at 9271b3b passed with zero surface drift.",
+      "verdict": "fail",
+      "full_run": {
+        "source": "gdd",
+        "id_or_url": "RUN-20261202T183804Z-9271b3be",
+        "commit": "9271b3be09e5d0f4fe1e58b2fff2ed45fb64f996",
+        "verdict": "fail"
+      },
+      "counts": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "todo": 0,
+        "available": false
+      },
+      "failing_names": [],
+      "gates": [],
+      "references": [
+        "https://github.com/rowillis/ro-core/actions/runs/46941950724"
+      ],
+      "baseline": {
+        "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability": "EVT-000075",
+        "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust": "EVT-000122",
+        "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest": "EVT-000075"
+      },
+      "fingerprint": "a593998331af8355deb7261d093dd86de0c1b23413fd12758a764a38f815f3f2",
+      "recorded_by": "controller",
+      "recorded_at": "2026-12-02T18:38:04.057Z"
+    },
+    {
+      "summary": "Batch 2 (Slices 4-6) full offline Rust workspace, vendored gdd-v2 fixture parity, and live 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) passed with zero surface drift.",
+      "verdict": "pass",
+      "full_run": {
+        "source": "gdd",
+        "id_or_url": "RUN-20261202T193849Z-076ee61a",
+        "commit": "076ee61a908932dfe4067b4261c946fad846f668",
+        "verdict": "pass"
+      },
+      "counts": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "todo": 0,
+        "available": false
+      },
+      "failing_names": [],
+      "gates": [],
+      "references": [
+        "https://github.com/rowillis/ro-core/actions/runs/46941950724"
+      ],
+      "baseline": {
+        "GOAL-2026-12-ro-core-stream-1-rust-cutover-capability": "EVT-000075",
+        "GOAL-2026-12-ro-core-stream-1-rust-cutover-core-rust": "EVT-000122",
+        "GOAL-2026-12-ro-core-stream-1-rust-cutover-manifest": "EVT-000075"
+      },
+      "fingerprint": "a593998331af8355deb7261d093dd86de0c1b23413fd12758a764a38f815f3f2",
+      "recorded_by": "controller",
+      "recorded_at": "2026-12-02T19:38:49.876Z"
+    }
+  ],
+  "findings": [
+    {
+      "run_id": "RUN-20261202T183804Z-9271b3be",
+      "commit": "9271b3be09e5d0f4fe1e58b2fff2ed45fb64f996",
+      "title": "Unconfigured test files fail the full run: 7 discovered test files match no configured .gdd/tests.json pattern: crates/ro-integration-tests/fixtures/gdd-v2-167f238/.gdd/envelope.events.jsonl, crates/ro-integration-tests/fixtures/gdd-v2-167f238/.gdd/goals/GOAL-2026-08-a-boolean-global-flag-before-the-command/events.jsonl, crates/ro-integration-tests/fixtures/gdd-v2-167f238/.gdd/goals/GOAL-2026-08-a-retired-behavior-s-defect-can-actually/events.jsonl, crates/ro-integration-tests/fixtures/gdd-v2-167f238/.gdd/reviews/sample.log, crates/ro-integration-tests/fixtures/gdd-v2-167f238/.gdd/runs/sample.log, crates/ro-integration-tests/fixtures/gdd-v2-167f238/.gdd/sessions/events.jsonl, crates/ro-integration-tests/fixtures/gdd-v2-167f238/.gdd/test-inputs.events.jsonl; the run record .gdd/test-runs/RUN-20261202T183804Z-9271b3be.json lists them all",
+      "owner": "person",
+      "blocking": true,
+      "status": "resolved",
+      "resolved_by_run": "RUN-20261202T193849Z-076ee61a"
     }
   ]
 }

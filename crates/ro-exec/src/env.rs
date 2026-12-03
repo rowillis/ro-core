@@ -142,6 +142,8 @@ impl EnvAllowlist {
     }
 }
 
+const RESERVED_API_KEY_ENV_NAMES: &[&str] = &["HOME", "PATH", "USERPROFILE", "PATHEXT"];
+
 fn validate_env_name(name: &str) -> Result<(), ExecError> {
     if name.is_empty()
         || !name
@@ -150,6 +152,14 @@ fn validate_env_name(name: &str) -> Result<(), ExecError> {
     {
         return Err(ExecError::env_not_allowlisted(format!(
             "invalid environment variable name: {name:?}"
+        )));
+    }
+    if RESERVED_API_KEY_ENV_NAMES
+        .iter()
+        .any(|reserved| name.eq_ignore_ascii_case(reserved))
+    {
+        return Err(ExecError::env_not_allowlisted(format!(
+            "reserved environment variable cannot be used as api_key_env: {name}"
         )));
     }
     Ok(())
