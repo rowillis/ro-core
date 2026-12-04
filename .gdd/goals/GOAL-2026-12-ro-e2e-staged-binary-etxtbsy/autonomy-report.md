@@ -3,7 +3,7 @@ Autonomy report: Eliminate Linux ETXTBSY Race in Staged E2E Test Binaries (GOAL-
 
 > Grant: Description unavailable (AUT-0001) in Eliminate Linux ETXTBSY Race in Staged E2E Test Binaries (GOAL-2026-12-ro-e2e-staged-binary-etxtbsy) — goal.json authority: no usable description recorded, started 2026-12-04T20:08:50.699Z by repository grant Description unavailable (RAG-0001) — .gdd/autonomy.json grant: no usable description recorded
 > Plan: none (defect fix)
-> Generated from the goal's events and graph at 2026-12-04T21:53:53.935Z. Never edited; regenerated at close and at acceptance.
+> Generated from the goal's events and graph at 2026-12-04T22:04:57.943Z. Never edited; regenerated at close and at acceptance.
 
 ## Decisions the agent made (0)
 

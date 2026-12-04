@@ -3,7 +3,7 @@ Autonomy report: Fix Batch 2A Unaddressed Minor Findings (Git HEAD Helper, appli
 
 > Grant: Description unavailable (AUT-0001) in Fix Batch 2A Unaddressed Minor Findings (Git HEAD Helper, applies\_to Trimming, SkipRules, Non-ASCII Close-Check &amp; Evidence Category) (GOAL-2026-12-ro-batch-2a-minor-findings) — goal.json authority: no usable description recorded, started 2026-12-04T11:27:21.183Z by repository grant Description unavailable (RAG-0001) — .gdd/autonomy.json grant: no usable description recorded
 > Plan: none (defect fix)
-> Generated from the goal's events and graph at 2026-12-04T12:52:28.802Z. Never edited; regenerated at close and at acceptance.
+> Generated from the goal's events and graph at 2026-12-04T22:04:55.422Z. Never edited; regenerated at close and at acceptance.
 
 ## Decisions the agent made (0)
 

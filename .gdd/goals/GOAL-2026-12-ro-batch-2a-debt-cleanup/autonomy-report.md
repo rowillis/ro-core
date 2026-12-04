@@ -3,7 +3,7 @@ Autonomy report: Fix Remaining Batch 2A Non-Blocking Findings and diff.relative 
 
 > Grant: Description unavailable (AUT-0001) in Fix Remaining Batch 2A Non-Blocking Findings and diff.relative Edge Case (GOAL-2026-12-ro-batch-2a-debt-cleanup) — goal.json authority: no usable description recorded, started 2026-12-04T18:44:10.435Z by repository grant Description unavailable (RAG-0001) — .gdd/autonomy.json grant: no usable description recorded
 > Plan: none (defect fix)
-> Generated from the goal's events and graph at 2026-12-04T19:59:33.138Z. Never edited; regenerated at close and at acceptance.
+> Generated from the goal's events and graph at 2026-12-04T22:04:57.097Z. Never edited; regenerated at close and at acceptance.
 
 ## Decisions the agent made (0)
 

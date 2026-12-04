@@ -3,7 +3,7 @@ Autonomy report: Fix Windows SQLite WAL handle teardown in non\_ascii\_subdir\_a
 
 > Grant: Description unavailable (AUT-0001) in Fix Windows SQLite WAL handle teardown in non\_ascii\_subdir\_and\_no\_renames\_close\_check\_standing (GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix) — goal.json authority: no usable description recorded, started 2026-12-04T12:56:31.619Z by repository grant Description unavailable (RAG-0001) — .gdd/autonomy.json grant: no usable description recorded
 > Plan: none (defect fix)
-> Generated from the goal's events and graph at 2026-12-04T15:21:33.530Z. Never edited; regenerated at close and at acceptance.
+> Generated from the goal's events and graph at 2026-12-04T22:04:56.276Z. Never edited; regenerated at close and at acceptance.
 
 ## Decisions the agent made (0)
 

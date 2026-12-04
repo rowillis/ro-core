@@ -3,7 +3,7 @@ Autonomy report: Ro-parity-hardening-batch-2a: Evidence Inadmissibility, Finding
 
 > Grant: Description unavailable (AUT-0001) in Ro-parity-hardening-batch-2a: Evidence Inadmissibility, Finding Waivers/Carry/Uncarry &amp; Work-Item Lifecycle Transitions (GOAL-2026-12-ro-parity-hardening-batch-2a-evidence) — goal.json authority: no usable description recorded, started 2026-12-03T20:55:50.505Z by Rodney Willis
 > Plan: Ro-parity-hardening-batch-2a (.gdd/plans/2026-12-ro-parity-hardening-batch-2a.md), approved by Rodney Willis
-> Generated from the goal's events and graph at 2026-12-04T04:35:11.099Z. Never edited; regenerated at close and at acceptance.
+> Generated from the goal's events and graph at 2026-12-04T22:04:54.568Z. Never edited; regenerated at close and at acceptance.
 
 ## Decisions the agent made (0)
 

@@ -3,7 +3,7 @@ Autonomy report: Ro-parity-hardening-batch-2a: Behavior Governance (\`behavior a
 
 > Grant: Description unavailable (AUT-0001) in Ro-parity-hardening-batch-2a: Behavior Governance (\`behavior amend\`, \`relocate\`, \`acknowledge\`, \`report-conflict\`) (GOAL-2026-12-ro-parity-hardening-batch-2a-behavior) — goal.json authority: no usable description recorded, started 2026-12-03T20:55:50.505Z by Rodney Willis
 > Plan: Ro-parity-hardening-batch-2a (.gdd/plans/2026-12-ro-parity-hardening-batch-2a.md), approved by Rodney Willis
-> Generated from the goal's events and graph at 2026-12-04T00:36:05.623Z. Never edited; regenerated at close and at acceptance.
+> Generated from the goal's events and graph at 2026-12-04T22:04:52.839Z. Never edited; regenerated at close and at acceptance.
 
 ## Decisions the agent made (0)
 
