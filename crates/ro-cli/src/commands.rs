@@ -1,5 +1,5 @@
 //! Command handlers for all Stream 1 `ro` CLI commands with human-readable and `--json` parity.
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-c85c32f6, B-945b55cd, B-65bcbba4
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-c85c32f6, B-945b55cd, B-65bcbba4, B-f8c74d39
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -121,13 +121,13 @@ COMMANDS:
   area               Add, list, and confirm areas
   outcome            Add, list, show, and confirm outcomes
   goal               Create, list, inspect, close, and accept goals (SDEC-08)
-  work               Add, start, complete, and list work items
+  work               Add, start, block, unblock, fail, retry, supersede, complete, and list work items
   behavior           Add, amend, relocate, acknowledge, report conflicts, list, and retire governing behaviors
   decide             Request, list, and resolve decisions (CON-01)
   config             Digest, pin, verify, and list execution configs (CON-04)
   authority          Inspect trust root, generate Ed25519 keys, enable Regulated mode, sign actions
-  evidence           Record and list verification evidence
-  finding            Add, resolve, ignore, and list findings
+  evidence           Record, mark inadmissible, and list verification evidence
+  finding            Add, resolve, ignore, waive, carry, uncarry, and list findings
   test               Register, list, and run zero-shell targeted tests
   review             Assemble briefs or run independent read-only advisor reviews
   certify            Assemble briefs, run rotated/command certification, or record results
@@ -883,7 +883,7 @@ fn cmd_work(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             args.validate(
                 "work add",
                 2,
-                &["goal", "title", "kind", "capability", "path", "actor"],
+                &["goal", "title", "kind", "capability", "path", "retry-limit", "actor"],
                 &[],
                 false,
             )?;
@@ -892,8 +892,27 @@ fn cmd_work(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             let kind = args.opt("kind").unwrap_or("engineering");
             let cap = args.opt("capability").unwrap_or("implement");
             let paths = args.opt_all("path");
+            let retry_limit = match args.opt("retry-limit") {
+                Some(raw) => {
+                    let parsed = raw.trim().parse::<u32>().map_err(|_| {
+                        CliError::invalid_argument(format!(
+                            "invalid --retry-limit value {raw:?}: expected positive integer >= 1"
+                        ))
+                    })?;
+                    Some(parsed)
+                }
+                None => None,
+            };
             let actor = args.opt("actor").unwrap_or("cli");
-            let rec = engine.work_add(goal_id, title, kind, cap, paths, actor)?;
+            let rec = engine.work_add_with_retry_limit(
+                goal_id,
+                title,
+                kind,
+                cap,
+                paths,
+                retry_limit,
+                actor,
+            )?;
             Ok(CommandOutput::new(
                 format!("Work {} ready: {}", rec.id, rec.title),
                 json!({ "command": "work.add", "work": rec }),
@@ -910,6 +929,107 @@ fn cmd_work(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             Ok(CommandOutput::new(
                 format!("Work {} active: {}", rec.id, rec.title),
                 json!({ "command": "work.start", "work": rec }),
+            ))
+        }
+        Some("block") => {
+            args.validate(
+                "work block",
+                2,
+                &["goal", "node", "id", "why", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let work_id = args.opt("node").or_else(|| args.opt("id")).ok_or_else(|| {
+                CliError::invalid_argument("missing required option --node (or --id)")
+            })?;
+            let why = args.req_opt("why")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.work_block(goal_id, work_id, why, actor)?;
+            Ok(CommandOutput::new(
+                format!("Work {} blocked: {}", rec.id, rec.title),
+                json!({ "command": "work.block", "work": rec }),
+            ))
+        }
+        Some("unblock") => {
+            args.validate(
+                "work unblock",
+                2,
+                &["goal", "node", "id", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let work_id = args.opt("node").or_else(|| args.opt("id")).ok_or_else(|| {
+                CliError::invalid_argument("missing required option --node (or --id)")
+            })?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.work_unblock(goal_id, work_id, actor)?;
+            Ok(CommandOutput::new(
+                format!("Work {} ready: {}", rec.id, rec.title),
+                json!({ "command": "work.unblock", "work": rec }),
+            ))
+        }
+        Some("fail") => {
+            args.validate(
+                "work fail",
+                2,
+                &["goal", "node", "id", "why", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let work_id = args.opt("node").or_else(|| args.opt("id")).ok_or_else(|| {
+                CliError::invalid_argument("missing required option --node (or --id)")
+            })?;
+            let why = args.req_opt("why")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.work_fail(goal_id, work_id, why, actor)?;
+            Ok(CommandOutput::new(
+                format!("Work {} failed: {}", rec.id, rec.title),
+                json!({ "command": "work.fail", "work": rec }),
+            ))
+        }
+        Some("retry") => {
+            args.validate(
+                "work retry",
+                2,
+                &["goal", "node", "id", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let work_id = args.opt("node").or_else(|| args.opt("id")).ok_or_else(|| {
+                CliError::invalid_argument("missing required option --node (or --id)")
+            })?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.work_retry(goal_id, work_id, actor)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Work {} ready (retry {}/{}): {}",
+                    rec.id, rec.retry_count, rec.retry_limit, rec.title
+                ),
+                json!({ "command": "work.retry", "work": rec }),
+            ))
+        }
+        Some("supersede") => {
+            args.validate(
+                "work supersede",
+                2,
+                &["goal", "node", "id", "by", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let work_id = args.opt("node").or_else(|| args.opt("id")).ok_or_else(|| {
+                CliError::invalid_argument("missing required option --node (or --id)")
+            })?;
+            let by = args.opt("by");
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.work_supersede(goal_id, work_id, by, actor)?;
+            Ok(CommandOutput::new(
+                format!("Work {} superseded: {}", rec.id, rec.title),
+                json!({ "command": "work.supersede", "work": rec }),
             ))
         }
         Some("done") => {
@@ -960,7 +1080,7 @@ fn cmd_work(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized work subcommand {other:?}; expected add, start, done, list"
+            "unrecognized work subcommand {other:?}; expected add, start, block, unblock, fail, retry, supersede, done, list"
         ))),
     }
 }
@@ -1618,6 +1738,29 @@ fn cmd_evidence(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 json!({ "command": "evidence.record", "evidence": rec }),
             ))
         }
+        Some("inadmissible") => {
+            args.validate(
+                "evidence inadmissible",
+                2,
+                &["goal", "id", "why", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let id = args.req_opt("id")?;
+            let why = args.req_opt("why")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.evidence_inadmissible(goal_id, id, why, actor)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Evidence {} marked inadmissible for {}: {}",
+                    rec.id,
+                    rec.subject_id,
+                    rec.inadmissible_reason.as_deref().unwrap_or("-")
+                ),
+                json!({ "command": "evidence.inadmissible", "goal_id": goal_id, "evidence": rec }),
+            ))
+        }
         Some("list") | None => {
             args.validate("evidence list", 2, &["goal"], &[], false)?;
             let goal_id = args.req_opt("goal")?;
@@ -1628,7 +1771,17 @@ fn cmd_evidence(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 view.detail
                     .evidence
                     .iter()
-                    .map(|e| format!("{} [{}] {} - {}", e.id, format!("{:?}", e.verdict).to_lowercase(), e.subject_id, e.summary))
+                    .map(|e| {
+                        let adm_tag = if e.admissible { "" } else { " [inadmissible]" };
+                        format!(
+                            "{} [{}{}] {} - {}",
+                            e.id,
+                            format!("{:?}", e.verdict).to_lowercase(),
+                            adm_tag,
+                            e.subject_id,
+                            e.summary
+                        )
+                    })
                     .collect::<Vec<_>>()
                     .join("\n")
             };
@@ -1638,7 +1791,7 @@ fn cmd_evidence(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized evidence subcommand {other:?}; expected record, list"
+            "unrecognized evidence subcommand {other:?}; expected record, inadmissible, list"
         ))),
     }
 }
@@ -1708,6 +1861,125 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 json!({ "command": "finding.ignore", "finding": rec, "receipt": receipt }),
             ))
         }
+        Some("waive") => {
+            args.validate(
+                "finding waive",
+                2,
+                &["goal", "id", "decision", "why", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let id = args.req_opt("id")?;
+            let decision_id = args.req_opt("decision")?;
+            let why = args.req_opt("why")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let home = args.resolve_home()?;
+            let approval = parse_approval_submission(args)?;
+            let (rec, receipt) = engine.finding_waive_verified(
+                goal_id,
+                id,
+                decision_id,
+                why,
+                actor,
+                &home,
+                Some(approval),
+            )?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Finding {} waived under {}: {}",
+                    rec.id,
+                    rec.decision_id.as_deref().unwrap_or(decision_id),
+                    rec.title
+                ),
+                json!({ "command": "finding.waive", "finding": rec, "receipt": receipt }),
+            ))
+        }
+        Some("carry") => {
+            args.validate(
+                "finding carry",
+                2,
+                &["goal", "id", "to", "to-behavior", "report", "why", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let id = args.req_opt("id")?;
+            let why = args.req_opt("why")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let to_goal = args.opt("to");
+            let to_behavior = args.opt("to-behavior");
+            let report = args.opt("report");
+            match (to_goal, to_behavior) {
+                (Some(_), Some(_)) | (None, None) => Err(CliError::invalid_argument(
+                    "finding carry requires exactly one of --to <GOAL_ID> or --to-behavior <BEHAVIOR_ID>",
+                )),
+                (Some(dst_goal), None) => {
+                    if report.is_some() {
+                        return Err(CliError::invalid_argument(
+                            "--report is only valid together with --to-behavior",
+                        ));
+                    }
+                    let (src, dst) =
+                        engine.finding_carry_to_goal(goal_id, id, dst_goal, why, actor)?;
+                    Ok(CommandOutput::new(
+                        format!(
+                            "Finding {} carried from {} to {} as {}",
+                            src.id, goal_id, dst_goal, dst.id
+                        ),
+                        json!({
+                            "command": "finding.carry",
+                            "finding": src,
+                            "target_finding": dst,
+                        }),
+                    ))
+                }
+                (None, Some(behavior_id)) => {
+                    let report_text = report.ok_or_else(|| {
+                        CliError::invalid_argument(
+                            "finding carry --to-behavior requires non-empty --report <TEXT>",
+                        )
+                    })?;
+                    let (src, behavior) = engine.finding_carry_to_behavior(
+                        goal_id,
+                        id,
+                        behavior_id,
+                        report_text,
+                        why,
+                        actor,
+                    )?;
+                    Ok(CommandOutput::new(
+                        format!(
+                            "Finding {} carried from {} onto behavior {} (marked defect)",
+                            src.id, goal_id, behavior.behavior_id
+                        ),
+                        json!({
+                            "command": "finding.carry",
+                            "finding": src,
+                            "behavior": behavior,
+                        }),
+                    ))
+                }
+            }
+        }
+        Some("uncarry") => {
+            args.validate(
+                "finding uncarry",
+                2,
+                &["goal", "id", "why", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let id = args.req_opt("id")?;
+            let why = args.req_opt("why")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.finding_uncarry(goal_id, id, why, actor)?;
+            Ok(CommandOutput::new(
+                format!("Finding {} restored to open: {}", rec.id, rec.title),
+                json!({ "command": "finding.uncarry", "finding": rec }),
+            ))
+        }
         Some("list") | None => {
             args.validate("finding list", 2, &["goal"], &[], false)?;
             let goal_id = args.req_opt("goal")?;
@@ -1733,7 +2005,7 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized finding subcommand {other:?}; expected add, resolve, ignore, list"
+            "unrecognized finding subcommand {other:?}; expected add, resolve, ignore, waive, carry, uncarry, list"
         ))),
     }
 }

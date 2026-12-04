@@ -1,5 +1,5 @@
 //! Core `.ro/` offline delivery engine (`RoEngine`).
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4, B-f8c74d39
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -53,7 +53,7 @@ use crate::types::{
     FindingSeverity, FindingStatus, GoalDetail, GoalView, IdeaRecord, IdeaStatus, LifecycleStatus,
     MigrationReport, NextAction, OutcomeDetailView, OutcomeRecord, PlanRecord, PlanStatus,
     PreflightReport, RepoCapabilities, RepoConfig, StatusReport, TestRegistryEntry, TestRunRecord,
-    WorkItemRecord, WorkItemStatus,
+    WorkItemRecord, WorkItemStatus, DEFAULT_WORK_RETRY_LIMIT,
 };
 
 /// Parameters for creating a new goal with `SDEC-08` provenance and optional `DEL-*@vN` Handoff.
@@ -214,7 +214,15 @@ impl<'a> RoEngine<'a> {
                 open_work_items += detail
                     .work_items
                     .iter()
-                    .filter(|w| matches!(w.status, WorkItemStatus::Ready | WorkItemStatus::Active | WorkItemStatus::Blocked))
+                    .filter(|w| {
+                        matches!(
+                            w.status,
+                            WorkItemStatus::Ready
+                                | WorkItemStatus::Active
+                                | WorkItemStatus::Blocked
+                                | WorkItemStatus::Failed
+                        )
+                    })
                     .count();
                 open_blocking_findings += detail
                     .findings
@@ -408,6 +416,20 @@ impl<'a> RoEngine<'a> {
                 goal_id: Some(goal.goal_id),
                 subject_id: Some(work.id.clone()),
                 reason: format!("Work item {} is blocked: {}", work.id, work.title),
+                human_authorization_required: false,
+            });
+        }
+
+        if let Some(work) = detail
+            .work_items
+            .iter()
+            .find(|w| w.status == WorkItemStatus::Failed)
+        {
+            return Ok(NextAction {
+                action: "failed".to_string(),
+                goal_id: Some(goal.goal_id),
+                subject_id: Some(work.id.clone()),
+                reason: format!("Work item {} failed: {}", work.id, work.title),
                 human_authorization_required: false,
             });
         }
@@ -955,6 +977,29 @@ impl<'a> RoEngine<'a> {
         paths: Vec<String>,
         actor: &str,
     ) -> Result<WorkItemRecord, CoreError> {
+        self.work_add_with_retry_limit(goal_id, title, kind, capability, paths, None, actor)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn work_add_with_retry_limit(
+        &self,
+        goal_id: &str,
+        title: impl Into<String>,
+        kind: impl Into<String>,
+        capability: impl Into<String>,
+        paths: Vec<String>,
+        retry_limit: Option<u32>,
+        actor: &str,
+    ) -> Result<WorkItemRecord, CoreError> {
+        let limit = match retry_limit {
+            Some(0) => {
+                return Err(CoreError::InvalidArgument {
+                    detail: "work retry_limit must be at least 1".to_string(),
+                });
+            }
+            Some(n) => n,
+            None => DEFAULT_WORK_RETRY_LIMIT,
+        };
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let goal = self.store.read_goal(goal_id)?;
         if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
@@ -977,11 +1022,21 @@ impl<'a> RoEngine<'a> {
             paths,
             changed_paths: Vec::new(),
             claim: None,
+            block_reason: None,
+            fail_reason: None,
+            retry_count: 0,
+            retry_limit: limit,
+            superseded_by: None,
             created_at: now.clone(),
             updated_at: now,
         };
         detail.work_items.push(rec.clone());
-        self.emit_event(&mut detail, "work.added", actor, json!({ "work_id": id }))?;
+        self.emit_event(
+            &mut detail,
+            "work.added",
+            actor,
+            json!({ "work_id": id, "retry_limit": limit }),
+        )?;
         self.write_goal_detail(&detail)?;
         Ok(rec)
     }
@@ -1102,6 +1157,246 @@ impl<'a> RoEngine<'a> {
         )?;
         self.write_goal_detail(&detail)?;
         Ok(updated)
+    }
+
+    fn mutate_active_goal_work_item<F>(
+        &self,
+        goal_id: &str,
+        work_id: &str,
+        action_label: &str,
+        actor: &str,
+        event_type: &str,
+        mutator: F,
+    ) -> Result<WorkItemRecord, CoreError>
+    where
+        F: FnOnce(&mut WorkItemRecord, &GoalDetail, &str) -> Result<serde_json::Value, CoreError>,
+    {
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        if goal.status != GoalStatus::Active {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot {action_label} work item {work_id:?} on goal {goal_id:?} with status {:?}",
+                    goal.status
+                ),
+            });
+        }
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let snapshot = detail.clone();
+        let now = now_iso8601(self.clock);
+        let item = detail
+            .work_items
+            .iter_mut()
+            .find(|w| w.id == work_id)
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("work item {work_id:?} not found in goal {goal_id:?}"),
+            })?;
+        let payload = mutator(item, &snapshot, &now)?;
+        item.updated_at = now;
+        let updated = item.clone();
+        self.emit_event(&mut detail, event_type, actor, payload)?;
+        self.write_goal_detail(&detail)?;
+        Ok(updated)
+    }
+
+    pub fn work_block(
+        &self,
+        goal_id: &str,
+        work_id: &str,
+        why: impl Into<String>,
+        actor: &str,
+    ) -> Result<WorkItemRecord, CoreError> {
+        let trimmed = require_non_empty_reason("work block --why", &why.into())?;
+        self.mutate_active_goal_work_item(
+            goal_id,
+            work_id,
+            "block",
+            actor,
+            "work.blocked",
+            |item, _detail, _now| {
+                if !matches!(item.status, WorkItemStatus::Ready | WorkItemStatus::Active) {
+                    return Err(CoreError::InvalidStateTransition {
+                        detail: format!(
+                            "cannot block work item {work_id:?} from status {:?}",
+                            item.status
+                        ),
+                    });
+                }
+                item.status = WorkItemStatus::Blocked;
+                item.block_reason = Some(trimmed.clone());
+                Ok(json!({ "work_id": work_id, "why": trimmed }))
+            },
+        )
+    }
+
+    pub fn work_unblock(
+        &self,
+        goal_id: &str,
+        work_id: &str,
+        actor: &str,
+    ) -> Result<WorkItemRecord, CoreError> {
+        self.mutate_active_goal_work_item(
+            goal_id,
+            work_id,
+            "unblock",
+            actor,
+            "work.unblocked",
+            |item, _detail, _now| {
+                if item.status != WorkItemStatus::Blocked {
+                    return Err(CoreError::InvalidStateTransition {
+                        detail: format!(
+                            "work item {work_id:?} must be blocked before unblocking (status={:?})",
+                            item.status
+                        ),
+                    });
+                }
+                item.status = WorkItemStatus::Ready;
+                item.block_reason = None;
+                Ok(json!({ "work_id": work_id }))
+            },
+        )
+    }
+
+    pub fn work_fail(
+        &self,
+        goal_id: &str,
+        work_id: &str,
+        why: impl Into<String>,
+        actor: &str,
+    ) -> Result<WorkItemRecord, CoreError> {
+        let trimmed = require_non_empty_reason("work fail --why", &why.into())?;
+        self.mutate_active_goal_work_item(
+            goal_id,
+            work_id,
+            "fail",
+            actor,
+            "work.failed",
+            |item, _detail, _now| {
+                if !matches!(item.status, WorkItemStatus::Ready | WorkItemStatus::Active) {
+                    return Err(CoreError::InvalidStateTransition {
+                        detail: format!(
+                            "cannot fail work item {work_id:?} from status {:?}",
+                            item.status
+                        ),
+                    });
+                }
+                item.status = WorkItemStatus::Failed;
+                item.fail_reason = Some(trimmed.clone());
+                Ok(json!({ "work_id": work_id, "why": trimmed }))
+            },
+        )
+    }
+
+    pub fn work_retry(
+        &self,
+        goal_id: &str,
+        work_id: &str,
+        actor: &str,
+    ) -> Result<WorkItemRecord, CoreError> {
+        self.mutate_active_goal_work_item(
+            goal_id,
+            work_id,
+            "retry",
+            actor,
+            "work.retried",
+            |item, _detail, _now| {
+                if item.status != WorkItemStatus::Failed {
+                    return Err(CoreError::InvalidStateTransition {
+                        detail: format!(
+                            "work item {work_id:?} must be failed before retrying (status={:?})",
+                            item.status
+                        ),
+                    });
+                }
+                if item.retry_count >= item.retry_limit {
+                    return Err(CoreError::InvalidStateTransition {
+                        detail: format!(
+                            "work item {work_id:?} exhausted retry_limit ({}/{})",
+                            item.retry_count, item.retry_limit
+                        ),
+                    });
+                }
+                item.status = WorkItemStatus::Ready;
+                item.retry_count += 1;
+                item.fail_reason = None;
+                Ok(json!({
+                    "work_id": work_id,
+                    "retry_count": item.retry_count,
+                    "retry_limit": item.retry_limit,
+                }))
+            },
+        )
+    }
+
+    pub fn work_supersede(
+        &self,
+        goal_id: &str,
+        work_id: &str,
+        by_work_id: Option<&str>,
+        actor: &str,
+    ) -> Result<WorkItemRecord, CoreError> {
+        let replacement = match by_work_id {
+            Some(raw) => {
+                let trimmed = raw.trim();
+                if trimmed.is_empty() {
+                    return Err(CoreError::InvalidArgument {
+                        detail: "work supersede --by must not be empty".to_string(),
+                    });
+                }
+                validate_safe_id("by", trimmed)?;
+                if trimmed == work_id {
+                    return Err(CoreError::InvalidArgument {
+                        detail: format!("work item {work_id:?} cannot supersede itself"),
+                    });
+                }
+                Some(trimmed.to_string())
+            }
+            None => None,
+        };
+        self.mutate_active_goal_work_item(
+            goal_id,
+            work_id,
+            "supersede",
+            actor,
+            "work.superseded",
+            |item, snapshot, _now| {
+                if let Some(ref repl_id) = replacement {
+                    let repl = snapshot
+                        .work_items
+                        .iter()
+                        .find(|w| w.id == *repl_id)
+                        .ok_or_else(|| CoreError::NotFound {
+                            detail: format!(
+                                "replacement work item {repl_id:?} not found in goal {goal_id:?}"
+                            ),
+                        })?;
+                    if repl.status == WorkItemStatus::Superseded {
+                        return Err(CoreError::InvalidStateTransition {
+                            detail: format!(
+                                "replacement work item {repl_id:?} is already superseded"
+                            ),
+                        });
+                    }
+                }
+                if !matches!(
+                    item.status,
+                    WorkItemStatus::Ready
+                        | WorkItemStatus::Active
+                        | WorkItemStatus::Blocked
+                        | WorkItemStatus::Failed
+                ) {
+                    return Err(CoreError::InvalidStateTransition {
+                        detail: format!(
+                            "cannot supersede work item {work_id:?} from terminal status {:?}",
+                            item.status
+                        ),
+                    });
+                }
+                item.status = WorkItemStatus::Superseded;
+                item.superseded_by = replacement.clone();
+                Ok(json!({ "work_id": work_id, "superseded_by": replacement }))
+            },
+        )
     }
 
     // -----------------------------------------------------------------------
@@ -1747,6 +2042,10 @@ impl<'a> RoEngine<'a> {
             actor: actor.to_string(),
             commit_sha,
             dirty,
+            admissible: true,
+            inadmissible_reason: None,
+            inadmissible_at: None,
+            inadmissible_by: None,
             created_at: now_iso8601(self.clock),
         };
         detail.evidence.push(rec.clone());
@@ -1758,6 +2057,60 @@ impl<'a> RoEngine<'a> {
         )?;
         self.write_goal_detail(&detail)?;
         Ok(rec)
+    }
+
+    pub fn evidence_inadmissible(
+        &self,
+        goal_id: &str,
+        evidence_id: &str,
+        why: impl Into<String>,
+        actor: &str,
+    ) -> Result<EvidenceRecord, CoreError> {
+        let trimmed = require_non_empty_reason("evidence inadmissible --why", &why.into())?;
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "goal {goal_id} cannot mark evidence inadmissible in status {:?}",
+                    goal.status
+                ),
+            });
+        }
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let now = now_iso8601(self.clock);
+        let ev = detail
+            .evidence
+            .iter_mut()
+            .find(|e| e.id == evidence_id)
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("evidence {evidence_id:?} not found in goal {goal_id:?}"),
+            })?;
+        if !ev.admissible {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "evidence {evidence_id:?} in goal {goal_id:?} is already marked inadmissible"
+                ),
+            });
+        }
+        ev.admissible = false;
+        ev.inadmissible_reason = Some(trimmed.clone());
+        ev.inadmissible_at = Some(now);
+        ev.inadmissible_by = Some(actor.to_string());
+        let updated = ev.clone();
+        self.emit_event(
+            &mut detail,
+            "evidence.inadmissible",
+            actor,
+            json!({
+                "evidence_id": updated.id,
+                "subject_id": updated.subject_id,
+                "kind": updated.kind,
+                "why": trimmed,
+            }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(updated)
     }
 
     pub fn finding_add(
@@ -1801,6 +2154,15 @@ impl<'a> RoEngine<'a> {
             why,
             consequence: consequence.clone(),
             resolution: None,
+            decision_id: None,
+            approval_receipt_id: None,
+            carried_to_goal_id: None,
+            carried_target_finding_id: None,
+            carried_to_behavior_id: None,
+            carried_prior_behavior_status: None,
+            carried_report: None,
+            carried_from_goal_id: None,
+            carried_from_finding_id: None,
             actor: actor.to_string(),
             created_at: now.clone(),
             updated_at: now,
@@ -2067,9 +2429,648 @@ impl<'a> RoEngine<'a> {
         Ok(updated)
     }
 
-    // -----------------------------------------------------------------------
-    // Test Registry, Test Runs, Certification
-    // -----------------------------------------------------------------------
+    /// Waives an open finding against a resolved human-approved `DEC-*` binding that finding ID,
+    /// enforcing live `CON-01` human approval whenever severity is `Blocking`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn finding_waive_verified(
+        &self,
+        goal_id: &str,
+        finding_id: &str,
+        decision_id: &str,
+        why: impl Into<String>,
+        actor: &str,
+        home_dir: &Path,
+        approval: Option<ApprovalSubmission>,
+    ) -> Result<(FindingRecord, Option<ApprovalReceipt>), CoreError> {
+        let trimmed = require_non_empty_reason("finding waive justification (--why)", &why.into())?;
+        validate_safe_id("decision_id", decision_id)?;
+
+        let pre_goal = self.store.read_goal(goal_id)?;
+        if matches!(pre_goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "goal {goal_id} cannot waive finding in status {:?}",
+                    pre_goal.status
+                ),
+            });
+        }
+        let pre_detail = self.read_goal_detail(goal_id)?;
+        let pre_finding = pre_detail
+            .findings
+            .iter()
+            .find(|f| f.id == finding_id)
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("finding {finding_id:?} not found in goal {goal_id:?}"),
+            })?;
+        validate_waive_preconditions(goal_id, pre_finding, &pre_detail, decision_id)?;
+
+        let receipt = if pre_finding.severity == FindingSeverity::Blocking {
+            let submission = approval.ok_or_else(|| CoreError::InvalidArgument {
+                detail: format!(
+                    "waiving blocking finding {finding_id} requires CON-01 human approval"
+                ),
+            })?;
+            let payload = format!("{finding_id}:{decision_id}:{trimmed}");
+            let action_digest =
+                compute_action_digest("finding.waive", goal_id, payload.as_bytes());
+            let req = ApprovalRequest {
+                actor: actor.to_string(),
+                actor_role: None,
+                required_approver_role: None,
+                action_digest,
+                summary: format!(
+                    "Waive blocking finding {finding_id} on goal {goal_id} under {decision_id}"
+                ),
+            };
+            Some(self.verify_human_action(&req, home_dir, submission)?)
+        } else {
+            None
+        };
+
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            let reason = format!(
+                "goal {goal_id} transitioned to {:?} before finding waive could commit",
+                goal.status
+            );
+            if let Some(r) = &receipt {
+                self.record_stale_state_refusal(
+                    &mut detail,
+                    "finding.waive",
+                    finding_id,
+                    &r.receipt_id,
+                    &reason,
+                    actor,
+                )?;
+            }
+            return Err(CoreError::InvalidStateTransition { detail: reason });
+        }
+        let idx = detail
+            .findings
+            .iter()
+            .position(|f| f.id == finding_id)
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("finding {finding_id:?} not found in goal {goal_id:?}"),
+            })?;
+        if let Err(err) = validate_waive_preconditions(
+            goal_id,
+            &detail.findings[idx],
+            &detail,
+            decision_id,
+        ) {
+            if let Some(r) = &receipt {
+                self.record_stale_state_refusal(
+                    &mut detail,
+                    "finding.waive",
+                    finding_id,
+                    &r.receipt_id,
+                    &err.to_string(),
+                    actor,
+                )?;
+            }
+            return Err(err);
+        }
+
+        let now = now_iso8601(self.clock);
+        let receipt_id = receipt.as_ref().map(|r| r.receipt_id.clone());
+        let f = &mut detail.findings[idx];
+        f.status = FindingStatus::Waived;
+        f.resolution = Some(trimmed.clone());
+        f.decision_id = Some(decision_id.to_string());
+        f.approval_receipt_id = receipt_id.clone();
+        f.updated_at = now;
+        let updated = f.clone();
+        self.emit_event(
+            &mut detail,
+            "finding.waived",
+            actor,
+            json!({
+                "finding_id": finding_id,
+                "decision_id": decision_id,
+                "why": trimmed,
+                "approval_receipt_id": receipt_id,
+            }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok((updated, receipt))
+    }
+
+    pub fn finding_carry_to_goal(
+        &self,
+        goal_id: &str,
+        finding_id: &str,
+        to_goal_id: &str,
+        why: impl Into<String>,
+        actor: &str,
+    ) -> Result<(FindingRecord, FindingRecord), CoreError> {
+        let trimmed = require_non_empty_reason("finding carry --why", &why.into())?;
+        if to_goal_id == goal_id {
+            return Err(CoreError::InvalidArgument {
+                detail: format!("cannot carry finding {finding_id:?} from {goal_id:?} to itself"),
+            });
+        }
+        let (_l1, _l2) = self.acquire_dual_goal_locks(goal_id, to_goal_id)?;
+        let src_goal = self.store.read_goal(goal_id)?;
+        if matches!(src_goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "goal {goal_id} cannot carry finding in status {:?}",
+                    src_goal.status
+                ),
+            });
+        }
+        let dst_goal = self.store.read_goal(to_goal_id)?;
+        if dst_goal.status != GoalStatus::Active {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "target goal {to_goal_id} must be Active to receive carried finding (status={:?})",
+                    dst_goal.status
+                ),
+            });
+        }
+
+        let mut src_detail = self.read_goal_detail(goal_id)?;
+        let dst_detail_orig = self.read_goal_detail(to_goal_id)?;
+        let mut dst_detail = dst_detail_orig.clone();
+
+        let src_idx = src_detail
+            .findings
+            .iter()
+            .position(|f| f.id == finding_id)
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("finding {finding_id:?} not found in goal {goal_id:?}"),
+            })?;
+        let src_snapshot = src_detail.findings[src_idx].clone();
+        if src_snapshot.severity == FindingSeverity::Blocking {
+            return Err(CoreError::InvalidArgument {
+                detail: format!(
+                    "cannot carry blocking finding {finding_id:?}; blocking findings must be resolved, ignored, or waived via CON-01"
+                ),
+            });
+        }
+        if src_snapshot.status != FindingStatus::Open {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "finding {finding_id:?} cannot be carried from status {:?}",
+                    src_snapshot.status
+                ),
+            });
+        }
+
+        let now = now_iso8601(self.clock);
+        let dst_finding_id = dst_detail.next_id("FIND");
+        let dst_finding = FindingRecord {
+            id: dst_finding_id.clone(),
+            title: src_snapshot.title.clone(),
+            severity: FindingSeverity::Advisory,
+            status: FindingStatus::Open,
+            why: format!("{} [carried from {goal_id}/{finding_id}: {trimmed}]", src_snapshot.why),
+            consequence: src_snapshot.consequence.clone(),
+            resolution: None,
+            decision_id: None,
+            approval_receipt_id: None,
+            carried_to_goal_id: None,
+            carried_target_finding_id: None,
+            carried_to_behavior_id: None,
+            carried_prior_behavior_status: None,
+            carried_report: None,
+            carried_from_goal_id: Some(goal_id.to_string()),
+            carried_from_finding_id: Some(finding_id.to_string()),
+            actor: actor.to_string(),
+            created_at: now.clone(),
+            updated_at: now.clone(),
+        };
+        dst_detail.findings.push(dst_finding.clone());
+
+        let src_finding = &mut src_detail.findings[src_idx];
+        src_finding.status = FindingStatus::Carried;
+        src_finding.resolution = Some(trimmed.clone());
+        src_finding.carried_to_goal_id = Some(to_goal_id.to_string());
+        src_finding.carried_target_finding_id = Some(dst_finding_id.clone());
+        src_finding.updated_at = now;
+        let updated_src = src_finding.clone();
+
+        self.write_goal_detail(&dst_detail)?;
+        if let Err(err) = self.write_goal_detail(&src_detail) {
+            let _ = self.write_goal_detail(&dst_detail_orig);
+            return Err(err);
+        }
+        self.emit_event(
+            &mut dst_detail,
+            "finding.carried_in",
+            actor,
+            json!({
+                "finding_id": dst_finding_id,
+                "from_goal_id": goal_id,
+                "from_finding_id": finding_id,
+                "why": trimmed,
+            }),
+        )?;
+        self.write_goal_detail(&dst_detail)?;
+        self.emit_event(
+            &mut src_detail,
+            "finding.carried",
+            actor,
+            json!({
+                "finding_id": finding_id,
+                "to_goal_id": to_goal_id,
+                "target_finding_id": dst_finding_id,
+                "why": trimmed,
+            }),
+        )?;
+        self.write_goal_detail(&src_detail)?;
+        Ok((updated_src, dst_finding))
+    }
+
+    pub fn finding_carry_to_behavior(
+        &self,
+        goal_id: &str,
+        finding_id: &str,
+        behavior_id: &str,
+        report: impl Into<String>,
+        why: impl Into<String>,
+        actor: &str,
+    ) -> Result<(FindingRecord, BehaviorRecord), CoreError> {
+        let trimmed_why = require_non_empty_reason("finding carry --why", &why.into())?;
+        let trimmed_report = require_non_empty_reason("finding carry --report", &report.into())?;
+        validate_safe_id("behavior_id", behavior_id)?;
+
+        // Global lock order across engine: goal_lock(min) < goal_lock(max) < store_lock.
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let _store_lock = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+
+        let src_goal = self.store.read_goal(goal_id)?;
+        if matches!(src_goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "goal {goal_id} cannot carry finding in status {:?}",
+                    src_goal.status
+                ),
+            });
+        }
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let idx = detail
+            .findings
+            .iter()
+            .position(|f| f.id == finding_id)
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("finding {finding_id:?} not found in goal {goal_id:?}"),
+            })?;
+        if detail.findings[idx].severity == FindingSeverity::Blocking {
+            return Err(CoreError::InvalidArgument {
+                detail: format!(
+                    "cannot carry blocking finding {finding_id:?}; blocking findings must be resolved, ignored, or waived via CON-01"
+                ),
+            });
+        }
+        if detail.findings[idx].status != FindingStatus::Open {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "finding {finding_id:?} cannot be carried from status {:?}",
+                    detail.findings[idx].status
+                ),
+            });
+        }
+
+        let behavior_orig = self.read_behavior_exact(behavior_id)?;
+        if behavior_orig.status == BehaviorStatus::Retired {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot carry finding {finding_id:?} onto retired behavior {behavior_id:?}"
+                ),
+            });
+        }
+
+        let now = now_iso8601(self.clock);
+        let prior_status = behavior_orig.status;
+        let mut behavior = behavior_orig.clone();
+        behavior.status = BehaviorStatus::Defect;
+        behavior.updated_at = now.clone();
+        behavior.validate()?;
+
+        let defect_path = self.behavior_defect_path(behavior_id);
+        let defect_backup = if defect_path.exists() {
+            Some(std::fs::read(&defect_path)?)
+        } else {
+            None
+        };
+        let mut defect_doc: serde_json::Value = match &defect_backup {
+            Some(bytes) => serde_json::from_slice(bytes).map_err(|e| CoreError::SchemaViolation {
+                detail: format!("invalid behavior-defects/{behavior_id}.json: {e}"),
+            })?,
+            None => json!({
+                "schema_version": STORE_SCHEMA_VERSION,
+                "behavior_id": behavior_id,
+            }),
+        };
+        let obj = defect_doc.as_object_mut().ok_or_else(|| CoreError::SchemaViolation {
+            detail: format!("behavior-defects/{behavior_id}.json must be a JSON object"),
+        })?;
+        if prior_status == BehaviorStatus::Active || !obj.contains_key("defect") {
+            obj.insert(
+                "defect".to_string(),
+                json!({
+                    "report": trimmed_report,
+                    "goal_id": goal_id,
+                    "finding_id": finding_id,
+                    "why": trimmed_why,
+                    "actor": actor,
+                    "recorded_at": now,
+                }),
+            );
+        }
+        let carried_entry = json!({
+            "goal_id": goal_id,
+            "finding_id": finding_id,
+            "report": trimmed_report,
+            "why": trimmed_why,
+            "actor": actor,
+            "recorded_at": now,
+        });
+        let carried_list = obj
+            .entry("carried_findings".to_string())
+            .or_insert_with(|| json!([]));
+        if let Some(arr) = carried_list.as_array_mut() {
+            arr.push(carried_entry);
+        }
+
+        self.store.write_behavior_locked(&behavior)?;
+        atomic_write_json(&defect_path, &defect_doc)?;
+
+        let f = &mut detail.findings[idx];
+        f.status = FindingStatus::Carried;
+        f.resolution = Some(trimmed_why.clone());
+        f.carried_to_behavior_id = Some(behavior_id.to_string());
+        f.carried_prior_behavior_status = Some(prior_status);
+        f.carried_report = Some(trimmed_report.clone());
+        f.updated_at = now;
+        let updated_finding = f.clone();
+
+        if let Err(err) = self.write_goal_detail(&detail) {
+            let _ = self.store.write_behavior_locked(&behavior_orig);
+            match defect_backup {
+                Some(bytes) => {
+                    let _ = ro_store::atomic::atomic_write_bytes(&defect_path, &bytes);
+                }
+                None => {
+                    let _ = std::fs::remove_file(&defect_path);
+                }
+            }
+            return Err(err);
+        }
+        self.emit_event_locked(
+            &mut detail,
+            "finding.carried",
+            actor,
+            json!({
+                "finding_id": finding_id,
+                "to_behavior_id": behavior_id,
+                "report": trimmed_report,
+                "why": trimmed_why,
+            }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok((updated_finding, behavior))
+    }
+
+    pub fn finding_uncarry(
+        &self,
+        goal_id: &str,
+        finding_id: &str,
+        why: impl Into<String>,
+        actor: &str,
+    ) -> Result<FindingRecord, CoreError> {
+        let trimmed = require_non_empty_reason("finding uncarry --why", &why.into())?;
+
+        // Peek source finding first to determine lock acquisition order without holding stale state.
+        let peek_detail = self.read_goal_detail(goal_id)?;
+        let peek_finding = peek_detail
+            .findings
+            .iter()
+            .find(|f| f.id == finding_id)
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("finding {finding_id:?} not found in goal {goal_id:?}"),
+            })?;
+        if peek_finding.status != FindingStatus::Carried {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "finding {finding_id:?} cannot be uncarried from status {:?}",
+                    peek_finding.status
+                ),
+            });
+        }
+
+        if let Some(ref target_goal_id) = peek_finding.carried_to_goal_id {
+            let target_goal_id = target_goal_id.clone();
+            let (_l1, _l2) = self.acquire_dual_goal_locks(goal_id, &target_goal_id)?;
+            let src_goal = self.store.read_goal(goal_id)?;
+            if matches!(src_goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "goal {goal_id} cannot uncarry finding in status {:?}",
+                        src_goal.status
+                    ),
+                });
+            }
+            let dst_goal = self.store.read_goal(&target_goal_id)?;
+            if matches!(
+                dst_goal.status,
+                GoalStatus::Accepted | GoalStatus::Cancelled | GoalStatus::Satisfied
+            ) {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "cannot uncarry finding from target goal {target_goal_id} in status {:?}",
+                        dst_goal.status
+                    ),
+                });
+            }
+            let mut src_detail = self.read_goal_detail(goal_id)?;
+            let dst_detail_orig = self.read_goal_detail(&target_goal_id)?;
+            let mut dst_detail = dst_detail_orig.clone();
+
+            let src_idx = src_detail
+                .findings
+                .iter()
+                .position(|f| f.id == finding_id)
+                .ok_or_else(|| CoreError::NotFound {
+                    detail: format!("finding {finding_id:?} not found in goal {goal_id:?}"),
+                })?;
+            if src_detail.findings[src_idx].status != FindingStatus::Carried {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "finding {finding_id:?} is no longer Carried (status={:?})",
+                        src_detail.findings[src_idx].status
+                    ),
+                });
+            }
+            let target_finding_id = src_detail.findings[src_idx]
+                .carried_target_finding_id
+                .clone()
+                .ok_or_else(|| CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "carried finding {finding_id:?} lacks target finding linkage"
+                    ),
+                })?;
+            let dst_idx = dst_detail
+                .findings
+                .iter()
+                .position(|f| f.id == target_finding_id)
+                .ok_or_else(|| CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "carried target finding {target_finding_id:?} missing from goal {target_goal_id:?}"
+                    ),
+                })?;
+            if dst_detail.findings[dst_idx].status != FindingStatus::Open {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "cannot uncarry finding {finding_id:?}: target finding {target_finding_id:?} is no longer Open ({:?})",
+                        dst_detail.findings[dst_idx].status
+                    ),
+                });
+            }
+            if dst_detail
+                .evidence
+                .iter()
+                .any(|e| e.subject_id == target_finding_id)
+            {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "cannot uncarry finding {finding_id:?}: target finding {target_finding_id:?} already has recorded evidence"
+                    ),
+                });
+            }
+
+            let now = now_iso8601(self.clock);
+            dst_detail.findings.remove(dst_idx);
+            let f = &mut src_detail.findings[src_idx];
+            clear_carry_fields(f, &now);
+            let restored = f.clone();
+
+            self.write_goal_detail(&dst_detail)?;
+            if let Err(err) = self.write_goal_detail(&src_detail) {
+                let _ = self.write_goal_detail(&dst_detail_orig);
+                return Err(err);
+            }
+            self.emit_event(
+                &mut dst_detail,
+                "finding.uncarried_removed",
+                actor,
+                json!({
+                    "removed_finding_id": target_finding_id,
+                    "source_goal_id": goal_id,
+                    "source_finding_id": finding_id,
+                    "why": trimmed,
+                }),
+            )?;
+            self.write_goal_detail(&dst_detail)?;
+            self.emit_event(
+                &mut src_detail,
+                "finding.uncarried",
+                actor,
+                json!({
+                    "finding_id": finding_id,
+                    "target_goal_id": target_goal_id,
+                    "why": trimmed,
+                }),
+            )?;
+            self.write_goal_detail(&src_detail)?;
+            return Ok(restored);
+        }
+
+        if let Some(ref target_behavior_id) = peek_finding.carried_to_behavior_id {
+            let target_behavior_id = target_behavior_id.clone();
+            let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+            let _store_lock = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+
+            let src_goal = self.store.read_goal(goal_id)?;
+            if matches!(src_goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "goal {goal_id} cannot uncarry finding in status {:?}",
+                        src_goal.status
+                    ),
+                });
+            }
+            let mut detail = self.read_goal_detail(goal_id)?;
+            let idx = detail
+                .findings
+                .iter()
+                .position(|f| f.id == finding_id)
+                .ok_or_else(|| CoreError::NotFound {
+                    detail: format!("finding {finding_id:?} not found in goal {goal_id:?}"),
+                })?;
+            if detail.findings[idx].status != FindingStatus::Carried {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "finding {finding_id:?} is no longer Carried (status={:?})",
+                        detail.findings[idx].status
+                    ),
+                });
+            }
+
+            let mut behavior = self.read_behavior_exact(&target_behavior_id)?;
+            if behavior.status == BehaviorStatus::Retired {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "cannot uncarry finding {finding_id:?}: target behavior {target_behavior_id:?} is retired"
+                    ),
+                });
+            }
+
+            let prior_status = detail.findings[idx]
+                .carried_prior_behavior_status
+                .unwrap_or(BehaviorStatus::Active);
+            let now = now_iso8601(self.clock);
+            let defect_path = self.behavior_defect_path(&target_behavior_id);
+
+            if prior_status == BehaviorStatus::Active {
+                behavior.status = BehaviorStatus::Active;
+                behavior.updated_at = now.clone();
+                behavior.validate()?;
+                self.store.write_behavior_locked(&behavior)?;
+                if defect_path.exists() {
+                    std::fs::remove_file(&defect_path)?;
+                }
+            } else if defect_path.exists() {
+                let bytes = std::fs::read(&defect_path)?;
+                if let Ok(mut doc) = serde_json::from_slice::<serde_json::Value>(&bytes) {
+                    if let Some(arr) = doc
+                        .get_mut("carried_findings")
+                        .and_then(|v| v.as_array_mut())
+                    {
+                        arr.retain(|entry| {
+                            !(entry.get("goal_id").and_then(|v| v.as_str()) == Some(goal_id)
+                                && entry.get("finding_id").and_then(|v| v.as_str())
+                                    == Some(finding_id))
+                        });
+                    }
+                    atomic_write_json(&defect_path, &doc)?;
+                }
+            }
+
+            let f = &mut detail.findings[idx];
+            clear_carry_fields(f, &now);
+            let restored = f.clone();
+            self.emit_event_locked(
+                &mut detail,
+                "finding.uncarried",
+                actor,
+                json!({
+                    "finding_id": finding_id,
+                    "target_behavior_id": target_behavior_id,
+                    "why": trimmed,
+                }),
+            )?;
+            self.write_goal_detail(&detail)?;
+            return Ok(restored);
+        }
+
+        Err(CoreError::InvalidStateTransition {
+            detail: format!("finding {finding_id:?} lacks carried target linkage"),
+        })
+    }
 
     pub fn test_register(
         &self,
@@ -2335,6 +3336,15 @@ impl<'a> RoEngine<'a> {
                 why: format_finding_why(f),
                 consequence: consequence.clone(),
                 resolution: None,
+                decision_id: None,
+                approval_receipt_id: None,
+                carried_to_goal_id: None,
+                carried_target_finding_id: None,
+                carried_to_behavior_id: None,
+                carried_prior_behavior_status: None,
+                carried_report: None,
+                carried_from_goal_id: None,
+                carried_from_finding_id: None,
                 actor: actor.clone(),
                 created_at: now.clone(),
                 updated_at: now.clone(),
@@ -2423,6 +3433,10 @@ impl<'a> RoEngine<'a> {
                     actor: actor.clone(),
                     commit_sha,
                     dirty,
+                    admissible: true,
+                    inadmissible_reason: None,
+                    inadmissible_at: None,
+                    inadmissible_by: None,
                     created_at: now,
                 };
                 detail.evidence.push(ev.clone());
@@ -3118,16 +4132,16 @@ impl<'a> RoEngine<'a> {
         Ok(())
     }
 
-    fn emit_event(
+    fn build_event_record(
         &self,
         detail: &mut GoalDetail,
         event_type: &str,
         actor: &str,
         payload: serde_json::Value,
-    ) -> Result<EventRecord, CoreError> {
+    ) -> EventRecord {
         let raw_id = detail.next_id("EVT");
         let event_id = format!("{}-{raw_id}", detail.goal_id);
-        let event = EventRecord {
+        EventRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
             event_id,
             goal_id: detail.goal_id.clone(),
@@ -3135,8 +4149,30 @@ impl<'a> RoEngine<'a> {
             actor: actor.to_string(),
             timestamp: now_iso8601(self.clock),
             payload,
-        };
+        }
+    }
+
+    fn emit_event(
+        &self,
+        detail: &mut GoalDetail,
+        event_type: &str,
+        actor: &str,
+        payload: serde_json::Value,
+    ) -> Result<EventRecord, CoreError> {
+        let event = self.build_event_record(detail, event_type, actor, payload);
         self.store.append_event(&event)?;
+        Ok(event)
+    }
+
+    fn emit_event_locked(
+        &self,
+        detail: &mut GoalDetail,
+        event_type: &str,
+        actor: &str,
+        payload: serde_json::Value,
+    ) -> Result<EventRecord, CoreError> {
+        let event = self.build_event_record(detail, event_type, actor, payload);
+        self.store.append_event_locked(&event)?;
         Ok(event)
     }
 
@@ -3145,6 +4181,28 @@ impl<'a> RoEngine<'a> {
             .ro_dir()
             .join("behaviors")
             .join(format!("{behavior_id}.json"))
+    }
+
+    fn behavior_defect_path(&self, behavior_id: &str) -> PathBuf {
+        self.store
+            .ro_dir()
+            .join("behavior-defects")
+            .join(format!("{behavior_id}.json"))
+    }
+
+    fn acquire_dual_goal_locks(
+        &self,
+        goal_a: &str,
+        goal_b: &str,
+    ) -> Result<(LockGuard, LockGuard), CoreError> {
+        let (first, second) = if goal_a <= goal_b {
+            (goal_a, goal_b)
+        } else {
+            (goal_b, goal_a)
+        };
+        let lock_first = self.acquire_goal_lock_existing(first)?;
+        let lock_second = self.acquire_goal_lock_existing(second)?;
+        Ok((lock_first, lock_second))
     }
 
     fn behavior_conflict_dir(&self) -> PathBuf {
@@ -3435,7 +4493,14 @@ fn evaluate_audit_in(
     for b in &all_behaviors {
         known_subjects.insert(b.behavior_id.clone());
     }
-    let mut latest_evidence: BTreeMap<(&str, EvidenceKind), &EvidenceRecord> = BTreeMap::new();
+    #[derive(Clone, Copy)]
+    struct SubjectEvidenceState<'a> {
+        latest: &'a EvidenceRecord,
+        unresolved_inadmissible: Option<&'a EvidenceRecord>,
+    }
+
+    let mut evidence_states: BTreeMap<(&str, EvidenceKind), SubjectEvidenceState<'_>> =
+        BTreeMap::new();
     for ev in &detail.evidence {
         if ev.subject_id.trim().is_empty() || !known_subjects.contains(ev.subject_id.as_str()) {
             issues.push(format!(
@@ -3443,13 +4508,34 @@ fn evaluate_audit_in(
                 ev.id, ev.subject_id
             ));
         }
-        latest_evidence.insert((ev.subject_id.as_str(), ev.kind), ev);
+        evidence_states
+            .entry((ev.subject_id.as_str(), ev.kind))
+            .and_modify(|st| {
+                st.latest = ev;
+                if !ev.admissible {
+                    st.unresolved_inadmissible = Some(ev);
+                } else if ev.verdict == EvidenceVerdict::Pass {
+                    st.unresolved_inadmissible = None;
+                }
+            })
+            .or_insert(SubjectEvidenceState {
+                latest: ev,
+                unresolved_inadmissible: if ev.admissible { None } else { Some(ev) },
+            });
     }
-    for ((subject_id, kind), ev) in latest_evidence {
-        if ev.verdict == EvidenceVerdict::Fail {
+    for ((subject_id, kind), st) in evidence_states {
+        if let Some(inadm) = st.unresolved_inadmissible {
+            issues.push(format!(
+                "{:?} evidence {} for subject {} was marked inadmissible without a newer admissible pass: {}",
+                kind,
+                inadm.id,
+                subject_id,
+                inadm.inadmissible_reason.as_deref().unwrap_or("-")
+            ));
+        } else if st.latest.verdict == EvidenceVerdict::Fail {
             issues.push(format!(
                 "latest {:?} evidence {} for subject {} failed: {}",
-                kind, ev.id, subject_id, ev.summary
+                kind, st.latest.id, subject_id, st.latest.summary
             ));
         }
     }
@@ -4090,4 +5176,107 @@ fn collect_workspace_test_verifies_anchors(
         }
     }
     Ok(out)
+}
+
+fn require_non_empty_reason(field: &str, raw: &str) -> Result<String, CoreError> {
+    let trimmed = raw.trim().to_string();
+    if trimmed.is_empty() {
+        return Err(CoreError::InvalidArgument {
+            detail: format!("{field} must not be empty"),
+        });
+    }
+    Ok(trimmed)
+}
+
+fn contains_identifier_token(haystack: &str, token: &str) -> bool {
+    if token.is_empty() {
+        return false;
+    }
+    let is_ident_byte = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
+    let bytes = haystack.as_bytes();
+    let mut offset = 0usize;
+    while let Some(rel_pos) = haystack[offset..].find(token) {
+        let start = offset + rel_pos;
+        let end = start + token.len();
+        let left_ok = start == 0 || !is_ident_byte(bytes[start - 1]);
+        let right_ok = end == bytes.len() || !is_ident_byte(bytes[end]);
+        if left_ok && right_ok {
+            return true;
+        }
+        let step = haystack[start..].chars().next().map_or(1, char::len_utf8);
+        offset = start + step;
+    }
+    false
+}
+
+fn validate_waive_preconditions(
+    goal_id: &str,
+    finding: &FindingRecord,
+    detail: &GoalDetail,
+    decision_id: &str,
+) -> Result<(), CoreError> {
+    if finding.status != FindingStatus::Open {
+        return Err(CoreError::InvalidStateTransition {
+            detail: format!(
+                "finding {} cannot be waived from status {:?}",
+                finding.id, finding.status
+            ),
+        });
+    }
+    let decision = detail
+        .decisions
+        .iter()
+        .find(|d| d.id == decision_id)
+        .ok_or_else(|| CoreError::NotFound {
+            detail: format!("decision {decision_id:?} not found in goal {goal_id:?}"),
+        })?;
+    if decision.status != DecisionStatus::Resolved {
+        return Err(CoreError::InvalidStateTransition {
+            detail: format!(
+                "decision {decision_id:?} must be Resolved before waiving {} (status={:?})",
+                finding.id, decision.status
+            ),
+        });
+    }
+    let has_human_approval = decision
+        .approved_by
+        .as_deref()
+        .is_some_and(|s| !s.trim().is_empty())
+        || decision
+            .approval_receipt_id
+            .as_deref()
+            .is_some_and(|s| !s.trim().is_empty());
+    if !has_human_approval {
+        return Err(CoreError::InvalidStateTransition {
+            detail: format!(
+                "decision {decision_id:?} must carry recorded human approval (approved_by or approval_receipt_id) before waiving {}",
+                finding.id
+            ),
+        });
+    }
+    let mentions_finding = contains_identifier_token(&decision.question, &finding.id)
+        || decision
+            .rationale
+            .as_deref()
+            .is_some_and(|r| contains_identifier_token(r, &finding.id));
+    if !mentions_finding {
+        return Err(CoreError::InvalidArgument {
+            detail: format!(
+                "decision {decision_id:?} question or rationale must explicitly reference finding {}",
+                finding.id
+            ),
+        });
+    }
+    Ok(())
+}
+
+fn clear_carry_fields(f: &mut FindingRecord, now: &str) {
+    f.status = FindingStatus::Open;
+    f.resolution = None;
+    f.carried_to_goal_id = None;
+    f.carried_target_finding_id = None;
+    f.carried_to_behavior_id = None;
+    f.carried_prior_behavior_status = None;
+    f.carried_report = None;
+    f.updated_at = now.to_string();
 }

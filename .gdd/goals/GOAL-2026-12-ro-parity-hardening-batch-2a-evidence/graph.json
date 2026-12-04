@@ -311,7 +311,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement evidence inadmissible, finding waive/carry/uncarry, work block/unblock/fail/retry/supersede, acceptance waived/carried views, and implicit-invariant proof matrix (`docs/invariants/batch-2a-slice-3.md`)",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -328,16 +328,23 @@
           "crates/ro-cli/src/commands.rs",
           "docs/invariants/batch-2a-slice-3.md"
         ],
-        "plan_row": 160
+        "plan_row": 160,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented evidence inadmissibility chronological dominance, CON-01 and decision-bound finding waive, dual-goal and behavior-defect carry/uncarry with goal<store lock ordering, bounded work block/unblock/fail/retry/supersede, BeforeYouAcceptReport waived/carried views, and docs/invariants/batch-2a-slice-3.md.",
+          "scope": "in",
+          "at": "2026-12-04T03:14:33.117Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:14:33.117Z"
     },
     {
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify Slice 3 exhaustive state-machine property tests, CON-01 waiver proofs, carry/uncarry rollback parity, and bug-to-property regressions",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -349,10 +356,55 @@
           "crates/ro-core/tests/**",
           "crates/ro-cli/tests/**"
         ],
-        "plan_row": 161
+        "plan_row": 161,
+        "criterion_claim": {
+          "criterion": "SC-0004",
+          "claim": "Added deterministic offline property tests (exhaustive 7x7 work matrix, retry bounds, seeded 200-step state-machine fuzzing, chronological inadmissibility, CON-01/token-boundary waive, behavior lock-order/sidecar preservation, acceptance digest invariance) and CLI E2E + Rule 17 tests.",
+          "scope": "in",
+          "at": "2026-12-04T03:14:34.107Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:14:34.107Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "10 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/lib.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-store/src/store.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-04T03:14:33.117Z",
+      "updated_at": "2026-12-04T03:14:33.117Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "2 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-04T03:14:34.107Z",
+      "updated_at": "2026-12-04T03:14:34.107Z"
     }
   ],
   "edges": [
@@ -517,6 +569,30 @@
       "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
       "relation": "derived_from",
       "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T03:14:33.117Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-04T03:14:33.117Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T03:14:34.107Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-04T03:14:34.107Z"
     }
   ],
   "next_sequences": {
@@ -529,7 +605,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 3,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,

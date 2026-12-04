@@ -1,5 +1,5 @@
 //! Canonical `.ro/` store layout, typed records, and locked durable operations.
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-f8c74d39
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -348,8 +348,12 @@ impl RoStore {
     }
 
     pub fn append_event(&self, event: &EventRecord) -> Result<(), StoreError> {
-        event.validate()?;
         let _guard = self.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        self.append_event_locked(event)
+    }
+
+    pub fn append_event_locked(&self, event: &EventRecord) -> Result<(), StoreError> {
+        event.validate()?;
         let events_path = self
             .ro_dir
             .join("goals")
