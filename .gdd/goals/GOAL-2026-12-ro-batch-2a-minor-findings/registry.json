@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
-  "revision": 2,
-  "digest": "42acd387a4b2e6e1806a6c9e8fc2bbd0b69114dc84daafd11f9cfcbbddba86b2",
+  "revision": 3,
+  "digest": "218c745dc1a4fad59772cb57d3df874ce42b19f1a41f7f2de46151eecf251016",
   "created_at": "2026-12-04T11:33:40.256Z",
-  "updated_at": "2026-12-04T11:34:21.937Z",
+  "updated_at": "2026-12-04T12:07:00.893Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-04T11:33:40.256Z",
@@ -74,7 +74,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PENDING",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "9c29cd36a0b4c23602faea9e5ba05d23aed6ad456a5a89c61c5ba19c7c872047",
@@ -112,6 +112,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": "none"
+          }
+        },
+        {
+          "at": "2026-12-04T12:07:00.893Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261204T120700Z-3426389b",
+            "evidence_id": "EVD-0002",
+            "invocation_id": "RUN-20261204T120700Z-3426389b:inv-53",
+            "commit": "3426389b51d3ab8a9e8fdc8023fdc6f44324ef1d",
+            "dirty": false,
+            "inputs_digest": "76e97c46438a703a3549db3da0ff8431f29ae31db9cfcd0bdd471805ecfdf373"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
           }
         }
       ]
