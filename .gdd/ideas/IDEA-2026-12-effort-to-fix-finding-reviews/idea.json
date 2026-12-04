@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0",
+  "id": "IDEA-2026-12-effort-to-fix-finding-reviews",
+  "title": "Include Effort to fix estimates in ro-core findings and finding reviews",
+  "status": "open",
+  "revision": 1,
+  "need": "Include an explicit 'Effort to fix' estimate (size label such as Trivial/Small/Medium/Large plus a brief scope note) on findings in ro-core advisor/certifier reports, finding listings, and Before you accept summaries so reviewers see consequence and fix effort side-by-side and can immediately decide whether to bundle a quick fix or defer it. Also keeps the process change request durable here until carried upstream to gdd-v2.\\n\\nUser experience: Developers and human reviewers inspecting ro finding list, adversarial advisor/certifier output, and Before you accept acceptance summaries see an Effort to fix estimate next to each finding's description and consequence; legacy or unestimated findings degrade cleanly without breaking existing records or JSON schemas.",
+  "beneficiaries": [
+    "Developers and human reviewers deciding whether to fix or defer findings before accepting a goal or release"
+  ],
+  "desired_outcomes": [
+    "ro-core findings, adversarial advisor/certifier reports, and Before you accept summaries record and display an Effort to fix estimate alongside each finding's description and consequence."
+  ],
+  "signals": [
+    {
+      "id": "SIG-0001",
+      "statement": "User requested adding an 'Effort to fix' estimate to finding reviews after reviewing remaining Batch 2A non-blocking findings and asked to capture the idea for ro-core",
+      "reference": "conversation 2026-12-04",
+      "strength": "strong"
+    }
+  ],
+  "assumptions": [],
+  "open_questions": [
+    {
+      "id": "Q-0001",
+      "question": "Should effort_to_fix use a closed enum (trivial|small|medium|large) plus an optional scope note on FindingRecord, or a single free-form string?",
+      "status": "open",
+      "answer": null
+    },
+    {
+      "id": "Q-0002",
+      "question": "Should ro-core adversarial advisor and certifier prompt contracts require effort_to_fix on every reported finding, including non-blocking minor findings?",
+      "status": "open",
+      "answer": null
+    }
+  ],
+  "constraints": [],
+  "risks": [],
+  "solution_options": [],
+  "evaluations": [],
+  "specifications": [],
+  "plan_ids": [],
+  "goal_ids": [],
+  "source": "unspecified",
+  "next_sequences": {
+    "SIG": 2,
+    "ASM": 1,
+    "Q": 3,
+    "OPT": 1,
+    "EVAL": 1,
+    "SPEC": 1,
+    "PLAN": 1
+  },
+  "created_at": "2026-12-04T18:40:15.265Z",
+  "updated_at": "2026-12-04T18:40:15.265Z"
+}
