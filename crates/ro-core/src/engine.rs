@@ -2768,6 +2768,14 @@ impl<'a> RoEngine<'a> {
         let obj = defect_doc.as_object_mut().ok_or_else(|| CoreError::SchemaViolation {
             detail: format!("behavior-defects/{behavior_id}.json must be a JSON object"),
         })?;
+        if !obj.contains_key("pre_existing_defect") {
+            if prior_status == BehaviorStatus::Defect {
+                let pre = obj.get("defect").cloned().unwrap_or_else(|| json!(true));
+                obj.insert("pre_existing_defect".to_string(), pre);
+            } else {
+                obj.insert("pre_existing_defect".to_string(), serde_json::Value::Null);
+            }
+        }
         if prior_status == BehaviorStatus::Active || !obj.contains_key("defect") {
             obj.insert(
                 "defect".to_string(),
@@ -2864,6 +2872,13 @@ impl<'a> RoEngine<'a> {
 
         if let Some(ref target_goal_id) = peek_finding.carried_to_goal_id {
             let target_goal_id = target_goal_id.clone();
+            if target_goal_id == goal_id {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "carried finding {finding_id:?} in goal {goal_id:?} points to itself"
+                    ),
+                });
+            }
             let (_l1, _l2) = self.acquire_dual_goal_locks(goal_id, &target_goal_id)?;
             let src_goal = self.store.read_goal(goal_id)?;
             if matches!(src_goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
@@ -2902,6 +2917,15 @@ impl<'a> RoEngine<'a> {
                     detail: format!(
                         "finding {finding_id:?} is no longer Carried (status={:?})",
                         src_detail.findings[src_idx].status
+                    ),
+                });
+            }
+            if src_detail.findings[src_idx].carried_to_goal_id.as_deref()
+                != Some(target_goal_id.as_str())
+            {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "finding {finding_id:?} carried target changed concurrently (expected goal {target_goal_id:?})"
                     ),
                 });
             }
@@ -3009,9 +3033,18 @@ impl<'a> RoEngine<'a> {
                     ),
                 });
             }
+            if detail.findings[idx].carried_to_behavior_id.as_deref()
+                != Some(target_behavior_id.as_str())
+            {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "finding {finding_id:?} carried behavior target changed concurrently (expected {target_behavior_id:?})"
+                    ),
+                });
+            }
 
-            let mut behavior = self.read_behavior_exact(&target_behavior_id)?;
-            if behavior.status == BehaviorStatus::Retired {
+            let behavior_orig = self.read_behavior_exact(&target_behavior_id)?;
+            if behavior_orig.status == BehaviorStatus::Retired {
                 return Err(CoreError::InvalidStateTransition {
                     detail: format!(
                         "cannot uncarry finding {finding_id:?}: target behavior {target_behavior_id:?} is retired"
@@ -3024,35 +3057,92 @@ impl<'a> RoEngine<'a> {
                 .unwrap_or(BehaviorStatus::Active);
             let now = now_iso8601(self.clock);
             let defect_path = self.behavior_defect_path(&target_behavior_id);
+            let defect_backup = if defect_path.exists() {
+                Some(std::fs::read(&defect_path)?)
+            } else {
+                None
+            };
 
-            if prior_status == BehaviorStatus::Active {
+            let mut behavior = behavior_orig.clone();
+            let mut wrote_behavior = false;
+            if let Some(ref bytes) = defect_backup {
+                let mut doc: serde_json::Value =
+                    serde_json::from_slice(bytes).map_err(|e| CoreError::SchemaViolation {
+                        detail: format!(
+                            "invalid behavior-defects/{target_behavior_id}.json: {e}"
+                        ),
+                    })?;
+                if let Some(arr) = doc
+                    .get_mut("carried_findings")
+                    .and_then(|v| v.as_array_mut())
+                {
+                    arr.retain(|entry| {
+                        !(entry.get("goal_id").and_then(|v| v.as_str()) == Some(goal_id)
+                            && entry.get("finding_id").and_then(|v| v.as_str()) == Some(finding_id))
+                    });
+                }
+                let remaining_carries = doc
+                    .get("carried_findings")
+                    .and_then(|v| v.as_array())
+                    .cloned()
+                    .unwrap_or_default();
+                let has_explicit_marker = doc.get("pre_existing_defect").is_some();
+                let pre_existing = doc
+                    .get("pre_existing_defect")
+                    .filter(|v| !v.is_null() && v.as_bool() != Some(false))
+                    .cloned()
+                    .or_else(|| {
+                        if !has_explicit_marker && prior_status == BehaviorStatus::Defect {
+                            Some(doc.get("defect").cloned().unwrap_or_else(|| json!(true)))
+                        } else {
+                            None
+                        }
+                    });
+
+                if remaining_carries.is_empty() && pre_existing.is_none() {
+                    behavior.status = BehaviorStatus::Active;
+                    behavior.updated_at = now.clone();
+                    behavior.validate()?;
+                    self.store.write_behavior_locked(&behavior)?;
+                    wrote_behavior = true;
+                    std::fs::remove_file(&defect_path)?;
+                } else {
+                    if let Some(obj) = doc.as_object_mut() {
+                        if let Some(pre) = pre_existing {
+                            if !pre.is_boolean() {
+                                obj.insert("defect".to_string(), pre);
+                            }
+                        } else if let Some(first_remaining) = remaining_carries.first() {
+                            obj.insert("defect".to_string(), first_remaining.clone());
+                        }
+                    }
+                    atomic_write_json(&defect_path, &doc)?;
+                }
+            } else if prior_status == BehaviorStatus::Active {
                 behavior.status = BehaviorStatus::Active;
                 behavior.updated_at = now.clone();
                 behavior.validate()?;
                 self.store.write_behavior_locked(&behavior)?;
-                if defect_path.exists() {
-                    std::fs::remove_file(&defect_path)?;
-                }
-            } else if defect_path.exists() {
-                let bytes = std::fs::read(&defect_path)?;
-                if let Ok(mut doc) = serde_json::from_slice::<serde_json::Value>(&bytes) {
-                    if let Some(arr) = doc
-                        .get_mut("carried_findings")
-                        .and_then(|v| v.as_array_mut())
-                    {
-                        arr.retain(|entry| {
-                            !(entry.get("goal_id").and_then(|v| v.as_str()) == Some(goal_id)
-                                && entry.get("finding_id").and_then(|v| v.as_str())
-                                    == Some(finding_id))
-                        });
-                    }
-                    atomic_write_json(&defect_path, &doc)?;
-                }
+                wrote_behavior = true;
             }
 
             let f = &mut detail.findings[idx];
             clear_carry_fields(f, &now);
             let restored = f.clone();
+            if let Err(err) = self.write_goal_detail(&detail) {
+                if wrote_behavior {
+                    let _ = self.store.write_behavior_locked(&behavior_orig);
+                }
+                match defect_backup {
+                    Some(bytes) => {
+                        let _ = ro_store::atomic::atomic_write_bytes(&defect_path, &bytes);
+                    }
+                    None => {
+                        let _ = std::fs::remove_file(&defect_path);
+                    }
+                }
+                return Err(err);
+            }
             self.emit_event_locked(
                 &mut detail,
                 "finding.uncarried",
@@ -4725,7 +4815,14 @@ fn latest_work_event_index(events: &[EventRecord]) -> Option<usize> {
     events.iter().rposition(|e| {
         matches!(
             e.event_type.as_str(),
-            "work.added" | "work.started" | "work.done"
+            "work.added"
+                | "work.started"
+                | "work.done"
+                | "work.blocked"
+                | "work.unblocked"
+                | "work.failed"
+                | "work.retried"
+                | "work.superseded"
         )
     })
 }

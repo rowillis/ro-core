@@ -1039,3 +1039,214 @@ fn prop_finding_carry_uncarry_behavior_lock_order_and_defect_sidecar_preservatio
     }
 }
 
+#[test]
+fn prop_advisor_regressions_multi_carry_self_guard_same_second_staleness_and_non_vacuous_close() {
+    let clock: &'static TestClock = Box::leak(Box::new(TestClock(1_733_500_000)));
+    let tty: &'static OkTtyReader = Box::leak(Box::new(OkTtyReader));
+    let (dir, home, eng) = setup_repo_with_two_goals(clock, tty);
+
+    // 1. FIND-0001 regression: carrying 2 findings onto initially Active B-ACT and uncarrying in BOTH orders.
+    let f1 = eng
+        .finding_add_with_consequence("GOAL-1", "Multi 1", FindingSeverity::Advisory, "why 1", None, "rev")
+        .unwrap();
+    let f2 = eng
+        .finding_add_with_consequence("GOAL-1", "Multi 2", FindingSeverity::Advisory, "why 2", None, "rev")
+        .unwrap();
+    let defect_path = dir.path().join(".ro/behavior-defects/B-ACT.json");
+
+    eng.finding_carry_to_behavior("GOAL-1", &f1.id, "B-ACT", "Defect report 1", "carry 1", "lead")
+        .unwrap();
+    eng.finding_carry_to_behavior("GOAL-1", &f2.id, "B-ACT", "Defect report 2", "carry 2", "lead")
+        .unwrap();
+    assert_eq!(eng.store().read_behavior("B-ACT").unwrap().status, BehaviorStatus::Defect);
+    assert!(defect_path.is_file());
+
+    // Uncarry f1 FIRST -> f2 STILL carried -> B-ACT MUST remain Defect, defect sidecar preserved & updated to f2!
+    eng.finding_uncarry("GOAL-1", &f1.id, "undo 1", "lead").unwrap();
+    assert_eq!(eng.store().read_behavior("B-ACT").unwrap().status, BehaviorStatus::Defect);
+    assert!(defect_path.is_file());
+    let doc_mid: serde_json::Value = serde_json::from_slice(&fs::read(&defect_path).unwrap()).unwrap();
+    assert_eq!(doc_mid["defect"]["finding_id"].as_str(), Some(f2.id.as_str()));
+    assert_eq!(doc_mid["carried_findings"].as_array().unwrap().len(), 1);
+
+    // Uncarry f2 SECOND (even though f2 saw Defect when carried!) -> zero carried left & no pre_existing -> B-ACT returns Active & sidecar deleted!
+    eng.finding_uncarry("GOAL-1", &f2.id, "undo 2", "lead").unwrap();
+    assert_eq!(eng.store().read_behavior("B-ACT").unwrap().status, BehaviorStatus::Active);
+    assert!(!defect_path.exists());
+
+    // Reverse uncarry order (f2 first, f1 second).
+    eng.finding_carry_to_behavior("GOAL-1", &f1.id, "B-ACT", "Defect report 1b", "carry 1b", "lead")
+        .unwrap();
+    eng.finding_carry_to_behavior("GOAL-1", &f2.id, "B-ACT", "Defect report 2b", "carry 2b", "lead")
+        .unwrap();
+    eng.finding_uncarry("GOAL-1", &f2.id, "undo 2b", "lead").unwrap();
+    assert_eq!(eng.store().read_behavior("B-ACT").unwrap().status, BehaviorStatus::Defect);
+    assert!(defect_path.is_file());
+    eng.finding_uncarry("GOAL-1", &f1.id, "undo 1b", "lead").unwrap();
+    assert_eq!(eng.store().read_behavior("B-ACT").unwrap().status, BehaviorStatus::Active);
+    assert!(!defect_path.exists());
+
+    // Resolve f1 and f2 cleanly, plus check Advisory waive WITHOUT CON-01 proof & cross-goal DEC refusal (SC-0002).
+    let dec_g2 = eng
+        .decide_request("GOAL-2", format!("Waive {}?", f1.id), vec!["waive".into()], true, "agent")
+        .unwrap();
+    eng.decide_resolve(
+        "GOAL-2",
+        &dec_g2.id,
+        "waive",
+        "wrong goal",
+        "lead",
+        Some(home.path()),
+        Some(ApprovalSubmission::InteractiveTty { approver_id: "rodney".into() }),
+    )
+    .unwrap();
+    assert_eq!(
+        eng.finding_waive_verified("GOAL-1", &f1.id, &dec_g2.id, "cross goal", "lead", home.path(), None)
+            .unwrap_err()
+            .code_str(),
+        "not_found"
+    );
+    let dec_g1 = eng
+        .decide_request("GOAL-1", format!("Waive {}?", f1.id), vec!["waive".into()], true, "agent")
+        .unwrap();
+    eng.decide_resolve(
+        "GOAL-1",
+        &dec_g1.id,
+        "waive",
+        "human ok for advisory",
+        "lead",
+        Some(home.path()),
+        Some(ApprovalSubmission::InteractiveTty { approver_id: "rodney".into() }),
+    )
+    .unwrap();
+    let (waived_adv, adv_receipt) = eng
+        .finding_waive_verified("GOAL-1", &f1.id, &dec_g1.id, "acceptable", "lead", home.path(), None)
+        .unwrap();
+    assert_eq!(waived_adv.status, FindingStatus::Waived);
+    assert!(adv_receipt.is_none());
+
+    // 2. FIND-0002 regression: corrupted self-referential carried_to_goal_id must refuse without self-deadlock.
+    let mut g1_detail = eng.goal_get("GOAL-1").unwrap().detail;
+    g1_detail
+        .findings
+        .iter_mut()
+        .find(|x| x.id == f2.id)
+        .unwrap()
+        .status = FindingStatus::Carried;
+    g1_detail
+        .findings
+        .iter_mut()
+        .find(|x| x.id == f2.id)
+        .unwrap()
+        .carried_to_goal_id = Some("GOAL-1".to_string());
+    ro_store::atomic::atomic_write_json(
+        &dir.path().join(".ro/goals/GOAL-1/detail.json"),
+        &g1_detail,
+    )
+    .unwrap();
+    assert_eq!(
+        eng.finding_uncarry("GOAL-1", &f2.id, "corrupt self link", "lead")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+    // Clean up corrupted test finding cleanly so GOAL-1 can close cleanly.
+    g1_detail
+        .findings
+        .iter_mut()
+        .find(|x| x.id == f2.id)
+        .unwrap()
+        .status = FindingStatus::Resolved;
+    ro_store::atomic::atomic_write_json(
+        &dir.path().join(".ro/goals/GOAL-1/detail.json"),
+        &g1_detail,
+    )
+    .unwrap();
+
+    // 3. FIND-0003 & FIND-0004 regressions: same-second work lifecycle staleness AND non-vacuous close_check + goal_close!
+    let w_main = eng
+        .work_add("GOAL-1", "Main work", "engineering", "implement", vec!["src/lib.rs".into()], "agent")
+        .unwrap()
+        .id;
+    eng.work_start("GOAL-1", &w_main, "agent").unwrap();
+    eng.work_done("GOAL-1", &w_main, vec!["src/lib.rs".into()], "done", "agent")
+        .unwrap();
+
+    // Verify all 5 Slice 3 work lifecycle events recorded at the EXACT SAME 1-second timestamp trigger staleness!
+    let w_life = eng
+        .work_add_with_retry_limit("GOAL-1", "Lifecycle work", "engineering", "implement", vec![], Some(2), "agent")
+        .unwrap()
+        .id;
+    let mut rng = StdRng::seed_from_u64(0x4649_4e44_3030_3033);
+    for step_kind in [0u8, 1, 2, 3, 4] {
+        // Fresh clean passing test + cert at same TestClock timestamp.
+        let ev_sc = eng
+            .evidence_record("GOAL-1", "SC-0001", EvidenceKind::Test, EvidenceVerdict::Pass, "clean", "agent", None, false)
+            .unwrap();
+        let _ = ev_sc;
+        eng.test_record_run("GOAL-1", true, false, None, "pass", "agent").unwrap();
+        eng.certify_record("GOAL-1", EvidenceVerdict::Pass, false, None, "cert pass", "cert")
+            .unwrap();
+        match step_kind {
+            0 => {
+                eng.work_block("GOAL-1", &w_life, "block same sec", "agent").unwrap();
+            }
+            1 => {
+                eng.work_unblock("GOAL-1", &w_life, "agent").unwrap();
+            }
+            2 => {
+                eng.work_fail("GOAL-1", &w_life, "fail same sec", "agent").unwrap();
+            }
+            3 => {
+                eng.work_retry("GOAL-1", &w_life, "agent").unwrap();
+            }
+            _ => {
+                let _ = rng.gen_bool(0.5);
+                eng.work_supersede("GOAL-1", &w_life, Some(&w_main), "agent").unwrap();
+            }
+        }
+        let cc = eng.close_check("GOAL-1", false, None, None).unwrap();
+        assert!(!cc.passed, "step_kind={step_kind} must invalidate same-second test/cert");
+        assert!(
+            !cc.test_issues.is_empty() && !cc.certification_issues.is_empty(),
+            "both test and cert must become stale on same-second Slice 3 work event {step_kind}: {cc:?}"
+        );
+    }
+
+    // Now w_life is Superseded and w_main is Done; record clean non-stale test run & cert + passing SC-0001 EVD.
+    let ev_sc1 = eng
+        .evidence_record("GOAL-1", "SC-0001", EvidenceKind::Test, EvidenceVerdict::Pass, "sc1 pass", "agent", None, false)
+        .unwrap();
+    eng.test_record_run("GOAL-1", true, false, None, "clean pass", "agent")
+        .unwrap();
+    eng.certify_record("GOAL-1", EvidenceVerdict::Pass, false, None, "clean cert pass", "cert")
+        .unwrap();
+
+    // Non-vacuous check: close_check passes before marking ev_sc1 inadmissible!
+    let cc_before = eng.close_check("GOAL-1", false, None, None).unwrap();
+    assert!(cc_before.passed, "expected clean close_check pass before inadmissibility: {cc_before:?}");
+
+    // Mark ev_sc1 inadmissible -> close_check AND goal_close MUST BOTH REFUSE via audit_issues / close_gate_refused!
+    eng.evidence_inadmissible("GOAL-1", &ev_sc1.id, "flawed fixture", "reviewer")
+        .unwrap();
+    let cc_inadm = eng.close_check("GOAL-1", false, None, None).unwrap();
+    assert!(!cc_inadm.passed);
+    assert!(
+        cc_inadm.audit.issues.iter().any(|s| s.contains(&ev_sc1.id)),
+        "expected audit.issues to cite {}: {:?}",
+        ev_sc1.id,
+        cc_inadm.audit.issues
+    );
+    let close_err = eng.goal_close("GOAL-1", "controller").unwrap_err();
+    assert_eq!(close_err.code_str(), "close_gate_refused");
+
+    // Record newer admissible Pass for (SC-0001, Test) (and refresh test/cert order cleanly) -> close_check & goal_close succeed!
+    eng.evidence_record("GOAL-1", "SC-0001", EvidenceKind::Test, EvidenceVerdict::Pass, "sc1 fresh pass", "agent", None, false)
+        .unwrap();
+    let cc_recovered = eng.close_check("GOAL-1", false, None, None).unwrap();
+    assert!(cc_recovered.passed, "expected close_check recovery: {cc_recovered:?}");
+    let closed_view = eng.goal_close("GOAL-1", "controller").unwrap();
+    assert_eq!(closed_view.goal.status, GoalStatus::Satisfied);
+}
+
+

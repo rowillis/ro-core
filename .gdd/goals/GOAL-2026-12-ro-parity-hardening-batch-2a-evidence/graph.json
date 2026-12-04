@@ -1014,6 +1014,168 @@
       },
       "created_at": "2026-12-04T03:43:58.253Z",
       "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "finding_uncarry on a behavior with multiple carried findings deletes the defect sidecar and reverts BehaviorStatus::Defect to Active while other carried findings remain",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "finding_uncarry on a behavior with multiple carried findings deletes the defect sidecar and reverts BehaviorStatus::Defect to Active while other carried findings remain",
+        "subject_id": "WORK-0001",
+        "affected_node_ids": [
+          "SC-0002",
+          "SC-0004",
+          "CON-0001",
+          "CON-0002"
+        ],
+        "blocking_claim": {
+          "reason": "Live-reproduced against target/debug/ro and confirmed at crates/ro-core/src/engine.rs:3022-3051: when FIND-0001 and FIND-0002 are both carried onto an initially Active behavior B-1, uncarrying FIND-0001 checks only FIND-0001.carried_prior_behavior_status == Active and unconditionally reverts B-1 to Active and deletes .ro/behavior-defects/B-1.json while FIND-0002 remains Carried onto B-1. Behavior uncarry also lacks rollback on write_goal_detail failure. Violates SC-0002, SC-0004, and CON-0002 (counterexample to I6); requires fix + CON-0001 property test covering both uncarry orders.",
+          "stance": "blocking",
+          "computed": "non_blocking",
+          "agreement": "escalated",
+          "producer": null,
+          "at": "2026-12-04T03:51:35.770Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T03:51:35.770Z",
+      "updated_at": "2026-12-04T03:51:35.770Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "finding_uncarry fails to re-verify locked target linkage after lock acquisition (TOCTOU) and lacks self-lock guard when carried_to_goal_id == goal_id",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "finding_uncarry fails to re-verify locked target linkage after lock acquisition (TOCTOU) and lacks self-lock guard when carried_to_goal_id == goal_id",
+        "subject_id": "WORK-0001",
+        "affected_node_ids": [
+          "SC-0004",
+          "CON-0001",
+          "CON-0002"
+        ],
+        "blocking_claim": {
+          "reason": "Confirmed at crates/ro-core/src/engine.rs:2848-2916 and 2982-3020: finding_uncarry peeks carried_to_goal_id/carried_to_behavior_id before acquiring locks, then under lock checks only status == Carried without verifying the target still matches the locked goal/behavior, enabling cross-goal/cross-behavior corruption if re-carried concurrently; also missing target_goal_id != goal_id guard before acquire_dual_goal_locks (I5 self-deadlock risk).",
+          "stance": "blocking",
+          "computed": "non_blocking",
+          "agreement": "escalated",
+          "producer": null,
+          "at": "2026-12-04T03:51:36.324Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T03:51:36.324Z",
+      "updated_at": "2026-12-04T03:51:36.324Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "latest_work_event_index omits Slice 3 work lifecycle events (work.blocked/unblocked/failed/retried/superseded), bypassing same-second test/certification staleness",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "latest_work_event_index omits Slice 3 work lifecycle events (work.blocked/unblocked/failed/retried/superseded), bypassing same-second test/certification staleness",
+        "subject_id": "WORK-0001",
+        "affected_node_ids": [
+          "SC-0003",
+          "CON-0001",
+          "CON-0002",
+          "CON-0008"
+        ],
+        "blocking_claim": {
+          "reason": "Confirmed at crates/ro-core/src/engine.rs:4724-4731 and reproduced live via target/debug/ro same-second events.jsonl: latest_work_event_index only matches work.added/started/done, so Slice 3 work transitions occurring in the same second after test.run_recorded or certification.recorded bypass stale_by_event_order while stale_by_timestamp is false.",
+          "stance": "blocking",
+          "computed": "non_blocking",
+          "agreement": "escalated",
+          "producer": null,
+          "at": "2026-12-04T03:51:36.876Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T03:51:36.876Z",
+      "updated_at": "2026-12-04T03:51:36.876Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "SC-0001 close-gate tests omit ro goal close on inadmissible evidence and assert close_check vacuously on an uncertified goal",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "SC-0001 close-gate tests omit ro goal close on inadmissible evidence and assert close_check vacuously on an uncertified goal",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0001",
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "In crates/ro-core/tests/batch_2a_slice_3_properties.rs:508, close_check fails regardless of inadmissibility because GOAL-1 has no test run or certification and audit_issues is not checked; neither property nor E2E tests exercise ro goal close refusing inadmissible evidence and passing after a newer admissible pass. Also add Advisory waive and cross-goal DEC refusal coverage for SC-0002.",
+          "stance": "blocking",
+          "computed": "non_blocking",
+          "agreement": "escalated",
+          "producer": null,
+          "at": "2026-12-04T03:51:37.404Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T03:51:37.404Z",
+      "updated_at": "2026-12-04T03:51:37.404Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "independent_review fail for GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+        "fingerprint": "dbc542b8724b6d759ab75d098ab3e1366dc5836e63b595e4effcafbb4d5bb90c",
+        "summary": "Independent advisor review (round 27) found 4 blocking defects: multi-carry behavior uncarry deletes active defect sidecar & reverts to Active (live-reproduced I6 counterexample), finding_uncarry post-lock TOCTOU target check & self-lock guard missing, latest_work_event_index misses Slice 3 work events for same-second staleness, and SC-0001 lacks non-vacuous close_check + goal_close refusal/recovery test.",
+        "references": [
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T03:51:37.916Z",
+      "updated_at": "2026-12-04T03:51:37.916Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "independent_review failure for GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Independent advisor review (round 27) found 4 blocking defects: multi-carry behavior uncarry deletes active defect sidecar & reverts to Active (live-reproduced I6 counterexample), finding_uncarry post-lock TOCTOU target check & self-lock guard missing, latest_work_event_index misses Slice 3 work events for same-second staleness, and SC-0001 lacks non-vacuous close_check + goal_close refusal/recovery test.",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+        "evidence_id": "EVD-0027",
+        "blocking": true,
+        "affected_node_ids": [
+          "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T03:51:37.916Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T03:51:37.916Z",
+      "updated_at": "2026-12-04T03:51:37.916Z"
     }
   ],
   "edges": [
@@ -1358,12 +1520,126 @@
       "target": "CON-0021",
       "relation": "verifies",
       "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:35.770Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:35.770Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:35.770Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:35.770Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:35.770Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:36.324Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:36.324Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:36.324Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:36.324Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:36.876Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:36.876Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:36.876Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:36.876Z"
+    },
+    {
+      "source": "CON-0008",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:36.876Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:37.404Z"
+    },
+    {
+      "source": "SC-0001",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:37.404Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:37.404Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:51:37.916Z"
+    },
+    {
+      "source": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+      "target": "FIND-0005",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T03:51:37.916Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 27,
-    "FIND": 1,
+    "EVD": 28,
+    "FIND": 6,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,

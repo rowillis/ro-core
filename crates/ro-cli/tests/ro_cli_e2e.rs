@@ -6677,6 +6677,114 @@ fn batch_2a_slice_3_evidence_findings_and_work_lifecycle_e2e() {
         "finding uncarry from behavior",
     );
     assert!(!ws.join(".ro/behavior-defects/B-1.json").exists());
+
+    // 4. Multi-carry behavior uncarry (FIND-0001 CLI check) + Advisory waive without CON-01 proof (SC-0002).
+    let fa2 = assert_ok_json(
+        &run_ro(ws, h, &["finding", "add", "--goal", "GOAL-1", "--title", "Advisory note 2", "--severity", "advisory", "--why", "extra", "--consequence", "extra", "--json"]),
+        "finding add advisory 2",
+    )["finding"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_ok_json(
+        &run_ro(ws, h, &["finding", "carry", "--goal", "GOAL-1", "--id", &fa, "--to-behavior", "B-1", "--report", "Defect one", "--why", "c1", "--json"]),
+        "multi carry 1",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["finding", "carry", "--goal", "GOAL-1", "--id", &fa2, "--to-behavior", "B-1", "--report", "Defect two", "--why", "c2", "--json"]),
+        "multi carry 2",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["finding", "uncarry", "--goal", "GOAL-1", "--id", &fa, "--why", "u1", "--json"]),
+        "multi uncarry 1",
+    );
+    assert!(ws.join(".ro/behavior-defects/B-1.json").is_file(), "B-1 defect sidecar must persist while fa2 remains carried");
+    assert_ok_json(
+        &run_ro(ws, h, &["finding", "uncarry", "--goal", "GOAL-1", "--id", &fa2, "--why", "u2", "--json"]),
+        "multi uncarry 2",
+    );
+    assert!(!ws.join(".ro/behavior-defects/B-1.json").exists(), "B-1 defect sidecar should clear once last carried finding is uncarried");
+
+    // Waive fa & fa2 (Advisory) without CON-01 proof using a human-resolved DEC-* referencing fa & fa2.
+    let dec_adv = assert_ok_json(
+        &run_ro(ws, h, &["decide", "request", "--goal", "GOAL-1", "--question", &format!("Waive {fa} and {fa2}?"), "--option", "waive", "--human", "true", "--json"]),
+        "decide request adv",
+    )["decision"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let dec_adv_proof = sign_con01("decide.resolve", &dec_adv, "waive");
+    assert_ok_json(
+        &run_ro(ws, h, &["decide", "resolve", "--goal", "GOAL-1", "--id", &dec_adv, "--option", "waive", "--rationale", &format!("Approved for {fa} and {fa2}"), "--proof-json", &dec_adv_proof, "--json"]),
+        "decide resolve adv",
+    );
+    for adv_id in [&fa, &fa2] {
+        let w_adv = assert_ok_json(
+            &run_ro(ws, h, &["finding", "waive", "--goal", "GOAL-1", "--id", adv_id, "--decision", &dec_adv, "--why", "ok advisory", "--json"]),
+            "finding waive advisory without CON-01 proof",
+        );
+        assert_eq!(w_adv["finding"]["status"].as_str(), Some("waived"));
+    }
+
+    // 5. Real ro close-check & ro goal close refusal/recovery on inadmissible evidence (SC-0001).
+    let ro_cmd_exe = staged_ro_bin(h).to_string_lossy().to_string();
+    write_json(
+        &ws.join(".ro/tests.json"),
+        &json!({
+            "schema_version": "1.0",
+            "command": [ro_cmd_exe, "version"]
+        }),
+    );
+    let digest_resp = assert_ok_json(
+        &run_ro(ws, h, &["config", "digest", "--kind", "tests", "--path", ".ro/tests.json", "--json"]),
+        "config digest tests",
+    );
+    let pin_proof = sign_con01("config.pin", "tests", digest_resp["sha256"].as_str().unwrap());
+    assert_ok_json(
+        &run_ro(ws, h, &["config", "pin", "--kind", "tests", "--path", ".ro/tests.json", "--actor", "agent", "--proof-json", &pin_proof, "--json"]),
+        "config pin tests",
+    );
+    assert_ok_json(&run_ro(ws, h, &["test", "run", "--goal", "GOAL-1", "--json"]), "test run");
+    let cert_proof = sign_con01("certify.record", "GOAL-1", "Pass:clean");
+    assert_ok_json(
+        &run_ro(ws, h, &["certify", "record", "--goal", "GOAL-1", "--verdict", "pass", "--summary", "clean", "--actor", "certifier", "--proof-json", &cert_proof, "--json"]),
+        "certify record",
+    );
+
+    // Record passing EVD on SC-0001 -> close-check passes, then mark inadmissible -> close-check & goal close refuse!
+    let ev_sc = assert_ok_json(
+        &run_ro(ws, h, &["evidence", "record", "--goal", "GOAL-1", "--subject", "SC-0001", "--kind", "test", "--verdict", "pass", "--summary", "close gate check", "--json"]),
+        "evidence record sc1",
+    )["evidence"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let cc_ok = assert_ok_json(&run_ro(ws, h, &["close-check", "--goal", "GOAL-1", "--json"]), "close-check pass");
+    assert_eq!(cc_ok["passed"], true);
+
+    assert_ok_json(
+        &run_ro(ws, h, &["evidence", "inadmissible", "--goal", "GOAL-1", "--id", &ev_sc, "--why", "retracted evidence", "--json"]),
+        "evidence inadmissible sc1",
+    );
+    let cc_fail = run_ro(ws, h, &["close-check", "--goal", "GOAL-1", "--json"]);
+    assert_eq!(cc_fail.status.code(), Some(1));
+    let cc_fail_json: Value = serde_json::from_str(&String::from_utf8_lossy(&cc_fail.stdout)).unwrap();
+    assert_eq!(cc_fail_json["passed"], false);
+    assert_err_json(
+        &run_ro(ws, h, &["goal", "close", "--goal", "GOAL-1", "--json"]),
+        "close_gate_refused",
+        "goal close refused while evidence inadmissible",
+    );
+
+    // Record newer admissible pass -> close-check and goal close succeed!
+    assert_ok_json(
+        &run_ro(ws, h, &["evidence", "record", "--goal", "GOAL-1", "--subject", "SC-0001", "--kind", "test", "--verdict", "pass", "--summary", "fresh pass", "--json"]),
+        "evidence record fresh sc1",
+    );
+    let cc_rec = assert_ok_json(&run_ro(ws, h, &["close-check", "--goal", "GOAL-1", "--json"]), "close-check recovered");
+    assert_eq!(cc_rec["passed"], true);
+    let closed = assert_ok_json(&run_ro(ws, h, &["goal", "close", "--goal", "GOAL-1", "--json"]), "goal close succeeds");
+    assert_eq!(closed["goal"]["status"].as_str(), Some("satisfied"));
 }
 
 
