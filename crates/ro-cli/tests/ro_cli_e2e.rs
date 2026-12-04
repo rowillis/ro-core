@@ -6328,5 +6328,36 @@ fn batch_2a_slice_2_detached_close_check_and_attempts_e2e() {
     assert!(!ws.join(".ro/ro-index.sqlite").exists());
     assert_eq!(snapshot_ro_dir(&ws.join(".ro")), ro_after_close);
     assert_eq!(run_git(&["worktree", "list", "--porcelain"]), wt_before);
+
+    // FIND-0004 regression: pre-existing stale/prunable worktree entry must remain untouched
+    // across both passing and failing `close-check --head` calls (never run global `git worktree prune`).
+    let stale_parent = TempDir::new().expect("stale wt parent");
+    let stale_wt_path = stale_parent.path().join("preexisting-stale-wt");
+    run_git(&[
+        "worktree",
+        "add",
+        "--detach",
+        &stale_wt_path.to_string_lossy(),
+        &rev_attested,
+    ]);
+    fs::remove_dir_all(&stale_wt_path).unwrap();
+    let wt_with_stale = run_git(&["worktree", "list", "--porcelain"]);
+    assert!(
+        wt_with_stale.contains("prunable"),
+        "expected prunable entry before close-check: {wt_with_stale}"
+    );
+    let _ = run_ro(ws, h, &["close-check", "--goal", "GOAL-1", "--head", &rev_attested, "--json"]);
+    assert_eq!(
+        run_git(&["worktree", "list", "--porcelain"]),
+        wt_with_stale,
+        "FIND-0004: close-check --head pass must preserve caller stale worktree entries"
+    );
+    let missing_head_err = run_ro(ws, h, &["close-check", "--goal", "GOAL-MISSING", "--head", &rev_attested, "--json"]);
+    assert_err_json(&missing_head_err, "not_found", "missing goal on --head");
+    assert_eq!(
+        run_git(&["worktree", "list", "--porcelain"]),
+        wt_with_stale,
+        "FIND-0004: close-check --head error must preserve caller stale worktree entries"
+    );
 }
 

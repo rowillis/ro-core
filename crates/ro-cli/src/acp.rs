@@ -1943,8 +1943,24 @@ struct DetachedWorktreeGuard {
     wt_path: PathBuf,
 }
 
+fn read_worktree_admin_dir(wt_path: &Path) -> Option<PathBuf> {
+    let dot_git = wt_path.join(".git");
+    let raw = fs::read_to_string(dot_git).ok()?;
+    let gitdir = raw.lines().find_map(|line| {
+        line.trim()
+            .strip_prefix("gitdir:")
+            .map(|rest| rest.trim().to_string())
+    })?;
+    if gitdir.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(gitdir))
+    }
+}
+
 impl Drop for DetachedWorktreeGuard {
     fn drop(&mut self) {
+        let admin_dir = read_worktree_admin_dir(&self.wt_path);
         if let Ok(env_scratch) = ScratchDir::new("ro-wt-cleanup") {
             let env = EnvAllowlist::new(env_scratch.path());
             let wt_str = self.wt_path.to_string_lossy().to_string();
@@ -1960,28 +1976,21 @@ impl Drop for DetachedWorktreeGuard {
             )
             .with_cwd(&self.repo_root);
             let _ = ZeroShellRunner::run(&remove_spec, &env);
-            if self.wt_path.exists() {
-                let _ = fs::remove_dir_all(&self.wt_path);
-            }
-            let prune_spec = CommandSpec::new(
-                "git",
-                vec![
-                    "--no-optional-locks".to_string(),
-                    "worktree".to_string(),
-                    "prune".to_string(),
-                ],
-            )
-            .with_cwd(&self.repo_root);
-            let _ = ZeroShellRunner::run(&prune_spec, &env);
-        } else if self.wt_path.exists() {
+        }
+        if self.wt_path.exists() {
             let _ = fs::remove_dir_all(&self.wt_path);
+        }
+        if let Some(dir) = admin_dir {
+            if dir.exists() {
+                let _ = fs::remove_dir_all(dir);
+            }
         }
     }
 }
 
 /// Validates `--head <REV>`, checks out an isolated detached worktree for `<REV>`, invokes `f`
-/// against the worktree's matching workspace directory and resolved commit SHA, and always
-/// removes and prunes the temporary worktree via RAII cleanup before returning.
+/// against the worktree's matching workspace directory and resolved commit SHA, and removes only
+/// this temporary worktree via RAII cleanup before returning.
 pub fn with_detached_git_worktree<T>(
     workspace_root: &Path,
     rev: &str,

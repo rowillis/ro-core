@@ -2138,6 +2138,978 @@
       },
       "created_at": "2026-12-04T01:52:29.331Z",
       "updated_at": "2026-12-04T01:52:29.331Z"
+    },
+    {
+      "id": "REV-0002",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "certify",
+          "request_id": "0ab39192-3d64-43d4-9b3f-5529d7a403be",
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012",
+            "CON-0013",
+            "CON-0014",
+            "CON-0015",
+            "CON-0016",
+            "CON-0017",
+            "CON-0018",
+            "CON-0019",
+            "CON-0020",
+            "CON-0021",
+            "O-18bdb603",
+            "O-1394d83e",
+            "O-fa6495fc"
+          ],
+          "finding_ids": [
+            "FIND-0002",
+            "FIND-0003"
+          ],
+          "corrects": "sha256:6651b39bc57b131bb4987fc26ea52da462a8ce25250b3134eea8acb478cffa63",
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027",
+            "EVD-0028",
+            "EVD-0029",
+            "EVD-0030",
+            "EVD-0031",
+            "EVD-0032",
+            "EVD-0033",
+            "EVD-0034",
+            "EVD-0035",
+            "EVD-0036",
+            "EVD-0037",
+            "EVD-0038",
+            "EVD-0039",
+            "EVD-0040",
+            "EVD-0041",
+            "EVD-0042"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027",
+            "EVD-0028",
+            "EVD-0029",
+            "EVD-0030",
+            "EVD-0031",
+            "EVD-0032",
+            "EVD-0033",
+            "EVD-0034",
+            "EVD-0035",
+            "EVD-0036",
+            "EVD-0037",
+            "EVD-0038",
+            "EVD-0039",
+            "EVD-0040",
+            "EVD-0041",
+            "EVD-0042",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "574c257288dec1f7c621735a4b42442924bbd669",
+        "contract_fingerprint": "c31b885a63a767911bbf7f67f4ce41bda5a3d481c3709809e3a14966b07dcb1d",
+        "code_fingerprint": "e092522e1decc6f49848e22d794ba0d84d2f265a094a2d334ac64c4218125236",
+        "adjudication_bindings": [
+          {
+            "id": "FIND-0002",
+            "fingerprint": "6ede875a6f20af336c33b8f275cd6959748b0381057b93e6becf95e18974815f"
+          },
+          {
+            "id": "FIND-0003",
+            "fingerprint": "6e7f21f522ffc1eb666d4883c8587ee49d9ea88f89de48388dbb653e6e7f009d"
+          }
+        ],
+        "brief_fingerprint": "sha256:70e778cc35f7c5af921c6a1b465b6f1eec8e6d1c9afa7cc8a806a35cb4844689",
+        "transcript_fingerprint": "sha256:f62e5deb8afb04c9d61d7cf4cb84c82938682b12ed981b4d8f114db868b1db9c",
+        "report_path": ".gdd/reviews/GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro/0ab39192-3d64-43d4-9b3f-5529d7a403be.report.json",
+        "rung": {
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "reasoning": "high"
+        },
+        "auxiliary_predecessor": "sha256:d91a35b7f2982f4cc17a1208f7c0f264d29dbe94e01c040d3df4561431a072b6",
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "close_check_readonly (engine.rs:2526-2621) only reads: read_json, read_jsonl_events (atomic.rs:188, no tail repair), read_json_dir, SurfaceManager::check; no store/goal lock and no RoIndex. The CLI (commands.rs:2186-2245) exits 0 with passed:true or 1 with passed:false plus structured_issues. Covered by the core property (80 random pass/refuse/non-active/missing runs with byte snapshots of .ro/ and the workspace, index and locks deleted) and the e2e test (no sqlite or lock created, .ro/ snapshot identical); both run in the gate group that passed at HEAD. The F-01 prune side effect touches .git/worktrees, not .ro/ or working-tree files.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2526-2621",
+                "input_origin": "code inspection at HEAD 574c257",
+                "expected": "Read-only evaluation of status, audit, test, certification, surfaces and git-hygiene gates",
+                "observed": "Only read paths used; no lock acquisition or index open"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_slice_2_properties.rs:223-335",
+                "input_origin": "test source at HEAD 574c257",
+                "expected": "Byte-identical .ro/ and workspace across pass, refusal, non-Active and missing-goal close-check calls",
+                "observed": "snapshot_tree equality asserted after each of 80 seeded iterations with sqlite and locks deleted"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate at 574c257",
+                "expected": "Required test group passes",
+                "observed": "T-5e72f8b2 run_pass, 1 required 1 passed"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "findings",
+            "finding_refs": [
+              "F-01"
+            ],
+            "rationale": "Committed-records checking, the commit_sha standing check (now fixed for subdirectories, empty commits and short SHAs per FIND-0002/FIND-0003), and fail-closed rejection of invalid or '-'-prefixed revisions (acp.rs:1990-2022) are implemented and tested. But the promise that the caller's `git worktree list` is identical after completion fails: DetachedWorktreeGuard::drop always runs `git worktree prune` with no --expire, which deletes the caller's existing stale worktree entries (F-01). This happens on pass and on post-worktree errors.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1966-1975",
+                "input_origin": "code inspection at HEAD 574c257",
+                "expected": "Cleanup touches only the temporary worktree's own registration",
+                "observed": "Unconditional `git --no-optional-locks worktree prune` in the caller repository after `worktree remove --force`"
+              },
+              {
+                "kind": "command",
+                "reference": "git worktree add -q ../stale-wt && rm -rf ../stale-wt && git worktree list --porcelain > /tmp/wt-before && ro close-check --goal GOAL-1 --head HEAD --json; git worktree list --porcelain > /tmp/wt-after; diff /tmp/wt-before /tmp/wt-after",
+                "input_origin": "normal product use in an initialized ro workspace whose repository has a stale linked worktree (directory deleted manually or by OS temp cleanup)",
+                "expected": "No diff",
+                "observed": "By code and git-worktree(1) ('prune ... Remove worktree information ... for worktrees whose working trees are missing'; --expire absent), the stale-wt entry is removed, so the files differ. Not executed, per reviewer rules."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "goal_close_with_attempt (engine.rs:2742-2829) records receipts on invalid_state_transition, close_gate_refused and pass, and none on not_found (read_goal_exact_in errors before recording) or on an empty actor. Receipts are written by atomic_write_new_json with persist_noclobber under the store lock with max+1 sequencing (engine.rs:3229-3266, atomic.rs:62-87). `ro close` and `ro goal close` share close_goal_impl (commands.rs:751-754, 851-876), returning attempt_record on stdout for a pass and in error.details for a refusal while keeping reasons. close_attempt_list_readonly sorts by attempted_at, sequence, attempt_id. The e2e test exercises both commands and the 3-receipt chronological listing.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2742-2829",
+                "input_origin": "code inspection at HEAD 574c257",
+                "expected": "Receipt for pass, close_gate_refused and invalid_state_transition; none for not_found",
+                "observed": "record_close_attempt called on all three branches, after read_goal_exact_in"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/tests/ro_cli_e2e.rs:6121-6331",
+                "input_origin": "test source at HEAD 574c257",
+                "expected": "Both CLI commands write receipts and close-attempts lists them chronologically",
+                "observed": "Asserts error.reasons plus details.attempt_record, zero receipts on missing goal, pass attempt_record, and ordered 3-entry listing"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate at 574c257",
+                "expected": "Passing",
+                "observed": "T-5e72f8b2 run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Deterministic seeded property tests exist for pass, gate-refusal, non-Active and missing-goal read-only invariance (byte snapshots), and for receipt count +1 per close call with byte immutability of earlier receipts across 35 steps. Invalid --head scenarios are checked in the deterministic e2e test with worktree list, git status and .ro/ snapshot equality. All pass at HEAD. Noted gap: no test checks worktree list around a worktree-creating --head run with a pre-existing stale entry, which is why F-01 went undetected; that is routed under SC-0002.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_slice_2_properties.rs:387-505",
+                "input_origin": "test source at HEAD 574c257",
+                "expected": "Count increments by 1 per close call; earlier receipts immutable",
+                "observed": "expected_count assertions plus byte comparison of every earlier receipt each step"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/tests/ro_cli_e2e.rs:6233-6240",
+                "input_origin": "test source at HEAD 574c257",
+                "expected": "Invalid --head leaves worktree list, status and .ro/ unchanged",
+                "observed": "Asserted for -bad, --upload-pack=evil, empty and unknown SHA"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate at 574c257",
+                "expected": "Passing",
+                "observed": "T-5e72f8b2 run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Both bugs fixed in this goal (FIND-0002 subdirectory prefix, FIND-0003 empty commit and short SHA) have the deterministic offline regression property test find0002_find0003_subdir_empty_commit_and_short_sha_standing_property, which passes in the HEAD gate. One assertion in it is tautological (see Notes), but the subdirectory, empty-commit and short-SHA cases are asserted.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_slice_2_properties.rs:518-623",
+                "input_origin": "test source at HEAD 574c257",
+                "expected": "Regression test per fixed bug",
+                "observed": "Asserts subdir .ro/-only pass, empty-commit pass, 7-char recorded SHA, and code-edit failure"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0041",
+                "input_origin": "controller evidence record",
+                "expected": "Re-verification after fix",
+                "observed": "Recorded pass on RUN-20261204T013017Z-22bf07df"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "findings",
+            "finding_refs": [
+              "F-01"
+            ],
+            "rationale": "docs/invariants/batch-2a-slice-2.md invariant I2 claims the caller's `git worktree list` stays identical and gives the unconditional prune as part of the proof. A repository with a stale linked-worktree entry is a counterexample the matrix neither finds nor removes (F-01). The I3 standing invariant was updated for FIND-0002 and FIND-0003 and holds.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "docs/invariants/batch-2a-slice-2.md:10",
+                "input_origin": "document at HEAD 574c257",
+                "expected": "Proof that worktree list is unchanged covers pre-existing worktree registrations",
+                "observed": "Proof cites Drop running `git worktree prune`, which itself removes pre-existing missing-worktree entries"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1966-1975",
+                "input_origin": "code inspection at HEAD 574c257",
+                "expected": "No mutation of the caller's worktree registry beyond the temporary entry",
+                "observed": "Unconditional prune"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint. This goal's changes leave RoStore::open, git probes, finding ignore, traceability, audit, accept, ladder and surfaces paths intact (it adds close-check and receipts). The full workspace test group passes at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate at 574c257",
+                "expected": "Preserved behaviors' tests pass",
+                "observed": "T-5e72f8b2 run_pass over 51 .rs files"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0029",
+                "input_origin": "controller evidence record",
+                "expected": "Preservation refresh after the fix",
+                "observed": "Recorded pass at 22bf07df"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The new receipt write takes the exclusive store lock (engine.rs:3239), consistent with store-mutation locking. Duplicate-ID and transition guards are untouched. Gate passes.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:3239",
+                "input_origin": "code inspection at HEAD 574c257",
+                "expected": "Exclusive lock around a store mutation",
+                "observed": "self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT) before writing the receipt"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0005",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "migrate.rs is not changed by this goal's recorded work; migration tests pass in the HEAD gate.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0031",
+                "input_origin": "controller evidence record",
+                "expected": "Preservation refresh",
+                "observed": "Recorded pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0006",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "goal_close_with_attempt still takes the goal lock via acquire_goal_lock_existing before reads; the store lock is nested inside (same order as existing mutators). Gate passes.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2752",
+                "input_origin": "code inspection at HEAD 574c257",
+                "expected": "Goal mutator holds .goal.lock",
+                "observed": "let _goal_lock = self.acquire_goal_lock_existing(goal_id)?"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0007",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "goal_create is untouched by this goal; duplicate-ID tests pass at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0033",
+                "input_origin": "controller evidence record",
+                "expected": "Preservation refresh",
+                "observed": "Recorded pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0008",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "goal_close still requires the latest non-stale clean test run and certification (latest_test_run_issues and certification_issues with expected_head_sha None, engine.rs:2780-2791); other engine invariants are untouched. Gate passes.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2775-2812",
+                "input_origin": "code inspection at HEAD 574c257",
+                "expected": "Close refuses on stale, dirty or failed test or certification",
+                "observed": "Reasons extended from both helpers before the pass branch"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0009",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Acceptance-report enumeration is unaffected by this goal; tests pass at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0035",
+                "input_origin": "controller evidence record",
+                "expected": "Preservation refresh",
+                "observed": "Recorded pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0010",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ignored_blocking_findings rendering is untouched by this goal; gate passes.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0015",
+                "input_origin": "controller evidence record",
+                "expected": "Preservation",
+                "observed": "Recorded pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0011",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The new commands close-check and close-attempts use the same closed args.validate flag and positional checking (commands.rs:2187, 2248), and attempt_record is added without changing existing fields. Gate passes.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:2187",
+                "input_origin": "code inspection at HEAD 574c257",
+                "expected": "Closed flag validation for new commands",
+                "observed": "args.validate(\"close-check\", 1, &[\"goal\",\"head\"], &[], false)"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0012",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Test and certify run failure paths are untouched; gate passes.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0017",
+                "input_origin": "controller evidence record",
+                "expected": "Preservation",
+                "observed": "Recorded pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0013",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The new atomic_write_new_bytes follows the temp-file plus fsync pattern, then persist_noclobber plus directory fsync (atomic.rs:62-78). Existing atomic and JSONL recovery paths are unchanged; gate passes.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/atomic.rs:62-78",
+                "input_origin": "code inspection at HEAD 574c257",
+                "expected": "Temp-file fsync and atomic publish",
+                "observed": "NamedTempFile::new_in, sync_all, persist_noclobber, fsync_dir"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0014",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "rebuild_from_canonical is untouched; the read-only close-check deliberately avoids RoIndex. Gate passes.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0019",
+                "input_origin": "controller evidence record",
+                "expected": "Preservation",
+                "observed": "Recorded pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0015",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Review and certify brief/run exit semantics are untouched; gate passes.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0020",
+                "input_origin": "controller evidence record",
+                "expected": "Preservation",
+                "observed": "Recorded pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0016",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Adversarial report parsing is not changed by this goal's recorded work; gate passes.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0036",
+                "input_origin": "controller evidence record",
+                "expected": "Preservation refresh",
+                "observed": "Recorded pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0017",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Brief assembly determinism is unaffected; gate passes.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0037",
+                "input_origin": "controller evidence record",
+                "expected": "Preservation refresh",
+                "observed": "Recorded pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0018",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The MCP serve stdout path is untouched; gate passes.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0023",
+                "input_origin": "controller evidence record",
+                "expected": "Preservation",
+                "observed": "Recorded pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0019",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The area add output path is untouched; gate passes.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0024",
+                "input_origin": "controller evidence record",
+                "expected": "Preservation",
+                "observed": "Recorded pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0020",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The acp.rs changes add git worktree helpers only; MCP and ACP session handling are unchanged. Gate passes.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1941-2114",
+                "input_origin": "code inspection at HEAD 574c257",
+                "expected": "Additions isolated from MCP and ACP session code",
+                "observed": "New DetachedWorktreeGuard and with_detached_git_worktree only"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0021",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Harness matching in ro run is untouched; gate passes.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0026",
+                "input_origin": "controller evidence record",
+                "expected": "Preservation",
+                "observed": "Recorded pass"
+              }
+            ]
+          },
+          {
+            "check_id": "O-18bdb603",
+            "result": "findings",
+            "finding_refs": [
+              "F-01"
+            ],
+            "rationale": "Receipts and close-attempts inspection fully deliver the outcome, and close-check is read-only for .ro/ and working-tree files. But `close-check --head` is not read-only toward the caller's git worktree registry: it prunes the user's stale worktree entries (F-01), which contradicts the outcome's 'read-only detached-HEAD close-check verification'.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1966-1975",
+                "input_origin": "code inspection at HEAD 574c257",
+                "expected": "No caller-visible git mutation",
+                "observed": "Unconditional `git worktree prune`"
+              }
+            ]
+          },
+          {
+            "check_id": "O-1394d83e",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Behavior lifecycle commands from Slice 1 are preserved. close-check includes the conflict gate (the e2e test asserts category 'conflict' blocks close-check, then amend/retire clears it). Gate passes.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/tests/ro_cli_e2e.rs:6270-6294",
+                "input_origin": "test source at HEAD 574c257",
+                "expected": "Conflict gating surfaces in close-check",
+                "observed": "Asserts structured_issues category conflict, then resolution"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "O-fa6495fc",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Owned by sibling Slice 3 and has no supporting behaviors here. This goal's changes do not touch evidence inadmissibility, waiver, carry or work-lifecycle code, and the gate passes at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "No regression",
+                "observed": "T-5e72f8b2 run_pass"
+              }
+            ]
+          }
+        ],
+        "assessments": [
+          {
+            "finding_id": "FIND-0002",
+            "disposition": "fixed",
+            "reasonable": {
+              "status": "met",
+              "rationale": "Subdirectory workspaces are supported product use (with_detached_git_worktree resolves --show-prefix and runs the check at wt_path/<prefix>), so a real `ro -C sub close-check --head` run hit the false refusal before the fix.",
+              "evidence": [
+                {
+                  "kind": "code",
+                  "reference": "crates/ro-cli/src/acp.rs:2024-2070",
+                  "input_origin": "code inspection at HEAD 574c257",
+                  "expected": "Subdirectory workspace support",
+                  "observed": "rel_prefix from --show-prefix joined to the worktree path"
+                }
+              ]
+            },
+            "impact": {
+              "status": "met",
+              "target_id": "O-18bdb603",
+              "rationale": "A false passed:false on validly attested commits directly breaks the outcome's close-check verification for subdirectory workspaces.",
+              "evidence": [
+                {
+                  "kind": "code",
+                  "reference": "crates/ro-core/src/engine.rs:3706-3751",
+                  "input_origin": "code inspection at HEAD 574c257",
+                  "expected": "Paths compared against <prefix>.ro/",
+                  "observed": "ro_exact and ro_prefix now built from rev-parse --show-prefix"
+                }
+              ]
+            },
+            "rationale": "The coder's fix holds: head_attestation_matches now resolves the workspace prefix and accepts only <prefix>.ro/ paths, while sibling or source paths still fail closed. Regression test asserts subdirectory pass and code-edit failure; it passes in the HEAD gate. A sibling quoting case (non-ASCII prefix) is listed as a minor finding.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_slice_2_properties.rs:518-623",
+                "input_origin": "test source at HEAD 574c257",
+                "expected": "Subdirectory .ro/-only commit passes",
+                "observed": "assert!(sub_ok.passed) for sub/ workspace"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate at 574c257",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0038",
+                "input_origin": "controller evidence record",
+                "expected": "Repair evidence",
+                "observed": "Recorded pass at 22bf07df"
+              }
+            ]
+          },
+          {
+            "finding_id": "FIND-0003",
+            "disposition": "fixed",
+            "reasonable": {
+              "status": "met",
+              "rationale": "Empty marker commits and abbreviated --commit SHAs are ordinary git usage after recording attested test or certification records.",
+              "evidence": [
+                {
+                  "kind": "code",
+                  "reference": "crates/ro-core/src/engine.rs:3666-3686",
+                  "input_origin": "code inspection at HEAD 574c257",
+                  "expected": "Abbreviated recorded SHAs resolved",
+                  "observed": "rev-parse --verify <recorded>^{commit} before comparing"
+                }
+              ]
+            },
+            "impact": {
+              "status": "met",
+              "target_id": "O-18bdb603",
+              "rationale": "Before the fix, close-check --head falsely refused an attested state with zero file differences, breaking the outcome's verification.",
+              "evidence": [
+                {
+                  "kind": "code",
+                  "reference": "crates/ro-core/src/engine.rs:3742-3752",
+                  "input_origin": "code inspection at HEAD 574c257",
+                  "expected": "Empty diff after a successful ancestor check returns true",
+                  "observed": "Loop skips empty lines and returns true unless a non-.ro path appears; saw_any removed"
+                }
+              ]
+            },
+            "rationale": "The coder's fix holds: short SHAs are resolved, and an empty diff after merge-base --is-ancestor is accepted. The regression test records a 7-char SHA and checks the --allow-empty commit passes; it passes in the HEAD gate.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_slice_2_properties.rs:555-595",
+                "input_origin": "test source at HEAD 574c257",
+                "expected": "Short SHA and empty commit pass",
+                "observed": "create_closeable_goal with short_base; assert!(empty_ok.passed)"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate at 574c257",
+                "expected": "Pass",
+                "observed": "T-5e72f8b2 run_pass"
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0039",
+                "input_origin": "controller evidence record",
+                "expected": "Repair evidence",
+                "observed": "Recorded pass at 22bf07df"
+              }
+            ]
+          }
+        ],
+        "finding_map": {
+          "F-01": "FIND-0004"
+        }
+      },
+      "created_at": "2026-12-04T02:01:18.811Z",
+      "updated_at": "2026-12-04T02:01:18.811Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "`ro close-check --head <REV>` runs an unconditional `git worktree prune` in DetachedWorktreeGuard::drop (crates/ro-cli/src/acp.rs:1966-1975), deleting the caller's pre-existing stale worktree registrations, so `git worktree list` is not identical after completion (on pass and on post-worktree errors such as goal not_found).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`ro close-check --head <REV>` runs an unconditional `git worktree prune` in DetachedWorktreeGuard::drop (crates/ro-cli/src/acp.rs:1966-1975), deleting the caller's pre-existing stale worktree registrations, so `git worktree list` is not identical after completion (on pass and on post-worktree errors such as goal not_found).",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+        "review_id": "REV-0002",
+        "report_key": "F-01",
+        "check_ids": [
+          "SC-0002",
+          "CON-0002",
+          "O-18bdb603"
+        ],
+        "impact": {
+          "target_id": "O-18bdb603",
+          "explanation": "A user whose repository has a stale linked worktree (directory removed by hand, by agent tooling, or by OS temp cleanup, or living on an unmounted drive) loses that worktree's git registration just by running the supposedly read-only close-check. This breaks SC-0002's explicit 'git worktree list identical after completion (even on error)' promise and the outcome's read-only guarantee. `git worktree remove --force` already removes the temporary entry, so the prune is unnecessary."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-cli/src/acp.rs:1966-1975",
+            "input_origin": "code inspection at HEAD 574c257",
+            "expected": "Cleanup limited to the temporary worktree",
+            "observed": "`git --no-optional-locks worktree prune` without --expire runs in the caller repo on every guard drop"
+          },
+          {
+            "kind": "command",
+            "reference": "git worktree add -q ../stale-wt && rm -rf ../stale-wt && git worktree list --porcelain > /tmp/wt-before && ro close-check --goal GOAL-1 --head HEAD --json; git worktree list --porcelain > /tmp/wt-after; diff /tmp/wt-before /tmp/wt-after",
+            "input_origin": "normal product use in an initialized ro git workspace with one stale linked worktree",
+            "expected": "No diff",
+            "observed": "Per git-worktree(1) (prune removes info for every missing working tree when --expire is absent) and the unconditional call, the stale-wt block disappears from /tmp/wt-after. Not executed, per reviewer rules."
+          },
+          {
+            "kind": "code",
+            "reference": "crates/ro-cli/tests/ro_cli_e2e.rs:6221",
+            "input_origin": "test source at HEAD 574c257",
+            "expected": "Worktree-list baseline taken before a worktree-creating --head run, with a stale entry present",
+            "observed": "Baseline taken after the --head runs, with no stale entry; later --head calls are invalid revisions that never create a worktree"
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0002",
+          "CON-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T02:01:18.811Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T02:01:18.811Z",
+      "updated_at": "2026-12-04T02:01:18.811Z"
     }
   ],
   "edges": [
@@ -2590,12 +3562,18 @@
       "target": "CON-0002",
       "relation": "verifies",
       "created_at": "2026-12-04T01:52:29.331Z"
+    },
+    {
+      "source": "FIND-0004",
+      "target": "REV-0002",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T02:01:18.811Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
     "EVD": 43,
-    "FIND": 4,
+    "FIND": 5,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
@@ -2604,7 +3582,7 @@
     "SPEC": 1,
     "SRC": 3,
     "TEST": 1,
-    "REV": 2,
+    "REV": 3,
     "PAU": 1,
     "SC": 5,
     "CON": 22
