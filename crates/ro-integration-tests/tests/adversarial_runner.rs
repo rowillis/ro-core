@@ -100,10 +100,22 @@ fn bins() -> &'static BuiltBins {
         let ro_src = ro_src.expect("ro binary artifact");
         let stub_src = stub_src.expect("adversarial_stub binary artifact");
         let staging = TempDir::new().expect("staging dir");
-        let ro = staging.path().join(exe_filename("ro"));
-        let stub = staging.path().join(exe_filename("adversarial_stub"));
-        fs::copy(&ro_src, &ro).expect("copy ro");
-        fs::copy(&stub_src, &stub).expect("copy stub");
+        let stage_atomic = |src: &Path, name: &str| -> PathBuf {
+            let tmp = staging.path().join(format!(".tmp-{name}"));
+            let dest = staging.path().join(name);
+            let bytes = fs::read(src).expect("read compiled binary");
+            fs::write(&tmp, &bytes).expect("write temp staged binary");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755))
+                    .expect("chmod temp staged binary");
+            }
+            fs::rename(&tmp, &dest).expect("rename staged binary");
+            dest
+        };
+        let ro = stage_atomic(&ro_src, &exe_filename("ro"));
+        let stub = stage_atomic(&stub_src, &exe_filename("adversarial_stub"));
         BuiltBins {
             _staging: staging,
             ro,
@@ -112,16 +124,28 @@ fn bins() -> &'static BuiltBins {
     })
 }
 
+fn is_etxtbsy(err: &std::io::Error) -> bool {
+    err.kind() == std::io::ErrorKind::ExecutableFileBusy || err.raw_os_error() == Some(26)
+}
+
 fn run_ro(ws: &Path, home: &Path, args: &[&str]) -> Output {
-    Command::new(&bins().ro)
-        .current_dir(ws)
+    let mut cmd = Command::new(&bins().ro);
+    cmd.current_dir(ws)
         .arg("--workspace")
         .arg(ws)
         .arg("--home")
         .arg(home)
-        .args(args)
-        .output()
-        .expect("execute ro")
+        .args(args);
+    for attempt in 0..40 {
+        match cmd.output() {
+            Ok(out) => return out,
+            Err(err) if is_etxtbsy(&err) && attempt < 39 => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(err) => panic!("execute ro: {err:?}"),
+        }
+    }
+    unreachable!("loop returns or panics on attempt 39");
 }
 
 fn run_ro_json(ws: &Path, home: &Path, args: &[&str]) -> Value {

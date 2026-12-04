@@ -1,0 +1,185 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+  "nodes": [
+    {
+      "id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "type": "goal",
+      "title": "Eliminate Linux ETXTBSY Race in Staged E2E Test Binaries",
+      "status": "active",
+      "attributes": {
+        "outcome": "E2E test binaries in ro_cli_e2e, ro_mcp_con02, and adversarial_runner stage executables once per test process via OnceLock and retry transient ExecutableFileBusy (ETXTBSY) spawns so multi-threaded Linux test runs never fail with Text file busy."
+      },
+      "created_at": "2026-12-04T20:08:50.699Z",
+      "updated_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "staged_ro_bin in crates/ro-cli/tests/ro_cli_e2e.rs and staged_ro_mcp_bin in crates/ro-mcp/tests/ro_mcp_con02.rs stage each compiled binary at most once per test process inside a process-global OnceLock<StagedBin> (atomic write, chmod 0755, rename), returning the same immutable executable path across all concurrent threads.",
+      "status": "pending",
+      "attributes": {
+        "statement": "staged_ro_bin in crates/ro-cli/tests/ro_cli_e2e.rs and staged_ro_mcp_bin in crates/ro-mcp/tests/ro_mcp_con02.rs stage each compiled binary at most once per test process inside a process-global OnceLock<StagedBin> (atomic write, chmod 0755, rename), returning the same immutable executable path across all concurrent threads."
+      },
+      "created_at": "2026-12-04T20:08:50.699Z",
+      "updated_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "id": "SC-0002",
+      "type": "success_criterion",
+      "title": "All staged binary Command::output and Command::spawn call sites in crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-mcp/tests/ro_mcp_con02.rs, and crates/ro-integration-tests/tests/adversarial_runner.rs retry transient ExecutableFileBusy (ETXTBSY / raw_os_error 26) with bounded backoff instead of panicking.",
+      "status": "pending",
+      "attributes": {
+        "statement": "All staged binary Command::output and Command::spawn call sites in crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-mcp/tests/ro_mcp_con02.rs, and crates/ro-integration-tests/tests/adversarial_runner.rs retry transient ExecutableFileBusy (ETXTBSY / raw_os_error 26) with bounded backoff instead of panicking."
+      },
+      "created_at": "2026-12-04T20:08:50.699Z",
+      "updated_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "id": "SC-0003",
+      "type": "success_criterion",
+      "title": "Deterministic offline concurrent-staging/spawn property tests in ro_cli_e2e.rs and ro_mcp_con02.rs, formal invariant proofs in docs/invariants/e2e-staged-binary-etxtbsy.md, and the full workspace test suite pass cleanly.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Deterministic offline concurrent-staging/spawn property tests in ro_cli_e2e.rs and ro_mcp_con02.rs, formal invariant proofs in docs/invariants/e2e-staged-binary-etxtbsy.md, and the full workspace test suite pass cleanly."
+      },
+      "created_at": "2026-12-04T20:08:50.699Z",
+      "updated_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "Standing Rule 1: every bug fixed must have a corresponding deterministic offline property test.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Standing Rule 1: every bug fixed must have a corresponding deterministic offline property test."
+      },
+      "created_at": "2026-12-04T20:08:50.699Z",
+      "updated_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "id": "CON-0002",
+      "type": "constraint",
+      "title": "Standing Rule 2: identify all implicit invariants across this fix and formally prove them or produce and eliminate counterexamples.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Standing Rule 2: identify all implicit invariants across this fix and formally prove them or produce and eliminate counterexamples."
+      },
+      "created_at": "2026-12-04T20:08:50.699Z",
+      "updated_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "id": "WORK-0001",
+      "type": "work_item",
+      "title": "Stage E2E test binaries once via OnceLock with bounded ETXTBSY retry and concurrent property tests",
+      "status": "done",
+      "attributes": {
+        "kind": "defect",
+        "provenance": "engineering",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Replaced per-test binary staging with OnceLock atomic write/chmod/rename in ro_cli_e2e and ro_mcp_con02, added atomic staging and bounded ETXTBSY spawn/output retries across all 3 integration suites, added concurrent property tests in ro_cli_e2e and ro_mcp_con02, and documented formal invariant proofs I1-I2.",
+          "scope": "in",
+          "at": "2026-12-04T20:10:13.186Z",
+          "by": "agent"
+        }
+      },
+      "created_at": "2026-12-04T20:08:51.238Z",
+      "updated_at": "2026-12-04T20:10:13.186Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "4 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "docs/invariants/e2e-staged-binary-etxtbsy.md"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-04T20:10:13.186Z",
+      "updated_at": "2026-12-04T20:10:13.186Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T20:08:51.238Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T20:08:51.238Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0003",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T20:08:51.238Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-04T20:10:13.186Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 2,
+    "EVD": 1,
+    "FIND": 1,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 2,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 4,
+    "CON": 3
+  }
+}

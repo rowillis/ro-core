@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0",
+  "id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+  "title": "Eliminate Linux ETXTBSY Race in Staged E2E Test Binaries",
+  "outcome": "E2E test binaries in ro_cli_e2e, ro_mcp_con02, and adversarial_runner stage executables once per test process via OnceLock and retry transient ExecutableFileBusy (ETXTBSY) spawns so multi-threaded Linux test runs never fail with Text file busy.",
+  "success": [
+    {
+      "id": "SC-0001",
+      "statement": "staged_ro_bin in crates/ro-cli/tests/ro_cli_e2e.rs and staged_ro_mcp_bin in crates/ro-mcp/tests/ro_mcp_con02.rs stage each compiled binary at most once per test process inside a process-global OnceLock<StagedBin> (atomic write, chmod 0755, rename), returning the same immutable executable path across all concurrent threads."
+    },
+    {
+      "id": "SC-0002",
+      "statement": "All staged binary Command::output and Command::spawn call sites in crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-mcp/tests/ro_mcp_con02.rs, and crates/ro-integration-tests/tests/adversarial_runner.rs retry transient ExecutableFileBusy (ETXTBSY / raw_os_error 26) with bounded backoff instead of panicking."
+    },
+    {
+      "id": "SC-0003",
+      "statement": "Deterministic offline concurrent-staging/spawn property tests in ro_cli_e2e.rs and ro_mcp_con02.rs, formal invariant proofs in docs/invariants/e2e-staged-binary-etxtbsy.md, and the full workspace test suite pass cleanly."
+    }
+  ],
+  "constraints": [
+    {
+      "statement": "Standing Rule 1: every bug fixed must have a corresponding deterministic offline property test.",
+      "id": "CON-0001"
+    },
+    {
+      "statement": "Standing Rule 2: identify all implicit invariants across this fix and formally prove them or produce and eliminate counterexamples.",
+      "id": "CON-0002"
+    }
+  ],
+  "scope": {
+    "in": [],
+    "out": []
+  },
+  "risk": {
+    "level": "lightweight",
+    "triggers": [
+      "authority_expansion_or_external_commitment"
+    ]
+  },
+  "authority": {
+    "autonomous_repairs": true,
+    "scope_change": "human",
+    "preauthorized_actions": [],
+    "autonomous": {
+      "id": "AUT-0001",
+      "granted_by": null,
+      "repository_grant": "RAG-0001",
+      "plan": null,
+      "plan_approved_by": null,
+      "plan_digest": null,
+      "covers": [
+        "behavior amend",
+        "behavior remove",
+        "behavior report-defect",
+        "behavior capture --defect",
+        "work add --kind defect",
+        "finding waive",
+        "goal amend (criteria, constraints, promises)"
+      ],
+      "at": "2026-12-04T20:08:50.699Z"
+    }
+  },
+  "base_commit": "918fdc28c17f5fe76f7ad5ee478a471035b15283",
+  "status": "active",
+  "branch": "goal/goal-2026-12-ro-e2e-staged-binary-etxtbsy",
+  "integration_branch": "main",
+  "created_at": "2026-12-04T20:08:50.699Z",
+  "updated_at": "2026-12-04T20:10:13.186Z",
+  "origin": {
+    "defect_behavior_id": "B-0bf8e637"
+  },
+  "certification_required": true,
+  "test_registry_required": true,
+  "input_forms_none": "modifies only test binary staging and ETXTBSY spawn retry helpers in integration test harnesses",
+  "resolves": [
+    "B-0bf8e637"
+  ],
+  "outcomes": [
+    "O-c4c044ec"
+  ]
+}

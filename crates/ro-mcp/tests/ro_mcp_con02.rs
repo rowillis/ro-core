@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::OnceLock;
 
 use ro_authority::keystore::{
     generate_nonce, sign_authority_policy, sign_person_token, EncryptedFileKeyStore, KeyStore,
@@ -32,68 +33,111 @@ impl Clock for TestFixedClock {
     }
 }
 
-fn staged_ro_mcp_bin(home: &Path) -> PathBuf {
-    let dest = home.join(if cfg!(windows) {
-        ".test-bin-ro-mcp.exe"
-    } else {
-        ".test-bin-ro-mcp"
-    });
-    if dest.exists() {
-        return dest;
-    }
+struct StagedRoMcpBin {
+    _dir: TempDir,
+    path: PathBuf,
+}
 
-    let src = env!("CARGO_BIN_EXE_ro-mcp");
-    let mut bytes = Vec::new();
-    let mut last_err = None;
-    for _ in 0..60 {
-        match fs::read(src) {
-            Ok(data) if data.len() > 1024 => {
-                bytes = data;
-                break;
+static STAGED_RO_MCP_BIN: OnceLock<StagedRoMcpBin> = OnceLock::new();
+
+fn is_etxtbsy(err: &std::io::Error) -> bool {
+    err.kind() == std::io::ErrorKind::ExecutableFileBusy || err.raw_os_error() == Some(26)
+}
+
+fn output_with_etxtbsy_retry(cmd: &mut Command, label: &str) -> Output {
+    for attempt in 0..40 {
+        match cmd.output() {
+            Ok(out) => return out,
+            Err(err) if is_etxtbsy(&err) && attempt < 39 => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
             }
-            Ok(_) => {
-                last_err = Some(std::io::Error::new(
-                    std::io::ErrorKind::Other,
-                    "empty or truncated ro-mcp binary during read",
-                ));
-            }
-            Err(err)
-                if matches!(
-                    err.kind(),
-                    std::io::ErrorKind::NotFound
-                        | std::io::ErrorKind::PermissionDenied
-                        | std::io::ErrorKind::WouldBlock
-                        | std::io::ErrorKind::Interrupted
-                        | std::io::ErrorKind::Other
-                ) =>
-            {
-                last_err = Some(err);
-            }
-            Err(err) => panic!("read compiled ro-mcp binary {src}: {err}"),
+            Err(err) => panic!("{label}: {err:?}"),
         }
-        std::thread::sleep(std::time::Duration::from_millis(25));
     }
-    if bytes.is_empty() {
-        panic!(
-            "read compiled ro-mcp binary {src} after retries: {:?}",
-            last_err
-        );
-    }
+    unreachable!("loop returns or panics on attempt 39");
+}
 
-    let tmp = home.join(if cfg!(windows) {
-        ".test-bin-ro-mcp.tmp.exe"
-    } else {
-        ".test-bin-ro-mcp.tmp"
-    });
-    fs::write(&tmp, &bytes).expect("write staged ro-mcp binary");
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755))
-            .expect("chmod staged ro-mcp binary");
+fn spawn_with_etxtbsy_retry(cmd: &mut Command, label: &str) -> Child {
+    for attempt in 0..40 {
+        match cmd.spawn() {
+            Ok(child) => return child,
+            Err(err) if is_etxtbsy(&err) && attempt < 39 => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(err) => panic!("{label}: {err:?}"),
+        }
     }
-    fs::rename(&tmp, &dest).expect("rename staged ro-mcp binary");
-    dest
+    unreachable!("loop returns or panics on attempt 39");
+}
+
+fn staged_ro_mcp_bin(_home: &Path) -> PathBuf {
+    STAGED_RO_MCP_BIN
+        .get_or_init(|| {
+            let dir = TempDir::new().expect("tempdir for staged ro-mcp binary");
+            let dest = dir.path().join(if cfg!(windows) {
+                ".test-bin-ro-mcp.exe"
+            } else {
+                ".test-bin-ro-mcp"
+            });
+
+            let src = env!("CARGO_BIN_EXE_ro-mcp");
+            let mut bytes = Vec::new();
+            let mut last_err = None;
+            for _ in 0..60 {
+                match fs::read(src) {
+                    Ok(data) if data.len() > 1024 => {
+                        bytes = data;
+                        break;
+                    }
+                    Ok(_) => {
+                        last_err = Some(std::io::Error::new(
+                            std::io::ErrorKind::Other,
+                            "empty or truncated ro-mcp binary during read",
+                        ));
+                    }
+                    Err(err)
+                        if matches!(
+                            err.kind(),
+                            std::io::ErrorKind::NotFound
+                                | std::io::ErrorKind::PermissionDenied
+                                | std::io::ErrorKind::WouldBlock
+                                | std::io::ErrorKind::Interrupted
+                                | std::io::ErrorKind::Other
+                        ) =>
+                    {
+                        last_err = Some(err);
+                    }
+                    Err(err) => panic!("read compiled ro-mcp binary {src}: {err}"),
+                }
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            if bytes.is_empty() {
+                panic!(
+                    "read compiled ro-mcp binary {src} after retries: {:?}",
+                    last_err
+                );
+            }
+
+            let tmp = dir.path().join(if cfg!(windows) {
+                ".test-bin-ro-mcp.tmp.exe"
+            } else {
+                ".test-bin-ro-mcp.tmp"
+            });
+            fs::write(&tmp, &bytes).expect("write staged ro-mcp binary");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755))
+                    .expect("chmod staged ro-mcp binary");
+            }
+            fs::rename(&tmp, &dest).expect("rename staged ro-mcp binary");
+            StagedRoMcpBin {
+                _dir: dir,
+                path: dest,
+            }
+        })
+        .path
+        .clone()
 }
 
 fn setup_repo(clock: &dyn Clock) -> (TempDir, TempDir, String) {
@@ -640,13 +684,13 @@ fn sc0003_compiled_ro_mcp_binary_rejects_now_flag_and_synthetic_clock_fields() {
     let bin = staged_ro_mcp_bin(home.path());
 
     // 1. CLI --now flag must be refused by compiled non-test ro-mcp binary
-    let flag_out = Command::new(&bin)
+    let mut flag_cmd = Command::new(&bin);
+    flag_cmd
         .arg("--workspace")
         .arg(ws.path())
         .arg("--now")
-        .arg("2026-01-01T00:00:00Z")
-        .output()
-        .expect("spawn ro-mcp --now");
+        .arg("2026-01-01T00:00:00Z");
+    let flag_out = output_with_etxtbsy_retry(&mut flag_cmd, "spawn ro-mcp --now");
     assert!(!flag_out.status.success(), "--now must fail");
     let flag_err = format!(
         "{}{}",
@@ -659,16 +703,16 @@ fn sc0003_compiled_ro_mcp_binary_rejects_now_flag_and_synthetic_clock_fields() {
     );
 
     // 2. Compiled non-test ro-mcp binary over stdio must reject synthetic now/clock fields in JSON-RPC
-    let mut child = Command::new(&bin)
+    let mut stdio_cmd = Command::new(&bin);
+    stdio_cmd
         .arg("--workspace")
         .arg(ws.path())
         .arg("--home")
         .arg(home.path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("spawn ro-mcp stdio");
+        .stderr(Stdio::piped());
+    let mut child = spawn_with_etxtbsy_retry(&mut stdio_cmd, "spawn ro-mcp stdio");
 
     {
         let stdin = child.stdin.as_mut().expect("stdin");
@@ -717,13 +761,13 @@ fn sc0003_compiled_ro_mcp_binary_rejects_now_flag_and_synthetic_clock_fields() {
     );
 
     // 3. Compiled non-test ro-mcp binary rejects --certification-config with unpinned_config_path_forbidden
-    let cfg_out = Command::new(&bin)
+    let mut cfg_cmd = Command::new(&bin);
+    cfg_cmd
         .arg("--workspace")
         .arg(ws.path())
         .arg("--certification-config")
-        .arg("/tmp/evil-cert.json")
-        .output()
-        .expect("spawn ro-mcp --certification-config");
+        .arg("/tmp/evil-cert.json");
+    let cfg_out = output_with_etxtbsy_retry(&mut cfg_cmd, "spawn ro-mcp --certification-config");
     assert!(!cfg_out.status.success(), "--certification-config must fail");
     let cfg_err = format!(
         "{}{}",
@@ -736,10 +780,9 @@ fn sc0003_compiled_ro_mcp_binary_rejects_now_flag_and_synthetic_clock_fields() {
     );
 
     // 4. Compiled non-test ro-mcp --manifest outputs a valid McpCapabilityManifest
-    let man_out = Command::new(&bin)
-        .arg("--manifest")
-        .output()
-        .expect("spawn ro-mcp --manifest");
+    let mut man_cmd = Command::new(&bin);
+    man_cmd.arg("--manifest");
+    let man_out = output_with_etxtbsy_retry(&mut man_cmd, "spawn ro-mcp --manifest");
     assert!(man_out.status.success(), "--manifest must succeed");
     let manifest: McpCapabilityManifest =
         serde_json::from_slice(&man_out.stdout).expect("parse manifest JSON");
@@ -1090,4 +1133,43 @@ fn slice4_mcp_notifications_non_deadlock_solo_and_content_arrays() {
     .expect("content text parses as json");
     assert_eq!(decoded_content, frames[1]["result"]["structuredContent"]);
     assert!(frames[1]["result"]["data"].get("before_you_accept").is_none());
+}
+
+// verifies: B-0bf8e637
+#[test]
+fn staged_ro_mcp_bin_concurrent_spawn_no_etxtbsy_property() {
+    let home = TempDir::new().unwrap();
+    let expected_bin = staged_ro_mcp_bin(home.path());
+    assert!(expected_bin.is_file(), "staged ro-mcp binary must exist");
+
+    let handles: Vec<_> = (0..12)
+        .map(|tid| {
+            let expected = expected_bin.clone();
+            std::thread::spawn(move || {
+                let sub_home = TempDir::new().unwrap();
+                let resolved = staged_ro_mcp_bin(sub_home.path());
+                assert_eq!(
+                    resolved, expected,
+                    "thread {tid} must reuse the single OnceLock-staged ro-mcp binary"
+                );
+                for iter in 0..3 {
+                    let _ = Command::new("git").arg("--version").output();
+                    let mut cmd = Command::new(&resolved);
+                    cmd.arg("--manifest");
+                    let out = output_with_etxtbsy_retry(
+                        &mut cmd,
+                        &format!("concurrent ro-mcp --manifest tid={tid} iter={iter}"),
+                    );
+                    assert!(out.status.success(), "tid={tid} iter={iter} --manifest failed");
+                    let manifest: McpCapabilityManifest = serde_json::from_slice(&out.stdout)
+                        .expect("parse concurrent ro-mcp manifest JSON");
+                    manifest.validate().expect("manifest valid");
+                }
+            })
+        })
+        .collect();
+
+    for handle in handles {
+        handle.join().expect("concurrent staged_ro_mcp_bin thread panicked");
+    }
 }

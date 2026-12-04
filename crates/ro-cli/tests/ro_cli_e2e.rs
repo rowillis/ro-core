@@ -18,73 +18,117 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Child, Command, Output};
+use std::sync::OnceLock;
 
 use serde_json::{json, Value};
 use tempfile::TempDir;
 
-fn staged_ro_bin(home: &Path) -> PathBuf {
-    let dest = home.join(if cfg!(windows) {
-        ".test-bin-ro.exe"
-    } else {
-        ".test-bin-ro"
-    });
-    if dest.exists() {
-        return dest;
-    }
+struct StagedRoBin {
+    _dir: TempDir,
+    path: PathBuf,
+}
 
-    let src = env!("CARGO_BIN_EXE_ro");
-    let mut bytes = Vec::new();
-    let mut last_err = None;
-    for _ in 0..60 {
-        match fs::read(src) {
-            Ok(data) if data.len() > 1024 => {
-                bytes = data;
-                break;
+static STAGED_RO_BIN: OnceLock<StagedRoBin> = OnceLock::new();
+
+fn is_etxtbsy(err: &std::io::Error) -> bool {
+    err.kind() == std::io::ErrorKind::ExecutableFileBusy || err.raw_os_error() == Some(26)
+}
+
+fn output_with_etxtbsy_retry(cmd: &mut Command, label: &str) -> Output {
+    for attempt in 0..40 {
+        match cmd.output() {
+            Ok(out) => return out,
+            Err(err) if is_etxtbsy(&err) && attempt < 39 => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
             }
-            Ok(_) => {
-                last_err = Some(std::io::Error::new(
-                    std::io::ErrorKind::Other,
-                    "empty or truncated ro binary during read",
-                ));
-            }
-            Err(err)
-                if matches!(
-                    err.kind(),
-                    std::io::ErrorKind::NotFound
-                        | std::io::ErrorKind::PermissionDenied
-                        | std::io::ErrorKind::WouldBlock
-                        | std::io::ErrorKind::Interrupted
-                        | std::io::ErrorKind::Other
-                ) =>
-            {
-                last_err = Some(err);
-            }
-            Err(err) => panic!("read compiled ro binary {src}: {err}"),
+            Err(err) => panic!("{label}: {err:?}"),
         }
-        std::thread::sleep(std::time::Duration::from_millis(25));
     }
-    if bytes.is_empty() {
-        panic!(
-            "read compiled ro binary {src} after retries: {:?}",
-            last_err
-        );
-    }
+    unreachable!("loop returns or panics on attempt 39");
+}
 
-    let tmp = home.join(if cfg!(windows) {
-        ".test-bin-ro.tmp.exe"
-    } else {
-        ".test-bin-ro.tmp"
-    });
-    fs::write(&tmp, &bytes).expect("write staged ro binary");
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755))
-            .expect("chmod staged ro binary");
+fn spawn_with_etxtbsy_retry(cmd: &mut Command, label: &str) -> Child {
+    for attempt in 0..40 {
+        match cmd.spawn() {
+            Ok(child) => return child,
+            Err(err) if is_etxtbsy(&err) && attempt < 39 => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(err) => panic!("{label}: {err:?}"),
+        }
     }
-    fs::rename(&tmp, &dest).expect("rename staged ro binary");
-    dest
+    unreachable!("loop returns or panics on attempt 39");
+}
+
+fn staged_ro_bin(_home: &Path) -> PathBuf {
+    STAGED_RO_BIN
+        .get_or_init(|| {
+            let dir = TempDir::new().expect("tempdir for staged ro binary");
+            let dest = dir.path().join(if cfg!(windows) {
+                ".test-bin-ro.exe"
+            } else {
+                ".test-bin-ro"
+            });
+
+            let src = env!("CARGO_BIN_EXE_ro");
+            let mut bytes = Vec::new();
+            let mut last_err = None;
+            for _ in 0..60 {
+                match fs::read(src) {
+                    Ok(data) if data.len() > 1024 => {
+                        bytes = data;
+                        break;
+                    }
+                    Ok(_) => {
+                        last_err = Some(std::io::Error::new(
+                            std::io::ErrorKind::Other,
+                            "empty or truncated ro binary during read",
+                        ));
+                    }
+                    Err(err)
+                        if matches!(
+                            err.kind(),
+                            std::io::ErrorKind::NotFound
+                                | std::io::ErrorKind::PermissionDenied
+                                | std::io::ErrorKind::WouldBlock
+                                | std::io::ErrorKind::Interrupted
+                                | std::io::ErrorKind::Other
+                        ) =>
+                    {
+                        last_err = Some(err);
+                    }
+                    Err(err) => panic!("read compiled ro binary {src}: {err}"),
+                }
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            if bytes.is_empty() {
+                panic!(
+                    "read compiled ro binary {src} after retries: {:?}",
+                    last_err
+                );
+            }
+
+            let tmp = dir.path().join(if cfg!(windows) {
+                ".test-bin-ro.tmp.exe"
+            } else {
+                ".test-bin-ro.tmp"
+            });
+            fs::write(&tmp, &bytes).expect("write staged ro binary");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755))
+                    .expect("chmod staged ro binary");
+            }
+            fs::rename(&tmp, &dest).expect("rename staged ro binary");
+            StagedRoBin {
+                _dir: dir,
+                path: dest,
+            }
+        })
+        .path
+        .clone()
 }
 
 /// Builds a `PATH` containing standard system directories that do NOT contain a `node` binary,
@@ -128,7 +172,7 @@ fn run_ro_with_env(cwd: &Path, home: &Path, args: &[&str], extra_env: &[(&str, &
     for (k, v) in extra_env {
         cmd.env(k, v);
     }
-    cmd.output().expect("spawn compiled ro binary")
+    output_with_etxtbsy_retry(&mut cmd, "spawn compiled ro binary")
 }
 
 fn assert_ok_json(out: &Output, label: &str) -> Value {
@@ -2190,7 +2234,7 @@ fn run_ro_in_pty(
         });
     }
 
-    let child = cmd.spawn().expect("spawn ro in pty");
+    let child = spawn_with_etxtbsy_retry(&mut cmd, "spawn ro in pty");
     // Drop parent's handle to `slave_file` immediately so Linux PTY master sees EOF once child exits.
     drop(cmd);
 
@@ -3490,16 +3534,16 @@ fn hardening_strict_harness_area_casing_failed_run_exits_and_mcp_cli() {
     );
 
     use std::io::Write;
-    let mut child = Command::new(staged_ro_bin(h))
+    let mut child_cmd = Command::new(staged_ro_bin(h));
+    child_cmd
         .current_dir(ws)
         .env("PATH", path_without_node())
         .env("HOME", h)
         .env("USERPROFILE", h)
         .args(["mcp", "serve", "--json"])
         .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .spawn()
-        .expect("spawn ro mcp serve");
+        .stdout(std::process::Stdio::piped());
+    let mut child = spawn_with_etxtbsy_retry(&mut child_cmd, "spawn ro mcp serve");
     {
         let mut stdin = child.stdin.take().expect("stdin");
         writeln!(
@@ -7075,6 +7119,44 @@ fn batch_2a_debt_cleanup_leading_space_subdir_e2e() {
     // Detached close-check MUST preserve leading space in `" sub"` and pass under `diff.relative=true`.
     let cc_ok = assert_ok_json(&run_ro(&ws, h, &["close-check", "--goal", "GOAL-1", "--head", "HEAD", "--json"]), "close-check --head HEAD in leading-space subdir");
     assert_eq!(cc_ok["passed"], true);
+}
+
+// verifies: B-0bf8e637
+#[test]
+fn staged_ro_bin_concurrent_spawn_no_etxtbsy_property() {
+    let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let expected_bin = staged_ro_bin(home.path());
+    assert!(expected_bin.is_file(), "staged ro binary must exist on disk");
+
+    let handles: Vec<_> = (0..16)
+        .map(|tid| {
+            let ws_path = dir.path().to_path_buf();
+            let h_path = home.path().to_path_buf();
+            let expected = expected_bin.clone();
+            std::thread::spawn(move || {
+                let sub_home = TempDir::new().unwrap();
+                let resolved = staged_ro_bin(sub_home.path());
+                assert_eq!(
+                    resolved, expected,
+                    "thread {tid} must reuse the single OnceLock-staged binary path"
+                );
+                for iter in 0..4 {
+                    // Interleave unrelated child fork (git --version) with staged ro spawn.
+                    let _ = Command::new("git").arg("--version").output();
+                    let out = assert_ok_json(
+                        &run_ro(&ws_path, &h_path, &["version", "--json"]),
+                        &format!("concurrent ro version tid={tid} iter={iter}"),
+                    );
+                    assert_eq!(out["ok"], json!(true));
+                }
+            })
+        })
+        .collect();
+
+    for handle in handles {
+        handle.join().expect("concurrent staged_ro_bin thread panicked");
+    }
 }
 
 
