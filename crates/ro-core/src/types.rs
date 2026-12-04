@@ -1,5 +1,5 @@
 //! Canonical `.ro/` domain records and reports.
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4
 
 use std::collections::BTreeMap;
 
@@ -794,4 +794,86 @@ impl BehaviorConflictRecord {
 /// Convenience helper for converting a `BehaviorRecord` list into IDs.
 pub fn behavior_ids(behaviors: &[BehaviorRecord]) -> Vec<String> {
     behaviors.iter().map(|b| b.behavior_id.clone()).collect()
+}
+
+/// Outcome of an audited close-gate evaluation recorded by `ro goal close` or `ro close`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CloseAttemptOutcome {
+    Passed,
+    Refused,
+}
+
+impl CloseAttemptOutcome {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Passed => "passed",
+            Self::Refused => "refused",
+        }
+    }
+}
+
+/// Immutable close-attempt receipt stored under `.ro/close-attempts/<attempt-id>.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CloseAttemptRecord {
+    pub schema_version: String,
+    pub attempt_id: String,
+    pub sequence: u64,
+    pub goal_id: String,
+    pub actor: String,
+    pub attempted_at: String,
+    pub outcome: CloseAttemptOutcome,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<String>,
+    #[serde(default)]
+    pub reasons: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head_commit: Option<String>,
+}
+
+impl CloseAttemptRecord {
+    pub fn validate(&self) -> Result<(), CoreError> {
+        validate_schema_version(&self.schema_version)?;
+        validate_safe_id("attempt_id", &self.attempt_id)?;
+        validate_safe_id("goal_id", &self.goal_id)?;
+        if self.actor.trim().is_empty() {
+            return Err(CoreError::SchemaViolation {
+                detail: format!("close attempt {} actor must not be empty", self.attempt_id),
+            });
+        }
+        if self.attempted_at.trim().is_empty() {
+            return Err(CoreError::SchemaViolation {
+                detail: format!(
+                    "close attempt {} attempted_at must not be empty",
+                    self.attempt_id
+                ),
+            });
+        }
+        Ok(())
+    }
+}
+
+/// Structured blocker entry emitted by `ro close-check`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloseCheckIssue {
+    pub category: String,
+    pub message: String,
+}
+
+/// Read-only close-gate verification report emitted by `ro close-check`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloseCheckReport {
+    pub goal_id: String,
+    pub passed: bool,
+    pub status: GoalStatus,
+    pub head_commit: Option<String>,
+    pub git_dirty: bool,
+    pub audit: AuditReport,
+    pub test_issues: Vec<String>,
+    pub certification_issues: Vec<String>,
+    pub surfaces_ok: bool,
+    pub surfaces_issues: Vec<String>,
+    pub issues: Vec<String>,
+    pub structured_issues: Vec<CloseCheckIssue>,
 }

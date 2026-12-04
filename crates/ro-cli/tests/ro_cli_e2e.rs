@@ -14,6 +14,7 @@
 //!   `64 KiB` hard brief cap (`run_brief_too_long`), and `--now` rejection on compiled `ro`.
 //! - SC-0004: `ro migrate-from-gdd` deterministic import, deferred skips, OS metadata ignore,
 //!   and fail-closed `migration_source_invalid`.
+// verifies: B-65bcbba4
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -5902,3 +5903,461 @@ fn batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e() {
         "report-conflict against retired refused",
     );
 }
+
+#[test]
+fn batch_2a_slice_2_detached_close_check_and_attempts_e2e() {
+    fn snapshot_ro_dir(ro_dir: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+        fn walk(base: &Path, cur: &Path, out: &mut std::collections::BTreeMap<String, Vec<u8>>) {
+            let Ok(entries) = fs::read_dir(cur) else {
+                return;
+            };
+            for e in entries.flatten() {
+                let p = e.path();
+                let rel = p
+                    .strip_prefix(base)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                if p.is_dir() {
+                    out.insert(format!("dir:{rel}"), Vec::new());
+                    walk(base, &p, out);
+                } else {
+                    out.insert(format!("file:{rel}"), fs::read(&p).unwrap_or_default());
+                }
+            }
+        }
+        let mut out = std::collections::BTreeMap::new();
+        walk(ro_dir, ro_dir, &mut out);
+        out
+    }
+
+    let tmp = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let ws = tmp.path();
+    let h = home.path();
+
+    let run_git = |args: &[&str]| -> String {
+        let out = std::process::Command::new("git")
+            .args(args)
+            .current_dir(ws)
+            .output()
+            .expect("git");
+        assert!(
+            out.status.success(),
+            "git {:?} failed: {}",
+            args,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+
+    run_git(&["init"]);
+    run_git(&["config", "user.email", "tester@example.com"]);
+    run_git(&["config", "user.name", "Slice2 E2E"]);
+    fs::create_dir_all(ws.join("src")).unwrap();
+    fs::create_dir_all(ws.join("tests")).unwrap();
+    fs::write(ws.join("src/a.rs"), "// governs: B-1\npub fn a() {}\n").unwrap();
+    fs::write(ws.join("tests/a_test.rs"), "// verifies: B-1\n").unwrap();
+
+    assert_ok_json(&run_ro(ws, h, &["init", "--name", "slice2", "--json"]), "init");
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "keygen",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "authority keygen",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority",
+                "enable-regulated",
+                "--approver-id",
+                "rodney",
+                "--role",
+                "lead",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "authority enable-regulated",
+    );
+    let sign_con01 = |action: &str, subject: &str, payload: &str| -> String {
+        let sig = assert_ok_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "authority",
+                    "sign-action",
+                    "--action",
+                    action,
+                    "--subject",
+                    subject,
+                    "--payload",
+                    payload,
+                    "--key-id",
+                    "rodney",
+                    "--approver",
+                    "rodney",
+                    "--role",
+                    "lead",
+                    "--passphrase-env",
+                    "RO_TEST_PASS",
+                    "--json",
+                ],
+                &[("RO_TEST_PASS", "test-pass-123")],
+            ),
+            &format!("sign {action} {subject}"),
+        );
+        serde_json::to_string(&sig["proof"]).unwrap()
+    };
+
+    assert_ok_json(
+        &run_ro(ws, h, &["area", "add", "--id", "AREA-1", "--name", "Core", "--description", "Core", "--json"]),
+        "area add",
+    );
+    let area_proof = sign_con01("area.confirm", "AREA-1", "AREA-1");
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "area",
+                "confirm",
+                "--id",
+                "AREA-1",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &area_proof,
+                "--json",
+            ],
+        ),
+        "area confirm",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["outcome", "add", "--id", "O-1", "--area", "AREA-1", "--statement", "Slice2 outcome", "--json"]),
+        "outcome add",
+    );
+    let outcome_proof = sign_con01("outcome.confirm", "O-1", "O-1");
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "outcome",
+                "confirm",
+                "--id",
+                "O-1",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &outcome_proof,
+                "--json",
+            ],
+        ),
+        "outcome confirm",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["behavior", "add", "--id", "B-1", "--outcome", "O-1", "--statement", "Anchored code", "--applies-to", "src/*.rs", "--json"]),
+        "behavior add",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["goal", "create", "--id", "GOAL-1", "--title", "Detached check goal", "--outcome", "O-1", "--provenance", "unlinked", "--owner", "rodney", "--break-glass-reason", "e2e", "--criterion", "Criterion 1", "--json"]),
+        "goal create",
+    );
+    let w_out = assert_ok_json(
+        &run_ro(ws, h, &["work", "add", "--goal", "GOAL-1", "--title", "Work 1", "--kind", "implement", "--capability", "implement", "--json"]),
+        "work add",
+    );
+    let wid = w_out["work"]["id"].as_str().unwrap().to_string();
+    assert_ok_json(&run_ro(ws, h, &["work", "start", "--goal", "GOAL-1", "--node", &wid, "--json"]), "work start");
+    assert_ok_json(&run_ro(ws, h, &["work", "done", "--goal", "GOAL-1", "--node", &wid, "--changed", "src/a.rs", "--json"]), "work done");
+
+    let ro_cmd_exe = staged_ro_bin(h).to_string_lossy().to_string();
+    write_json(
+        &ws.join(".ro/tests.json"),
+        &json!({
+            "schema_version": "1.0",
+            "command": [ro_cmd_exe, "version"]
+        }),
+    );
+    let digest_resp = assert_ok_json(
+        &run_ro(ws, h, &["config", "digest", "--kind", "tests", "--path", ".ro/tests.json", "--json"]),
+        "config digest tests",
+    );
+    let pin_proof = sign_con01("config.pin", "tests", digest_resp["sha256"].as_str().unwrap());
+    assert_ok_json(
+        &run_ro(ws, h, &["config", "pin", "--kind", "tests", "--path", ".ro/tests.json", "--actor", "agent", "--proof-json", &pin_proof, "--json"]),
+        "config pin tests",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["test", "register", "--goal", "GOAL-1", "--pattern", "tests/*.rs", "--covers", "B-1", "--json", "--", &ro_cmd_exe, "version"]),
+        "test register",
+    );
+    fs::write(
+        ws.join(".gitignore"),
+        ".ro/ro-index.sqlite*\n.ro/**/.store.lock\n.ro/.store.lock\n.ro/**/.goal.lock\n",
+    )
+    .unwrap();
+
+    // 1. Failing close gate on GOAL-1 writes attempt receipt #1 (preserving reasons & attempt_record)
+    let fail_close = run_ro(ws, h, &["goal", "close", "--goal", "GOAL-1", "--json"]);
+    let fail_err = assert_err_json(&fail_close, "close_gate_refused", "close gate refused writes receipt");
+    assert!(!fail_err["error"]["reasons"].as_array().unwrap().is_empty());
+    let rec1 = &fail_err["error"]["details"]["attempt_record"];
+    assert_eq!(rec1["outcome"], "refused");
+    assert_eq!(rec1["error_code"], "close_gate_refused");
+    let rec1_id = rec1["attempt_id"].as_str().unwrap().to_string();
+    assert!(ws.join(format!(".ro/close-attempts/{rec1_id}.json")).is_file());
+
+    // Missing goal fails not_found with ZERO new close-attempts
+    let missing_close = run_ro(ws, h, &["close", "--goal", "GOAL-MISSING", "--json"]);
+    assert_err_json(&missing_close, "not_found", "missing goal refuses not_found");
+    let attempts_dir = ws.join(".ro/close-attempts");
+    assert_eq!(fs::read_dir(&attempts_dir).unwrap().count(), 1);
+
+    // 2. Commit code & record clean passing test + certification pinned to committed SHA
+    run_git(&["add", "-A"]);
+    run_git(&["commit", "-m", "commit rev_pass"]);
+    let rev_pass = run_git(&["rev-parse", "--verify", "HEAD"]);
+    assert_ok_json(
+        &run_ro(ws, h, &["test", "run", "--goal", "GOAL-1", "--json"]),
+        "test run",
+    );
+    run_git(&["add", "-A"]);
+    run_git(&["commit", "-m", "commit test run"]);
+    let cert_proof = sign_con01("certify.record", "GOAL-1", "Pass:clean");
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "certify",
+                "record",
+                "--goal",
+                "GOAL-1",
+                "--verdict",
+                "pass",
+                "--summary",
+                "clean",
+                "--actor",
+                "certifier",
+                "--proof-json",
+                &cert_proof,
+                "--json",
+            ],
+        ),
+        "certify record",
+    );
+    run_git(&["add", "-A"]);
+    run_git(&["commit", "-m", "commit rev_attested"]);
+    let rev_attested = run_git(&["rev-parse", "--verify", "HEAD"]);
+
+    // Verify --head checks `<REV>`'s committed `.ro/` rather than caller's later `.ro/`:
+    // Checking `rev_pass` (before test/cert records were added) sees no test/cert records -> fails.
+    let old_rev_out = run_ro(ws, h, &["close-check", "--goal", "GOAL-1", "--head", &rev_pass, "--json"]);
+    assert_eq!(old_rev_out.status.code(), Some(1));
+    let old_rev_j: Value = serde_json::from_str(&String::from_utf8_lossy(&old_rev_out.stdout)).unwrap();
+    assert_eq!(old_rev_j["passed"], false);
+    assert!(old_rev_j["structured_issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|i| i["category"] == "test" && i["message"].as_str().unwrap().contains("no clean passing targeted test run")));
+
+    // `rev_attested` (where only `.ro/` commits sit on top of `rev_pass` and `certify` HEAD) PASSES detached `--head`!
+    let attested_ok = assert_ok_json(
+        &run_ro(ws, h, &["close-check", "--goal", "GOAL-1", "--head", &rev_attested, "--json"]),
+        "close-check --head rev_attested pass",
+    );
+    assert_eq!(attested_ok["passed"], true);
+    assert_eq!(attested_ok["head"], rev_attested);
+
+    // Adding a code commit on a temporary branch `stale-code` (without re-running test/cert) fails `--head stale-code` while `--head rev_attested` keeps passing!
+    run_git(&["checkout", "-b", "stale-code"]);
+    fs::write(ws.join("src/a.rs"), "// governs: B-1\npub fn a() { /* modified */ }\n").unwrap();
+    run_git(&["add", "src/a.rs"]);
+    run_git(&["commit", "-m", "stale code edit"]);
+    let rev_stale = run_git(&["rev-parse", "--verify", "HEAD"]);
+    let stale_out = run_ro(ws, h, &["close-check", "--goal", "GOAL-1", "--head", &rev_stale, "--json"]);
+    assert_eq!(stale_out.status.code(), Some(1));
+    let stale_j: Value = serde_json::from_str(&String::from_utf8_lossy(&stale_out.stdout)).unwrap();
+    assert_eq!(stale_j["passed"], false);
+    assert!(stale_j["structured_issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|i| i["category"] == "test" && i["message"].as_str().unwrap().contains("does not match target head")));
+    // Return to clean `rev_attested` before working-tree checks
+    run_git(&["checkout", "-"]);
+    run_git(&["branch", "-D", "stale-code"]);
+
+    // Check working-tree read-only check WITH ro-index.sqlite and .store.lock deleted:
+    for f in ["ro-index.sqlite", "ro-index.sqlite-wal", "ro-index.sqlite-shm", ".store.lock"] {
+        let p = ws.join(".ro").join(f);
+        if p.exists() {
+            fs::remove_file(p).unwrap();
+        }
+    }
+    let ro_snap_before = snapshot_ro_dir(&ws.join(".ro"));
+    let wt_before = run_git(&["worktree", "list", "--porcelain"]);
+    let status_before = run_git(&["status", "--porcelain=v1"]);
+
+    let cc_pass = assert_ok_json(
+        &run_ro(ws, h, &["close-check", "--goal", "GOAL-1", "--json"]),
+        "close-check pass read-only",
+    );
+    assert_eq!(cc_pass["passed"], true);
+    assert!(!ws.join(".ro/ro-index.sqlite").exists(), "must not create sqlite index");
+    assert!(!ws.join(".ro/.store.lock").exists(), "must not create .store.lock");
+    assert_eq!(snapshot_ro_dir(&ws.join(".ro")), ro_snap_before);
+
+    // Invalid & dash-prefixed --head fail closed (invalid_argument) and leave git state unchanged!
+    for bad_rev in ["-bad", "--upload-pack=evil", "", "deadbeef00000000"] {
+        let bad = run_ro(ws, h, &["close-check", "--goal", "GOAL-1", "--head", bad_rev, "--json"]);
+        assert_err_json(&bad, "invalid_argument", &format!("bad head {bad_rev}"));
+        assert_eq!(run_git(&["worktree", "list", "--porcelain"]), wt_before);
+        assert_eq!(run_git(&["status", "--porcelain=v1"]), status_before);
+        assert_eq!(snapshot_ro_dir(&ws.join(".ro")), ro_snap_before);
+    }
+
+    // Rule 17 invalid --goal traversal on close-attempts refuses invalid_argument without mutations
+    assert_err_json(
+        &run_ro(ws, h, &["close-attempts", "--goal", "../escape", "--json"]),
+        "invalid_argument",
+        "close-attempts invalid goal id",
+    );
+
+    // Non-git temp workspace with --head fails closed with invalid_argument
+    let nongit = TempDir::new().unwrap();
+    assert_ok_json(&run_ro(nongit.path(), h, &["init", "--name", "ng", "--json"]), "init nongit");
+    assert_err_json(
+        &run_ro(nongit.path(), h, &["close-check", "--goal", "GOAL-1", "--head", "HEAD", "--json"]),
+        "invalid_argument",
+        "non-git --head fails closed",
+    );
+
+    // Dirty workspace fails close-check
+    fs::write(ws.join("src/untracked.rs"), "pub fn dirty() {}\n").unwrap();
+    let cc_dirty = run_ro(ws, h, &["close-check", "--goal", "GOAL-1", "--json"]);
+    assert_eq!(cc_dirty.status.code(), Some(1));
+    let dirty_j: Value = serde_json::from_str(&String::from_utf8_lossy(&cc_dirty.stdout)).unwrap();
+    assert_eq!(dirty_j["passed"], false);
+    assert!(dirty_j["structured_issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|i| i["category"] == "git_hygiene"));
+
+    // Clean untracked file, add active behavior conflict to verify close-check blocks on conflicts too, then clear & close!
+    fs::remove_file(ws.join("src/untracked.rs")).unwrap();
+    assert_ok_json(
+        &run_ro(ws, h, &["behavior", "add", "--id", "B-2", "--outcome", "O-1", "--statement", "Second behavior", "--applies-to", "src/a.rs", "--json"]),
+        "add B-2",
+    );
+    let conf_out = assert_ok_json(
+        &run_ro(ws, h, &["behavior", "report-conflict", "--id", "B-1", "--against", "B-2", "--kind", "duplicate", "--why", "Overlap", "--json"]),
+        "report conflict",
+    );
+    let conf_id = conf_out["conflict"]["id"].as_str().unwrap().to_string();
+    let cc_conf = run_ro(ws, h, &["close-check", "--goal", "GOAL-1", "--json"]);
+    assert_eq!(cc_conf.status.code(), Some(1));
+    let cc_conf_j: Value = serde_json::from_str(&String::from_utf8_lossy(&cc_conf.stdout)).unwrap();
+    assert_eq!(cc_conf_j["passed"], false);
+    assert!(cc_conf_j["structured_issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|i| i["category"] == "conflict"));
+    assert_ok_json(
+        &run_ro(ws, h, &["behavior", "amend", "--id", "B-1", "--resolves-conflict", &conf_id, "--json"]),
+        "resolve conflict",
+    );
+    assert_ok_json(&run_ro(ws, h, &["behavior", "retire", "--id", "B-2", "--json"]), "retire B-2");
+    let pass_close = assert_ok_json(
+        &run_ro(ws, h, &["close", "--goal", "GOAL-1", "--json"]),
+        "ro close pass",
+    );
+    assert_eq!(pass_close["goal"]["status"], "satisfied");
+    assert_eq!(pass_close["attempt_record"]["outcome"], "passed");
+
+    let retry_close = run_ro(ws, h, &["goal", "close", "--goal", "GOAL-1", "--json"]);
+    let retry_err = assert_err_json(&retry_close, "invalid_state_transition", "reclose refused");
+    assert_eq!(
+        retry_err["error"]["details"]["attempt_record"]["error_code"],
+        "invalid_state_transition"
+    );
+
+    // Delete sqlite index + locks again and verify `ro close-attempts` lists all 3 receipts chronologically in read-only mode
+    for f in ["ro-index.sqlite", "ro-index.sqlite-wal", "ro-index.sqlite-shm", ".store.lock"] {
+        let p = ws.join(".ro").join(f);
+        if p.exists() {
+            fs::remove_file(p).unwrap();
+        }
+    }
+    let ro_after_close = snapshot_ro_dir(&ws.join(".ro"));
+    let list_out = assert_ok_json(
+        &run_ro(ws, h, &["close-attempts", "--goal", "GOAL-1", "--json"]),
+        "close-attempts list",
+    );
+    let attempts = list_out["attempts"].as_array().unwrap();
+    assert_eq!(attempts.len(), 3);
+    assert_eq!(attempts[0]["outcome"], "refused");
+    assert_eq!(attempts[0]["error_code"], "close_gate_refused");
+    assert_eq!(attempts[1]["outcome"], "passed");
+    assert_eq!(attempts[2]["outcome"], "refused");
+    assert_eq!(attempts[2]["error_code"], "invalid_state_transition");
+    assert!(!ws.join(".ro/ro-index.sqlite").exists());
+    assert_eq!(snapshot_ro_dir(&ws.join(".ro")), ro_after_close);
+    assert_eq!(run_git(&["worktree", "list", "--porcelain"]), wt_before);
+
+    // FIND-0004 regression: pre-existing stale/prunable worktree entry must remain untouched
+    // across both passing and failing `close-check --head` calls (never run global `git worktree prune`).
+    let stale_parent = TempDir::new().expect("stale wt parent");
+    let stale_wt_path = stale_parent.path().join("preexisting-stale-wt");
+    run_git(&[
+        "worktree",
+        "add",
+        "--detach",
+        &stale_wt_path.to_string_lossy(),
+        &rev_attested,
+    ]);
+    fs::remove_dir_all(&stale_wt_path).unwrap();
+    let wt_with_stale = run_git(&["worktree", "list", "--porcelain"]);
+    assert!(
+        wt_with_stale.contains("prunable"),
+        "expected prunable entry before close-check: {wt_with_stale}"
+    );
+    let _ = run_ro(ws, h, &["close-check", "--goal", "GOAL-1", "--head", &rev_attested, "--json"]);
+    assert_eq!(
+        run_git(&["worktree", "list", "--porcelain"]),
+        wt_with_stale,
+        "FIND-0004: close-check --head pass must preserve caller stale worktree entries"
+    );
+    let missing_head_err = run_ro(ws, h, &["close-check", "--goal", "GOAL-MISSING", "--head", &rev_attested, "--json"]);
+    assert_err_json(&missing_head_err, "not_found", "missing goal on --head");
+    assert_eq!(
+        run_git(&["worktree", "list", "--porcelain"]),
+        wt_with_stale,
+        "FIND-0004: close-check --head error must preserve caller stale worktree entries"
+    );
+}
+

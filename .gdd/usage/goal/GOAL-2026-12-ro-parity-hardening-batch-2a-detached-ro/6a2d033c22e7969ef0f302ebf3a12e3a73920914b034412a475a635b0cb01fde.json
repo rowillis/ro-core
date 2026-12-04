@@ -1,0 +1,173 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "kind": "goal",
+    "id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro"
+  },
+  "node_id": "DEC-0002",
+  "round": null,
+  "role": "planner",
+  "provider": "gemini",
+  "model": "gemini-4-neon-high",
+  "reasoning": null,
+  "source": "read",
+  "attribution": "given",
+  "backfilled": false,
+  "started_at": "2026-12-04T02:43:22.000Z",
+  "ended_at": "2026-12-04T02:46:37.000Z",
+  "tokens": {
+    "input": 177198,
+    "cache_read": 1269593,
+    "output": 19516
+  },
+  "as_reported": {
+    "input_tokens": 177198,
+    "cache_read_tokens": 1269593,
+    "output_tokens": 19516
+  },
+  "turns": 12,
+  "turn_lines": [
+    {
+      "n": 1,
+      "tokens": {
+        "input": 23625,
+        "cache_read": 0,
+        "output": 730
+      },
+      "started_at": "2026-12-04T02:43:22.000Z",
+      "ended_at": "2026-12-04T02:43:22.000Z",
+      "duration_ms": 0
+    },
+    {
+      "n": 2,
+      "tokens": {
+        "input": 8540,
+        "cache_read": 23626,
+        "output": 576
+      },
+      "started_at": "2026-12-04T02:43:22.000Z",
+      "ended_at": "2026-12-04T02:43:34.000Z",
+      "duration_ms": 12000
+    },
+    {
+      "n": 3,
+      "tokens": {
+        "input": 40362,
+        "cache_read": 32167,
+        "output": 575
+      },
+      "started_at": "2026-12-04T02:43:34.000Z",
+      "ended_at": "2026-12-04T02:43:41.000Z",
+      "duration_ms": 7000
+    },
+    {
+      "n": 4,
+      "tokens": {
+        "input": 24839,
+        "cache_read": 72530,
+        "output": 739
+      },
+      "started_at": "2026-12-04T02:43:41.000Z",
+      "ended_at": "2026-12-04T02:43:50.000Z",
+      "duration_ms": 9000
+    },
+    {
+      "n": 5,
+      "tokens": {
+        "input": 24522,
+        "cache_read": 97370,
+        "output": 674
+      },
+      "started_at": "2026-12-04T02:43:50.000Z",
+      "ended_at": "2026-12-04T02:44:00.000Z",
+      "duration_ms": 10000
+    },
+    {
+      "n": 6,
+      "tokens": {
+        "input": 16031,
+        "cache_read": 121893,
+        "output": 473
+      },
+      "started_at": "2026-12-04T02:44:00.000Z",
+      "ended_at": "2026-12-04T02:44:10.000Z",
+      "duration_ms": 10000
+    },
+    {
+      "n": 7,
+      "tokens": {
+        "input": 7245,
+        "cache_read": 137925,
+        "output": 418
+      },
+      "started_at": "2026-12-04T02:44:10.000Z",
+      "ended_at": "2026-12-04T02:44:20.000Z",
+      "duration_ms": 10000
+    },
+    {
+      "n": 8,
+      "tokens": {
+        "input": 4500,
+        "cache_read": 145171,
+        "output": 373
+      },
+      "started_at": "2026-12-04T02:44:20.000Z",
+      "ended_at": "2026-12-04T02:44:29.000Z",
+      "duration_ms": 9000
+    },
+    {
+      "n": 9,
+      "tokens": {
+        "input": 3562,
+        "cache_read": 149672,
+        "output": 6284
+      },
+      "started_at": "2026-12-04T02:44:29.000Z",
+      "ended_at": "2026-12-04T02:44:35.000Z",
+      "duration_ms": 6000
+    },
+    {
+      "n": 10,
+      "tokens": {
+        "input": 12646,
+        "cache_read": 153235,
+        "output": 3698
+      },
+      "started_at": "2026-12-04T02:44:35.000Z",
+      "ended_at": "2026-12-04T02:45:22.000Z",
+      "duration_ms": 47000
+    },
+    {
+      "n": 11,
+      "tokens": {
+        "input": 4239,
+        "cache_read": 165882,
+        "output": 3664
+      },
+      "started_at": "2026-12-04T02:45:22.000Z",
+      "ended_at": "2026-12-04T02:46:03.000Z",
+      "duration_ms": 41000
+    },
+    {
+      "n": 12,
+      "tokens": {
+        "input": 7087,
+        "cache_read": 170122,
+        "output": 1312
+      },
+      "started_at": "2026-12-04T02:46:03.000Z",
+      "ended_at": "2026-12-04T02:46:37.000Z",
+      "duration_ms": 34000
+    }
+  ],
+  "tool_uses": 26,
+  "time_ms": {
+    "model": 195000
+  },
+  "worker": {
+    "session_id": "d6b865df-9e54-46b3-a033-c0f274eeac71"
+  },
+  "transcript_sha256": "028fb363f8f01bd33b751b147852ee0b502fec3523f53dd64519cd611fe68352",
+  "recorded_by": "controller",
+  "recorded_at": "2026-12-04T02:43:19.946Z"
+}

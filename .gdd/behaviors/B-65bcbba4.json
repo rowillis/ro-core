@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0",
+  "id": "B-65bcbba4",
+  "statement": "ro close-check [--head <REV>] evaluates all close gates strictly read-only without creating locks or SQLite index files (validating dash-free revisions via isolated RAII detached worktrees and commit_sha/.ro/-only standing); ro goal close and ro close persist immutable non-clobbering .ro/close-attempts/ receipts on pass, close_gate_refused, and invalid_state_transition (none on not_found), surfaced chronologically by ro close-attempts.",
+  "status": "active",
+  "applies_to": ["crates/ro-store/src/atomic.rs","crates/ro-core/src/error.rs","crates/ro-core/src/types.rs","crates/ro-core/src/engine.rs","crates/ro-cli/src/args.rs","crates/ro-cli/src/acp.rs","crates/ro-cli/src/commands.rs"],
+  "creation": {
+    "at": "2026-12-04T00:49:03.525Z",
+    "head_commit": "13c2f2c504c39c1cb7b820e28365d5166be9a555",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:77d5dbf492b5ae27e12c0d5641069c0b3bf3bde1234275c606646ccb074e7335",
+    "declarations": []
+  },
+  "supports": ["O-18bdb603"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-store/src/atomic.rs",
+      "why": "atomic_write_new_json persists non-overwritable close-attempt receipts"
+    },
+    {
+      "path": "crates/ro-core/src/error.rs",
+      "why": "CoreError::WithDetails attaches error.details.attempt_record while preserving error codes and reasons"
+    },
+    {
+      "path": "crates/ro-core/src/types.rs",
+      "why": "CloseAttemptRecord and CloseCheckReport schemas"
+    },
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Read-only close-check evaluation, commit standing, immutable close-attempt persistence, and close-attempts listing"
+    },
+    {
+      "path": "crates/ro-cli/src/args.rs",
+      "why": "Registers --head option in closed KNOWN_OPTIONS set"
+    },
+    {
+      "path": "crates/ro-cli/src/acp.rs",
+      "why": "Zero-shell detached git worktree checkout with RAII drop cleanup"
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "CLI handlers and help entries for close-check, close-attempts, and goal close/close attempt_record output"
+    }
+  ],
+  "created_at": "2026-12-04T00:49:03.525Z",
+  "updated_at": "2026-12-04T00:49:03.525Z"
+}
