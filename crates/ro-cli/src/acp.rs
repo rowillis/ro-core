@@ -1,17 +1,20 @@
 //! `CON-03` zero-shell execution, `CON-04` pinned model/test/certify config validation,
 //! endpoint probing, and ACP runner orchestration.
-// governs: B-29645faa, B-c85c32f6, B-74ab0d91
+// governs: B-29645faa, B-c85c32f6, B-74ab0d91, B-65bcbba4
 
 use std::collections::BTreeMap;
+use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::time::Duration;
 
 use ro_core::adversarial::{
     parse_and_validate_adversarial_report, AdversarialBrief, AdversarialRole, ReportParseOutcome,
 };
+pub use ro_core::detect_git_head_sha as detect_git_head_commit;
 use ro_core::engine::RoEngine;
+use ro_core::is_inside_git_work_tree;
 use ro_core::migrate::{
     substitute_tokens_one_pass, validate_model_name, validate_models_providers_map,
     validate_provider_protocol_compat, validate_provider_role_placement, ValidatedAcpProviderDesc,
@@ -1879,62 +1882,160 @@ pub fn extract_acp_notifications_text(notifications: &[Value]) -> String {
     out
 }
 
-fn is_inside_git_work_tree(workspace_root: &Path) -> bool {
-    if !workspace_root.exists() {
-        return false;
-    }
-    let Ok(scratch) = ScratchDir::new("ro-git-worktree") else {
-        return false;
-    };
-    let env = EnvAllowlist::new(scratch.path());
-    let spec = CommandSpec::new(
-        "git",
-        vec![
-            "--no-optional-locks".to_string(),
-            "rev-parse".to_string(),
-            "--is-inside-work-tree".to_string(),
-        ],
-    )
-    .with_cwd(workspace_root);
-    match ZeroShellRunner::run(&spec, &env) {
-        Ok(out) if out.success => out.stdout.trim() == "true",
-        _ => false,
-    }
-}
-
-/// Resolves current `HEAD` commit via zero-shell git when inside a repository, or `None`.
-pub fn detect_git_head_commit(workspace_root: &Path) -> Option<String> {
-    if !is_inside_git_work_tree(workspace_root) {
-        return None;
-    }
-    let scratch = ScratchDir::new("ro-git-head").ok()?;
-    let env = EnvAllowlist::new(scratch.path());
-    let spec = CommandSpec::new(
-        "git",
-        vec![
-            "--no-optional-locks".to_string(),
-            "rev-parse".to_string(),
-            "--verify".to_string(),
-            "HEAD".to_string(),
-        ],
-    )
-    .with_cwd(workspace_root);
-    let out = ZeroShellRunner::run(&spec, &env).ok()?;
-    if out.success {
-        let trimmed = out.stdout.trim();
-        if !trimmed.is_empty() {
-            return Some(trimmed.to_string());
-        }
-    }
-    None
-}
-
 /// Real git repository hygiene snapshot for test, review, certify, and preflight gates.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GitHygiene {
     pub is_git_repo: bool,
     pub head_commit: Option<String>,
     pub dirty: bool,
+}
+
+struct DetachedWorktreeGuard {
+    repo_root: PathBuf,
+    wt_path: PathBuf,
+}
+
+fn read_worktree_admin_dir(wt_path: &Path) -> Option<PathBuf> {
+    let dot_git = wt_path.join(".git");
+    let raw = fs::read_to_string(dot_git).ok()?;
+    let gitdir = raw.lines().find_map(|line| {
+        line.trim()
+            .strip_prefix("gitdir:")
+            .map(|rest| rest.trim().to_string())
+    })?;
+    if gitdir.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(gitdir))
+    }
+}
+
+impl Drop for DetachedWorktreeGuard {
+    fn drop(&mut self) {
+        let admin_dir = read_worktree_admin_dir(&self.wt_path);
+        if let Ok(env_scratch) = ScratchDir::new("ro-wt-cleanup") {
+            let env = EnvAllowlist::new(env_scratch.path());
+            let wt_str = self.wt_path.to_string_lossy().to_string();
+            let remove_spec = CommandSpec::new(
+                "git",
+                vec![
+                    "--no-optional-locks".to_string(),
+                    "worktree".to_string(),
+                    "remove".to_string(),
+                    "--force".to_string(),
+                    wt_str,
+                ],
+            )
+            .with_cwd(&self.repo_root);
+            let _ = ZeroShellRunner::run(&remove_spec, &env);
+        }
+        if self.wt_path.exists() {
+            let _ = fs::remove_dir_all(&self.wt_path);
+        }
+        if let Some(dir) = admin_dir {
+            if dir.exists() {
+                let _ = fs::remove_dir_all(dir);
+            }
+        }
+    }
+}
+
+/// Validates `--head <REV>`, checks out an isolated detached worktree for `<REV>`, invokes `f`
+/// against the worktree's matching workspace directory and resolved commit SHA, and removes only
+/// this temporary worktree via RAII cleanup before returning.
+pub fn with_detached_git_worktree<T>(
+    workspace_root: &Path,
+    rev: &str,
+    f: impl FnOnce(&Path, &str) -> Result<T, crate::CliError>,
+) -> Result<T, crate::CliError> {
+    let trimmed = rev.trim();
+    if trimmed.is_empty() || trimmed.starts_with('-') || trimmed.contains('\0') {
+        return Err(crate::CliError::invalid_argument(format!(
+            "invalid git revision {rev:?}: must be non-empty and must not start with '-'"
+        )));
+    }
+    if !is_inside_git_work_tree(workspace_root) {
+        return Err(crate::CliError::invalid_argument(format!(
+            "close-check --head requires a git repository: {}",
+            workspace_root.display()
+        )));
+    }
+    let env_scratch = ScratchDir::new("ro-close-check-git")?;
+    let env = EnvAllowlist::new(env_scratch.path());
+
+    let rev_spec = CommandSpec::new(
+        "git",
+        vec![
+            "--no-optional-locks".to_string(),
+            "rev-parse".to_string(),
+            "--verify".to_string(),
+            format!("{trimmed}^{{commit}}"),
+        ],
+    )
+    .with_cwd(workspace_root);
+    let rev_out = ZeroShellRunner::run(&rev_spec, &env)?;
+    let resolved_sha = rev_out.stdout.trim().to_string();
+    if !rev_out.success || resolved_sha.is_empty() {
+        return Err(crate::CliError::invalid_argument(format!(
+            "unknown or invalid git commit revision {trimmed:?}: {}",
+            rev_out.stderr.trim()
+        )));
+    }
+
+    let prefix_spec = CommandSpec::new(
+        "git",
+        vec![
+            "--no-optional-locks".to_string(),
+            "rev-parse".to_string(),
+            "--show-prefix".to_string(),
+        ],
+    )
+    .with_cwd(workspace_root);
+    let prefix_out = ZeroShellRunner::run(&prefix_spec, &env)?;
+    let rel_prefix = if prefix_out.success {
+        prefix_out
+            .stdout
+            .trim_end_matches(['\r', '\n'])
+            .to_string()
+    } else {
+        String::new()
+    };
+
+    let wt_scratch = ScratchDir::new("ro-close-check-wt")?;
+    let wt_path = wt_scratch.path().join("detached");
+    let guard = DetachedWorktreeGuard {
+        repo_root: workspace_root.to_path_buf(),
+        wt_path: wt_path.clone(),
+    };
+    let add_spec = CommandSpec::new(
+        "git",
+        vec![
+            "--no-optional-locks".to_string(),
+            "worktree".to_string(),
+            "add".to_string(),
+            "--detach".to_string(),
+            wt_path.to_string_lossy().to_string(),
+            resolved_sha.clone(),
+        ],
+    )
+    .with_cwd(workspace_root);
+    let add_out = ZeroShellRunner::run(&add_spec, &env)?;
+    if !add_out.success {
+        return Err(crate::CliError::io(format!(
+            "git worktree add --detach failed for {resolved_sha}: {}",
+            add_out.stderr.trim()
+        )));
+    }
+
+    let target_ws = if rel_prefix.is_empty() {
+        wt_path.clone()
+    } else {
+        wt_path.join(rel_prefix)
+    };
+    let result = f(&target_ws, &resolved_sha);
+    drop(guard);
+    drop(wt_scratch);
+    result
 }
 
 /// Probes git cleanliness and `HEAD` SHA inside git repositories (including subdirectories

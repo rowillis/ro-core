@@ -1,9 +1,9 @@
 //! Canonical `.ro/` domain records and reports.
-// governs: B-29645faa, B-7e012129, B-74ab0d91
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4, B-f8c74d39
 
 use std::collections::BTreeMap;
 
-use ro_store::store::{BehaviorRecord, GoalRecord, GoalStatus, STORE_SCHEMA_VERSION};
+use ro_store::store::{BehaviorRecord, BehaviorStatus, GoalRecord, GoalStatus, STORE_SCHEMA_VERSION};
 use serde::{Deserialize, Serialize};
 use suite_contracts::handoff::DeliverableHandoff;
 
@@ -238,6 +238,24 @@ impl PlanRecord {
     }
 }
 
+pub const DEFAULT_WORK_RETRY_LIMIT: u32 = 3;
+
+fn default_work_retry_limit() -> u32 {
+    DEFAULT_WORK_RETRY_LIMIT
+}
+
+fn is_default_work_retry_limit(limit: &u32) -> bool {
+    *limit == DEFAULT_WORK_RETRY_LIMIT
+}
+
+fn is_zero_u32(value: &u32) -> bool {
+    *value == 0
+}
+
+fn is_true(value: &bool) -> bool {
+    *value
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkItemStatus {
@@ -246,6 +264,7 @@ pub enum WorkItemStatus {
     Done,
     Waived,
     Blocked,
+    Failed,
     Superseded,
 }
 
@@ -263,6 +282,19 @@ pub struct WorkItemRecord {
     pub changed_paths: Vec<String>,
     #[serde(default)]
     pub claim: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fail_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub retry_count: u32,
+    #[serde(
+        default = "default_work_retry_limit",
+        skip_serializing_if = "is_default_work_retry_limit"
+    )]
+    pub retry_limit: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub superseded_by: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -326,6 +358,14 @@ pub struct EvidenceRecord {
     pub commit_sha: Option<String>,
     #[serde(default)]
     pub dirty: bool,
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub admissible: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inadmissible_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inadmissible_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inadmissible_by: Option<String>,
     pub created_at: String,
 }
 
@@ -354,6 +394,8 @@ pub enum FindingStatus {
     Open,
     Resolved,
     Ignored,
+    Waived,
+    Carried,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -368,6 +410,24 @@ pub struct FindingRecord {
     pub consequence: Option<String>,
     #[serde(default)]
     pub resolution: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approval_receipt_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_to_goal_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_target_finding_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_to_behavior_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_prior_behavior_status: Option<BehaviorStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_report: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_from_goal_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_from_finding_id: Option<String>,
     pub actor: String,
     pub created_at: String,
     pub updated_at: String,
@@ -713,7 +773,167 @@ pub fn validate_safe_id(label: &str, id: &str) -> Result<(), CoreError> {
     Ok(())
 }
 
+/// Conflict classification between two recorded behaviors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BehaviorConflictKind {
+    Contradiction,
+    Duplicate,
+}
+
+impl BehaviorConflictKind {
+    pub fn parse(raw: &str) -> Result<Self, CoreError> {
+        match raw {
+            "contradiction" => Ok(Self::Contradiction),
+            "duplicate" => Ok(Self::Duplicate),
+            _ => Err(CoreError::InvalidArgument {
+                detail: format!("unrecognized behavior conflict kind: {raw:?}"),
+            }),
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Contradiction => "contradiction",
+            Self::Duplicate => "duplicate",
+        }
+    }
+}
+
+/// Lifecycle state of a recorded behavior conflict.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BehaviorConflictStatus {
+    Active,
+    Resolved,
+}
+
+/// Canonical conflict record stored under `.ro/behavior-conflicts/<CONF-ID>.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BehaviorConflictRecord {
+    pub schema_version: String,
+    pub id: String,
+    pub behavior_id: String,
+    pub against_behavior_id: String,
+    pub kind: BehaviorConflictKind,
+    pub status: BehaviorConflictStatus,
+    pub why: String,
+    pub reported_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_by_behavior_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolution_reason: Option<String>,
+}
+
+impl BehaviorConflictRecord {
+    pub fn validate(&self) -> Result<(), CoreError> {
+        validate_schema_version(&self.schema_version)?;
+        validate_safe_id("conflict_id", &self.id)?;
+        validate_safe_id("behavior_id", &self.behavior_id)?;
+        validate_safe_id("against_behavior_id", &self.against_behavior_id)?;
+        if self.behavior_id == self.against_behavior_id {
+            return Err(CoreError::InvalidArgument {
+                detail: format!(
+                    "behavior conflict {} cannot target self behavior {:?}",
+                    self.id, self.behavior_id
+                ),
+            });
+        }
+        if self.why.trim().is_empty() {
+            return Err(CoreError::SchemaViolation {
+                detail: format!("behavior conflict {} why must not be empty", self.id),
+            });
+        }
+        Ok(())
+    }
+}
+
 /// Convenience helper for converting a `BehaviorRecord` list into IDs.
 pub fn behavior_ids(behaviors: &[BehaviorRecord]) -> Vec<String> {
     behaviors.iter().map(|b| b.behavior_id.clone()).collect()
+}
+
+/// Outcome of an audited close-gate evaluation recorded by `ro goal close` or `ro close`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CloseAttemptOutcome {
+    Passed,
+    Refused,
+}
+
+impl CloseAttemptOutcome {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Passed => "passed",
+            Self::Refused => "refused",
+        }
+    }
+}
+
+/// Immutable close-attempt receipt stored under `.ro/close-attempts/<attempt-id>.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CloseAttemptRecord {
+    pub schema_version: String,
+    pub attempt_id: String,
+    pub sequence: u64,
+    pub goal_id: String,
+    pub actor: String,
+    pub attempted_at: String,
+    pub outcome: CloseAttemptOutcome,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<String>,
+    #[serde(default)]
+    pub reasons: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head_commit: Option<String>,
+}
+
+impl CloseAttemptRecord {
+    pub fn validate(&self) -> Result<(), CoreError> {
+        validate_schema_version(&self.schema_version)?;
+        validate_safe_id("attempt_id", &self.attempt_id)?;
+        validate_safe_id("goal_id", &self.goal_id)?;
+        if self.actor.trim().is_empty() {
+            return Err(CoreError::SchemaViolation {
+                detail: format!("close attempt {} actor must not be empty", self.attempt_id),
+            });
+        }
+        if self.attempted_at.trim().is_empty() {
+            return Err(CoreError::SchemaViolation {
+                detail: format!(
+                    "close attempt {} attempted_at must not be empty",
+                    self.attempt_id
+                ),
+            });
+        }
+        Ok(())
+    }
+}
+
+/// Structured blocker entry emitted by `ro close-check`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloseCheckIssue {
+    pub category: String,
+    pub message: String,
+}
+
+/// Read-only close-gate verification report emitted by `ro close-check`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloseCheckReport {
+    pub goal_id: String,
+    pub passed: bool,
+    pub status: GoalStatus,
+    pub head_commit: Option<String>,
+    pub git_dirty: bool,
+    pub audit: AuditReport,
+    pub test_issues: Vec<String>,
+    pub certification_issues: Vec<String>,
+    pub surfaces_ok: bool,
+    pub surfaces_issues: Vec<String>,
+    pub issues: Vec<String>,
+    pub structured_issues: Vec<CloseCheckIssue>,
 }

@@ -1,5 +1,5 @@
 //! Deterministic, fail-closed `.gdd/` -> `.ro/` importer (`ro migrate-from-gdd`).
-// governs: B-74ab0d91
+// governs: B-74ab0d91, B-f8c74d39
 //!
 //! Enforces `SC-0004`:
 //! - Closed set of imported top-level `.gdd/` entries:
@@ -709,8 +709,9 @@ fn stage_behaviors(dir: &Path, now: &str, staged: &mut StagedMigration) -> Resul
         if status == BehaviorStatus::Defect {
             staged.defect_behaviors_imported += 1;
         }
-        let applies_to = str_vec(&obj, "applies_to");
-        for pat in &applies_to {
+        let raw_applies_to = str_vec(&obj, "applies_to");
+        let mut applies_to = Vec::with_capacity(raw_applies_to.len());
+        for pat in &raw_applies_to {
             crate::traceability::validate_applies_to_pattern(pat).map_err(|err| {
                 CoreError::MigrationSourceInvalid {
                     detail: format!(
@@ -719,6 +720,7 @@ fn stage_behaviors(dir: &Path, now: &str, staged: &mut StagedMigration) -> Resul
                     ),
                 }
             })?;
+            applies_to.push(pat.trim().to_string());
         }
         let rec = BehaviorRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
@@ -728,6 +730,7 @@ fn stage_behaviors(dir: &Path, now: &str, staged: &mut StagedMigration) -> Resul
             statement,
             status,
             applies_to,
+            last_acknowledged: None,
             created_at: opt_str(&obj, "created_at").unwrap_or_else(|| now.to_string()),
             updated_at: opt_str(&obj, "updated_at").unwrap_or_else(|| now.to_string()),
         };
@@ -1117,13 +1120,12 @@ fn stage_goals(dir: &Path, now: &str, staged: &mut StagedMigration) -> Result<()
                         Some("active") | Some("in_progress") => WorkItemStatus::Active,
                         Some("done") | Some("verified") => WorkItemStatus::Done,
                         Some("waived") => WorkItemStatus::Waived,
-                        Some("blocked") | Some("failed") | Some("invalidated") => {
-                            WorkItemStatus::Blocked
-                        }
+                        Some("blocked") | Some("invalidated") => WorkItemStatus::Blocked,
                         Some("superseded") => {
                             staged.superseded_work_items_imported += 1;
                             WorkItemStatus::Superseded
                         }
+                        Some("failed") => WorkItemStatus::Failed,
                         Some(other) => {
                             return Err(CoreError::MigrationSourceInvalid {
                                 detail: format!(
@@ -1148,6 +1150,11 @@ fn stage_goals(dir: &Path, now: &str, staged: &mut StagedMigration) -> Result<()
                             .map(|a| str_vec(a, "changed_paths"))
                             .unwrap_or_default(),
                         claim: attrs.and_then(|a| opt_str(a, "claim")),
+                        block_reason: None,
+                        fail_reason: None,
+                        retry_count: 0,
+                        retry_limit: crate::types::DEFAULT_WORK_RETRY_LIMIT,
+                        superseded_by: None,
                         created_at: opt_str(node, "created_at").unwrap_or_else(|| now.to_string()),
                         updated_at: opt_str(node, "updated_at").unwrap_or_else(|| now.to_string()),
                     });
@@ -2402,7 +2409,9 @@ fn parse_legacy_finding_node(
     let status = match opt_str_strict(node, "status", path)?.as_deref() {
         None | Some("open") | Some("pending") | Some("blocked") => FindingStatus::Open,
         Some("resolved") | Some("fixed") | Some("closed") => FindingStatus::Resolved,
-        Some("ignored") | Some("waived") | Some("carried") => FindingStatus::Ignored,
+        Some("ignored") => FindingStatus::Ignored,
+        Some("waived") => FindingStatus::Waived,
+        Some("carried") => FindingStatus::Carried,
         Some(other) => {
             return Err(CoreError::MigrationSourceInvalid {
                 detail: format!(
@@ -2441,6 +2450,15 @@ fn parse_legacy_finding_node(
         why,
         consequence,
         resolution,
+        decision_id: None,
+        approval_receipt_id: None,
+        carried_to_goal_id: None,
+        carried_target_finding_id: None,
+        carried_to_behavior_id: None,
+        carried_prior_behavior_status: None,
+        carried_report: None,
+        carried_from_goal_id: None,
+        carried_from_finding_id: None,
         actor,
         created_at: opt_str(node, "created_at").unwrap_or_else(|| now.to_string()),
         updated_at: opt_str(node, "updated_at").unwrap_or_else(|| now.to_string()),
@@ -2662,6 +2680,10 @@ fn parse_legacy_evidence_node(
             actor,
             commit_sha,
             dirty,
+            admissible: true,
+            inadmissible_reason: None,
+            inadmissible_at: None,
+            inadmissible_by: None,
             created_at,
         },
         cert_opt,
@@ -2718,7 +2740,7 @@ pub enum ValidatedProviderDesc {
 }
 
 /// Single-pass placeholder substitution (`{token}`) so substituted values are never re-scanned.
-// governs: B-74ab0d91
+// governs: B-74ab0d91, B-f8c74d39
 pub fn substitute_tokens_one_pass(word: &str, replacements: &[(&str, &str)]) -> String {
     let mut out = String::with_capacity(word.len());
     let mut i = 0;
@@ -2743,7 +2765,7 @@ pub fn substitute_tokens_one_pass(word: &str, replacements: &[(&str, &str)]) -> 
 
 /// Validates every entry in a JSON `providers` object strictly against
 /// `.gdd-controller/schemas/models.schema.json`.
-// governs: B-74ab0d91
+// governs: B-74ab0d91, B-f8c74d39
 pub fn validate_models_providers_value(
     val: &Value,
     path_label: &str,
@@ -2760,7 +2782,7 @@ pub fn validate_models_providers_value(
 
 /// Validates every entry in a `BTreeMap<String, Value>` `providers` map strictly against
 /// `.gdd-controller/schemas/models.schema.json`.
-// governs: B-74ab0d91
+// governs: B-74ab0d91, B-f8c74d39
 pub fn validate_models_providers_map(
     providers: &BTreeMap<String, Value>,
     path_label: &str,
@@ -2777,7 +2799,7 @@ pub fn validate_models_providers_map(
 /// Enforces `permissions.read_only != null` when a custom provider is placed in a read-only role,
 /// and for `certifier` CLI providers additionally refuses empty `permissions.read_only: []`
 /// (matching `.gdd-controller/lib/models.mjs` `providerPlacementErrors`).
-// governs: B-74ab0d91
+// governs: B-74ab0d91, B-f8c74d39
 pub fn validate_provider_role_placement(
     role: &str,
     provider_name: &str,
@@ -2834,7 +2856,7 @@ pub fn validate_provider_role_placement(
 
 /// Validates a rung `model` identifier against `.gdd-controller/schemas/models.schema.json`
 /// (`^[A-Za-z0-9@][A-Za-z0-9._:/+@-]*$`).
-// governs: B-74ab0d91
+// governs: B-74ab0d91, B-f8c74d39
 pub fn validate_model_name(model: &str, path_label: &str) -> Result<(), CoreError> {
     let mut chars = model.chars();
     let valid = chars
@@ -2854,7 +2876,7 @@ pub fn validate_model_name(model: &str, path_label: &str) -> Result<(), CoreErro
 }
 
 /// Verifies a rung's `protocol` matches the described provider kind.
-// governs: B-74ab0d91
+// governs: B-74ab0d91, B-f8c74d39
 pub fn validate_provider_protocol_compat(
     effective_proto: &str,
     provider_name: &str,

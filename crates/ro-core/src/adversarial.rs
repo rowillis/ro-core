@@ -1,4 +1,5 @@
 //! Controller-owned adversarial brief assembly and strict `ro-adversarial/1` report validation.
+// governs: B-f8c74d39
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -835,6 +836,8 @@ pub fn summarize_finding_status(status: FindingStatus) -> &'static str {
         FindingStatus::Open => "open",
         FindingStatus::Resolved => "resolved",
         FindingStatus::Ignored => "ignored",
+        FindingStatus::Waived => "waived",
+        FindingStatus::Carried => "carried",
     }
 }
 
@@ -1134,7 +1137,7 @@ mod tests {
     #[test]
     fn assemble_brief_matches_applies_to_behaviors_without_governs_and_shows_prior_reviews() {
         use ro_store::store::BehaviorStatus;
-        use crate::types::{WorkItemRecord, WorkItemStatus};
+        use crate::types::{WorkItemRecord, WorkItemStatus, DEFAULT_WORK_RETRY_LIMIT};
 
         let (goal, mut detail, outcomes, mut audit) = sample_goal_and_detail();
         audit.checked_paths.clear();
@@ -1148,6 +1151,11 @@ mod tests {
             paths: vec!["./src/auth.rs".to_string()],
             changed_paths: vec![],
             claim: None,
+            block_reason: None,
+            fail_reason: None,
+            retry_count: 0,
+            retry_limit: DEFAULT_WORK_RETRY_LIMIT,
+            superseded_by: None,
             created_at: "2026-12-03T00:00:00Z".to_string(),
             updated_at: "2026-12-03T00:00:00Z".to_string(),
         });
@@ -1160,6 +1168,10 @@ mod tests {
             actor: "advisor".to_string(),
             commit_sha: None,
             dirty: false,
+            admissible: true,
+            inadmissible_reason: None,
+            inadmissible_at: None,
+            inadmissible_by: None,
             created_at: "2026-12-03T00:00:30Z".to_string(),
         });
 
@@ -1172,6 +1184,7 @@ mod tests {
                 statement: "Reject expired tokens".to_string(),
                 status: BehaviorStatus::Active,
                 applies_to: vec!["src/auth.rs".to_string()],
+                last_acknowledged: None,
                 created_at: "2026-12-03T00:00:00Z".to_string(),
                 updated_at: "2026-12-03T00:00:00Z".to_string(),
             },
@@ -1183,6 +1196,7 @@ mod tests {
                 statement: "Unrelated behavior".to_string(),
                 status: BehaviorStatus::Active,
                 applies_to: vec!["src/unrelated.rs".to_string()],
+                last_acknowledged: None,
                 created_at: "2026-12-03T00:00:00Z".to_string(),
                 updated_at: "2026-12-03T00:00:00Z".to_string(),
             },

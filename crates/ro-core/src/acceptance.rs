@@ -1,4 +1,5 @@
 //! Structured Markdown **Before you accept** report generation and auditing.
+// governs: B-e329adf1, B-1c3cce70, B-945b55cd, B-f8c74d39
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -8,8 +9,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::traceability::path_matches_pattern;
 use crate::types::{
-    AuditReport, CertificationRecord, DecisionStatus, FindingRecord, FindingSeverity,
-    FindingStatus, GoalDetail, LifecycleStatus, OutcomeRecord, TestRunRecord,
+    AuditReport, BehaviorConflictKind, BehaviorConflictRecord, CertificationRecord, DecisionStatus,
+    FindingRecord, FindingSeverity, FindingStatus, GoalDetail, LifecycleStatus, OutcomeRecord,
+    TestRunRecord,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,6 +53,14 @@ pub struct AcceptanceFindingRow {
     pub resolution: Option<String>,
     pub consequence: Option<String>,
     pub consequence_missing: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_to_goal_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_target_finding_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_to_behavior_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,6 +82,16 @@ pub struct AcceptanceDecisionRow {
     pub selected_option: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AcceptanceBehaviorConflictRow {
+    pub id: String,
+    pub behavior_id: String,
+    pub against_behavior_id: String,
+    pub kind: BehaviorConflictKind,
+    pub why: String,
+}
+
 /// Deterministic, human-readable **Before you accept** report for a goal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -89,8 +109,14 @@ pub struct BeforeYouAcceptReport {
     pub non_blocking_findings: Vec<AcceptanceFindingRow>,
     #[serde(default)]
     pub ignored_blocking_findings: Vec<AcceptanceFindingRow>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waived_findings: Vec<AcceptanceFindingRow>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carried_findings: Vec<AcceptanceFindingRow>,
     pub uncovered_code_paths: Vec<String>,
     pub unlinked_behaviors: Vec<UnlinkedBehaviorRow>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub active_behavior_conflicts: Vec<AcceptanceBehaviorConflictRow>,
     pub decisions: Vec<AcceptanceDecisionRow>,
 }
 
@@ -128,6 +154,8 @@ fn finding_status_str(status: FindingStatus) -> &'static str {
         FindingStatus::Open => "open",
         FindingStatus::Resolved => "resolved",
         FindingStatus::Ignored => "ignored",
+        FindingStatus::Waived => "waived",
+        FindingStatus::Carried => "carried",
     }
 }
 
@@ -147,11 +175,13 @@ fn md_cell(raw: &str) -> String {
 }
 
 // governs: B-74ab0d91
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_before_you_accept_report(
     goal: &GoalRecord,
     detail: &GoalDetail,
     outcomes_list: &[OutcomeRecord],
     active_behaviors: &[BehaviorRecord],
+    active_conflicts: &[BehaviorConflictRecord],
     audit: &AuditReport,
     events: &[EventRecord],
     test_issues: Vec<String>,
@@ -249,7 +279,8 @@ pub(crate) fn build_before_you_accept_report(
         .findings
         .iter()
         .filter(|f| {
-            f.severity == FindingSeverity::Advisory && f.status != FindingStatus::Resolved
+            f.severity == FindingSeverity::Advisory
+                && matches!(f.status, FindingStatus::Open | FindingStatus::Ignored)
         })
         .map(to_finding_row)
         .collect();
@@ -264,6 +295,22 @@ pub(crate) fn build_before_you_accept_report(
         .map(to_finding_row)
         .collect();
     ignored_blocking_findings.sort_by(|a, b| a.id.cmp(&b.id));
+
+    let mut waived_findings: Vec<AcceptanceFindingRow> = detail
+        .findings
+        .iter()
+        .filter(|f| f.status == FindingStatus::Waived)
+        .map(to_finding_row)
+        .collect();
+    waived_findings.sort_by(|a, b| a.id.cmp(&b.id));
+
+    let mut carried_findings: Vec<AcceptanceFindingRow> = detail
+        .findings
+        .iter()
+        .filter(|f| f.status == FindingStatus::Carried)
+        .map(to_finding_row)
+        .collect();
+    carried_findings.sort_by(|a, b| a.id.cmp(&b.id));
 
     let mut unlinked_behaviors: Vec<UnlinkedBehaviorRow> = Vec::new();
     for b in active_behaviors {
@@ -336,6 +383,18 @@ pub(crate) fn build_before_you_accept_report(
         audit_issues: audit.issues.clone(),
     };
 
+    let mut active_behavior_conflicts: Vec<AcceptanceBehaviorConflictRow> = active_conflicts
+        .iter()
+        .map(|c| AcceptanceBehaviorConflictRow {
+            id: c.id.clone(),
+            behavior_id: c.behavior_id.clone(),
+            against_behavior_id: c.against_behavior_id.clone(),
+            kind: c.kind,
+            why: c.why.clone(),
+        })
+        .collect();
+    active_behavior_conflicts.sort_by(|a, b| a.id.cmp(&b.id));
+
     let markdown = render_acceptance_markdown(
         goal,
         &primary_outcome_statement,
@@ -346,8 +405,11 @@ pub(crate) fn build_before_you_accept_report(
         &tests_and_certification,
         &non_blocking_findings,
         &ignored_blocking_findings,
+        &waived_findings,
+        &carried_findings,
         &uncovered_code_paths,
         &unlinked_behaviors,
+        &active_behavior_conflicts,
         &decisions,
         events.len(),
     );
@@ -367,8 +429,11 @@ pub(crate) fn build_before_you_accept_report(
         tests_and_certification,
         non_blocking_findings,
         ignored_blocking_findings,
+        waived_findings,
+        carried_findings,
         uncovered_code_paths,
         unlinked_behaviors,
+        active_behavior_conflicts,
         decisions,
     }
 }
@@ -386,6 +451,10 @@ fn to_finding_row(f: &FindingRecord) -> AcceptanceFindingRow {
             .consequence
             .as_deref()
             .is_none_or(|s| s.trim().is_empty()),
+        decision_id: f.decision_id.clone(),
+        carried_to_goal_id: f.carried_to_goal_id.clone(),
+        carried_target_finding_id: f.carried_target_finding_id.clone(),
+        carried_to_behavior_id: f.carried_to_behavior_id.clone(),
     }
 }
 
@@ -407,8 +476,11 @@ fn render_acceptance_markdown(
     tests_and_cert: &AcceptanceTestsAndCert,
     non_blocking_findings: &[AcceptanceFindingRow],
     ignored_blocking_findings: &[AcceptanceFindingRow],
+    waived_findings: &[AcceptanceFindingRow],
+    carried_findings: &[AcceptanceFindingRow],
     uncovered_code_paths: &[String],
     unlinked_behaviors: &[UnlinkedBehaviorRow],
+    active_behavior_conflicts: &[AcceptanceBehaviorConflictRow],
     decisions: &[AcceptanceDecisionRow],
     event_count: usize,
 ) -> String {
@@ -603,6 +675,58 @@ fn render_acceptance_markdown(
         out.push('\n');
     }
 
+    if !waived_findings.is_empty() {
+        out.push_str("## Waived Findings\n\n");
+        out.push_str("| ID | Severity | Title | Why | Decision | Waiver Rationale |\n");
+        out.push_str("| --- | --- | --- | --- | --- | --- |\n");
+        for f in waived_findings {
+            let severity_cell = match f.severity {
+                FindingSeverity::Blocking => "blocking",
+                FindingSeverity::Advisory => "advisory",
+            };
+            let decision_cell = f.decision_id.as_deref().unwrap_or("-");
+            let rationale_cell = md_cell(f.resolution.as_deref().unwrap_or("-"));
+            out.push_str(&format!(
+                "| `{}` | `{}` | {} | {} | `{}` | {} |\n",
+                md_cell(&f.id),
+                severity_cell,
+                md_cell(&f.title),
+                md_cell(&f.why),
+                md_cell(decision_cell),
+                rationale_cell
+            ));
+        }
+        out.push('\n');
+    }
+
+    if !carried_findings.is_empty() {
+        out.push_str("## Carried Findings\n\n");
+        out.push_str("| ID | Title | Why | Carried Target | Rationale |\n");
+        out.push_str("| --- | --- | --- | --- | --- |\n");
+        for f in carried_findings {
+            let target_cell = match (
+                f.carried_to_goal_id.as_deref(),
+                f.carried_target_finding_id.as_deref(),
+                f.carried_to_behavior_id.as_deref(),
+            ) {
+                (Some(gid), Some(fid), _) => format!("goal `{}` (`{}`)", md_cell(gid), md_cell(fid)),
+                (Some(gid), None, _) => format!("goal `{}`", md_cell(gid)),
+                (_, _, Some(bid)) => format!("behavior `{}`", md_cell(bid)),
+                _ => "-".to_string(),
+            };
+            let rationale_cell = md_cell(f.resolution.as_deref().unwrap_or("-"));
+            out.push_str(&format!(
+                "| `{}` | {} | {} | {} | {} |\n",
+                md_cell(&f.id),
+                md_cell(&f.title),
+                md_cell(&f.why),
+                target_cell,
+                rationale_cell
+            ));
+        }
+        out.push('\n');
+    }
+
     out.push_str("## Uncovered Changed Code Paths\n\n");
     if uncovered_code_paths.is_empty() {
         out.push_str("_None — every changed non-metadata code path matches an active governing behavior._\n\n");
@@ -635,6 +759,23 @@ fn render_acceptance_markdown(
                 },
                 md_cell(&b.reason),
                 md_cell(&b.statement)
+            ));
+        }
+        out.push('\n');
+    }
+
+    if !active_behavior_conflicts.is_empty() {
+        out.push_str("## Active Behavior Conflicts\n\n");
+        out.push_str("| Conflict ID | Behavior | Against | Kind | Why |\n");
+        out.push_str("| --- | --- | --- | --- | --- |\n");
+        for conflict in active_behavior_conflicts {
+            out.push_str(&format!(
+                "| `{}` | `{}` | `{}` | `{}` | {} |\n",
+                md_cell(&conflict.id),
+                md_cell(&conflict.behavior_id),
+                md_cell(&conflict.against_behavior_id),
+                md_cell(conflict.kind.as_str()),
+                md_cell(&conflict.why),
             ));
         }
         out.push('\n');

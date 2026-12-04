@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.0",
+  "id": "B-f8c74d39",
+  "statement": "ro provides evidence inadmissibility disqualification (evidence inadmissible blocking (subject_id, kind) until a newer admissible pass), governed finding waivers and cross-goal or behavior-defect carry/uncarry (finding waive, carry, uncarry with CON-01 human approval on blocking waivers and goal<store lock ordering), and bounded work-item lifecycle transitions (work block, unblock, fail, retry with positive retry_limit, supersede).",
+  "status": "active",
+  "applies_to": ["crates/ro-store/src/store.rs","crates/ro-core/src/types.rs","crates/ro-core/src/engine.rs","crates/ro-core/src/acceptance.rs","crates/ro-core/src/adversarial.rs","crates/ro-core/src/migrate.rs","crates/ro-core/src/lib.rs","crates/ro-cli/src/args.rs","crates/ro-cli/src/commands.rs","crates/ro-core/tests/batch_2a_slice_3_properties.rs","crates/ro-cli/tests/ro_cli_e2e.rs"],
+  "creation": {
+    "at": "2026-12-04T03:11:41.105Z",
+    "head_commit": "ab5fca75d64593e4cf9fc34c0000b143c60fc8ac",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:0bf343368de4c9c03246741c2fcbf00a77bd456b985351c4863da87c4814f5f2",
+    "declarations": []
+  },
+  "supports": ["O-fa6495fc"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-store/src/store.rs",
+      "why": "Adds lock-held append_event_locked preserving goal<store lock ordering"
+    },
+    {
+      "path": "crates/ro-core/src/types.rs",
+      "why": "Adds WorkItemStatus::Failed, retry_limit/retry_count, EvidenceRecord admissibility, FindingStatus::{Waived,Carried}"
+    },
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Implements evidence_inadmissible, finding_waive_verified, finding_carry_to_goal/behavior, finding_uncarry, work lifecycle transitions, and audit inadmissibility gating"
+    },
+    {
+      "path": "crates/ro-core/src/acceptance.rs",
+      "why": "Adds waived_findings and carried_findings optional report fields and Markdown sections preserving empty digests"
+    },
+    {
+      "path": "crates/ro-core/src/adversarial.rs",
+      "why": "Formats Waived and Carried FindingStatus values in adversarial summaries"
+    },
+    {
+      "path": "crates/ro-core/src/migrate.rs",
+      "why": "Maps legacy failed work items and waived/carried findings losslessly"
+    },
+    {
+      "path": "crates/ro-core/src/lib.rs",
+      "why": "Re-exports DEFAULT_WORK_RETRY_LIMIT constant"
+    },
+    {
+      "path": "crates/ro-cli/src/args.rs",
+      "why": "Registers by, decision, report, retry-limit, and to-behavior CLI options"
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "Wires evidence inadmissible, finding waive/carry/uncarry, and work block/unblock/fail/retry/supersede CLI subcommands"
+    },
+    {
+      "path": "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+      "why": "Exhaustive work matrix, seeded state-machine property tests, lock-order and digest invariance checks"
+    },
+    {
+      "path": "crates/ro-cli/tests/ro_cli_e2e.rs",
+      "why": "End-to-end CLI verification of Slice 3 work, evidence, finding, CON-01, and Rule 17 subcommands"
+    }
+  ],
+  "created_at": "2026-12-04T03:11:41.105Z",
+  "updated_at": "2026-12-04T11:33:41.189Z",
+  "amended_by": [
+    "GOAL-2026-12-ro-batch-2a-minor-findings"
+  ],
+  "last_amended": {
+    "at": "2026-12-04T11:33:41.189Z",
+    "goal_id": "GOAL-2026-12-ro-batch-2a-minor-findings"
+  }
+}

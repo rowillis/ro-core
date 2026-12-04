@@ -1,5 +1,5 @@
 //! Canonical `.ro/` store layout, typed records, and locked durable operations.
-// governs: B-29645faa, B-7e012129, B-74ab0d91
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-f8c74d39
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -51,6 +51,14 @@ pub struct GoalRecord {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct BehaviorAcknowledgment {
+    pub commit_sha: String,
+    pub acknowledged_at: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BehaviorRecord {
     pub schema_version: String,
     pub behavior_id: String,
@@ -60,6 +68,8 @@ pub struct BehaviorRecord {
     pub statement: String,
     pub status: BehaviorStatus,
     pub applies_to: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_acknowledged: Option<BehaviorAcknowledgment>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -188,6 +198,32 @@ impl BehaviorRecord {
                 });
             }
         }
+        if let Some(ack) = &self.last_acknowledged {
+            if ack.commit_sha.trim().is_empty() {
+                return Err(StoreError::SchemaViolation {
+                    detail: format!(
+                        "behavior {} last_acknowledged commit_sha must not be empty",
+                        self.behavior_id
+                    ),
+                });
+            }
+            if ack.acknowledged_at.trim().is_empty() {
+                return Err(StoreError::SchemaViolation {
+                    detail: format!(
+                        "behavior {} last_acknowledged acknowledged_at must not be empty",
+                        self.behavior_id
+                    ),
+                });
+            }
+            if ack.reason.trim().is_empty() {
+                return Err(StoreError::SchemaViolation {
+                    detail: format!(
+                        "behavior {} last_acknowledged reason must not be empty",
+                        self.behavior_id
+                    ),
+                });
+            }
+        }
         Ok(())
     }
 }
@@ -312,8 +348,12 @@ impl RoStore {
     }
 
     pub fn append_event(&self, event: &EventRecord) -> Result<(), StoreError> {
-        event.validate()?;
         let _guard = self.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        self.append_event_locked(event)
+    }
+
+    pub fn append_event_locked(&self, event: &EventRecord) -> Result<(), StoreError> {
+        event.validate()?;
         let events_path = self
             .ro_dir
             .join("goals")

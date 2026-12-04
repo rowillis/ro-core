@@ -501,6 +501,7 @@ fn sc0003_atomic_writes_jsonl_events_wal_index_and_clean_rebuild() {
         statement: "Locks use OS FDs".to_string(),
         status: BehaviorStatus::Active,
         applies_to: vec!["crates/ro-store/src/lock.rs".to_string()],
+        last_acknowledged: None,
         created_at: "2026-12-02T00:00:00Z".to_string(),
         updated_at: "2026-12-02T00:00:00Z".to_string(),
     };
@@ -512,6 +513,7 @@ fn sc0003_atomic_writes_jsonl_events_wal_index_and_clean_rebuild() {
         statement: "Retired behavior".to_string(),
         status: BehaviorStatus::Retired,
         applies_to: vec!["crates/ro-store/src/archive.rs".to_string()],
+        last_acknowledged: None,
         created_at: "2026-12-02T00:00:00Z".to_string(),
         updated_at: "2026-12-02T00:00:00Z".to_string(),
     };
@@ -785,6 +787,7 @@ fn sc0003_rejects_unsupported_schema_version_across_read_write_and_rebuild() {
             statement: "Bad version".to_string(),
             status: BehaviorStatus::Active,
             applies_to: vec!["crates/ro-store/src/store.rs".to_string()],
+            last_acknowledged: None,
             created_at: "2026-12-02T00:00:00Z".to_string(),
             updated_at: "2026-12-02T00:00:00Z".to_string(),
         };
@@ -923,6 +926,7 @@ fn sc0003_rejects_dot_unsafe_and_mismatched_ids_across_store_operations() {
             statement: "Bad id".to_string(),
             status: BehaviorStatus::Active,
             applies_to: vec![],
+            last_acknowledged: None,
             created_at: "2026-12-02T00:00:00Z".to_string(),
             updated_at: "2026-12-02T00:00:00Z".to_string(),
         };
@@ -1021,6 +1025,7 @@ fn sc0003_rejects_dot_unsafe_and_mismatched_ids_across_store_operations() {
             statement: "Mismatched".to_string(),
             status: BehaviorStatus::Active,
             applies_to: vec![],
+            last_acknowledged: None,
             created_at: "2026-12-02T00:00:00Z".to_string(),
             updated_at: "2026-12-02T00:00:00Z".to_string(),
         };
@@ -1611,6 +1616,7 @@ fn ro_store_open_auto_rebuilds_missing_sqlite_index_from_canonical_files() {
         statement: "Index rebuild restores behaviors automatically".to_string(),
         status: BehaviorStatus::Active,
         applies_to: vec!["crates/ro-store/**".to_string()],
+        last_acknowledged: None,
         created_at: "2026-12-01T00:00:00Z".to_string(),
         updated_at: "2026-12-01T00:00:00Z".to_string(),
     };
@@ -1675,6 +1681,7 @@ fn ro_store_open_recovers_after_failed_rebuild_and_concurrent_open() {
         statement: "Index rebuild recovers from corrupt failure and concurrent open".to_string(),
         status: BehaviorStatus::Active,
         applies_to: vec!["crates/ro-store/**".to_string()],
+        last_acknowledged: None,
         created_at: "2026-12-01T00:00:00Z".to_string(),
         updated_at: "2026-12-01T00:00:00Z".to_string(),
     };
@@ -1750,6 +1757,7 @@ fn multi_outcome_behavior_store_index_rebuild_and_validation() {
         statement: "Covers both O-1 and O-2".to_string(),
         status: BehaviorStatus::Active,
         applies_to: vec!["crates/ro-store/src/**".to_string()],
+        last_acknowledged: None,
         created_at: "2026-12-03T00:00:00Z".to_string(),
         updated_at: "2026-12-03T00:00:00Z".to_string(),
     };
@@ -1761,6 +1769,7 @@ fn multi_outcome_behavior_store_index_rebuild_and_validation() {
         statement: "Single outcome only".to_string(),
         status: BehaviorStatus::Active,
         applies_to: vec!["crates/ro-core/src/**".to_string()],
+        last_acknowledged: None,
         created_at: "2026-12-03T00:00:00Z".to_string(),
         updated_at: "2026-12-03T00:00:00Z".to_string(),
     };

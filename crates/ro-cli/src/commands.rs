@@ -1,5 +1,5 @@
 //! Command handlers for all Stream 1 `ro` CLI commands with human-readable and `--json` parity.
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-c85c32f6
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-c85c32f6, B-945b55cd, B-65bcbba4, B-f8c74d39
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -20,8 +20,8 @@ use ro_core::traceability::{
     read_rel_path_within_workspace, resolve_rel_path_within_workspace,
 };
 use ro_core::types::{
-    validate_optional_consequence, EvidenceKind, EvidenceVerdict, FindingSeverity, IdeaStatus,
-    RepoCapabilities, RO_CORE_VERSION,
+    validate_optional_consequence, BehaviorConflictKind, EvidenceKind, EvidenceVerdict,
+    FindingSeverity, IdeaStatus, RepoCapabilities, RO_CORE_VERSION,
 };
 use ro_exec::config_pin::{compute_sha256_digest, ConfigKind, ConfigPinStore};
 use ro_store::atomic::atomic_write_bytes;
@@ -34,8 +34,8 @@ use suite_contracts::CONTRACT_SCHEMA_VERSION;
 use crate::acp::{
     detect_git_head_commit, detect_git_hygiene, execute_acp_run, execute_adversarial_ladder,
     load_and_validate_models_config, load_pinned_certification_config, load_pinned_command_config,
-    probe_endpoint, run_zero_shell, AcpRunParams, AdversarialRunParams, AgentHarness, AgentRole,
-    CertifyMode,
+    probe_endpoint, run_zero_shell, with_detached_git_worktree, AcpRunParams, AdversarialRunParams,
+    AgentHarness, AgentRole, CertifyMode,
 };
 use crate::args::ParsedArgs;
 use crate::{CliError, CommandOutput};
@@ -84,6 +84,8 @@ pub fn dispatch(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         "certify" => cmd_certify(args),
         "audit" => cmd_audit(args),
         "preflight" => cmd_preflight(args),
+        "close-check" => cmd_close_check(args),
+        "close-attempts" => cmd_close_attempts(args),
         "close" => cmd_close(args),
         "models" => cmd_models(args),
         "run" => cmd_run(args),
@@ -119,18 +121,20 @@ COMMANDS:
   area               Add, list, and confirm areas
   outcome            Add, list, show, and confirm outcomes
   goal               Create, list, inspect, close, and accept goals (SDEC-08)
-  work               Add, start, complete, and list work items
-  behavior           Add, list, and retire governing behaviors
+  work               Add, start, block, unblock, fail, retry, supersede, complete, and list work items
+  behavior           Add, amend, relocate, acknowledge, report conflicts, list, and retire governing behaviors
   decide             Request, list, and resolve decisions (CON-01)
   config             Digest, pin, verify, and list execution configs (CON-04)
   authority          Inspect trust root, generate Ed25519 keys, enable Regulated mode, sign actions
-  evidence           Record and list verification evidence
-  finding            Add, resolve, ignore, and list findings
+  evidence           Record, mark inadmissible, and list verification evidence
+  finding            Add, resolve, ignore, waive, carry, uncarry, and list findings
   test               Register, list, and run zero-shell targeted tests
   review             Assemble briefs or run independent read-only advisor reviews
   certify            Assemble briefs, run rotated/command certification, or record results
   audit              Audit code -> behavior -> outcome traceability and anchors
   preflight          Run deterministic close-readiness preflight checks for a goal
+  close-check        Run strictly read-only close-gate check (optionally at --head REV)
+  close-attempts     List immutable close-attempt receipts chronologically
   close              Close an active goal (alias for `goal close`)
   models             List, check, and probe configured model endpoints (CON-04)
   run                Execute a zero-shell ACP/agent rung (CON-03/CON-04)
@@ -857,10 +861,17 @@ fn close_goal_impl(engine: &RoEngine<'_>, args: &ParsedArgs) -> Result<CommandOu
         .or_else(|| args.opt("id"))
         .ok_or_else(|| CliError::invalid_argument("missing required option --goal"))?;
     let actor = args.opt("actor").unwrap_or("cli");
-    let view = engine.goal_close(goal_id, actor)?;
+    let (view, attempt) = engine.goal_close_with_attempt(goal_id, actor)?;
     Ok(CommandOutput::new(
-        format!("Goal {} closed -> satisfied", view.goal.goal_id),
-        json!({ "command": "close", "goal": view.goal }),
+        format!(
+            "Goal {} closed -> satisfied (attempt={})",
+            view.goal.goal_id, attempt.attempt_id
+        ),
+        json!({
+            "command": "close",
+            "goal": view.goal,
+            "attempt_record": attempt,
+        }),
     ))
 }
 
@@ -872,7 +883,7 @@ fn cmd_work(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             args.validate(
                 "work add",
                 2,
-                &["goal", "title", "kind", "capability", "path", "actor"],
+                &["goal", "title", "kind", "capability", "path", "retry-limit", "actor"],
                 &[],
                 false,
             )?;
@@ -881,8 +892,27 @@ fn cmd_work(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             let kind = args.opt("kind").unwrap_or("engineering");
             let cap = args.opt("capability").unwrap_or("implement");
             let paths = args.opt_all("path");
+            let retry_limit = match args.opt("retry-limit") {
+                Some(raw) => {
+                    let parsed = raw.trim().parse::<u32>().map_err(|_| {
+                        CliError::invalid_argument(format!(
+                            "invalid --retry-limit value {raw:?}: expected positive integer >= 1"
+                        ))
+                    })?;
+                    Some(parsed)
+                }
+                None => None,
+            };
             let actor = args.opt("actor").unwrap_or("cli");
-            let rec = engine.work_add(goal_id, title, kind, cap, paths, actor)?;
+            let rec = engine.work_add_with_retry_limit(
+                goal_id,
+                title,
+                kind,
+                cap,
+                paths,
+                retry_limit,
+                actor,
+            )?;
             Ok(CommandOutput::new(
                 format!("Work {} ready: {}", rec.id, rec.title),
                 json!({ "command": "work.add", "work": rec }),
@@ -899,6 +929,107 @@ fn cmd_work(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             Ok(CommandOutput::new(
                 format!("Work {} active: {}", rec.id, rec.title),
                 json!({ "command": "work.start", "work": rec }),
+            ))
+        }
+        Some("block") => {
+            args.validate(
+                "work block",
+                2,
+                &["goal", "node", "id", "why", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let work_id = args.opt("node").or_else(|| args.opt("id")).ok_or_else(|| {
+                CliError::invalid_argument("missing required option --node (or --id)")
+            })?;
+            let why = args.req_opt("why")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.work_block(goal_id, work_id, why, actor)?;
+            Ok(CommandOutput::new(
+                format!("Work {} blocked: {}", rec.id, rec.title),
+                json!({ "command": "work.block", "work": rec }),
+            ))
+        }
+        Some("unblock") => {
+            args.validate(
+                "work unblock",
+                2,
+                &["goal", "node", "id", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let work_id = args.opt("node").or_else(|| args.opt("id")).ok_or_else(|| {
+                CliError::invalid_argument("missing required option --node (or --id)")
+            })?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.work_unblock(goal_id, work_id, actor)?;
+            Ok(CommandOutput::new(
+                format!("Work {} ready: {}", rec.id, rec.title),
+                json!({ "command": "work.unblock", "work": rec }),
+            ))
+        }
+        Some("fail") => {
+            args.validate(
+                "work fail",
+                2,
+                &["goal", "node", "id", "why", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let work_id = args.opt("node").or_else(|| args.opt("id")).ok_or_else(|| {
+                CliError::invalid_argument("missing required option --node (or --id)")
+            })?;
+            let why = args.req_opt("why")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.work_fail(goal_id, work_id, why, actor)?;
+            Ok(CommandOutput::new(
+                format!("Work {} failed: {}", rec.id, rec.title),
+                json!({ "command": "work.fail", "work": rec }),
+            ))
+        }
+        Some("retry") => {
+            args.validate(
+                "work retry",
+                2,
+                &["goal", "node", "id", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let work_id = args.opt("node").or_else(|| args.opt("id")).ok_or_else(|| {
+                CliError::invalid_argument("missing required option --node (or --id)")
+            })?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.work_retry(goal_id, work_id, actor)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Work {} ready (retry {}/{}): {}",
+                    rec.id, rec.retry_count, rec.retry_limit, rec.title
+                ),
+                json!({ "command": "work.retry", "work": rec }),
+            ))
+        }
+        Some("supersede") => {
+            args.validate(
+                "work supersede",
+                2,
+                &["goal", "node", "id", "by", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let work_id = args.opt("node").or_else(|| args.opt("id")).ok_or_else(|| {
+                CliError::invalid_argument("missing required option --node (or --id)")
+            })?;
+            let by = args.opt("by");
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.work_supersede(goal_id, work_id, by, actor)?;
+            Ok(CommandOutput::new(
+                format!("Work {} superseded: {}", rec.id, rec.title),
+                json!({ "command": "work.supersede", "work": rec }),
             ))
         }
         Some("done") => {
@@ -949,7 +1080,7 @@ fn cmd_work(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized work subcommand {other:?}; expected add, start, done, list"
+            "unrecognized work subcommand {other:?}; expected add, start, block, unblock, fail, retry, supersede, done, list"
         ))),
     }
 }
@@ -974,6 +1105,105 @@ fn cmd_behavior(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             Ok(CommandOutput::new(
                 format!("Behavior {} active: {}", rec.behavior_id, rec.statement),
                 json!({ "command": "behavior.add", "behavior": rec }),
+            ))
+        }
+        Some("amend") => {
+            args.validate(
+                "behavior amend",
+                2,
+                &["id", "statement", "supports", "applies-to", "resolves-conflict"],
+                &[],
+                false,
+            )?;
+            let id = args.req_opt("id")?;
+            let statement = args.opt("statement").map(str::to_string);
+            let supports = {
+                let items = args.opt_all("supports");
+                if items.is_empty() {
+                    None
+                } else {
+                    Some(items)
+                }
+            };
+            let applies_to = {
+                let items = args.opt_all("applies-to");
+                if items.is_empty() {
+                    None
+                } else {
+                    Some(items)
+                }
+            };
+            let resolves_conflict = args.opt("resolves-conflict");
+            let rec =
+                engine.behavior_amend(id, statement, supports, applies_to, resolves_conflict)?;
+            Ok(CommandOutput::new(
+                format!("Behavior {} amended: {}", rec.behavior_id, rec.statement),
+                json!({
+                    "command": "behavior.amend",
+                    "behavior": rec,
+                    "resolved_conflict": resolves_conflict,
+                }),
+            ))
+        }
+        Some("relocate") => {
+            args.validate("behavior relocate", 2, &["id", "to"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let to = args.opt_all("to");
+            if to.is_empty() {
+                return Err(CliError::invalid_argument(
+                    "missing required option --to",
+                ));
+            }
+            let rec = engine.behavior_relocate(id, to)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Behavior {} relocated: {}",
+                    rec.behavior_id,
+                    rec.applies_to.join(", ")
+                ),
+                json!({ "command": "behavior.relocate", "behavior": rec }),
+            ))
+        }
+        Some("acknowledge") => {
+            args.validate("behavior acknowledge", 2, &["id", "why"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let why = args.req_opt("why")?;
+            let rec = engine.behavior_acknowledge(id, why)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Behavior {} acknowledged at {}",
+                    rec.behavior_id,
+                    rec.last_acknowledged
+                        .as_ref()
+                        .map(|a| a.commit_sha.as_str())
+                        .unwrap_or("-")
+                ),
+                json!({ "command": "behavior.acknowledge", "behavior": rec }),
+            ))
+        }
+        Some("report-conflict") => {
+            args.validate(
+                "behavior report-conflict",
+                2,
+                &["id", "against", "kind", "why"],
+                &[],
+                false,
+            )?;
+            let id = args.req_opt("id")?;
+            let against = args.req_opt("against")?;
+            let kind = BehaviorConflictKind::parse(args.req_opt("kind")?)?;
+            let why = args.req_opt("why")?;
+            let rec = engine.behavior_report_conflict(id, against, kind, why)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Behavior conflict {} [{}] {} <-> {}: {}",
+                    rec.id,
+                    rec.kind.as_str(),
+                    rec.behavior_id,
+                    rec.against_behavior_id,
+                    rec.why
+                ),
+                json!({ "command": "behavior.report-conflict", "conflict": rec }),
             ))
         }
         Some("retire") => {
@@ -1008,7 +1238,20 @@ fn cmd_behavior(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 None => None,
             };
             let items = engine.behavior_list(applies_to, outcome_id, status)?;
-            let human = if items.is_empty() {
+            let non_retired_ids: std::collections::BTreeSet<&str> = items
+                .iter()
+                .filter(|b| b.status != BehaviorStatus::Retired)
+                .map(|b| b.behavior_id.as_str())
+                .collect();
+            let active_conflicts: Vec<_> = engine
+                .live_active_behavior_conflicts()?
+                .into_iter()
+                .filter(|c| {
+                    non_retired_ids.contains(c.behavior_id.as_str())
+                        || non_retired_ids.contains(c.against_behavior_id.as_str())
+                })
+                .collect();
+            let mut human = if items.is_empty() {
                 "Behaviors: none".to_string()
             } else {
                 items
@@ -1025,13 +1268,36 @@ fn cmd_behavior(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                     .collect::<Vec<_>>()
                     .join("\n")
             };
+            if !active_conflicts.is_empty() {
+                human.push_str("\nActive conflicts:\n");
+                human.push_str(
+                    &active_conflicts
+                        .iter()
+                        .map(|c| {
+                            format!(
+                                "{} [{}] {} <-> {}: {}",
+                                c.id,
+                                c.kind.as_str(),
+                                c.behavior_id,
+                                c.against_behavior_id,
+                                c.why
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n"),
+                );
+            }
             Ok(CommandOutput::new(
                 human,
-                json!({ "command": "behavior.list", "behaviors": items }),
+                json!({
+                    "command": "behavior.list",
+                    "behaviors": items,
+                    "active_conflicts": active_conflicts,
+                }),
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized behavior subcommand {other:?}; expected add, list, retire"
+            "unrecognized behavior subcommand {other:?}; expected add, amend, relocate, acknowledge, report-conflict, list, retire"
         ))),
     }
 }
@@ -1472,6 +1738,29 @@ fn cmd_evidence(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 json!({ "command": "evidence.record", "evidence": rec }),
             ))
         }
+        Some("inadmissible") => {
+            args.validate(
+                "evidence inadmissible",
+                2,
+                &["goal", "id", "why", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let id = args.req_opt("id")?;
+            let why = args.req_opt("why")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.evidence_inadmissible(goal_id, id, why, actor)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Evidence {} marked inadmissible for {}: {}",
+                    rec.id,
+                    rec.subject_id,
+                    rec.inadmissible_reason.as_deref().unwrap_or("-")
+                ),
+                json!({ "command": "evidence.inadmissible", "goal_id": goal_id, "evidence": rec }),
+            ))
+        }
         Some("list") | None => {
             args.validate("evidence list", 2, &["goal"], &[], false)?;
             let goal_id = args.req_opt("goal")?;
@@ -1482,7 +1771,17 @@ fn cmd_evidence(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 view.detail
                     .evidence
                     .iter()
-                    .map(|e| format!("{} [{}] {} - {}", e.id, format!("{:?}", e.verdict).to_lowercase(), e.subject_id, e.summary))
+                    .map(|e| {
+                        let adm_tag = if e.admissible { "" } else { " [inadmissible]" };
+                        format!(
+                            "{} [{}{}] {} - {}",
+                            e.id,
+                            format!("{:?}", e.verdict).to_lowercase(),
+                            adm_tag,
+                            e.subject_id,
+                            e.summary
+                        )
+                    })
                     .collect::<Vec<_>>()
                     .join("\n")
             };
@@ -1492,7 +1791,7 @@ fn cmd_evidence(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized evidence subcommand {other:?}; expected record, list"
+            "unrecognized evidence subcommand {other:?}; expected record, inadmissible, list"
         ))),
     }
 }
@@ -1562,6 +1861,125 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 json!({ "command": "finding.ignore", "finding": rec, "receipt": receipt }),
             ))
         }
+        Some("waive") => {
+            args.validate(
+                "finding waive",
+                2,
+                &["goal", "id", "decision", "why", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let id = args.req_opt("id")?;
+            let decision_id = args.req_opt("decision")?;
+            let why = args.req_opt("why")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let home = args.resolve_home()?;
+            let approval = parse_approval_submission(args)?;
+            let (rec, receipt) = engine.finding_waive_verified(
+                goal_id,
+                id,
+                decision_id,
+                why,
+                actor,
+                &home,
+                Some(approval),
+            )?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Finding {} waived under {}: {}",
+                    rec.id,
+                    rec.decision_id.as_deref().unwrap_or(decision_id),
+                    rec.title
+                ),
+                json!({ "command": "finding.waive", "finding": rec, "receipt": receipt }),
+            ))
+        }
+        Some("carry") => {
+            args.validate(
+                "finding carry",
+                2,
+                &["goal", "id", "to", "to-behavior", "report", "why", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let id = args.req_opt("id")?;
+            let why = args.req_opt("why")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let to_goal = args.opt("to");
+            let to_behavior = args.opt("to-behavior");
+            let report = args.opt("report");
+            match (to_goal, to_behavior) {
+                (Some(_), Some(_)) | (None, None) => Err(CliError::invalid_argument(
+                    "finding carry requires exactly one of --to <GOAL_ID> or --to-behavior <BEHAVIOR_ID>",
+                )),
+                (Some(dst_goal), None) => {
+                    if report.is_some() {
+                        return Err(CliError::invalid_argument(
+                            "--report is only valid together with --to-behavior",
+                        ));
+                    }
+                    let (src, dst) =
+                        engine.finding_carry_to_goal(goal_id, id, dst_goal, why, actor)?;
+                    Ok(CommandOutput::new(
+                        format!(
+                            "Finding {} carried from {} to {} as {}",
+                            src.id, goal_id, dst_goal, dst.id
+                        ),
+                        json!({
+                            "command": "finding.carry",
+                            "finding": src,
+                            "target_finding": dst,
+                        }),
+                    ))
+                }
+                (None, Some(behavior_id)) => {
+                    let report_text = report.ok_or_else(|| {
+                        CliError::invalid_argument(
+                            "finding carry --to-behavior requires non-empty --report <TEXT>",
+                        )
+                    })?;
+                    let (src, behavior) = engine.finding_carry_to_behavior(
+                        goal_id,
+                        id,
+                        behavior_id,
+                        report_text,
+                        why,
+                        actor,
+                    )?;
+                    Ok(CommandOutput::new(
+                        format!(
+                            "Finding {} carried from {} onto behavior {} (marked defect)",
+                            src.id, goal_id, behavior.behavior_id
+                        ),
+                        json!({
+                            "command": "finding.carry",
+                            "finding": src,
+                            "behavior": behavior,
+                        }),
+                    ))
+                }
+            }
+        }
+        Some("uncarry") => {
+            args.validate(
+                "finding uncarry",
+                2,
+                &["goal", "id", "why", "actor"],
+                &[],
+                false,
+            )?;
+            let goal_id = args.req_opt("goal")?;
+            let id = args.req_opt("id")?;
+            let why = args.req_opt("why")?;
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rec = engine.finding_uncarry(goal_id, id, why, actor)?;
+            Ok(CommandOutput::new(
+                format!("Finding {} restored to open: {}", rec.id, rec.title),
+                json!({ "command": "finding.uncarry", "finding": rec }),
+            ))
+        }
         Some("list") | None => {
             args.validate("finding list", 2, &["goal"], &[], false)?;
             let goal_id = args.req_opt("goal")?;
@@ -1587,7 +2005,7 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized finding subcommand {other:?}; expected add, resolve, ignore, list"
+            "unrecognized finding subcommand {other:?}; expected add, resolve, ignore, waive, carry, uncarry, list"
         ))),
     }
 }
@@ -2035,6 +2453,102 @@ fn cmd_preflight(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     } else {
         Ok(CommandOutput::with_failure(human, payload, 1))
     }
+}
+
+fn cmd_close_check(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("close-check", 1, &["goal", "head"], &[], false)?;
+    let ws = args.resolve_workspace()?;
+    let goal_id = args.req_opt("goal")?;
+
+    let report = if let Some(rev) = args.opt("head") {
+        with_detached_git_worktree(&ws, rev, |target_ws, resolved_sha| {
+            let wt_git = detect_git_hygiene(target_ws);
+            Ok(RoEngine::close_check_readonly(
+                target_ws,
+                goal_id,
+                wt_git.dirty,
+                Some(resolved_sha.to_string()),
+                Some(resolved_sha),
+            )?)
+        })?
+    } else {
+        let git = detect_git_hygiene(&ws);
+        RoEngine::close_check_readonly(&ws, goal_id, git.dirty, git.head_commit, None)?
+    };
+
+    let human = if report.passed {
+        format!(
+            "Close-check for {} pass (checked_paths={}, git_dirty={}, surfaces_ok={}, head={})",
+            report.goal_id,
+            report.audit.checked_paths.len(),
+            report.git_dirty,
+            report.surfaces_ok,
+            report.head_commit.as_deref().unwrap_or("<none>")
+        )
+    } else {
+        format!(
+            "Close-check for {} failed ({} issue(s)):\n{}",
+            report.goal_id,
+            report.issues.len(),
+            report
+                .structured_issues
+                .iter()
+                .map(|i| format!("  - [{}] {}", i.category, i.message))
+                .collect::<Vec<_>>()
+                .join("\n")
+        )
+    };
+    let payload = json!({
+        "command": "close-check",
+        "passed": report.passed,
+        "goal_id": report.goal_id,
+        "status": report.status,
+        "head": report.head_commit,
+        "git_dirty": report.git_dirty,
+        "issues": report.issues,
+        "structured_issues": report.structured_issues,
+        "report": report,
+    });
+    if report.passed {
+        Ok(CommandOutput::new(human, payload))
+    } else {
+        Ok(CommandOutput::with_failure(human, payload, 1))
+    }
+}
+
+fn cmd_close_attempts(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("close-attempts", 1, &["goal"], &[], false)?;
+    let ws = args.resolve_workspace()?;
+    let goal_id = args.opt("goal");
+    let attempts = RoEngine::close_attempt_list_readonly(&ws, goal_id)?;
+    let human = if attempts.is_empty() {
+        "Close attempts: none".to_string()
+    } else {
+        attempts
+            .iter()
+            .map(|a| {
+                format!(
+                    "{} {} {} outcome={} code={} head={} reasons={}",
+                    a.attempt_id,
+                    a.attempted_at,
+                    a.goal_id,
+                    a.outcome.as_str(),
+                    a.error_code.as_deref().unwrap_or("-"),
+                    a.head_commit.as_deref().unwrap_or("-"),
+                    a.reasons.len()
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    Ok(CommandOutput::new(
+        human,
+        json!({
+            "command": "close-attempts",
+            "goal_id": goal_id,
+            "attempts": attempts,
+        }),
+    ))
 }
 
 fn cmd_models(args: &ParsedArgs) -> Result<CommandOutput, CliError> {

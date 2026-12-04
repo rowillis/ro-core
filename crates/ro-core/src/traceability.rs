@@ -1,6 +1,6 @@
 //! `code -> behavior -> outcome` traceability, source anchor scanning (`governs:`/`verifies:`),
 //! workspace path confinement, and glob/prefix path matching.
-// governs: B-29645faa
+// governs: B-29645faa, B-945b55cd
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -1039,24 +1039,70 @@ pub fn ensure_rel_path_within_workspace(workspace_root: &Path, rel_path: &str) -
     resolve_rel_path_within_workspace(workspace_root, rel_path).map(|_| ())
 }
 
-/// Validates an `applies_to` glob pattern so malformed braces, character classes, or path traversals
-/// are rejected rather than silently failing open.
+fn strip_leading_dot_slashes(mut s: &str) -> &str {
+    while let Some(rest) = s.strip_prefix("./") {
+        s = rest.trim_start();
+    }
+    s
+}
+
+fn is_pattern_confined(candidate: &str) -> bool {
+    let trimmed = strip_leading_dot_slashes(candidate.trim()).trim();
+    if trimmed.is_empty() || trimmed.contains('\0') {
+        return false;
+    }
+    if trimmed.starts_with('/') || trimmed.starts_with('~') {
+        return false;
+    }
+    let bytes = trimmed.as_bytes();
+    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        return false;
+    }
+    !trimmed.split('/').any(|seg| seg == "..")
+}
+
+fn check_pattern_confined(raw: &str, candidate: &str) -> Result<(), CoreError> {
+    let stripped = strip_leading_dot_slashes(candidate.trim()).trim();
+    if stripped.is_empty() {
+        return Err(CoreError::InvalidArgument {
+            detail: format!("invalid behavior applies_to pattern: '{raw}'"),
+        });
+    }
+    if !is_pattern_confined(stripped) {
+        return Err(CoreError::PathOutsideWorkspace {
+            detail: format!("applies_to pattern cannot point outside workspace: '{raw}'"),
+        });
+    }
+    Ok(())
+}
+
+/// Validates an `applies_to` glob pattern so malformed braces, character classes, or path
+/// escapes (`..`, leading `./` + `/` / drive / `~`, `~user`, NUL bytes, or brace-smuggled
+/// traversal branches) are rejected before canonical state changes.
 pub fn validate_applies_to_pattern(pattern: &str) -> Result<(), CoreError> {
     let trimmed = pattern.trim();
-    if trimmed.is_empty() || trimmed.contains('\0') {
-        return Err(CoreError::InvalidStateTransition {
+    if trimmed.is_empty() {
+        return Err(CoreError::InvalidArgument {
             detail: format!("invalid behavior applies_to pattern: '{pattern}'"),
         });
     }
-    let norm = trimmed.replace('\\', "/");
-    if norm.split('/').any(|seg| seg == "..") {
-        return Err(CoreError::InvalidStateTransition {
-            detail: format!("applies_to pattern cannot traverse outside workspace: '{pattern}'"),
+    if trimmed.contains('\0') {
+        return Err(CoreError::PathOutsideWorkspace {
+            detail: format!("applies_to pattern contains NUL byte: '{pattern}'"),
         });
     }
-    validate_glob_syntax(&norm, 256).map_err(|msg| CoreError::InvalidStateTransition {
+    let norm = trimmed.replace('\\', "/");
+    validate_glob_syntax(&norm, 256).map_err(|msg| CoreError::InvalidArgument {
         detail: format!("invalid applies_to pattern '{pattern}': {msg}"),
-    })
+    })?;
+    check_pattern_confined(pattern, &norm)?;
+    let expanded = expand_braces(&norm, 256).ok_or_else(|| CoreError::InvalidArgument {
+        detail: format!("invalid applies_to pattern '{pattern}': brace expansion limit exceeded"),
+    })?;
+    for branch in expanded {
+        check_pattern_confined(pattern, &branch)?;
+    }
+    Ok(())
 }
 
 fn validate_glob_syntax(pat: &str, max_expansions: usize) -> Result<(), String> {
@@ -1099,21 +1145,26 @@ fn validate_glob_syntax(pat: &str, max_expansions: usize) -> Result<(), String> 
 /// `src/**/*.rs`), single-segment `*`, `?`, `[...]` char classes, brace alternation `{a,b}`,
 /// and basename suffix globs (`*.rs`, `*.{ts,tsx}`).
 pub fn path_matches_pattern(rel_path: &str, pattern: &str) -> bool {
-    let norm_path = rel_path.replace('\\', "/");
-    let norm_path = norm_path.trim_start_matches("./");
-    let norm_pat = pattern.replace('\\', "/");
-    let norm_pat = norm_pat.trim_start_matches("./");
+    let norm_path = rel_path.trim().replace('\\', "/");
+    let norm_path = strip_leading_dot_slashes(&norm_path).trim();
+    let norm_pat = pattern.trim().replace('\\', "/");
+    let norm_pat = strip_leading_dot_slashes(&norm_pat).trim();
 
-    if norm_path.is_empty()
-        || norm_pat.is_empty()
-        || norm_pat.split('/').any(|seg| seg == "..")
-    {
+    if norm_path.is_empty() || norm_pat.is_empty() || !is_pattern_confined(norm_pat) {
         return false;
     }
     let Some(expanded_patterns) = expand_braces(norm_pat, 256) else {
         return false;
     };
-    expanded_patterns
+    let mut normalized_branches = Vec::with_capacity(expanded_patterns.len());
+    for branch in &expanded_patterns {
+        let cleaned = strip_leading_dot_slashes(branch.trim()).trim();
+        if cleaned.is_empty() || !is_pattern_confined(cleaned) {
+            return false;
+        }
+        normalized_branches.push(cleaned);
+    }
+    normalized_branches
         .iter()
         .any(|pat| single_pattern_matches(norm_path, pat))
 }

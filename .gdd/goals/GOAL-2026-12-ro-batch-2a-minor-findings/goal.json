@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0",
+  "id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+  "title": "Fix Batch 2A Unaddressed Minor Findings (Git HEAD Helper, applies_to Trimming, SkipRules, Non-ASCII Close-Check & Evidence Category)",
+  "outcome": "Resolve all five unaddressed Batch 2A minor findings cleanly under Standing Rules 1 and 2 while preserving every Batch 2A invariant and close gate.",
+  "success": [
+    {
+      "id": "SC-0001",
+      "statement": "Single canonical is_inside_git_work_tree and detect_git_head_sha helpers live in ro-core and ro-cli delegates directly to them with zero duplicate git HEAD probe implementations."
+    },
+    {
+      "id": "SC-0002",
+      "statement": "behavior_add, behavior_amend, and behavior_relocate persist trimmed applies_to patterns and path_matches_pattern trims pattern inputs while preserving workspace glob confinement."
+    },
+    {
+      "id": "SC-0003",
+      "statement": "behavior_relocate scans workspace files with SkipRules::default() (skipping target and node_modules alongside .git/.ro/.gdd)."
+    },
+    {
+      "id": "SC-0004",
+      "statement": "head_attestation_matches runs git -c core.quotePath=false diff --name-only --no-renames -z so valid .ro/-only commits in non-ASCII subdirectories stand while non-.ro/ changes and renames into .ro/ fail closed."
+    },
+    {
+      "id": "SC-0005",
+      "statement": "audit_issue_category classifies all five EvidenceKind inadmissible-evidence messages (Test/Review/Certify/Manual/Probe) as 'evidence' in ro close-check --json while unrecognized strings fall back safely to 'audit'."
+    },
+    {
+      "id": "SC-0006",
+      "statement": "Deterministic offline property tests, CLI E2E coverage, and formal invariant proofs verify all five fixes and pass cleanly."
+    }
+  ],
+  "constraints": [
+    {
+      "statement": "Standing Rule 1: every bug fixed must have a corresponding deterministic offline property test.",
+      "id": "CON-0001"
+    },
+    {
+      "statement": "Standing Rule 2: identify all implicit invariants across these five fixes and formally prove them or produce and eliminate counterexamples.",
+      "id": "CON-0002"
+    }
+  ],
+  "scope": {
+    "in": [],
+    "out": []
+  },
+  "risk": {
+    "level": "lightweight",
+    "triggers": [
+      "authority_expansion_or_external_commitment"
+    ]
+  },
+  "authority": {
+    "autonomous_repairs": true,
+    "scope_change": "human",
+    "preauthorized_actions": [],
+    "autonomous": {
+      "id": "AUT-0001",
+      "granted_by": null,
+      "repository_grant": "RAG-0001",
+      "plan": null,
+      "plan_approved_by": null,
+      "plan_digest": null,
+      "covers": [
+        "behavior amend",
+        "behavior remove",
+        "behavior report-defect",
+        "behavior capture --defect",
+        "work add --kind defect",
+        "finding waive",
+        "goal amend (criteria, constraints, promises)"
+      ],
+      "at": "2026-12-04T11:27:21.183Z"
+    }
+  },
+  "base_commit": "2b39b030f1f914da451f7ed49ab892a409dab901",
+  "status": "satisfied",
+  "branch": "goal/goal-2026-12-ro-batch-2a-minor-findings",
+  "integration_branch": "main",
+  "created_at": "2026-12-04T11:27:21.183Z",
+  "updated_at": "2026-12-04T12:52:28.802Z",
+  "origin": {
+    "defect_behavior_id": "B-945b55cd"
+  },
+  "certification_required": true,
+  "test_registry_required": true,
+  "input_forms": [
+    {
+      "input": "applies_to pattern strings",
+      "usage": "behavior_add, behavior_amend, behavior_relocate, and path_matches_pattern",
+      "accepts": "trimmed workspace-relative globs passing validate_applies_to_pattern confinement",
+      "because": "untrimmed whitespace broke persisted matching while traversal escapes must be refused",
+      "otherwise": "returns InvalidArgument or PathOutsideWorkspace for bad globs and false from path_matches_pattern"
+    },
+    {
+      "input": "git diff --name-only -z and --show-prefix paths",
+      "usage": "head_attestation_matches in ro close-check --head",
+      "accepts": "unquoted NUL-delimited UTF-8 repo-root-relative paths matching rel_prefix .ro/",
+      "because": "git core.quotePath=true octal-escaped non-ASCII subdirectories and hid renames into .ro/",
+      "otherwise": "fails closed returning false whenever git fails or any changed/renamed path is outside .ro/"
+    },
+    {
+      "input": "audit issue message strings",
+      "usage": "audit_issue_category in structured_issues classification",
+      "accepts": "closed set of known prefix forms including all five EvidenceKind debug names followed by 'evidence '",
+      "because": "Rule 17 closed-set classification guarantees inadmissible-evidence issues never misclassify as generic audit",
+      "otherwise": "unrecognized strings fall back safely to 'audit' without inferring hidden category semantics"
+    }
+  ],
+  "resolves": [
+    "B-945b55cd",
+    "B-65bcbba4",
+    "B-f8c74d39"
+  ],
+  "outcomes": [
+    "O-1394d83e",
+    "O-18bdb603",
+    "O-fa6495fc"
+  ]
+}

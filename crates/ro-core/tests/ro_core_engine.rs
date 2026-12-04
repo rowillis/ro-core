@@ -3874,6 +3874,7 @@ fn slice1_close_gate_enforces_confirmed_outcome_latest_evidence_defect_and_verif
         statement: "Broken behavior".to_string(),
         status: BehaviorStatus::Defect,
         applies_to: vec!["src/mod.rs".to_string()],
+        last_acknowledged: None,
         created_at: "2026-12-01T00:00:00Z".to_string(),
         updated_at: "2026-12-01T00:00:00Z".to_string(),
     };
@@ -4320,6 +4321,7 @@ fn slice2_state_machine_uniqueness_locks_and_views() {
         statement: "Defect behavior".to_string(),
         status: BehaviorStatus::Defect,
         applies_to: vec!["src/defect.rs".to_string()],
+        last_acknowledged: None,
         created_at: "2026-12-03T00:00:00Z".to_string(),
         updated_at: "2026-12-03T00:00:00Z".to_string(),
     };

@@ -1,6 +1,6 @@
 //! Core `.ro/` offline delivery engine, `Clock` trait, `SDEC-08` provenance, `DEL-*@vN`
 //! Handoff intake, `code -> behavior -> outcome` traceability, and `.gdd/` importer.
-// governs: B-29645faa, B-7e012129
+// governs: B-29645faa, B-7e012129, B-f8c74d39
 
 pub use ro_authority;
 pub use ro_exec;
@@ -23,7 +23,7 @@ pub use acceptance::{
     AcceptanceTestsAndCert, BeforeYouAcceptReport, UnlinkedBehaviorRow,
 };
 pub use clock::{format_unix_secs_utc, now_iso8601, Clock, SystemClock};
-pub use engine::{CreateGoalInput, RoEngine};
+pub use engine::{detect_git_head_sha, is_inside_git_work_tree, CreateGoalInput, RoEngine};
 pub use error::{CoreError, CoreErrorCode};
 pub use types::{
     validate_optional_consequence, AreaRecord, AuditReport, CertificationRecord, CriterionRecord,
@@ -31,5 +31,5 @@ pub use types::{
     FindingSeverity, FindingStatus, GoalDetail, GoalView, IdeaRecord, IdeaStatus, LifecycleStatus,
     MigrationReport, NextAction, OutcomeDetailView, OutcomeRecord, PlanRecord, PlanStatus,
     PreflightReport, RepoCapabilities, RepoConfig, StatusReport, TestRegistryEntry, TestRunRecord,
-    WorkItemRecord, WorkItemStatus, RO_CORE_VERSION,
+    WorkItemRecord, WorkItemStatus, DEFAULT_WORK_RETRY_LIMIT, RO_CORE_VERSION,
 };

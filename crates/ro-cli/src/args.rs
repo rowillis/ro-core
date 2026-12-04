@@ -1,6 +1,6 @@
 //! Zero-dependency ergonomic CLI argument parser with `--json` anywhere and
 //! `CON-02` hard refusal of `--now` on compiled non-test `ro` binaries.
-// governs: B-29645faa
+// governs: B-29645faa, B-945b55cd, B-65bcbba4, B-f8c74d39
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -24,6 +24,7 @@ const BOOL_FLAGS: &[&str] = &[
 const KNOWN_OPTIONS: &[&str] = &[
     "action",
     "actor",
+    "against",
     "api-key-env",
     "applies-to",
     "approver",
@@ -32,6 +33,7 @@ const KNOWN_OPTIONS: &[&str] = &[
     "break-glass-reason",
     "brief",
     "brief-file",
+    "by",
     "capability",
     "changed",
     "check-readonly-cmd",
@@ -45,12 +47,14 @@ const KNOWN_OPTIONS: &[&str] = &[
     "contract",
     "covers",
     "criterion",
+    "decision",
     "deliverable",
     "description",
     "endpoint",
     "goal",
     "handoff",
     "harness",
+    "head",
     "human",
     "id",
     "idea",
@@ -80,7 +84,10 @@ const KNOWN_OPTIONS: &[&str] = &[
     "rationale",
     "reconciliation-ref",
     "repo-id",
+    "report",
     "resolution",
+    "resolves-conflict",
+    "retry-limit",
     "reviewed",
     "role",
     "severity",
@@ -89,9 +96,12 @@ const KNOWN_OPTIONS: &[&str] = &[
     "status",
     "subject",
     "summary",
+    "supports",
     "tag",
     "timeout",
     "title",
+    "to",
+    "to-behavior",
     "tracker",
     "ttl",
     "verdict",
@@ -445,5 +455,23 @@ mod tests {
         assert!(!detect_wants_json(&s(&["status", "--json=false"])));
         assert!(!detect_wants_json(&s(&["status", "--json=true", "--json=false"])));
         assert!(!detect_wants_json(&s(&["run", "--", "--json"])));
+    }
+
+    #[test]
+    fn parse_accepts_all_slice3_options() {
+        for flag in [
+            "by",
+            "decision",
+            "report",
+            "retry-limit",
+            "to",
+            "to-behavior",
+            "why",
+        ] {
+            let arg_flag = format!("--{flag}");
+            let parsed = ParsedArgs::parse(&s(&["finding", "waive", &arg_flag, "val"]))
+                .unwrap_or_else(|e| panic!("expected option --{flag} to be registered: {e:?}"));
+            assert_eq!(parsed.opt(flag), Some("val"));
+        }
     }
 }

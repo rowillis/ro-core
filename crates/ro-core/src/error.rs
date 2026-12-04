@@ -1,4 +1,5 @@
 //! Structured machine-readable errors for `ro-core`.
+// governs: B-65bcbba4
 
 use ro_authority::error::AuthorityError;
 use ro_exec::error::ExecError;
@@ -118,9 +119,25 @@ pub enum CoreError {
 
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
+
+    /// Wraps any `CoreError` with structured JSON error `details` while preserving code and reasons.
+    #[error("{source}")]
+    WithDetails {
+        #[source]
+        source: Box<CoreError>,
+        details: Value,
+    },
 }
 
 impl CoreError {
+    /// Attaches structured JSON `details` to this error without altering its code or reasons.
+    pub fn with_details(self, details: Value) -> Self {
+        Self::WithDetails {
+            source: Box::new(self),
+            details,
+        }
+    }
+
     /// Returns the canonical machine error code string.
     pub fn code_str(&self) -> &'static str {
         match self {
@@ -146,13 +163,22 @@ impl CoreError {
             Self::Exec(err) => err.code().as_str(),
             Self::Surface(err) => err.code().as_str(),
             Self::Io(_) => CoreErrorCode::IoError.as_str(),
+            Self::WithDetails { source, .. } => source.code_str(),
         }
     }
 
     pub fn reasons(&self) -> &[String] {
         match self {
             Self::CloseGateRefused { reasons, .. } | Self::AuditFailed { reasons, .. } => reasons,
+            Self::WithDetails { source, .. } => source.reasons(),
             _ => &[],
+        }
+    }
+
+    pub fn details(&self) -> Option<&Value> {
+        match self {
+            Self::WithDetails { details, .. } => Some(details),
+            _ => None,
         }
     }
 
@@ -163,6 +189,9 @@ impl CoreError {
         });
         if !self.reasons().is_empty() {
             err_obj["reasons"] = json!(self.reasons());
+        }
+        if let Some(details) = self.details() {
+            err_obj["details"] = details.clone();
         }
         json!({
             "ok": false,

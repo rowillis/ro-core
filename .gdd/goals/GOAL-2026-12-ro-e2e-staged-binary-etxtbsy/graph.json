@@ -1,0 +1,1186 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+  "nodes": [
+    {
+      "id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "type": "goal",
+      "title": "Eliminate Linux ETXTBSY Race in Staged E2E Test Binaries",
+      "status": "active",
+      "attributes": {
+        "outcome": "E2E test binaries in ro_cli_e2e, ro_mcp_con02, and adversarial_runner stage executables once per test process via OnceLock and retry transient ExecutableFileBusy (ETXTBSY) spawns so multi-threaded Linux test runs never fail with Text file busy."
+      },
+      "created_at": "2026-12-04T20:08:50.699Z",
+      "updated_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "staged_ro_bin in crates/ro-cli/tests/ro_cli_e2e.rs and staged_ro_mcp_bin in crates/ro-mcp/tests/ro_mcp_con02.rs stage each compiled binary at most once per test process inside a process-global OnceLock<StagedBin> (atomic write, chmod 0755, rename), returning the same immutable executable path across all concurrent threads.",
+      "status": "verified",
+      "attributes": {
+        "statement": "staged_ro_bin in crates/ro-cli/tests/ro_cli_e2e.rs and staged_ro_mcp_bin in crates/ro-mcp/tests/ro_mcp_con02.rs stage each compiled binary at most once per test process inside a process-global OnceLock<StagedBin> (atomic write, chmod 0755, rename), returning the same immutable executable path across all concurrent threads."
+      },
+      "created_at": "2026-12-04T20:08:50.699Z",
+      "updated_at": "2026-12-04T20:55:42.436Z"
+    },
+    {
+      "id": "SC-0002",
+      "type": "success_criterion",
+      "title": "All staged binary Command::output and Command::spawn call sites in crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-mcp/tests/ro_mcp_con02.rs, and crates/ro-integration-tests/tests/adversarial_runner.rs retry transient ExecutableFileBusy (ETXTBSY / raw_os_error 26) with bounded backoff instead of panicking.",
+      "status": "verified",
+      "attributes": {
+        "statement": "All staged binary Command::output and Command::spawn call sites in crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-mcp/tests/ro_mcp_con02.rs, and crates/ro-integration-tests/tests/adversarial_runner.rs retry transient ExecutableFileBusy (ETXTBSY / raw_os_error 26) with bounded backoff instead of panicking."
+      },
+      "created_at": "2026-12-04T20:08:50.699Z",
+      "updated_at": "2026-12-04T21:47:12.164Z"
+    },
+    {
+      "id": "SC-0003",
+      "type": "success_criterion",
+      "title": "Deterministic offline concurrent-staging/spawn property tests in ro_cli_e2e.rs and ro_mcp_con02.rs, formal invariant proofs in docs/invariants/e2e-staged-binary-etxtbsy.md, and the full workspace test suite pass cleanly.",
+      "status": "verified",
+      "attributes": {
+        "statement": "Deterministic offline concurrent-staging/spawn property tests in ro_cli_e2e.rs and ro_mcp_con02.rs, formal invariant proofs in docs/invariants/e2e-staged-binary-etxtbsy.md, and the full workspace test suite pass cleanly."
+      },
+      "created_at": "2026-12-04T20:08:50.699Z",
+      "updated_at": "2026-12-04T20:55:43.346Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "Standing Rule 1: every bug fixed must have a corresponding deterministic offline property test.",
+      "status": "verified",
+      "attributes": {
+        "statement": "Standing Rule 1: every bug fixed must have a corresponding deterministic offline property test."
+      },
+      "created_at": "2026-12-04T20:08:50.699Z",
+      "updated_at": "2026-12-04T20:55:43.793Z"
+    },
+    {
+      "id": "CON-0002",
+      "type": "constraint",
+      "title": "Standing Rule 2: identify all implicit invariants across this fix and formally prove them or produce and eliminate counterexamples.",
+      "status": "verified",
+      "attributes": {
+        "statement": "Standing Rule 2: identify all implicit invariants across this fix and formally prove them or produce and eliminate counterexamples."
+      },
+      "created_at": "2026-12-04T20:08:50.699Z",
+      "updated_at": "2026-12-04T21:43:21.361Z"
+    },
+    {
+      "id": "WORK-0001",
+      "type": "work_item",
+      "title": "Stage E2E test binaries once via OnceLock with bounded ETXTBSY retry and concurrent property tests",
+      "status": "done",
+      "attributes": {
+        "kind": "defect",
+        "provenance": "engineering",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Replaced per-test binary staging with OnceLock atomic write/chmod/rename in ro_cli_e2e and ro_mcp_con02, added atomic staging and bounded ETXTBSY spawn/output retries across all 3 integration suites, added concurrent property tests in ro_cli_e2e and ro_mcp_con02, and documented formal invariant proofs I1-I2.",
+          "scope": "in",
+          "at": "2026-12-04T20:10:13.186Z",
+          "by": "agent"
+        }
+      },
+      "created_at": "2026-12-04T20:08:51.238Z",
+      "updated_at": "2026-12-04T20:10:13.186Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "4 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "docs/invariants/e2e-staged-binary-etxtbsy.md"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-04T20:10:13.186Z",
+      "updated_at": "2026-12-04T20:10:13.186Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+        "fingerprint": "sha256:8f50dc3357632f8a1ecb6bffa32e2d6a946e48c8f3f2047b173c0ee47c4b8137",
+        "commit": "b541feac5ec3444c75b2d53285ce8f9b6f641f19",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 2667208,
+        "run_id": "RUN-20261204T201033Z-b541feac",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "4bedb175ff0dfb07b5c238aea8b6b974be8cad41c4dc44aafa3386724c34feca",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T201033Z-b541feac.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "2924adb4ec8f3dfb512fdd78fda5a6b217b1210ccd69d77425d869f2ddf03e5e"
+      },
+      "created_at": "2026-12-04T20:10:33.224Z",
+      "updated_at": "2026-12-04T20:10:33.224Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "8f81957b20916423b43759dffbe0f15bb6962b5265210f2758df4ba997618d03",
+        "summary": "staged_ro_bin and staged_ro_mcp_bin now initialize OnceLock<StagedRoBin> / OnceLock<StagedRoMcpBin> once per process with atomic write, chmod 0755, rename inside owned TempDir (RUN-20261204T201033Z-b541feac).",
+        "references": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          ".gdd/test-runs/RUN-20261204T201033Z-b541feac.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T20:55:42.436Z",
+      "updated_at": "2026-12-04T20:55:42.436Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "e069c9d5b019d9af78bb2cd8f12e59730a07a2678d3aa35a8bd63e36fb360fa7",
+        "summary": "All Command::output and Command::spawn call sites in ro_cli_e2e.rs, ro_mcp_con02.rs, and adversarial_runner.rs retry ExecutableFileBusy (ETXTBSY / errno 26) up to 40x10ms cleanly and adversarial_runner stages ro/stub atomically.",
+        "references": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          ".gdd/test-runs/RUN-20261204T201033Z-b541feac.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T20:55:42.893Z",
+      "updated_at": "2026-12-04T20:55:42.893Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "Clean-HEAD gate RUN-20261204T201033Z-b541feac, concurrent property tests, proofs I1-I2, and 3-OS CI run 47415838858",
+      "status": "verified",
+      "attributes": {
+        "ci_run": {
+          "conclusion": "success",
+          "createdAt": "2026-12-04T20:10:21Z",
+          "databaseId": 47415838858,
+          "event": "push",
+          "headBranch": "goal/goal-2026-12-ro-e2e-staged-binary-etxtbsy",
+          "headSha": "f41afcccd0a76e5c39605687e98f0ef0e2259893",
+          "jobs": [
+            {
+              "completedAt": "2026-12-04T20:12:41Z",
+              "conclusion": "success",
+              "databaseId": 145331179222,
+              "name": "Test (macos-latest)",
+              "startedAt": "2026-12-04T20:10:24Z",
+              "status": "completed",
+              "steps": [
+                {
+                  "completedAt": "2026-12-04T20:10:26Z",
+                  "conclusion": "success",
+                  "name": "Set up job",
+                  "number": 1,
+                  "startedAt": "2026-12-04T20:10:25Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:10:29Z",
+                  "conclusion": "success",
+                  "name": "Checkout repository",
+                  "number": 2,
+                  "startedAt": "2026-12-04T20:10:26Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:10:31Z",
+                  "conclusion": "success",
+                  "name": "Install Rust stable toolchain",
+                  "number": 3,
+                  "startedAt": "2026-12-04T20:10:29Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:12:36Z",
+                  "conclusion": "success",
+                  "name": "Run workspace test suite",
+                  "number": 4,
+                  "startedAt": "2026-12-04T20:10:31Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:12:38Z",
+                  "conclusion": "success",
+                  "name": "Run cross-platform filesystem integration suite",
+                  "number": 5,
+                  "startedAt": "2026-12-04T20:12:36Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:12:39Z",
+                  "conclusion": "success",
+                  "name": "Post Checkout repository",
+                  "number": 10,
+                  "startedAt": "2026-12-04T20:12:38Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:12:39Z",
+                  "conclusion": "success",
+                  "name": "Complete job",
+                  "number": 11,
+                  "startedAt": "2026-12-04T20:12:39Z",
+                  "status": "completed"
+                }
+              ],
+              "url": "https://github.com/rowillis/ro-core/actions/runs/47415838858/job/145331179222"
+            },
+            {
+              "completedAt": "2026-12-04T20:14:07Z",
+              "conclusion": "success",
+              "databaseId": 145331179646,
+              "name": "Test (windows-latest)",
+              "startedAt": "2026-12-04T20:10:24Z",
+              "status": "completed",
+              "steps": [
+                {
+                  "completedAt": "2026-12-04T20:10:26Z",
+                  "conclusion": "success",
+                  "name": "Set up job",
+                  "number": 1,
+                  "startedAt": "2026-12-04T20:10:25Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:10:31Z",
+                  "conclusion": "success",
+                  "name": "Checkout repository",
+                  "number": 2,
+                  "startedAt": "2026-12-04T20:10:26Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:10:39Z",
+                  "conclusion": "success",
+                  "name": "Install Rust stable toolchain",
+                  "number": 3,
+                  "startedAt": "2026-12-04T20:10:31Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:14:03Z",
+                  "conclusion": "success",
+                  "name": "Run workspace test suite",
+                  "number": 4,
+                  "startedAt": "2026-12-04T20:10:39Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:14:04Z",
+                  "conclusion": "success",
+                  "name": "Run cross-platform filesystem integration suite",
+                  "number": 5,
+                  "startedAt": "2026-12-04T20:14:03Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:14:05Z",
+                  "conclusion": "success",
+                  "name": "Post Checkout repository",
+                  "number": 10,
+                  "startedAt": "2026-12-04T20:14:04Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:14:05Z",
+                  "conclusion": "success",
+                  "name": "Complete job",
+                  "number": 11,
+                  "startedAt": "2026-12-04T20:14:05Z",
+                  "status": "completed"
+                }
+              ],
+              "url": "https://github.com/rowillis/ro-core/actions/runs/47415838858/job/145331179646"
+            },
+            {
+              "completedAt": "2026-12-04T20:11:29Z",
+              "conclusion": "success",
+              "databaseId": 145331180054,
+              "name": "Test (ubuntu-latest)",
+              "startedAt": "2026-12-04T20:10:24Z",
+              "status": "completed",
+              "steps": [
+                {
+                  "completedAt": "2026-12-04T20:10:26Z",
+                  "conclusion": "success",
+                  "name": "Set up job",
+                  "number": 1,
+                  "startedAt": "2026-12-04T20:10:25Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:10:27Z",
+                  "conclusion": "success",
+                  "name": "Checkout repository",
+                  "number": 2,
+                  "startedAt": "2026-12-04T20:10:26Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:10:28Z",
+                  "conclusion": "success",
+                  "name": "Install Rust stable toolchain",
+                  "number": 3,
+                  "startedAt": "2026-12-04T20:10:27Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:11:26Z",
+                  "conclusion": "success",
+                  "name": "Run workspace test suite",
+                  "number": 4,
+                  "startedAt": "2026-12-04T20:10:28Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:11:27Z",
+                  "conclusion": "success",
+                  "name": "Run cross-platform filesystem integration suite",
+                  "number": 5,
+                  "startedAt": "2026-12-04T20:11:26Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:11:27Z",
+                  "conclusion": "success",
+                  "name": "Post Checkout repository",
+                  "number": 10,
+                  "startedAt": "2026-12-04T20:11:27Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T20:11:27Z",
+                  "conclusion": "success",
+                  "name": "Complete job",
+                  "number": 11,
+                  "startedAt": "2026-12-04T20:11:27Z",
+                  "status": "completed"
+                }
+              ],
+              "url": "https://github.com/rowillis/ro-core/actions/runs/47415838858/job/145331180054"
+            }
+          ],
+          "status": "completed",
+          "updatedAt": "2026-12-04T20:14:08Z",
+          "url": "https://github.com/rowillis/ro-core/actions/runs/47415838858",
+          "workflowName": "CI"
+        },
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "b8f71025eeb4ed3115918ef262ee523712248b6eb8e8ebd9c6ddb9f8b1c1e15e",
+        "summary": "Concurrent spawn property tests in ro_cli_e2e (16x4 spawns) and ro_mcp_con02 (12x3 spawns), formal invariant proofs I1-I2, clean-HEAD gate RUN-20261204T201033Z-b541feac (55/55 invocations), and GitHub Actions 3-OS CI run 47415838858 on f41afcc all passed cleanly.",
+        "references": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "docs/invariants/e2e-staged-binary-etxtbsy.md",
+          ".gdd/test-runs/RUN-20261204T201033Z-b541feac.json",
+          "https://github.com/rowillis/ro-core/actions/runs/47415838858"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T20:55:43.346Z",
+      "updated_at": "2026-12-04T20:55:43.346Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "97c92576b64a68275dce4983ed1796de2c19e5d3e794c50f0d4c59f4a609f0b5",
+        "summary": "Standing Rule 1 met via staged_ro_bin_concurrent_spawn_no_etxtbsy_property and staged_ro_mcp_bin_concurrent_spawn_no_etxtbsy_property.",
+        "references": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          ".gdd/test-runs/RUN-20261204T201033Z-b541feac.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T20:55:43.793Z",
+      "updated_at": "2026-12-04T20:55:43.793Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "55359d2afd2603bcf03ff8482a786aaee4e4cf67f9ee85e377b35ebf809bd191",
+        "summary": "Standing Rule 2 met via formal invariant proofs I1-I2 in docs/invariants/e2e-staged-binary-etxtbsy.md.",
+        "references": [
+          "docs/invariants/e2e-staged-binary-etxtbsy.md",
+          ".gdd/test-runs/RUN-20261204T201033Z-b541feac.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T20:55:44.249Z",
+      "updated_at": "2026-12-04T20:55:44.249Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "independent_review fail for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "fail",
+        "subject_id": "SC-0002",
+        "fingerprint": "e069c9d5b019d9af78bb2cd8f12e59730a07a2678d3aa35a8bd63e36fb360fa7",
+        "summary": "At 9e30e0e3: SC-0002/CON-0001 have no test that fails without ETXTBSY retry logic. Both new tests init OnceLock before threading and never test ExecutableFileBusy/errno 26 retry, 40-attempt exhaustion, or non-ETXTBSY fail-fast; adversarial_runner.rs adds no test. Also is_etxtbsy matches raw_os_error 26 without cfg(unix) (Win32 ERROR_NOT_DOS_DISK). Local cargo probe blocked in sandbox (target lock EPERM); gate RUN-20261204T201033Z-b541feac is exit-only.",
+        "references": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          ".gdd/test-runs/RUN-20261204T201033Z-b541feac.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:00:57.858Z",
+      "updated_at": "2026-12-04T21:00:57.858Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "independent_review failure for SC-0002",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "At 9e30e0e3: SC-0002/CON-0001 have no test that fails without ETXTBSY retry logic. Both new tests init OnceLock before threading and never test ExecutableFileBusy/errno 26 retry, 40-attempt exhaustion, or non-ETXTBSY fail-fast; adversarial_runner.rs adds no test. Also is_etxtbsy matches raw_os_error 26 without cfg(unix) (Win32 ERROR_NOT_DOS_DISK). Local cargo probe blocked in sandbox (target lock EPERM); gate RUN-20261204T201033Z-b541feac is exit-only.",
+        "subject_id": "SC-0002",
+        "evidence_id": "EVD-0007",
+        "blocking": true,
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T21:00:57.858Z",
+          "by": "controller"
+        },
+        "resolution": "Fixed in 3c8f33a: guarded raw_os_error()==Some(26) behind cfg!(unix), extracted retry_etxtbsy_with_delay across all three integration suites, and added cold Barrier concurrent OnceLock plus synthetic ETXTBSY recovery, exhaustion panic, and non-ETXTBSY/Windows 26 fail-fast tests in ro_cli_e2e, ro_mcp_con02, and adversarial_runner; verified by RUN-20261204T214130Z-76b4f893 and 3-OS CI run 47424856221."
+      },
+      "created_at": "2026-12-04T21:00:57.858Z",
+      "updated_at": "2026-12-04T21:43:30.785Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "independent_review fail for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "fail",
+        "subject_id": "CON-0002",
+        "fingerprint": "55359d2afd2603bcf03ff8482a786aaee4e4cf67f9ee85e377b35ebf809bd191",
+        "summary": "At 9e30e0e3: CON-0002 proof in docs/invariants/e2e-staged-binary-etxtbsy.md has counterexamples. I1 claims writers(inode)==0 permanently after OnceLock init, false kernel-wide if a concurrent fork during fs::write inherits the tmp O_WRONLY fd before rename (contradicting I2). I2 claims non-ETXTBSY fail-fast despite unguarded raw_os_error 26 on Windows and omits its 390ms execve-latency assumption. Implicit invariant I3 (Command reuse with Stdio/pre_exec in run_ro_in_pty) is unproved.",
+        "references": [
+          "docs/invariants/e2e-staged-binary-etxtbsy.md",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:00:58.312Z",
+      "updated_at": "2026-12-04T21:00:58.312Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "independent_review failure for CON-0002",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "At 9e30e0e3: CON-0002 proof in docs/invariants/e2e-staged-binary-etxtbsy.md has counterexamples. I1 claims writers(inode)==0 permanently after OnceLock init, false kernel-wide if a concurrent fork during fs::write inherits the tmp O_WRONLY fd before rename (contradicting I2). I2 claims non-ETXTBSY fail-fast despite unguarded raw_os_error 26 on Windows and omits its 390ms execve-latency assumption. Implicit invariant I3 (Command reuse with Stdio/pre_exec in run_ro_in_pty) is unproved.",
+        "subject_id": "CON-0002",
+        "evidence_id": "EVD-0008",
+        "blocking": true,
+        "affected_node_ids": [
+          "CON-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T21:00:58.312Z",
+          "by": "controller"
+        },
+        "resolution": "Fixed in commit 3c8f33a: updated docs/invariants/e2e-staged-binary-etxtbsy.md with consistent parent vs kernel writers(inode) analysis (Proof I1), cfg!(unix) errno 26 predicate and explicit 390ms execve-latency bound (Proof I2), and formal Proof I3 covering &mut Command retry reuse safety for Stdio::from(slave_file) and pre_exec in run_ro_in_pty; verified by RUN-20261204T214130Z-76b4f893 and 3-OS CI run 47424856221."
+      },
+      "created_at": "2026-12-04T21:00:58.312Z",
+      "updated_at": "2026-12-04T21:43:26.275Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+        "fingerprint": "sha256:4f1bddb95043a047ac89b82251622bec6586cfcb423c1386071146a74590b112",
+        "commit": "76b4f893c9427e1c7801fbe5f69e0cf94a56825e",
+        "dirty": false,
+        "tests": 3,
+        "passed": 3,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 32436,
+        "run_id": "RUN-20261204T214130Z-76b4f893",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 5,
+        "registry_digest": "25517806a4bc9a87913b3c568f5dc27911cfe0f7e467b7f9b9c35326510332b5",
+        "entries_pass": 3,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 3,
+        "summary": "Controller ran 3 selected registry entries and scored 3 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T214130Z-76b4f893.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "2924adb4ec8f3dfb512fdd78fda5a6b217b1210ccd69d77425d869f2ddf03e5e"
+      },
+      "created_at": "2026-12-04T21:41:30.266Z",
+      "updated_at": "2026-12-04T21:41:30.266Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "e069c9d5b019d9af78bb2cd8f12e59730a07a2678d3aa35a8bd63e36fb360fa7",
+        "summary": "Updated ETXTBSY retry across ro_cli_e2e, ro_mcp_con02, and adversarial_runner guards raw_os_error(26) with cfg!(unix) (no Win32 ERROR_NOT_DOS_DISK retry), extracts retry_etxtbsy_with_delay tested against synthetic ETXTBSY recovery (k in 0..40), 40-attempt exhaustion panic, and non-ETXTBSY/Windows error 26 fail-fast, and passed clean-HEAD gate RUN-20261204T214130Z-76b4f893 (3/3 groups, 32436ms).",
+        "references": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          ".gdd/test-runs/RUN-20261204T214130Z-76b4f893.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:43:19.951Z",
+      "updated_at": "2026-12-04T21:43:19.951Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "ci_run": {
+          "conclusion": "success",
+          "createdAt": "2026-12-04T21:03:51Z",
+          "databaseId": 47424856221,
+          "event": "push",
+          "headBranch": "goal/goal-2026-12-ro-e2e-staged-binary-etxtbsy",
+          "headSha": "3c8f33a2d6fd518795b87e237ddd0d1474ca5ef3",
+          "jobs": [
+            {
+              "name": "Test (macos-latest)",
+              "databaseId": 145362570933,
+              "status": "completed",
+              "conclusion": "success",
+              "url": "https://github.com/rowillis/ro-core/actions/runs/47424856221/job/145362570933"
+            },
+            {
+              "name": "Test (ubuntu-latest)",
+              "databaseId": 145362571158,
+              "status": "completed",
+              "conclusion": "success",
+              "url": "https://github.com/rowillis/ro-core/actions/runs/47424856221/job/145362571158"
+            },
+            {
+              "name": "Test (windows-latest)",
+              "databaseId": 145362571184,
+              "status": "completed",
+              "conclusion": "success",
+              "url": "https://github.com/rowillis/ro-core/actions/runs/47424856221/job/145362571184"
+            }
+          ],
+          "status": "completed",
+          "updatedAt": "2026-12-04T21:06:41Z",
+          "url": "https://github.com/rowillis/ro-core/actions/runs/47424856221",
+          "workflowName": "CI"
+        },
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "b8f71025eeb4ed3115918ef262ee523712248b6eb8e8ebd9c6ddb9f8b1c1e15e",
+        "summary": "Cold Barrier-synchronized concurrent OnceLock property tests and synthetic ETXTBSY recovery/exhaustion/fail-fast tests (staged_ro_bin_concurrent_spawn_no_etxtbsy_property, staged_ro_mcp_bin_concurrent_spawn_no_etxtbsy_property, adversarial_runner_concurrent_staging_and_etxtbsy_retry_property), formal proofs I1-I3 in docs/invariants/e2e-staged-binary-etxtbsy.md, clean-HEAD gate RUN-20261204T214130Z-76b4f893 (32436ms), and 3-OS CI run 47424856221 on 3c8f33a all passed.",
+        "references": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          "docs/invariants/e2e-staged-binary-etxtbsy.md",
+          ".gdd/test-runs/RUN-20261204T214130Z-76b4f893.json",
+          "https://github.com/rowillis/ro-core/actions/runs/47424856221"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:43:20.418Z",
+      "updated_at": "2026-12-04T21:43:20.418Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "97c92576b64a68275dce4983ed1796de2c19e5d3e794c50f0d4c59f4a609f0b5",
+        "summary": "Standing Rule 1 met via cold-Barrier concurrent staging and deterministic synthetic ETXTBSY recovery/exhaustion/fail-fast property tests in all three suites (staged_ro_bin_concurrent_spawn_no_etxtbsy_property, staged_ro_mcp_bin_concurrent_spawn_no_etxtbsy_property, adversarial_runner_concurrent_staging_and_etxtbsy_retry_property) verified by RUN-20261204T214130Z-76b4f893.",
+        "references": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          ".gdd/test-runs/RUN-20261204T214130Z-76b4f893.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:43:20.891Z",
+      "updated_at": "2026-12-04T21:43:20.891Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "55359d2afd2603bcf03ff8482a786aaee4e4cf67f9ee85e377b35ebf809bd191",
+        "summary": "Standing Rule 2 met via updated Proofs I1 (parent writers_parent(inode)==0 vs sibling-fork FD_CLOEXEC kernel window), I2 (cfg!(unix) errno 26 predicate, explicit 390ms execve-latency bound, non-ETXTBSY fail-fast), and I3 (&mut Command retry reuse safety for Stdio::from(slave_file) and pre_exec in run_ro_in_pty) in docs/invariants/e2e-staged-binary-etxtbsy.md, verified by RUN-20261204T214130Z-76b4f893.",
+        "references": [
+          "docs/invariants/e2e-staged-binary-etxtbsy.md",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          ".gdd/test-runs/RUN-20261204T214130Z-76b4f893.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:43:21.361Z",
+      "updated_at": "2026-12-04T21:43:21.361Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "independent_review fail for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "fail",
+        "subject_id": "SC-0002",
+        "fingerprint": "e069c9d5b019d9af78bb2cd8f12e59730a07a2678d3aa35a8bd63e36fb360fa7",
+        "summary": "At 5e670406: new test adversarial_runner_concurrent_staging_and_etxtbsy_retry_property in adversarial_runner.rs spawns staged bins().ro via bare .output() in 12 threads interleaved with git forks, bypassing retry_etxtbsy_with_delay/run_ro. SC-0002 requires all staged call sites to retry; on Linux this call can panic with ExecutableFileBusy. Fix: route through run_ro. Other staged call sites in ro_cli_e2e.rs/ro_mcp_con02.rs retry correctly.",
+        "references": [
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:44:47.551Z",
+      "updated_at": "2026-12-04T21:44:47.551Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "independent_review failure for SC-0002",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "At 5e670406: new test adversarial_runner_concurrent_staging_and_etxtbsy_retry_property in adversarial_runner.rs spawns staged bins().ro via bare .output() in 12 threads interleaved with git forks, bypassing retry_etxtbsy_with_delay/run_ro. SC-0002 requires all staged call sites to retry; on Linux this call can panic with ExecutableFileBusy. Fix: route through run_ro. Other staged call sites in ro_cli_e2e.rs/ro_mcp_con02.rs retry correctly.",
+        "subject_id": "SC-0002",
+        "evidence_id": "EVD-0014",
+        "blocking": true,
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T21:44:47.551Z",
+          "by": "controller"
+        },
+        "resolution": "Fixed in 2e99a86: routed concurrent staged ro spawn in adversarial_runner_concurrent_staging_and_etxtbsy_retry_property through run_ro (using retry_etxtbsy_with_delay), verified by clean-HEAD RUN-20261204T214620Z-2e99a860 (23082ms, 3/3 registry entries PASS)."
+      },
+      "created_at": "2026-12-04T21:44:47.551Z",
+      "updated_at": "2026-12-04T21:47:16.603Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "8f81957b20916423b43759dffbe0f15bb6962b5265210f2758df4ba997618d03",
+        "summary": "At 5e670406: staged_ro_bin/staged_ro_mcp_bin stage once in a static OnceLock TempDir via write, chmod 0755, rename; cold Barrier tests assert one shared path. Synthetic tests in all three suites cover ETXTBSY recovery for k<40, 40-attempt exhaustion, NotFound/PermissionDenied fail-fast and Unix-only errno 26; these fail to compile without the helper. Proofs I1-I3 consistent with code. Gates T-12d562c8, T-b13d67b5, T-4d461794 pass, exit-only.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:44:52.165Z",
+      "updated_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "b8f71025eeb4ed3115918ef262ee523712248b6eb8e8ebd9c6ddb9f8b1c1e15e",
+        "summary": "At 5e670406: staged_ro_bin/staged_ro_mcp_bin stage once in a static OnceLock TempDir via write, chmod 0755, rename; cold Barrier tests assert one shared path. Synthetic tests in all three suites cover ETXTBSY recovery for k<40, 40-attempt exhaustion, NotFound/PermissionDenied fail-fast and Unix-only errno 26; these fail to compile without the helper. Proofs I1-I3 consistent with code. Gates T-12d562c8, T-b13d67b5, T-4d461794 pass, exit-only.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:44:52.165Z",
+      "updated_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "97c92576b64a68275dce4983ed1796de2c19e5d3e794c50f0d4c59f4a609f0b5",
+        "summary": "At 5e670406: staged_ro_bin/staged_ro_mcp_bin stage once in a static OnceLock TempDir via write, chmod 0755, rename; cold Barrier tests assert one shared path. Synthetic tests in all three suites cover ETXTBSY recovery for k<40, 40-attempt exhaustion, NotFound/PermissionDenied fail-fast and Unix-only errno 26; these fail to compile without the helper. Proofs I1-I3 consistent with code. Gates T-12d562c8, T-b13d67b5, T-4d461794 pass, exit-only.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:44:52.165Z",
+      "updated_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "55359d2afd2603bcf03ff8482a786aaee4e4cf67f9ee85e377b35ebf809bd191",
+        "summary": "At 5e670406: staged_ro_bin/staged_ro_mcp_bin stage once in a static OnceLock TempDir via write, chmod 0755, rename; cold Barrier tests assert one shared path. Synthetic tests in all three suites cover ETXTBSY recovery for k<40, 40-attempt exhaustion, NotFound/PermissionDenied fail-fast and Unix-only errno 26; these fail to compile without the helper. Proofs I1-I3 consistent with code. Gates T-12d562c8, T-b13d67b5, T-4d461794 pass, exit-only.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:44:52.165Z",
+      "updated_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+        "fingerprint": "sha256:226fb884c0e6ecc1bae1eb8ae0f03c44373b06307dbf4d7611f684285425034c",
+        "commit": "2e99a86008cacecfcb5015a2271b0b9064007902",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 23082,
+        "run_id": "RUN-20261204T214620Z-2e99a860",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 6,
+        "registry_digest": "6f5108ae1c29bd78c63e91892ac124845ca767f8cc20ba6a1785e2ec8c70f56c",
+        "entries_pass": 3,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 3,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T214620Z-2e99a860.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "2924adb4ec8f3dfb512fdd78fda5a6b217b1210ccd69d77425d869f2ddf03e5e"
+      },
+      "created_at": "2026-12-04T21:46:20.447Z",
+      "updated_at": "2026-12-04T21:46:20.447Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "e069c9d5b019d9af78bb2cd8f12e59730a07a2678d3aa35a8bd63e36fb360fa7",
+        "summary": "Fixed FIND-0003 in commit 2e99a86: routed the concurrent staged ro spawn inside adversarial_runner_concurrent_staging_and_etxtbsy_retry_property through run_ro (using retry_etxtbsy_with_delay), so every staged binary call site in ro_cli_e2e.rs, ro_mcp_con02.rs, and adversarial_runner.rs retries ETXTBSY; clean-HEAD gate RUN-20261204T214620Z-2e99a860 passed (23082ms, 3/3 registry entries PASS).",
+        "references": [
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          ".gdd/test-runs/RUN-20261204T214620Z-2e99a860.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:47:12.164Z",
+      "updated_at": "2026-12-04T21:47:12.164Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-e2e-staged-binary-etxtbsy: [parity_32_1_3.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-integration-tests/tests/parity_32_1_3.rs#L235-L243) (and lines [1557-1570](file:///Users/rodneywillis/development/ro-core/crates/ro-integration-tests/tests/parity_32_1_3.rs#L1557-L1570), [1938-1964](file:///Users/rodneywillis/development/ro-core/crates/ro-integration-tests/tests/parity_32_1_3.rs#L1938-L1964)): Outside this goal's changed paths and stated scope (`ro_cli_e2e`, `ro_mcp_con02`, `adversarial_runner`), `parity_32_1_3.rs` also stages `ro`, `ro-mcp`, and `acp_stub_agent` via `OnceLock<BuiltBins>` (`stage_binary_into`) and spawns them with bare `.output()`/`.spawn()` without bounded `ETXTBSY` retry, leaving a sibling Linux `ETXTBSY` window if another thread forks during `stage_binary_into`. **Reproducing command:** `rg -n \"compiled_bins\\(\\)\\.(ro|ro_mcp)\" -A 10 crates/ro-integration-tests/tests/parity_32_1_3.rs`. **Effort to fix:** Small (~15–20 min; touch 1 file `crates/ro-integration-tests/tests/parity_32_1_3.rs` to wrap the 4 staged spawn/output call sites in the same bounded `retry_etxtbsy_with_delay` helper and add a targeted offline test).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[parity_32_1_3.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-integration-tests/tests/parity_32_1_3.rs#L235-L243) (and lines [1557-1570](file:///Users/rodneywillis/development/ro-core/crates/ro-integration-tests/tests/parity_32_1_3.rs#L1557-L1570), [1938-1964](file:///Users/rodneywillis/development/ro-core/crates/ro-integration-tests/tests/parity_32_1_3.rs#L1938-L1964)): Outside this goal's changed paths and stated scope (`ro_cli_e2e`, `ro_mcp_con02`, `adversarial_runner`), `parity_32_1_3.rs` also stages `ro`, `ro-mcp`, and `acp_stub_agent` via `OnceLock<BuiltBins>` (`stage_binary_into`) and spawns them with bare `.output()`/`.spawn()` without bounded `ETXTBSY` retry, leaving a sibling Linux `ETXTBSY` window if another thread forks during `stage_binary_into`. **Reproducing command:** `rg -n \"compiled_bins\\(\\)\\.(ro|ro_mcp)\" -A 10 crates/ro-integration-tests/tests/parity_32_1_3.rs`. **Effort to fix:** Small (~15–20 min; touch 1 file `crates/ro-integration-tests/tests/parity_32_1_3.rs` to wrap the 4 staged spawn/output call sites in the same bounded `retry_etxtbsy_with_delay` helper and add a targeted offline test).",
+        "subject_id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+          "round": 1,
+          "transcript_fingerprint": "sha256:a53c06524915fd54c1533321eec6649cff988b52038b7174ca22720578d94d93"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T21:53:35.313Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T21:53:35.313Z",
+      "updated_at": "2026-12-04T21:53:35.313Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+        "fingerprint": "2924adb4ec8f3dfb512fdd78fda5a6b217b1210ccd69d77425d869f2ddf03e5e",
+        "summary": "Certified PASS by gemini-4-neon-high (round 1): all SC-0001..0003, CON-0001..0002, and O-c4c044ec met cleanly; 1 minor note FIND-0004 (parity_32_1_3.rs outside scope).",
+        "references": [],
+        "admissible": true,
+        "producer": "agent",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:a53c06524915fd54c1533321eec6649cff988b52038b7174ca22720578d94d93",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:a53c06524915fd54c1533321eec6649cff988b52038b7174ca22720578d94d93",
+          "brief_fingerprint": "sha256:070003a38fdcc0c1a1a1bdc38c977251a23787fbeb990260aa6ac633dba7e8a7",
+          "assessment_fingerprint": "9844a1da0edbd3f02c764f0d34d2cfe7fcea43f9e22ea7943b5e5da0e3dc88bb",
+          "result": "certified",
+          "code_fingerprint": "877e9bebc6591e7bc82b99ce9a01a18978560e47ae47494d2efb48adb031e3ee",
+          "contract_fingerprint": "57b81ba8867a1126c8f9e85748c37dc02af6ba149e968eab92e65c484b46ec5a",
+          "receipt_event_id": "EVT-000039",
+          "receipt_fingerprint": "812227dc3efcbd1990ea50780e89a5831b052fd94dd3835a1267437e0f7bc041"
+        },
+        "notes": [
+          "All three active test registry groups (`T-12d562c8`, `T-b13d67b5`, `T-4d461794`) use `results: \"exit\"` (exit-code-only attribution) per `.gdd/tests.json`; individual test names are verified by code inspection rather than structured per-test runtime attribution.",
+          "`STAGED_RO_BIN`, `STAGED_RO_MCP_BIN`, and `BINS` store `TempDir` inside `static OnceLock<...>`, so `Drop` does not run on test process exit and staged temp directories remain in `TMPDIR` until OS cleanup; this matches the pre-existing pattern in `adversarial_runner.rs` and `parity_32_1_3.rs` and matches Proof `I1`'s statement (\"kept alive for the lifetime of the test process\").",
+          "`is_etxtbsy` and `retry_etxtbsy_with_delay` are duplicated locally across the three integration test files because the workspace has no shared test-support crate across `ro-cli`, `ro-mcp`, and `ro-integration-tests`; extracting a shared `dev-dependency` helper crate later would eliminate that minor duplication.",
+          "`SC-0001` uses the descriptive type `OnceLock<StagedBin>` while the implementations use crate-specific names `OnceLock<StagedRoBin>` and `OnceLock<StagedRoMcpBin>`, which matches the criterion's intent."
+        ]
+      },
+      "created_at": "2026-12-04T21:53:53.153Z",
+      "updated_at": "2026-12-04T21:53:53.153Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T20:08:50.699Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T20:08:51.238Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T20:08:51.238Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0003",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T20:08:51.238Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-04T20:10:13.186Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "verifies",
+      "created_at": "2026-12-04T20:10:33.224Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T20:55:42.436Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T20:55:42.893Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-04T20:55:43.346Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T20:55:43.793Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T20:55:44.249Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:00:57.858Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:00:58.312Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:41:30.266Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:43:19.951Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:43:20.418Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:43:20.891Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:43:21.361Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:44:47.551Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:46:20.447Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:47:12.164Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:53:53.153Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 2,
+    "EVD": 22,
+    "FIND": 5,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 2,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 4,
+    "CON": 3
+  }
+}

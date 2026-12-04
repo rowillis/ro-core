@@ -1,0 +1,696 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+  "nodes": [
+    {
+      "id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "type": "goal",
+      "title": "Fix Batch 2A Unaddressed Minor Findings (Git HEAD Helper, applies_to Trimming, SkipRules, Non-ASCII Close-Check & Evidence Category)",
+      "status": "active",
+      "attributes": {
+        "outcome": "Resolve all five unaddressed Batch 2A minor findings cleanly under Standing Rules 1 and 2 while preserving every Batch 2A invariant and close gate."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "Single canonical is_inside_git_work_tree and detect_git_head_sha helpers live in ro-core and ro-cli delegates directly to them with zero duplicate git HEAD probe implementations.",
+      "status": "verified",
+      "attributes": {
+        "statement": "Single canonical is_inside_git_work_tree and detect_git_head_sha helpers live in ro-core and ro-cli delegates directly to them with zero duplicate git HEAD probe implementations."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T12:39:00.741Z"
+    },
+    {
+      "id": "SC-0002",
+      "type": "success_criterion",
+      "title": "behavior_add, behavior_amend, and behavior_relocate persist trimmed applies_to patterns and path_matches_pattern trims pattern inputs while preserving workspace glob confinement.",
+      "status": "verified",
+      "attributes": {
+        "statement": "behavior_add, behavior_amend, and behavior_relocate persist trimmed applies_to patterns and path_matches_pattern trims pattern inputs while preserving workspace glob confinement."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T12:39:01.222Z"
+    },
+    {
+      "id": "SC-0003",
+      "type": "success_criterion",
+      "title": "behavior_relocate scans workspace files with SkipRules::default() (skipping target and node_modules alongside .git/.ro/.gdd).",
+      "status": "verified",
+      "attributes": {
+        "statement": "behavior_relocate scans workspace files with SkipRules::default() (skipping target and node_modules alongside .git/.ro/.gdd)."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T12:39:01.693Z"
+    },
+    {
+      "id": "SC-0004",
+      "type": "success_criterion",
+      "title": "head_attestation_matches runs git -c core.quotePath=false diff --name-only --no-renames -z so valid .ro/-only commits in non-ASCII subdirectories stand while non-.ro/ changes and renames into .ro/ fail closed.",
+      "status": "verified",
+      "attributes": {
+        "statement": "head_attestation_matches runs git -c core.quotePath=false diff --name-only --no-renames -z so valid .ro/-only commits in non-ASCII subdirectories stand while non-.ro/ changes and renames into .ro/ fail closed."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T12:39:02.169Z"
+    },
+    {
+      "id": "SC-0005",
+      "type": "success_criterion",
+      "title": "audit_issue_category classifies all five EvidenceKind inadmissible-evidence messages (Test/Review/Certify/Manual/Probe) as 'evidence' in ro close-check --json while unrecognized strings fall back safely to 'audit'.",
+      "status": "verified",
+      "attributes": {
+        "statement": "audit_issue_category classifies all five EvidenceKind inadmissible-evidence messages (Test/Review/Certify/Manual/Probe) as 'evidence' in ro close-check --json while unrecognized strings fall back safely to 'audit'."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T12:39:02.646Z"
+    },
+    {
+      "id": "SC-0006",
+      "type": "success_criterion",
+      "title": "Deterministic offline property tests, CLI E2E coverage, and formal invariant proofs verify all five fixes and pass cleanly.",
+      "status": "verified",
+      "attributes": {
+        "statement": "Deterministic offline property tests, CLI E2E coverage, and formal invariant proofs verify all five fixes and pass cleanly."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T12:39:03.119Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "Standing Rule 1: every bug fixed must have a corresponding deterministic offline property test.",
+      "status": "verified",
+      "attributes": {
+        "statement": "Standing Rule 1: every bug fixed must have a corresponding deterministic offline property test."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T12:39:03.597Z"
+    },
+    {
+      "id": "CON-0002",
+      "type": "constraint",
+      "title": "Standing Rule 2: identify all implicit invariants across these five fixes and formally prove them or produce and eliminate counterexamples.",
+      "status": "verified",
+      "attributes": {
+        "statement": "Standing Rule 2: identify all implicit invariants across these five fixes and formally prove them or produce and eliminate counterexamples."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T12:39:15.875Z"
+    },
+    {
+      "id": "WORK-0001",
+      "type": "work_item",
+      "title": "Fix all five Batch 2A minor findings with invariant proofs and property/E2E tests",
+      "status": "done",
+      "attributes": {
+        "kind": "defect",
+        "provenance": "engineering",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Deduplicated git HEAD helpers into ro-core alongside all five Batch 2A minor-finding fixes, invariant proofs, property tests, and E2E coverage",
+          "scope": "in",
+          "at": "2026-12-04T11:34:08.965Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T11:27:44.668Z",
+      "updated_at": "2026-12-04T11:34:08.965Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "7 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/lib.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/tests/batch_2a_minor_findings_properties.rs",
+          "docs/invariants/batch-2a-minor-findings.md"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-04T11:34:08.965Z",
+      "updated_at": "2026-12-04T11:34:08.965Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "Registry test run fail",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+        "fingerprint": "sha256:bfb05cb1fdd756dd855c1c75b24461a95b0738f46bd8193ed347aedcb0b16350",
+        "commit": "2747b38eadca7bac759ea8ae1751a8e1b29d721e",
+        "dirty": false,
+        "tests": 1,
+        "passed": 0,
+        "failed": 1,
+        "untraced_skipped": [],
+        "duration_ms": 1894237,
+        "run_id": "RUN-20261204T113421Z-2747b38e",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "42acd387a4b2e6e1806a6c9e8fc2bbd0b69114dc84daafd11f9cfcbbddba86b2",
+        "entries_pass": 0,
+        "entries_pending": 1,
+        "entries_fail": 0,
+        "exit_only_entries": 0,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T113421Z-2747b38e.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "267b7a2cbe30bec7eb784ab1cef658076625d9db934b15a9cad7e5a9371a01dc"
+      },
+      "created_at": "2026-12-04T11:34:21.937Z",
+      "updated_at": "2026-12-04T11:34:21.937Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+        "fingerprint": "sha256:bfb05cb1fdd756dd855c1c75b24461a95b0738f46bd8193ed347aedcb0b16350",
+        "commit": "3426389b51d3ab8a9e8fdc8023fdc6f44324ef1d",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 1884671,
+        "run_id": "RUN-20261204T120700Z-3426389b",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 3,
+        "registry_digest": "218c745dc1a4fad59772cb57d3df874ce42b19f1a41f7f2de46151eecf251016",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T120700Z-3426389b.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "267b7a2cbe30bec7eb784ab1cef658076625d9db934b15a9cad7e5a9371a01dc"
+      },
+      "created_at": "2026-12-04T12:07:00.893Z",
+      "updated_at": "2026-12-04T12:07:00.893Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "04981ab07857207dad41f747622bb702fd92407672580f81832aaeac0c3a9b1f",
+        "summary": "Consolidated is_inside_git_work_tree and detect_git_head_sha into ro-core (lib.rs re-exported), removed duplicate probes in acp.rs, verified by canonical_git_head_helper_covers_repo_unborn_and_non_git (RUN-20261204T120700Z-3426389b)",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T12:39:00.741Z",
+      "updated_at": "2026-12-04T12:39:00.741Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "4d30137946da0393ad81d4785e04da7131d1181816134a2e4d93fb2abb1bce0d",
+        "summary": "Extracted validate_and_trim_applies_to across behavior_add/amend/relocate and trimmed pattern in path_matches_pattern while preserving glob confinement; verified by seeded_applies_to_trim_and_confinement_property & E2E (RUN-20261204T120700Z-3426389b)",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T12:39:01.222Z",
+      "updated_at": "2026-12-04T12:39:01.222Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "b4dfe36c7b2b47e93a5d171033797f9939990f68098eed2a09808a0c19e9dbc1",
+        "summary": "Switched behavior_relocate to SkipRules::default() (skipping target/ and node_modules/); verified by behavior_relocate_skips_target_and_node_modules_and_rejects_artifact_witness & E2E (RUN-20261204T120700Z-3426389b)",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T12:39:01.693Z",
+      "updated_at": "2026-12-04T12:39:01.693Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "5c2c2359e04afab6080b479609a5c0bc94fe17c64e9fc189a647c790243888b4",
+        "summary": "Updated head_attestation_matches to git -c core.quotePath=false --no-optional-locks diff --name-only --no-renames -z with NUL splitting; verified by non_ascii_subdir_and_no_renames_close_check_standing & café/sub E2E (RUN-20261204T120700Z-3426389b)",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T12:39:02.169Z",
+      "updated_at": "2026-12-04T12:39:02.169Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "test pass for SC-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0005",
+        "fingerprint": "77b83a2bf19570d126ae5bf3c948557c5ef3c6a38c596a1e745204f414e0dd39",
+        "summary": "Updated audit_issue_category to recognize all 5 EvidenceKind prefixes with Rule 17 fallback to audit; verified by minor_finding_unit_tests, exhaustive_evidence_kind_inadmissible_category_property & E2E (RUN-20261204T120700Z-3426389b)",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T12:39:02.646Z",
+      "updated_at": "2026-12-04T12:39:02.646Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "test pass for SC-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0006",
+        "fingerprint": "585a4d46baad55666f0e6d9394fed4f4945d0aa979233a0a0e6a5310f3d63689",
+        "summary": "All 53 workspace test invocations passed cleanly on commit 3426389b (RUN-20261204T120700Z-3426389b), including batch_2a_minor_findings_properties (5/5), minor_finding_unit_tests (1/1), Slice 1-3 properties (18/18), and ro_cli_e2e batch_2a_ (4/4)",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T12:39:03.119Z",
+      "updated_at": "2026-12-04T12:39:03.119Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "97c92576b64a68275dce4983ed1796de2c19e5d3e794c50f0d4c59f4a609f0b5",
+        "summary": "Standing Rule 1 satisfied: every bug fix backed by deterministic offline property tests in crates/ro-core/tests/batch_2a_minor_findings_properties.rs (RUN-20261204T120700Z-3426389b)",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T12:39:03.597Z",
+      "updated_at": "2026-12-04T12:39:03.597Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "5a096441e508ee32604a0aa2541dc01bd64cefacc6f35bf5bc8a9c9f0975a7ec",
+        "summary": "Standing Rule 2 satisfied: implicit invariants I1-I5 formally proved and counterexamples eliminated in docs/invariants/batch-2a-minor-findings.md (RUN-20261204T120700Z-3426389b)",
+        "references": [
+          "docs/invariants/batch-2a-minor-findings.md",
+          "crates/ro-core/tests/batch_2a_minor_findings_properties.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T12:39:15.875Z",
+      "updated_at": "2026-12-04T12:39:15.875Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "independent_review pass for GOAL-2026-12-ro-batch-2a-minor-findings",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+        "fingerprint": "267b7a2cbe30bec7eb784ab1cef658076625d9db934b15a9cad7e5a9371a01dc",
+        "summary": "Independent advisor review at HEAD 7c9246d1 (code 2747b38e, tested cleanly at 3426389b via exit-only gate RUN-20261204T120700Z-3426389b): verified SC-0001..SC-0006, CON-0001, CON-0002, I1-I5 proofs, and failure-without-change coverage across all 5 fixes (git HEAD helper, applies_to trim/confinement, SkipRules::default, non-ASCII/--no-renames/-z close-check, 5-kind EvidenceKind category + Rule 17). gdd surfaces check and validate.mjs passed.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T120700Z-3426389b.json",
+          "docs/invariants/batch-2a-minor-findings.md",
+          "crates/ro-core/tests/batch_2a_minor_findings_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T12:43:47.833Z",
+      "updated_at": "2026-12-04T12:43:47.833Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-batch-2a-minor-findings: [traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L1147-L1166) (`path_matches_pattern`, pre-existing): `strip_leading_dot_slashes` runs before `expand_braces` rather than per expanded branch, so a brace pattern like `{./src/a.rs,src/b.rs}` passes `validate_applies_to_pattern` (which strips `./` per branch) but returns `false` from `path_matches_pattern(\"src/a.rs\", \"{./src/a.rs,src/b.rs}\")`; additionally, `.filter(|pat| is_pattern_confined(pat))` filters unconfined branches instead of rejecting the whole pattern on direct library calls like `path_matches_pattern(\"src/a.rs\", \"{src/a.rs,../secret.rs}\")` (never persisted via `behavior_add`/`amend`/`relocate` because `validate_applies_to_pattern` rejects it, and unconfined paths still never match). Reproducing command: `cargo test --offline -p ro-core traceability` (evaluating `assert!(path_matches_pattern(\"src/a.rs\", \"{./src/a.rs,src/b.rs}\"))`).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L1147-L1166) (`path_matches_pattern`, pre-existing): `strip_leading_dot_slashes` runs before `expand_braces` rather than per expanded branch, so a brace pattern like `{./src/a.rs,src/b.rs}` passes `validate_applies_to_pattern` (which strips `./` per branch) but returns `false` from `path_matches_pattern(\"src/a.rs\", \"{./src/a.rs,src/b.rs}\")`; additionally, `.filter(|pat| is_pattern_confined(pat))` filters unconfined branches instead of rejecting the whole pattern on direct library calls like `path_matches_pattern(\"src/a.rs\", \"{src/a.rs,../secret.rs}\")` (never persisted via `behavior_add`/`amend`/`relocate` because `validate_applies_to_pattern` rejects it, and unconfined paths still never match). Reproducing command: `cargo test --offline -p ro-core traceability` (evaluating `assert!(path_matches_pattern(\"src/a.rs\", \"{./src/a.rs,src/b.rs}\"))`).",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+          "round": 1,
+          "transcript_fingerprint": "sha256:73459655c54588c6a4a5b9806e718c6e3cafbb26e779dfbe3ae660ab6e5db487"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T12:51:51.303Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T12:51:51.303Z",
+      "updated_at": "2026-12-04T12:51:51.303Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-batch-2a-minor-findings: [acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L1995-L1999) (`with_detached_git_worktree`, pre-existing): calls `prefix_out.stdout.trim()` instead of `prefix_out.stdout.trim_end_matches(['\\r', '\\n'])` (unlike `head_attestation_matches` at [engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L4907-L4910)), which would strip a leading space from a git subdirectory path whose name begins with a space. Reproducing command: `ro --workspace \"<repo>/ sub\" close-check --goal GOAL-1 --head HEAD --json`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L1995-L1999) (`with_detached_git_worktree`, pre-existing): calls `prefix_out.stdout.trim()` instead of `prefix_out.stdout.trim_end_matches(['\\r', '\\n'])` (unlike `head_attestation_matches` at [engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L4907-L4910)), which would strip a leading space from a git subdirectory path whose name begins with a space. Reproducing command: `ro --workspace \"<repo>/ sub\" close-check --goal GOAL-1 --head HEAD --json`.",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+          "round": 1,
+          "transcript_fingerprint": "sha256:73459655c54588c6a4a5b9806e718c6e3cafbb26e779dfbe3ae660ab6e5db487"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T12:51:51.303Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T12:51:51.303Z",
+      "updated_at": "2026-12-04T12:51:51.303Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-batch-2a-minor-findings: [migrate.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/migrate.rs#L712-L730) (outside `SC-0002` scope): `migrate` validates imported behavior `applies_to` globs with `validate_applies_to_pattern` but persists raw strings from `str_vec` without trimming (runtime matching still succeeds because `path_matches_pattern` trims inputs). Reproducing command: `ro migrate --from <legacy-dir-with-padded-applies-to> --json`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[migrate.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/migrate.rs#L712-L730) (outside `SC-0002` scope): `migrate` validates imported behavior `applies_to` globs with `validate_applies_to_pattern` but persists raw strings from `str_vec` without trimming (runtime matching still succeeds because `path_matches_pattern` trims inputs). Reproducing command: `ro migrate --from <legacy-dir-with-padded-applies-to> --json`.",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+          "round": 1,
+          "transcript_fingerprint": "sha256:73459655c54588c6a4a5b9806e718c6e3cafbb26e779dfbe3ae660ab6e5db487"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T12:51:51.303Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T12:51:51.303Z",
+      "updated_at": "2026-12-04T12:51:51.303Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-batch-2a-minor-findings",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+        "fingerprint": "267b7a2cbe30bec7eb784ab1cef658076625d9db934b15a9cad7e5a9371a01dc",
+        "summary": "Independent certifier (gemini-4-neon-high) returned PASS with zero not_met criteria and zero gaps across all 5 Batch 2A minor finding fixes",
+        "references": [],
+        "admissible": true,
+        "producer": "controller",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:73459655c54588c6a4a5b9806e718c6e3cafbb26e779dfbe3ae660ab6e5db487",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:73459655c54588c6a4a5b9806e718c6e3cafbb26e779dfbe3ae660ab6e5db487",
+          "brief_fingerprint": "sha256:1a05eb1d22d5fe9faaef8c819159e009524335cea3580b6ff95a0e3bb8f5c0b5",
+          "assessment_fingerprint": "ae4dbb82aa70cef4a1e57ce5c96147e38c93f3027594282d54d82282fa639a23",
+          "result": "certified",
+          "code_fingerprint": "af811b5061892ccf9d2855cbf146ea4a484eb6d43665a8fc3b33ed6b5921093b",
+          "contract_fingerprint": "8c82b7cac292d31d18028f12d5515cc592ee5e4e375152a6703e6f7000e4c412",
+          "receipt_event_id": "EVT-000024",
+          "receipt_fingerprint": "0029660c69050373ee18b652b92078f8600e54ad53c257eb9764b0c3dd8675f9"
+        },
+        "notes": [
+          "In [registry.json](file:///Users/rodneywillis/development/ro-core/.gdd/goals/GOAL-2026-12-ro-batch-2a-minor-findings/registry.json#L20-L74), `T-ed1240e5`'s `identity.files` list was snapshotted at 53 `.rs` files before `crates/ro-core/tests/batch_2a_minor_findings_properties.rs` was created; because its configured command (`set -- {files}; cargo test --offline`) executes the entire Cargo workspace, the controller run (`RUN-20261204T120700Z-3426389b`) compiled and ran the new property test binary as well.",
+          "In [engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L4914-L4928), `head_attestation_matches` relies on default `diff.relative=false`; passing `-c diff.relative=false` or `--no-relative` would additionally guard against a user repo explicitly configured with `diff.relative=true`."
+        ]
+      },
+      "created_at": "2026-12-04T12:52:28.073Z",
+      "updated_at": "2026-12-04T12:52:28.073Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "SC-0005",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "SC-0006",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T11:27:44.668Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T11:27:44.668Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0003",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T11:27:44.668Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T11:27:44.668Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0005",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T11:27:44.668Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0006",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T11:27:44.668Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-04T11:34:08.965Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "verifies",
+      "created_at": "2026-12-04T11:34:21.937Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "verifies",
+      "created_at": "2026-12-04T12:07:00.893Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T12:39:00.741Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T12:39:01.222Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-04T12:39:01.693Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-04T12:39:02.169Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "SC-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-04T12:39:02.646Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "SC-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-04T12:39:03.119Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T12:39:03.597Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T12:39:15.875Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "verifies",
+      "created_at": "2026-12-04T12:43:47.833Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "verifies",
+      "created_at": "2026-12-04T12:52:28.073Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 2,
+    "EVD": 13,
+    "FIND": 4,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 2,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 7,
+    "CON": 3
+  }
+}
