@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
-  "revision": 2,
-  "digest": "e2d8afefa12c3851422914cfc6d7e9b26bf15734509b4949acac06a20abb8b69",
+  "revision": 3,
+  "digest": "c5eb34c41e18863cd2864b3baa623de43bf542a8777e8938a7dbfdd0a662a75a",
   "created_at": "2026-12-04T12:57:07.890Z",
-  "updated_at": "2026-12-04T12:57:16.803Z",
+  "updated_at": "2026-12-04T13:24:55.858Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-04T12:57:07.890Z",
@@ -75,7 +75,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "FAIL",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "a4a3a817af9e5d6c2be48744f0a8c44397fc76a6caf6333c74c977d241e44304",
@@ -105,6 +105,27 @@
             "evidence_id": "EVD-0001",
             "invocation_id": "RUN-20261204T125716Z-cd08c29b:inv-14",
             "commit": "cd08c29b79cad626d7ca1822aa9650229c74cd12",
+            "dirty": false,
+            "inputs_digest": "69a58d536332f0f7895f21dcb79d32036f029e7d3e1eb8bf301184f3f8bf35d3"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-04T13:24:55.858Z",
+          "from": "FAIL",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261204T132455Z-4a11e25b",
+            "evidence_id": "EVD-0002",
+            "invocation_id": "RUN-20261204T132455Z-4a11e25b:inv-54",
+            "commit": "4a11e25bd96d6bcfa064874ffea2bf389f531426",
             "dirty": false,
             "inputs_digest": "69a58d536332f0f7895f21dcb79d32036f029e7d3e1eb8bf301184f3f8bf35d3"
           },

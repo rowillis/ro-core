@@ -17,23 +17,23 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "non_ascii_subdir_and_no_renames_close_check_standing adds .gitignore for .ro/ro-index.sqlite* and .ro/*.lock and drops RoEngine handles before git reset --hard and git commits.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "non_ascii_subdir_and_no_renames_close_check_standing adds .gitignore for .ro/ro-index.sqlite* and .ro/*.lock and drops RoEngine handles before git reset --hard and git commits."
       },
       "created_at": "2026-12-04T12:56:31.619Z",
-      "updated_at": "2026-12-04T12:56:31.619Z"
+      "updated_at": "2026-12-04T14:07:19.467Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "All workspace tests and 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) pass cleanly.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "All workspace tests and 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) pass cleanly."
       },
       "created_at": "2026-12-04T12:56:31.619Z",
-      "updated_at": "2026-12-04T12:56:31.619Z"
+      "updated_at": "2026-12-04T14:07:19.919Z"
     },
     {
       "id": "WORK-0001",
@@ -111,6 +111,80 @@
       },
       "created_at": "2026-12-04T12:57:16.803Z",
       "updated_at": "2026-12-04T12:57:16.803Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+        "fingerprint": "sha256:75a6a1f935fa0dadac3de40687217ffa585d6fc94de844968f4f0097d0c215d6",
+        "commit": "4a11e25bd96d6bcfa064874ffea2bf389f531426",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 2515470,
+        "run_id": "RUN-20261204T132455Z-4a11e25b",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 3,
+        "registry_digest": "c5eb34c41e18863cd2864b3baa623de43bf542a8777e8938a7dbfdd0a662a75a",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T132455Z-4a11e25b.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "74a5ce734e2606a9dfad0a4284dc45142c646958beb5c0d94bc05649fe8b76c4"
+      },
+      "created_at": "2026-12-04T13:24:55.858Z",
+      "updated_at": "2026-12-04T13:24:55.858Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "5f306de7de02f9193bc728c34ab899444508d106fa91ebec0a493f677180d063",
+        "summary": "Added .gitignore for ro-index.sqlite*/*.lock and scoped RoEngine lifetimes so SQLite handles close before git reset/commit in non_ascii_subdir_and_no_renames_close_check_standing (RUN-20261204T132455Z-4a11e25b)",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T14:07:19.467Z",
+      "updated_at": "2026-12-04T14:07:19.467Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "1941f1d83011c718c1871e9f1f6c2851701af8147d516658e02a45e41cc95762",
+        "summary": "All 54 clean-HEAD workspace test invocations passed serially (RUN-20261204T132455Z-4a11e25b) and local batch_2a_minor_findings_properties passed 5/5",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T14:07:19.919Z",
+      "updated_at": "2026-12-04T14:07:19.919Z"
     }
   ],
   "edges": [
@@ -149,11 +223,29 @@
       "target": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
       "relation": "verifies",
       "created_at": "2026-12-04T12:57:16.803Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+      "relation": "verifies",
+      "created_at": "2026-12-04T13:24:55.858Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T14:07:19.467Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T14:07:19.919Z"
     }
   ],
   "next_sequences": {
     "WORK": 2,
-    "EVD": 2,
+    "EVD": 5,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
