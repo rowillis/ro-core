@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0",
+  "id": "B-945b55cd",
+  "statement": "ro behavior amend, relocate, acknowledge, and report-conflict enforce closed active/defect transitions, primary-outcome and confirmed-outcome supports with canonical-to-SQLite index parity, brace-expanded workspace glob confinement, non-symlink regular file witness matching, git HEAD acknowledgment provenance, conflict close-gating across audit/preflight/goal_close, live active conflict surfacing in behavior list and acceptance-report, and retirement/amend conflict clearing.",
+  "status": "active",
+  "applies_to": ["crates/ro-store/src/store.rs","crates/ro-core/src/types.rs","crates/ro-core/src/traceability.rs","crates/ro-core/src/acceptance.rs","crates/ro-core/src/engine.rs","crates/ro-cli/src/args.rs","crates/ro-cli/src/commands.rs"],
+  "creation": {
+    "at": "2026-12-03T21:11:56.391Z",
+    "head_commit": "434f1b71a2508011e30e37b0fd3b9dd4c596a440",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:988bd7c0023ab15de61dc343de6bf5ab22c8e0f9b7a4bd5ab3e30533a651a523",
+    "declarations": []
+  },
+  "supports": ["O-1394d83e"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior"
+  },
+  "created_at": "2026-12-03T21:11:56.391Z",
+  "updated_at": "2026-12-03T21:12:51.330Z",
+  "file_grain": [
+    {
+      "path": "crates/ro-store/src/store.rs",
+      "why": "Adds BehaviorAcknowledgment and optional last_acknowledged field with schema validation and SQLite index parity."
+    },
+    {
+      "path": "crates/ro-core/src/types.rs",
+      "why": "Adds BehaviorConflictKind, BehaviorConflictStatus, and BehaviorConflictRecord validation."
+    },
+    {
+      "path": "crates/ro-core/src/traceability.rs",
+      "why": "Enforces raw and brace-expanded workspace glob confinement in validate_applies_to_pattern and path_matches_pattern."
+    },
+    {
+      "path": "crates/ro-core/src/acceptance.rs",
+      "why": "Surfaces live Active Behavior Conflicts table in BeforeYouAcceptReport while keeping zero-conflict digests identical."
+    },
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Implements behavior amend, relocate, acknowledge, report-conflict, conflict retirement clearing, and conflict close-gating."
+    },
+    {
+      "path": "crates/ro-cli/src/args.rs",
+      "why": "Registers closed long options --against, --resolves-conflict, --supports, and --to."
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "Dispatches ro behavior amend, relocate, acknowledge, report-conflict, and live conflict display in behavior list."
+    }
+  ],
+  "amended_by": [
+    "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior"
+  ],
+  "last_amended": {
+    "at": "2026-12-03T21:12:51.330Z",
+    "goal_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior"
+  }
+}

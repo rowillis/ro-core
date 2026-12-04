@@ -17,313 +17,322 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "`ro behavior amend --id <B-ID>` updates any requested combination of `--statement <S>`, `--supports <O-ID>...`, `--applies-to <PATH>...`, and `--resolves-conflict <CONF-ID>`, refusing `not_found`, `invalid_state_transition` (`Retired`), `invalid_argument` (missing/unconfirmed outcome, dropped primary outcome, empty `--statement`, unknown conflict ID), or `path_outside_workspace` (`..`, leading `/`, Windows drive prefix) with zero changes to `.ro/behaviors/*.json` or `ro behavior list --outcome` query output.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro behavior amend --id <B-ID>` updates any requested combination of `--statement <S>`, `--supports <O-ID>...`, `--applies-to <PATH>...`, and `--resolves-conflict <CONF-ID>`, refusing `not_found`, `invalid_state_transition` (`Retired`), `invalid_argument` (missing/unconfirmed outcome, dropped primary outcome, empty `--statement`, unknown conflict ID), or `path_outside_workspace` (`..`, leading `/`, Windows drive prefix) with zero changes to `.ro/behaviors/*.json` or `ro behavior list --outcome` query output."
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:32:21.713Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "`ro behavior relocate --id <B-ID> --to <GLOB>...` verifies target behavior is `Active` or `Defect`, rejects escaping globs (`path_outside_workspace`), and rejects globs matching zero existing regular workspace files (`invalid_argument`) before updating `.ro/behaviors/<B-ID>.json`; `ro behavior acknowledge --id <B-ID> --why <REASON>` verifies target behavior is `Active` or `Defect` (refusing `Retired` with `invalid_state_transition`) and records git `HEAD` commit SHA, timestamp, and non-empty reason on `.ro/behaviors/<B-ID>.json` (refusing non-git directories with `invalid_state_transition` and empty `--why` with `invalid_argument`).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro behavior relocate --id <B-ID> --to <GLOB>...` verifies target behavior is `Active` or `Defect`, rejects escaping globs (`path_outside_workspace`), and rejects globs matching zero existing regular workspace files (`invalid_argument`) before updating `.ro/behaviors/<B-ID>.json`; `ro behavior acknowledge --id <B-ID> --why <REASON>` verifies target behavior is `Active` or `Defect` (refusing `Retired` with `invalid_state_transition`) and records git `HEAD` commit SHA, timestamp, and non-empty reason on `.ro/behaviors/<B-ID>.json` (refusing non-git directories with `invalid_state_transition` and empty `--why` with `invalid_argument`)."
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:32:21.713Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
-      "title": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro close-check`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.",
-      "status": "pending",
+      "title": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.",
+      "status": "verified",
       "attributes": {
-        "statement": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro close-check`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict."
+        "statement": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.",
+        "wording_corrections_applied": [
+          {
+            "from": "44a321712c0891767a7b36410f4b2559fd47a16942cc1a512698e43cce3bf4de",
+            "from_bare": "44a321712c0891767a7b36410f4b2559fd47a16942cc1a512698e43cce3bf4de",
+            "to": "926ccc1303f6848dafb63c4f0458bee16a99b74a9f9c96491d4df9a593dee6bd",
+            "from_round": "EVD-0039",
+            "decision": "DEC-0001"
+          }
+        ]
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T00:35:50.483Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "Deterministic offline property tests (Slice 1) verify across seeded action sequences (`behavior add`, `amend`, `relocate`, `acknowledge`, `report-conflict`, `retire`, plus invalid inputs) that: deleting and re-opening `ro-index.sqlite` yields identical `ro behavior list --outcome` results to canonical JSON, no self-conflicts/unconfirmed outcomes/escaped globs ever persist, and Slice 1's documented implicit-invariant table holds with zero counterexamples.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Deterministic offline property tests (Slice 1) verify across seeded action sequences (`behavior add`, `amend`, `relocate`, `acknowledge`, `report-conflict`, `retire`, plus invalid inputs) that: deleting and re-opening `ro-index.sqlite` yields identical `ro behavior list --outcome` results to canonical JSON, no self-conflicts/unconfirmed outcomes/escaped globs ever persist, and Slice 1's documented implicit-invariant table holds with zero counterexamples."
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:32:21.713Z"
     },
     {
       "id": "CON-0001",
       "type": "constraint",
       "title": "Turn every bug fixed into a deterministic offline property test",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Turn every bug fixed into a deterministic offline property test"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "Find all implicit invariants and formally prove them or produce and eliminate counterexamples",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Find all implicit invariants and formally prove them or produce and eliminate counterexamples"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:32:21.713Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "RoStore::open auto-rebuilds missing ro-index.sqlite from canonical JSON; ro test/review/certify/preflight probe real git status and HEAD inside git repos; ro finding ignore enforces CON-01 human approval on blocking findings and rejects empty notes, non-Open state, and terminal goals; traceability scans comments only, handles connectors cleanly, and expands dir/**.ext globs; audit/goal_close/preflight verify confirmed outcomes, latest evidence subjects/verdicts, disk test verifies anchors, and defect behaviors (with ro behavior list --status defect); ro goal accept verifies --reviewed digests bound to BeforeYouAcceptReport; ro certify run --mode ladder verifies pinned certification.json when present; and ro surfaces check exits 1 on drift.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoStore::open auto-rebuilds missing ro-index.sqlite from canonical JSON; ro test/review/certify/preflight probe real git status and HEAD inside git repos; ro finding ignore enforces CON-01 human approval on blocking findings and rejects empty notes, non-Open state, and terminal goals; traceability scans comments only, handles connectors cleanly, and expands dir/**.ext globs; audit/goal_close/preflight verify confirmed outcomes, latest evidence subjects/verdicts, disk test verifies anchors, and defect behaviors (with ro behavior list --status defect); ro goal accept verifies --reviewed digests bound to BeforeYouAcceptReport; ro certify run --mode ladder verifies pinned certification.json when present; and ro surfaces check exits 1 on drift.",
         "behavior_id": "B-29645faa"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0004",
       "type": "constraint",
       "title": "ro enforces duplicate ID rejection (area_add, outcome_add, idea_capture, plan_create, behavior_add, decide_request_with_id), closed state transitions (area_confirm, outcome_confirm, plan_approve, plan_close, idea_set_status, behavior_retire, work_start, work_done), cumulative deduplicated work_done changed_paths, goal filter validation and terminal/blocking next() surfacing, ro outcome show, load_effective_policy() in ro authority status, and exclusive store locking around config_pin and store mutations.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro enforces duplicate ID rejection (area_add, outcome_add, idea_capture, plan_create, behavior_add, decide_request_with_id), closed state transitions (area_confirm, outcome_confirm, plan_approve, plan_close, idea_set_status, behavior_retire, work_start, work_done), cumulative deduplicated work_done changed_paths, goal filter validation and terminal/blocking next() surfacing, ro outcome show, load_effective_policy() in ro authority status, and exclusive store locking around config_pin and store mutations.",
         "behavior_id": "B-7e012129"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0005",
       "type": "constraint",
       "title": "ro migrate-from-gdd deterministically converts .gdd/models.json (including custom described cli and acp providers), .gdd/tests.json, and .gdd/certification.json into valid .ro/ schemas, imports findings, decisions, evidence, reviews, certifications, goal authority, secondary outcomes, multi-outcome behavior supports (indexed and audited across BehaviorRecord and RoIndex), and superseded work items, promotes behavior defect metadata into BehaviorStatus::Defect with .ro/behavior-defects/<id>.json, and validates/accounts for checkpoints.json, ledger.json, autonomy.json, and authority.json without silent data loss.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro migrate-from-gdd deterministically converts .gdd/models.json (including custom described cli and acp providers), .gdd/tests.json, and .gdd/certification.json into valid .ro/ schemas, imports findings, decisions, evidence, reviews, certifications, goal authority, secondary outcomes, multi-outcome behavior supports (indexed and audited across BehaviorRecord and RoIndex), and superseded work items, promotes behavior defect metadata into BehaviorStatus::Defect with .ro/behavior-defects/<id>.json, and validates/accounts for checkpoints.json, ledger.json, autonomy.json, and authority.json without silent data loss.",
         "behavior_id": "B-74ab0d91"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0006",
       "type": "constraint",
       "title": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
         "behavior_id": "B-c022dbe9"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0007",
       "type": "constraint",
       "title": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
         "behavior_id": "B-21d2e70d"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0008",
       "type": "constraint",
       "title": "RoEngine manages canonical .ro/ delivery state offline with SystemClock (FixedClock strictly #[cfg(test)]-gated), serializes goal mutators via .ro/.goals-create.lock -> .goal.lock with pre/post-lock precondition checks emitting human_action.stale_state_refused on stale races and rejecting duplicate goal_create with goal_already_exists, matches **/*.rs globs across behavior_list and audit, enforces SDEC-08 goal provenance (planned | tracked-unplanned | emergency-hotfix with emergency_hotfix.break_glass event | unlinked) and DEL-*@vN Handoff capability validation (handoff_capability_mismatch), delegates workspace path confinement and anchor reading to ro_store::safe_fs, scans all changed files for governs:/verifies: anchors without cross-marker bleeding, enforces CON-01 approvals (and PlatformTtyReader Solo TTY confirmation) on area/outcome/plan/decide/config/accept/certify_record_verified, requires the latest non-stale clean test run and certification at goal_close, exposes RoEngine::before_you_accept across all goal statuses, and validates optional FindingRecord.consequence via finding_add_with_consequence.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine manages canonical .ro/ delivery state offline with SystemClock (FixedClock strictly #[cfg(test)]-gated), serializes goal mutators via .ro/.goals-create.lock -> .goal.lock with pre/post-lock precondition checks emitting human_action.stale_state_refused on stale races and rejecting duplicate goal_create with goal_already_exists, matches **/*.rs globs across behavior_list and audit, enforces SDEC-08 goal provenance (planned | tracked-unplanned | emergency-hotfix with emergency_hotfix.break_glass event | unlinked) and DEL-*@vN Handoff capability validation (handoff_capability_mismatch), delegates workspace path confinement and anchor reading to ro_store::safe_fs, scans all changed files for governs:/verifies: anchors without cross-marker bleeding, enforces CON-01 approvals (and PlatformTtyReader Solo TTY confirmation) on area/outcome/plan/decide/config/accept/certify_record_verified, requires the latest non-stale clean test run and certification at goal_close, exposes RoEngine::before_you_accept across all goal statuses, and validates optional FindingRecord.consequence via finding_add_with_consequence.",
         "behavior_id": "B-21f4df25"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0009",
       "type": "constraint",
       "title": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
         "behavior_id": "B-821ddea9"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0010",
       "type": "constraint",
       "title": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
         "behavior_id": "B-8c960fe6"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0011",
       "type": "constraint",
       "title": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
         "behavior_id": "B-0bf8e637"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0012",
       "type": "constraint",
       "title": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
         "behavior_id": "B-b36e6199"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0013",
       "type": "constraint",
       "title": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
         "behavior_id": "B-76792827"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0014",
       "type": "constraint",
       "title": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing canonical JSONL tails or rewriting SQLite index state.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing canonical JSONL tails or rewriting SQLite index state.",
         "behavior_id": "B-637ecd5f"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0015",
       "type": "constraint",
       "title": "path_matches_pattern matches recursive ** glob segments across nested paths without traversal for **/*.rs.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "path_matches_pattern matches recursive ** glob segments across nested paths without traversal for **/*.rs.",
         "behavior_id": "B-af9be405"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0016",
       "type": "constraint",
       "title": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
         "behavior_id": "B-362d9391"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0017",
       "type": "constraint",
       "title": "parse_and_validate_adversarial_report enforces single-frame ro-adversarial/1 syntax and identity, overrides dishonest proposed_verdict pass on any blocker or not_met check, and persists findings with consequences and notes.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "parse_and_validate_adversarial_report enforces single-frame ro-adversarial/1 syntax and identity, overrides dishonest proposed_verdict pass on any blocker or not_met check, and persists findings with consequences and notes.",
         "behavior_id": "B-a0f76f7c"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0018",
       "type": "constraint",
       "title": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
         "behavior_id": "B-bc9951a2"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0019",
       "type": "constraint",
       "title": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
         "behavior_id": "B-0d3e225c"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0020",
       "type": "constraint",
       "title": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
         "behavior_id": "B-4c6f9b78"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0021",
       "type": "constraint",
       "title": "ro mcp serve ignores JSON-RPC notifications without error frames, fails closed instead of deadlocking on Solo interactive TTY confirm when no TTY reader is present, and includes MCP content arrays and structuredContent in tools/call results; ro run synthesizes and delivers non-empty briefs via Exec and ACP v1, propagates non-zero child exit with ok=false, sends session/set_config_option for configured model and reasoning, and parses standard toolCall/options permission payloads accurately.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro mcp serve ignores JSON-RPC notifications without error frames, fails closed instead of deadlocking on Solo interactive TTY confirm when no TTY reader is present, and includes MCP content arrays and structuredContent in tools/call results; ro run synthesizes and delivers non-empty briefs via Exec and ACP v1, propagates non-zero child exit with ok=false, sends session/set_config_option for configured model and reasoning, and parses standard toolCall/options permission payloads accurately.",
         "behavior_id": "B-c85c32f6"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "CON-0022",
       "type": "constraint",
       "title": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
         "behavior_id": "B-c9e94d51"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T22:02:06.034Z"
     },
     {
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement behavior amend, relocate, acknowledge, and report-conflict with conflict close-gating, strict glob confinement, acceptance conflict display, and implicit-invariant proof matrix (`docs/invariants/batch-2a-slice-1.md`)",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -342,16 +351,23 @@
           "crates/ro-cli/src/commands.rs",
           "docs/invariants/batch-2a-slice-1.md"
         ],
-        "plan_row": 152
+        "plan_row": 152,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented ro behavior amend/relocate/acknowledge/report-conflict, strict brace-expanded glob confinement, conflict close-gating across audit/before_you_accept/goal_close, live conflict display, and implicit-invariant proof matrix docs/invariants/batch-2a-slice-1.md (B-945b55cd, amended B-e329adf1).",
+          "scope": "in",
+          "at": "2026-12-03T21:13:11.047Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T21:13:11.047Z"
     },
     {
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify Slice 1 behavior governance, conflict close-gating, bug-to-property regressions, and invariant proofs/counterexamples",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -364,10 +380,2230 @@
           "crates/ro-core/tests/**",
           "crates/ro-cli/tests/**"
         ],
-        "plan_row": 153
+        "plan_row": 153,
+        "criterion_claim": {
+          "criterion": "SC-0004",
+          "claim": "Verified Slice 1 offline seeded property tests (batch_2a_slice_1_properties: 4 passed), store contracts (21 passed), core engine (28 passed), and compiled CLI E2E suite (ro_cli_e2e: 14 passed) with zero regressions.",
+          "scope": "in",
+          "at": "2026-12-03T21:13:12.511Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-03T21:13:12.511Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "14 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "Cargo.lock",
+          "crates/ro-cli/Cargo.toml",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-core/Cargo.toml",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-store/Cargo.toml",
+          "crates/ro-store/src/store.rs",
+          "docs/invariants/batch-2a-slice-1.md"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-03T21:13:11.047Z",
+      "updated_at": "2026-12-03T21:13:11.047Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "4 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-store/tests/ro_store_contracts.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-03T21:13:12.511Z",
+      "updated_at": "2026-12-03T21:13:12.511Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "Registry test run fail",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "fingerprint": "sha256:8eff593c5f4ea01ab4eaf65ffdda59b0123fed443fb5cc5b0b98195be7fe803b",
+        "commit": "75298de4b070525a5ee1b365848337ef24340a77",
+        "dirty": false,
+        "tests": 1,
+        "passed": 0,
+        "failed": 1,
+        "untraced_skipped": [],
+        "duration_ms": 1129040,
+        "run_id": "RUN-20261203T211354Z-75298de4",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "6f700043ab51dcec6627fdcb21fab9042d0b89f269bd044be6afe24c259bd8e7",
+        "entries_pass": 0,
+        "entries_pending": 1,
+        "entries_fail": 0,
+        "exit_only_entries": 0,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T211354Z-75298de4.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "8b7c55eb622eff6a6b141cce8c3e0492d5d26e254ef629d4df14774253645a8e"
+      },
+      "created_at": "2026-12-03T21:13:54.948Z",
+      "updated_at": "2026-12-03T21:13:54.948Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "fingerprint": "sha256:8eff593c5f4ea01ab4eaf65ffdda59b0123fed443fb5cc5b0b98195be7fe803b",
+        "commit": "e507809ab9020d86502afae749d7597e389120fc",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 1160910,
+        "run_id": "RUN-20261203T213412Z-e507809a",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 3,
+        "registry_digest": "c513a9738001e70d854df0e477eca8cb7a66bd12e39c0a3a7e5f388f516f4039",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "8b7c55eb622eff6a6b141cce8c3e0492d5d26e254ef629d4df14774253645a8e"
+      },
+      "created_at": "2026-12-03T21:34:12.366Z",
+      "updated_at": "2026-12-03T21:34:12.366Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "No Slice 1 test exercises BehaviorStatus::Defect with behavior amend, relocate, acknowledge, or report-conflict",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "No Slice 1 test exercises BehaviorStatus::Defect with behavior amend, relocate, acknowledge, or report-conflict",
+        "subject_id": "SC-0002",
+        "affected_node_ids": [
+          "SC-0002",
+          "SC-0004",
+          "CON-0002"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0002 explicitly requires relocate and acknowledge to accept Active or Defect behaviors (and Invariant I1 covers amend and report-conflict on Defect), but neither batch_2a_slice_1_properties.rs nor ro_cli_e2e.rs creates a Defect behavior; removing Defect support would fail zero tests.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000012",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-03T22:01:16.813Z",
+          "by": "controller"
+        },
+        "resolution": "Added defect_behavior_accepts_amend_relocate_acknowledge_and_report_conflict, seeded Defect behavior B-DEF in seeded_behavior_governance_state_and_index_parity, and CLI Defect tests in batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e covering BehaviorStatus::Defect across amend, relocate, acknowledge, and report-conflict."
+      },
+      "created_at": "2026-12-03T22:01:16.813Z",
+      "updated_at": "2026-12-03T22:06:57.200Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "Conflict close-gating tests do not isolate applies_to path overlap, secondary-outcome overlap, against-endpoint overlap, unrelated conflict non-interference, or retire-based close unblock despite I7 claims",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "Conflict close-gating tests do not isolate applies_to path overlap, secondary-outcome overlap, against-endpoint overlap, unrelated conflict non-interference, or retire-based close unblock despite I7 claims",
+        "subject_id": "SC-0003",
+        "affected_node_ids": [
+          "SC-0003",
+          "SC-0004",
+          "CON-0002"
+        ],
+        "blocking_claim": {
+          "reason": "Both Slice 1 conflict tests overlap on primary outcome_id and behavior_id and only clear via amend; deleting path_match, secondary_outcomes, or touches_goal(against) fails zero tests, retire-based audit/close unblock is untested, and docs/invariants/batch-2a-slice-1.md Row I7 falsely claims all three overlap modes and retirement unblock are tested.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000012",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-03T22:01:32.470Z",
+          "by": "controller"
+        },
+        "resolution": "Added conflict_close_gating_isolates_all_overlap_modes_non_interference_and_retire_unblock (Cases A-E) plus CLI retire-unblock tests verifying unrelated conflict non-interference, isolated applies_to path overlap, isolated secondary_outcomes overlap, isolated against-endpoint overlap, and retire-based close unblock; synced docs/invariants/batch-2a-slice-1.md Row I7."
+      },
+      "created_at": "2026-12-03T22:01:32.470Z",
+      "updated_at": "2026-12-03T22:06:57.736Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "Missing tests for absent/duplicate/empty supports, empty statement invalid_argument code, and multi-glob relocate atomicity despite SC-0001 and I3/I5 claims",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "Missing tests for absent/duplicate/empty supports, empty statement invalid_argument code, and multi-glob relocate atomicity despite SC-0001 and I3/I5 claims",
+        "subject_id": "SC-0001",
+        "affected_node_ids": [
+          "SC-0001",
+          "SC-0004",
+          "CON-0002"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0001 requires invalid_argument on missing outcomes and empty statements, and docs/invariants/batch-2a-slice-1.md Rows I3 and I5 claim tests inject missing/duplicate/empty supports and multi-glob partial-match relocate atomicity, but batch_2a_slice_1_properties.rs and ro_cli_e2e.rs omit missing/duplicate/empty supports, never pass multiple globs to relocate, and only assert res.is_err() on adversarial amend.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000012",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-03T22:01:44.195Z",
+          "by": "controller"
+        },
+        "resolution": "Added amend_and_relocate_atomicity_and_exact_error_codes_property, tightened op==4 adversarial amend error-code assertions in seeded_behavior_governance_state_and_index_parity, and added CLI E2E checks covering empty statement, missing/duplicate supports, empty/missing/retired outcomes, and multi-glob relocate atomicity; synced docs/invariants/batch-2a-slice-1.md Rows I3/I5."
+      },
+      "created_at": "2026-12-03T22:01:44.195Z",
+      "updated_at": "2026-12-03T22:06:58.274Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "5a05772b69a8e7eee9bea0c201a2e4c0a190e37a462a94ba6c8dc68597f78e9e",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "4baa5b5182c1e6b6c670d5c2eb9feb3508990659b4345b00c065df89659f4652",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:86ab59fa51b862f670b622a31941a8a28deb9bacd663be430362d3c07e741292"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "d05d96ec22a73c4841e1a4494172398ae3408e2bdad6cc9d89152e1b96f34504",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:9f83300104444a3f00c936c102333807fc925b3592933f06dc0dc354419a8d93"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "51c3aaeb51cfc816af3babcc900fefef77ff67ed245b27481ea01afc4ad867b9",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:9dc0b919a9e419e52ab5669f46eff0872603cab3a6ffcfb00d97843e3cac9bcd"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "9c21f7ec1acc393f419b019d31558d9e7d8d924cb04f2d6834484bd82ea604ba",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:4575c99a372b0fbda10723a6f9a51e68057fefb3c967240208aa49c0b7edbe38"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "1dc640b5c17b0fb68b4756135e5be49a57e1930df320367b76f8a54fe7acc05c",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:33adea53321fd2e95d916867a580e6da4d299da58603fcca1afb4f749f723705"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "aa9c113edb3caed59617dedeedf46f4669ed28338e18dbcaf18c093b55bcfbd4",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:4ead1488fab96162d9572b69738ed5200704e8d1095610acce57c1e8dfd4a368"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "cceecbbeec06016b283282bc85df821c40fc17b667e61e68bce9f6c3bc6f0494",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:67fe002619c04825f184313bf3d593559cd98895f5de208463915ffff822b403"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0010",
+        "fingerprint": "b854e67626a98d25e5a47ad9cff0d4943c390fbc83894a4d9bc75b77218c0449",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:b7cc039d29a0a3817affbce44243aa52bc70e58ff1151844a3d7c431a0457a37"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0011",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0011",
+        "fingerprint": "6727c294aa319ef7a3e5252f87d6c723c03fad3f934a1243066eef91fd77c21a",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:a601cb2f43951702e3066802daeb21e906ed2aa6f6c36ccdee5d033dcd38ecb3"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0012",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0012",
+        "fingerprint": "b4067b33112a989513d0a7055a066d2a7b180b278874bf1701ae9aab612e6578",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:cce6db6791bef7b473758aecabe33a81913b7935728d0ede0aec403600995adb"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0013",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0013",
+        "fingerprint": "61b78a83456d11521855e9d3ca31b44c80e79a5293da67747a8a41239d4f90a3",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f61319ef344d155ac3868d4c745af900ec83bb741d80aa3ef53ee20f6354aa6f"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0014",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0014",
+        "fingerprint": "c70a3d5fb99f8883ac90b92d75e4639fd11492f04339e45f0786a16d4c38ab10",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e506e6a82c1caacadf01d6367c446ab4d4442ecc4816076f10537056d7ade23a"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0015",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0015",
+        "fingerprint": "ce4ef1e0065337bcc05a509f808cdccdfb4d89f9410738e4c9f812f51103c978",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:1be2e660c71aca48789c9a844ad09ee7d2c950e21531516f50e00611dd4af394"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0016",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0016",
+        "fingerprint": "0b1a50741683e047337c7b774aa45400714905295e26829b2ccf3049c7dcaac0",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:62564e26682e3f31e6568915515db63034c30256ac9cfdfaf135624d5e35388f"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0017",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0017",
+        "fingerprint": "38ce2f039cf6b2e4245c2158a9187216d5c9e7ca7a9b9eb492e6e55f165ac558",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:2b68881462ac0fc140611b8fca881c776877a782243dcd47b6c607566ef6e50a"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0018",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0018",
+        "fingerprint": "7f6ad18b491fe864f9e2ecbc2a02c56cdc04e4a7abb47a1b8d7c3508267770f7",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:8fba50dbaf4eede61bc8c251b1c86c0c99f790f305c644dcedb0b7058d947714"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0019",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0019",
+        "fingerprint": "ff13124d1b66c20a1999d9dfaf222cd90c0c1cc670772df880f9664b8b1d95a6",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:cce6db6791bef7b473758aecabe33a81913b7935728d0ede0aec403600995adb"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0020",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0020",
+        "fingerprint": "c61b90553f35e60995dc1cae86e385b293bd54c0e4f01b70071cceccff03cd65",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:54100e5e2fe29977c428b535998e7351e218da9cdbf716e01b560622be023bbf"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0022",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0021",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0021",
+        "fingerprint": "3ea69b68fa7f0ee81d9311819e199748683444cda7d388faec632b82c6b44046",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:32499898f229f88b120119799fbf494ee79c5b585e57e2e33639342921638fbd"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0023",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0022",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0022",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "Independent code and diff review at HEAD plus controller clean test run RUN-20261203T213412Z-e507809a and surfaces check confirm brace-smuggling bug property test (CON-0001) and zero regressions across preserved behaviors CON-0003 through CON-0022.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T213412Z-e507809a.json",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:063ab94b454e3d151765dacc5d53d0f3e6a0d11a0fa54755e9afc90af5526eda"
+      },
+      "created_at": "2026-12-03T22:02:06.034Z",
+      "updated_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "id": "EVD-0024",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "fingerprint": "sha256:8eff593c5f4ea01ab4eaf65ffdda59b0123fed443fb5cc5b0b98195be7fe803b",
+        "commit": "de039087480fbe914be105f3754610e6107ab0d1",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 1180326,
+        "run_id": "RUN-20261203T220706Z-de039087",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 4,
+        "registry_digest": "22af346c5ba75e7ab180e650c90d76802b03e450e27f3be5c30d1624599a8835",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T220706Z-de039087.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "8b7c55eb622eff6a6b141cce8c3e0492d5d26e254ef629d4df14774253645a8e"
+      },
+      "created_at": "2026-12-03T22:07:06.124Z",
+      "updated_at": "2026-12-03T22:07:06.124Z"
+    },
+    {
+      "id": "EVD-0025",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "dbc6a5260cb3670c3696c5c33b9c0d77899e3eb749a1ef0792a13b6bf1220851",
+        "summary": "Independent review at HEAD b358dbf4 verified FIND-0001..FIND-0003 fixes and SC-0001..SC-0004 + CON-0002 (I1..I10) against code, clean controller test run RUN-20261203T220706Z-de039087 (zero source diff to HEAD), surfaces check (0 drift), and targeted runs of batch_2a_slice_1_properties (7/7) and batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e (1/1). SC-0003 ro close-check lands in Slice 2 via shared RoEngine::audit().",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T220706Z-de039087.log",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-1.md",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T22:32:21.713Z",
+      "updated_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "id": "EVD-0026",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "08e24d69c4c0dd27c6cd62e1975c2ba6df82a6e1f0c5ef3e37f57cee592dccbc",
+        "summary": "Independent review at HEAD b358dbf4 verified FIND-0001..FIND-0003 fixes and SC-0001..SC-0004 + CON-0002 (I1..I10) against code, clean controller test run RUN-20261203T220706Z-de039087 (zero source diff to HEAD), surfaces check (0 drift), and targeted runs of batch_2a_slice_1_properties (7/7) and batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e (1/1). SC-0003 ro close-check lands in Slice 2 via shared RoEngine::audit().",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T220706Z-de039087.log",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-1.md",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T22:32:21.713Z",
+      "updated_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "44a321712c0891767a7b36410f4b2559fd47a16942cc1a512698e43cce3bf4de",
+        "summary": "Independent review at HEAD b358dbf4 verified FIND-0001..FIND-0003 fixes and SC-0001..SC-0004 + CON-0002 (I1..I10) against code, clean controller test run RUN-20261203T220706Z-de039087 (zero source diff to HEAD), surfaces check (0 drift), and targeted runs of batch_2a_slice_1_properties (7/7) and batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e (1/1). SC-0003 ro close-check lands in Slice 2 via shared RoEngine::audit().",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T220706Z-de039087.log",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-1.md",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T22:32:21.713Z",
+      "updated_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "id": "EVD-0028",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "b96d98733390a17a515e1e9974ac959355077fe25613aba8dc554321c5e0e66d",
+        "summary": "Independent review at HEAD b358dbf4 verified FIND-0001..FIND-0003 fixes and SC-0001..SC-0004 + CON-0002 (I1..I10) against code, clean controller test run RUN-20261203T220706Z-de039087 (zero source diff to HEAD), surfaces check (0 drift), and targeted runs of batch_2a_slice_1_properties (7/7) and batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e (1/1). SC-0003 ro close-check lands in Slice 2 via shared RoEngine::audit().",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T220706Z-de039087.log",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-1.md",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T22:32:21.713Z",
+      "updated_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "id": "EVD-0029",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "2fc6fb6c170b5e3335d7d4eadfa62201944414183bd8bac16fbe5808f19729ec",
+        "summary": "Independent review at HEAD b358dbf4 verified FIND-0001..FIND-0003 fixes and SC-0001..SC-0004 + CON-0002 (I1..I10) against code, clean controller test run RUN-20261203T220706Z-de039087 (zero source diff to HEAD), surfaces check (0 drift), and targeted runs of batch_2a_slice_1_properties (7/7) and batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e (1/1). SC-0003 ro close-check lands in Slice 2 via shared RoEngine::audit().",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T220706Z-de039087.log",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-1.md",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/commands.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T22:32:21.713Z",
+      "updated_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "id": "EVD-0030",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "cceecbbeec06016b283282bc85df821c40fc17b667e61e68bce9f6c3bc6f0494",
+        "summary": "Clean-HEAD workspace test run RUN-20261203T220706Z-de039087 on de03908 verified acceptance report uncovered-paths, unlinked-behaviors, and ignored_blocking_findings contracts across ro_core_engine and ro_cli_e2e after FIND-0001..FIND-0003 test additions.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T220706Z-de039087.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:8370d7a9abfef9a8b7110a566fd8b20e94d2b3f55e664f7321d12219bb485a46"
+      },
+      "created_at": "2026-12-03T22:34:00.080Z",
+      "updated_at": "2026-12-03T22:34:00.080Z"
+    },
+    {
+      "id": "EVD-0031",
+      "type": "evidence",
+      "title": "test pass for CON-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0010",
+        "fingerprint": "b854e67626a98d25e5a47ad9cff0d4943c390fbc83894a4d9bc75b77218c0449",
+        "summary": "Clean-HEAD workspace test run RUN-20261203T220706Z-de039087 on de03908 verified acceptance report uncovered-paths, unlinked-behaviors, and ignored_blocking_findings contracts across ro_core_engine and ro_cli_e2e after FIND-0001..FIND-0003 test additions.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T220706Z-de039087.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:a38f281b653d26cce745e7eae3d82c50ccfb910e8dae30f197fbb34d5c97577a"
+      },
+      "created_at": "2026-12-03T22:34:00.080Z",
+      "updated_at": "2026-12-03T22:34:00.080Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "1cde152a-37f3-47a2-b440-32382c4c78bb",
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012",
+            "CON-0013",
+            "CON-0014",
+            "CON-0015",
+            "CON-0016",
+            "CON-0017",
+            "CON-0018",
+            "CON-0019",
+            "CON-0020",
+            "CON-0021",
+            "CON-0022",
+            "O-18bdb603",
+            "O-1394d83e",
+            "O-fa6495fc"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027",
+            "EVD-0028",
+            "EVD-0029",
+            "EVD-0030",
+            "EVD-0031"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-ro-parity-hardening-batch-2a-behavior/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027",
+            "EVD-0028",
+            "EVD-0029",
+            "EVD-0030",
+            "EVD-0031",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+        "contract_fingerprint": "a496fca48620f761c29a2d7fddd78d1e8a65f9a52210a40c5e9cdc9ec2c9c0e0",
+        "code_fingerprint": "7a29db53eea6597049eb36a65d9b35b391d8c6a9e1015b820474b87895715dc1",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:a4c748bdb74fc9d500c749887bb37b75d662566f846d572c2ba107405b9cc5c8",
+        "transcript_fingerprint": "sha256:1e169689fe43b4902d1a47ea2318dd376d44f206054425850c25901cab0c4d86",
+        "report_path": ".gdd/reviews/GOAL-2026-12-ro-parity-hardening-batch-2a-behavior/1cde152a-37f3-47a2-b440-32382c4c78bb.report.json",
+        "rung": {
+          "provider": "gemini",
+          "model": "gemini-4-neon-high",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "findings",
+            "finding_refs": [
+              "F-1"
+            ],
+            "rationale": "Most of `ro behavior amend` is implemented cleanly (updating any combination of statement, supports, applies_to, resolves_conflict; refusing missing/unconfirmed/retired/duplicate/primary-dropping outcomes, empty statements, unknown/foreign/resolved conflicts, and Retired behaviors atomically), but `validate_applies_to_pattern` / `is_pattern_confined` fails to strip leading `./` prefixes and fails to reject `~<user>` prefixes, so escaping globs such as `.//etc/passwd`, `./C:/Windows/win.ini`, `./{/etc/passwd,src/a.rs}`, and `~root/secret.rs` succeed with exit 0 and persist to `.ro/behaviors/<B-ID>.json` instead of failing with `path_outside_workspace`.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:1042-1098",
+                "input_origin": "direct code review of validate_applies_to_pattern and is_pattern_confined",
+                "expected": "Leading `/`, Windows drive prefixes `X:`, and `~` home prefixes (including after `./` prefix or inside brace expansions) are refused with `path_outside_workspace`.",
+                "observed": "`is_pattern_confined` checks `starts_with('/')`, `== \"~\" || starts_with(\"~/\")`, and `bytes[0..2]` drive prefixes on raw `candidate.trim()` without stripping leading `./`, and omits `~<user>` forms, so `.//etc/passwd`, `./C:/Windows/win.ini`, `./{/etc/passwd,src/a.rs}`, and `~root/secret.rs` return `Ok(())`."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1184-1327",
+                "input_origin": "direct code review of RoEngine::behavior_amend",
+                "expected": "Escaping `--applies-to` globs fail closed with `path_outside_workspace` with zero changes to `.ro/behaviors/*.json`.",
+                "observed": "`behavior_amend` delegates glob confinement exclusively to `validate_applies_to_pattern`, so `./`-prefixed and `~<user>` escaping patterns pass validation and are persisted via `write_behavior_locked`."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "findings",
+            "finding_refs": [
+              "F-1"
+            ],
+            "rationale": "`ro behavior acknowledge` satisfies all requirements (Active/Defect parity, Retired and non-git `invalid_state_transition`, empty `--why` `invalid_argument`, exact git HEAD SHA recording), and `ro behavior relocate` verifies Active/Defect status and non-symlink regular workspace file matching, but `ro behavior relocate` shares the `is_pattern_confined` bypass (`F-1`): `./{/etc/passwd,src/a.rs}` and `./{C:/Windows/win.ini,src/a.rs}` succeed with exit 0 and persist into `.ro/behaviors/<B-ID>.json` (because `path_matches_pattern` strips `./` and matches the `src/a.rs` branch), `{src/a.rs,~root/secret.rs}` succeeds with exit 0, and `./C:/Windows/win.ini` / `.//etc/passwd` return `invalid_argument` instead of `path_outside_workspace`.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:1042-1158",
+                "input_origin": "direct code review of validate_applies_to_pattern and path_matches_pattern",
+                "expected": "Escaping globs passed to `ro behavior relocate --to` are rejected with `path_outside_workspace` before scanning or updating `.ro/behaviors/<B-ID>.json`.",
+                "observed": "`validate_applies_to_pattern(\"./{/etc/passwd,src/a.rs}\")` accepts both `.//etc/passwd` and `./src/a.rs`; `path_matches_pattern` then strips `./`, drops `/etc/passwd`, and matches `src/a.rs`, allowing `behavior_relocate` to succeed and persist the escaping glob. Single escaping `./C:/Windows/win.ini` passes `validate_applies_to_pattern` and fails later with `invalid_argument` instead of `path_outside_workspace`."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1329-1420",
+                "input_origin": "direct code review of RoEngine::behavior_relocate and RoEngine::behavior_acknowledge",
+                "expected": "`behavior_relocate` rejects escaping globs with `path_outside_workspace` and zero-match globs with `invalid_argument`; `behavior_acknowledge` records git HEAD SHA, timestamp, and reason on Active/Defect behaviors.",
+                "observed": "`behavior_acknowledge` enforces all rules cleanly; `behavior_relocate` delegates confinement to `validate_applies_to_pattern` and therefore inherits the `./`-prefix and `~<user>` bypass."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "`ro behavior report-conflict` writes `.ro/behavior-conflicts/<CONF-ID>.json`, refuses self-conflict, missing/retired behaviors, invalid kind, and empty rationale, displays live active conflicts in `ro behavior list --json` (and human output) and `ro goal acceptance-report`, blocks `ro audit`, `ro preflight`, and `ro goal close` whenever either endpoint's `applies_to` matches goal `changed_paths` or supported outcomes intersect primary/secondary goal outcomes, and clears blocks via `ro behavior amend --resolves-conflict` or `ro behavior retire`. The reference to `ro close-check` in SC-0003 is a wording mismatch (documented under Wording corrections) because `ro close-check` is Slice 2's deliverable (`O-18bdb603`) and `B-945b55cd` specifies `audit`/`preflight`/`goal_close`.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1422-1519",
+                "input_origin": "direct code review of behavior_report_conflict, behavior_conflict_list, and live_active_behavior_conflicts",
+                "expected": "Self-conflict, empty rationale, missing or retired behaviors are refused; valid conflicts persist under `.ro/behavior-conflicts/<CONF-ID>.json`.",
+                "observed": "All preconditions and validations run before `atomic_write_json`; retired behaviors are excluded from live conflicts and cleared on `behavior_retire`."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2639-2652",
+                "input_origin": "direct code review of audit, preflight, goal_close, and goal_relevant_active_conflicts (lines 3233-3288)",
+                "expected": "Active conflicts touching either endpoint's `applies_to` or supported outcomes block `audit`, `preflight`, and `goal_close` until resolved or retired.",
+                "observed": "`goal_relevant_active_conflicts` checks both `primary` and `against` across `supported_outcome_ids()` (vs primary + secondary goal outcomes) and `applies_to` (vs `checked_paths`), and feeds both `audit` (used by `preflight` and `goal_close`) and `before_you_accept`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Slice 1 conflict property and CLI E2E tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), covering `conflict_close_gating_isolates_all_overlap_modes_non_interference_and_retire_unblock` and `batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e`."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "findings",
+            "finding_refs": [
+              "F-1"
+            ],
+            "rationale": "Deterministic offline seeded property tests in `crates/ro-core/tests/batch_2a_slice_1_properties.rs` verify SQLite rebuild parity, Defect parity, conflict gating, and exact error codes across seeded action sequences, but Slice 1's documented implicit-invariant table (`docs/invariants/batch-2a-slice-1.md` Row I4) does NOT hold with zero counterexamples: `./`-prefixed escaping globs (`./{/etc/passwd,src/a.rs}`, `./{C:/Windows/win.ini,src/a.rs}`, `.//etc/passwd`, `./C:/Windows/win.ini`) and `~<user>` globs (`~root/secret.rs`, `{src/a.rs,~root/secret.rs}`) bypass `validate_applies_to_pattern` and persist into `.ro/behaviors/*.json`.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "docs/invariants/batch-2a-slice-1.md:12",
+                "input_origin": "comparison of Row I4 invariant claim against crates/ro-core/src/traceability.rs:1042-1098",
+                "expected": "Row I4 holds with zero counterexamples: no accepted `applies_to` or `--to` glob (or brace branch) starts with `/`, `\\`, `~`, `~/`, Windows drive `X:`, or contains `..`.",
+                "observed": "`is_pattern_confined` accepts `./`-prefixed leading `/`, `X:`, and `~` globs as well as `~<user>` globs, providing direct counterexamples that persist through `behavior_amend`, `behavior_relocate`, and `behavior_add`."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_slice_1_properties.rs:210-275",
+                "input_origin": "inspection of glob_confinement_counterexamples_and_property_test",
+                "expected": "Property tests cover escaping globs including `./`-prefixed and `~<user>` forms.",
+                "observed": "`escaping` array omits `./`-prefixed `/`, `X:`, `~`, brace-smuggled `./{/etc/passwd,src/a.rs}`, and `~<user>` forms, leaving the bypass untested."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Every bug discovered and fixed during Slice 1 development and advisor review (`validate_applies_to_pattern` brace/root/drive/tilde escapes, `FIND-0001` Defect parity, `FIND-0002` isolated conflict overlap modes and retire unblock, `FIND-0003` missing/duplicate/empty supports and multi-glob relocate atomicity) was converted into deterministic offline property/regression tests in `crates/ro-core/tests/batch_2a_slice_1_properties.rs`.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_slice_1_properties.rs:209-1370",
+                "input_origin": "direct code review of Slice 1 property test suite",
+                "expected": "Each fixed bug has a corresponding deterministic offline property test.",
+                "observed": "Suite contains fixed-seed and exhaustive tests for Row I4 counterexamples, `FIND-0001`, `FIND-0002`, and `FIND-0003`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Property tests pass offline.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`)."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "findings",
+            "finding_refs": [
+              "F-1"
+            ],
+            "rationale": "`docs/invariants/batch-2a-slice-1.md` enumerates implicit invariants I1–I10, but Row I4's proof argument is unsound and admits uneliminated counterexamples: `is_pattern_confined` neither strips leading `./` prefixes (which `path_matches_pattern` strips) nor rejects `~<user>` prefixes, allowing `./{/etc/passwd,src/a.rs}`, `./{C:/Windows/win.ini,src/a.rs}`, `.//etc/passwd`, `./C:/Windows/win.ini`, and `~root/secret.rs` to persist.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "docs/invariants/batch-2a-slice-1.md:12",
+                "input_origin": "formal audit of Row I4 proof sketch against traceability.rs",
+                "expected": "Every implicit invariant is either validly proved or has all counterexamples eliminated.",
+                "observed": "Row I4 claims no accepted pattern or branch starts with `/`, `\\`, `~`, `~/`, or Windows drive `X:`, but `is_pattern_confined` (`crates/ro-core/src/traceability.rs:1042-1055`) lets `~root/secret.rs` and `./`-prefixed escapes pass."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-29645faa`): `RoStore::open` auto-rebuild, git hygiene probing, `finding ignore` CON-01 gating, comment-only traceability and `dir/**.ext` globs, `audit`/`goal_close`/`preflight` checks, `goal accept --reviewed`, `certify run --mode ladder`, and `surfaces check` remain intact; `audit` and `preflight` add conflict gating without regressing existing checks.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2518-2832",
+                "input_origin": "direct code review of audit, preflight, and goal_close",
+                "expected": "Existing close-gate, outcome, evidence, defect, and anchor checks are preserved.",
+                "observed": "Only additive conflict close-gating was inserted at lines 2639-2651; all existing checks are unchanged."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "All workspace Rust tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0004 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-7e012129`): duplicate ID rejection, closed state transitions (including `behavior_retire` accepting `Active | Defect` and refusing `Retired`), cumulative `work_done` paths, `next()`, `outcome show`, `authority status`, and exclusive `.store.lock` around store mutations are preserved; new behavior mutators also acquire `.store.lock` exclusively.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1164-1182",
+                "input_origin": "direct code review of behavior_retire and new behavior mutators",
+                "expected": "Closed transitions and exclusive store locking are preserved.",
+                "observed": "`behavior_retire` retains `Active | Defect -> Retired` under `.store.lock` and uses `read_behavior_exact` for exact `not_found` semantics."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Existing state-machine and uniqueness tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0005 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0005",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-74ab0d91`): `crates/ro-core/src/migrate.rs` changed only by initializing `last_acknowledged: None` on migrated `BehaviorRecord` structs; multi-outcome supports, defect promotion, and lossless GDD migration logic are unchanged.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:723-736",
+                "input_origin": "direct code review of stage_behaviors diff",
+                "expected": "Migration behavior and schemas remain lossless and valid.",
+                "observed": "Only `last_acknowledged: None` was added to satisfy the optional `BehaviorRecord` field."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Migration tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0006 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0006",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-c022dbe9`): goal mutator lock serialization (`.goals-create.lock` -> `.goal.lock`) and `human_action.stale_state_refused` emission while retaining `ApprovalReceipt` were untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2848-2947",
+                "input_origin": "direct code review of goal_accept_with_reviewed and goal lock helpers",
+                "expected": "Lock ordering and stale-state refusal logic are unchanged.",
+                "observed": "No edits touched `.goals-create.lock`, `.goal.lock`, or `record_stale_state_refusal`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Concurrency and stale-state tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0007 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0007",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-21d2e70d`): `RoEngine::goal_create` duplicate goal ID rejection (`CoreError::GoalAlreadyExists`) was untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "`goal_create` duplicate rejection tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0008 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0008",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-21f4df25`): offline `SystemClock`, `#[cfg(test)]`-gated `FixedClock`, goal locking, SDEC-08 provenance, handoff capability checks, `safe_fs` confinement/anchor scanning, CON-01 approvals, `before_you_accept` across all goal statuses, and `finding_add_with_consequence` remain intact.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2480-2513",
+                "input_origin": "direct code review of before_you_accept and engine diff",
+                "expected": "Core `RoEngine` guarantees remain preserved.",
+                "observed": "`before_you_accept` remains available across all goal statuses and passes relevant active conflicts to `build_before_you_accept_report`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "All `ro_core_engine` tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0009 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0009",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-821ddea9`): `build_before_you_accept_report` still enumerates every non-`.ro`/`.gdd` changed code path unmatched by any active behavior (`uncovered_code_paths`) and every active behavior with an empty, missing, or unconfirmed outcome (`unlinked_behaviors`).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/acceptance.rs:201-323",
+                "input_origin": "direct code review of build_before_you_accept_report",
+                "expected": "`uncovered_code_paths` and `unlinked_behaviors` enumeration logic is unchanged.",
+                "observed": "Lines 201-323 are untouched; `active_behavior_conflicts` is added separately without altering uncovered/unlinked calculations."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0030",
+                "input_origin": "refreshed preservation evidence on HEAD alongside Gates at HEAD",
+                "expected": "Acceptance report tests pass.",
+                "observed": "EVD-0030 and Gates at HEAD (`T-5e72f8b2`, `run_pass`) confirm passing tests."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0010",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-8c960fe6`): `BeforeYouAcceptReport::ignored_blocking_findings` filtering, sorting, Summary row, and Ignored Blocking Findings Markdown table rendering are unchanged, and zero-conflict reports keep byte-identical Markdown and digests.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/acceptance.rs:274-283",
+                "input_origin": "direct code review of build_before_you_accept_report and render_acceptance_markdown",
+                "expected": "`ignored_blocking_findings` and its Markdown table remain unchanged.",
+                "observed": "`ignored_blocking_findings` logic is untouched; `## Active Behavior Conflicts` is emitted only when `!active_behavior_conflicts.is_empty()`."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0031",
+                "input_origin": "refreshed preservation evidence on HEAD alongside Gates at HEAD",
+                "expected": "Ignored blocking findings tests pass.",
+                "observed": "EVD-0031 and Gates at HEAD (`T-5e72f8b2`, `run_pass`) confirm passing tests."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0011",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-0bf8e637`): adding `against`, `resolves-conflict`, `supports`, and `to` to `KNOWN_OPTIONS` preserves strict closed per-command `args.validate(...)` enforcement across all Stream 1 commands and all new `behavior` subcommands; `--now`, `--certification-config`, CON-01, CON-04, ACP v1, and `ro status --goal --json` behavior are unchanged.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/args.rs:24-103",
+                "input_origin": "direct code review of args.rs and commands.rs",
+                "expected": "Per-command option/flag/positional validation remains closed across all commands.",
+                "observed": "Every command including `behavior amend|relocate|acknowledge|report-conflict` calls `args.validate(...)` with an explicit closed allowlist."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "All `ro_cli_e2e` tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0012 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0012",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-b36e6199`): `ro test run` and `ro certify run` failure record persistence and exit 1 / `ok=false` stdout formatting in `crates/ro-cli/src/commands.rs` were untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Failure-record exit-code tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0013 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0013",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-76792827`): `ro-store` atomic temp+fsync+rename writes, JSONL tail recovery, and SQLite WAL indexing are preserved; `BehaviorRecord` only adds optional `#[serde(default, skip_serializing_if = \"Option::is_none\")] last_acknowledged` with field validation.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/store.rs:52-75",
+                "input_origin": "direct code review of BehaviorRecord and BehaviorAcknowledgment",
+                "expected": "Canonical atomic persistence and SQLite WAL indexing remain backward-compatible and valid.",
+                "observed": "`last_acknowledged` is optional with `#[serde(default)]` and validated in `BehaviorRecord::validate`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "All `ro_store_contracts` tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0014 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0014",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-637ecd5f`): `RoIndex::rebuild_from_canonical` in `crates/ro-store/src/index.rs` was untouched and still acquires `.store.lock` exclusively before tail repair or index rewrite.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/index.rs:378-382",
+                "input_origin": "direct code review of RoIndex::rebuild_from_canonical",
+                "expected": "`.store.lock` is acquired exclusively before canonical rebuild.",
+                "observed": "`OsLockHandle::acquire_exclusive(ro_dir.join(\".store.lock\"), DEFAULT_LOCK_TIMEOUT)` executes before `rebuild_from_canonical_unlocked`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Store rebuild lock tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0015 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0015",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-af9be405`): `path_matches_pattern` continues to match recursive `**` glob segments across nested paths without traversal for `**/*.rs`; adding `.filter(|pat| is_pattern_confined(pat))` keeps `**/*.rs` intact because `is_pattern_confined(\"**/*.rs\")` is true.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:1139-1158",
+                "input_origin": "direct code review of path_matches_pattern",
+                "expected": "Recursive `**/*.rs` matching across nested paths without traversal is preserved.",
+                "observed": "`**/*.rs` passes `is_pattern_confined` and delegates to unchanged `single_pattern_matches` / `glob_segments_match`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Recursive glob tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0016 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0016",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-362d9391`): `ro review brief|run` and `ro certify brief|run` and certification notes rendering in `BeforeYouAcceptReport` were untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Adversarial review/certify tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0017 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0017",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-a0f76f7c`): `parse_and_validate_adversarial_report` in `crates/ro-core/src/adversarial.rs` was untouched (only two test fixtures initialized `last_acknowledged: None`).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/adversarial.rs:1170-1190",
+                "input_origin": "direct code review of adversarial.rs diff",
+                "expected": "Adversarial report parser logic is unchanged.",
+                "observed": "Only test struct literals were updated with `last_acknowledged: None`."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Adversarial parser tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0018 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0018",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-bc9951a2`): `assemble_adversarial_brief` and `ro review/certify brief` were untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "Adversarial brief tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0019 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0019",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-0d3e225c`): `ro mcp serve` EOF stdout suppression under `--json` was untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "MCP serve EOF tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0020 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0020",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-4c6f9b78`): `ro area add` exact caller-provided ID and display name casing output was untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:279-294",
+                "input_origin": "direct code review of cmd_area",
+                "expected": "`area add` prints exact ID and display name casing.",
+                "observed": "`cmd_area` was untouched by this diff."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "`area add` casing tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0021 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0021",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-c85c32f6`): `ro mcp serve` notification handling, non-deadlocking Solo TTY fail-closed behavior, MCP `content`/`structuredContent`, and `ro run` Exec/ACP v1 brief delivery and permission parsing were untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "MCP and ACP runner tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0022 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0022",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preserved (`B-c9e94d51`): `ro run --harness` mismatch refusal and omitted rung harness validation through `ReadOnlyGate` were untouched by this diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller test gate at HEAD b01718fb7e84dfd2dc8178f368c2a20aeaca9117",
+                "expected": "`ro run --harness` tests pass.",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (`run_pass`), corroborated by EVD-0023 and EVD-0024."
+              }
+            ]
+          },
+          {
+            "check_id": "O-18bdb603",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Sibling Batch 2A Slice 2 outcome (`GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro`, supporting behaviors: none) carried from the shared plan; Slice 1's changes neither contradict nor impair detached `close-check` or `.ro/close-attempts/` delivery.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": ".gdd/plans/2026-12-ro-parity-hardening-batch-2a.md:10-25",
+                "input_origin": "plan slice allocation check",
+                "expected": "Slice 1 does not break or contradict Slice 2's outcome `O-18bdb603`.",
+                "observed": "`O-18bdb603` is assigned to Slice 2 (`GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro`) with no supporting behaviors yet; Slice 1 introduces conflict gating cleanly inside `audit()` ready for Slice 2 reuse."
+              }
+            ]
+          },
+          {
+            "check_id": "O-1394d83e",
+            "result": "findings",
+            "finding_refs": [
+              "F-1"
+            ],
+            "rationale": "Primary outcome of this goal promises safe behavior lifecycle commands (`amend`, `relocate`, `acknowledge`, `report-conflict`) that preserve multi-outcome supports, SQLite indexing, workspace confinement, and audit conflict gating. Multi-outcome supports, SQLite indexing, acknowledgment, and conflict gating work as intended, but workspace confinement is violated by `F-1` (`./`-prefixed escaping globs and `~<user>` globs persist via `amend` and `relocate`).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:1042-1098",
+                "input_origin": "direct code review of glob confinement under O-1394d83e",
+                "expected": "Workspace confinement rejects all escaping glob forms before persistence.",
+                "observed": "`is_pattern_confined` allows `./`-prefixed absolute/drive/home paths (including brace-smuggled `./{/etc/passwd,src/a.rs}` through `behavior relocate`) and `~<user>` paths to persist into `.ro/behaviors/<B-ID>.json`."
+              }
+            ]
+          },
+          {
+            "check_id": "O-fa6495fc",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Sibling Batch 2A Slice 3 outcome (`GOAL-2026-12-ro-parity-hardening-batch-2a-evidence`, supporting behaviors: none) carried from the shared plan; Slice 1's changes neither contradict nor impair evidence/finding/work lifecycle delivery.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": ".gdd/plans/2026-12-ro-parity-hardening-batch-2a.md:10-25",
+                "input_origin": "plan slice allocation check",
+                "expected": "Slice 1 does not break or contradict Slice 3's outcome `O-fa6495fc`.",
+                "observed": "`O-fa6495fc` is assigned to Slice 3 (`GOAL-2026-12-ro-parity-hardening-batch-2a-evidence`) with no supporting behaviors yet; Slice 1 does not alter evidence, finding, or work lifecycle code."
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "F-1": "FIND-0004"
+        }
+      },
+      "created_at": "2026-12-03T22:44:20.170Z",
+      "updated_at": "2026-12-03T22:44:20.170Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "Workspace glob confinement in `is_pattern_confined` / `validate_applies_to_pattern` (`crates/ro-core/src/traceability.rs:1042-1098`) fails to strip leading `./` prefixes and fails to reject `~<user>` prefixes, allowing escaping globs to persist through `ro behavior amend`, `ro behavior relocate`, and `ro behavior add` (and misclassifying single `./`-prefixed escapes in `relocate` as `invalid_argument` instead of `path_outside_workspace`).",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Workspace glob confinement in `is_pattern_confined` / `validate_applies_to_pattern` (`crates/ro-core/src/traceability.rs:1042-1098`) fails to strip leading `./` prefixes and fails to reject `~<user>` prefixes, allowing escaping globs to persist through `ro behavior amend`, `ro behavior relocate`, and `ro behavior add` (and misclassifying single `./`-prefixed escapes in `relocate` as `invalid_argument` instead of `path_outside_workspace`).",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "review_id": "REV-0001",
+        "report_key": "F-1",
+        "check_ids": [
+          "SC-0001",
+          "SC-0002",
+          "SC-0004",
+          "CON-0002",
+          "O-1394d83e"
+        ],
+        "impact": {
+          "target_id": "O-1394d83e",
+          "explanation": "Directly violates workspace confinement promised by `O-1394d83e`, `SC-0001`, `SC-0002`, `SC-0004`, and `CON-0002` (Row I4 in `docs/invariants/batch-2a-slice-1.md`): out-of-workspace globs prefixed with `./` (such as `.//etc/passwd`, `./C:/Windows/win.ini`, `./{/etc/passwd,src/a.rs}`, `./{C:/Windows/win.ini,src/a.rs}`) or `~<user>` (`~root/secret.rs`, `{src/a.rs,~root/secret.rs}`) silently succeed with exit 0 and persist into `.ro/behaviors/<B-ID>.json` and `ro-index.sqlite` instead of failing closed with `path_outside_workspace`."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/traceability.rs:1042-1098",
+            "input_origin": "direct code review of is_pattern_confined and validate_applies_to_pattern",
+            "expected": "`is_pattern_confined` normalizes leading `./` segments before checking leading `/`, `~`, and Windows drive prefixes `X:`, and rejects any `~`-prefixed pattern (`~`, `~/...`, `~user/...`).",
+            "observed": "Lines 1047-1054 check `trimmed.starts_with('/') || trimmed == \"~\" || trimmed.starts_with(\"~/\")` and `bytes[0].is_ascii_alphabetic() && bytes[1] == b':'` without stripping leading `./` (whereas `path_matches_pattern` at line 1143 strips `./` via `trim_start_matches(\"./\")`), and allow `~<user>/...`."
+          },
+          {
+            "kind": "command",
+            "reference": "ro behavior amend --id B-1 --applies-to './C:/Windows/win.ini' --json",
+            "input_origin": "in-scope CLI invocation of SC-0001 with `./`-prefixed Windows drive escape (also fails identically for `.//etc/passwd` and `./~/secret.rs`, and in sibling caller `ro behavior add`)",
+            "expected": "Exits 1 with `error.code == \"path_outside_workspace\"` and leaves `.ro/behaviors/B-1.json` unchanged.",
+            "observed": "`validate_applies_to_pattern(\"./C:/Windows/win.ini\")` returns `Ok(())`; `behavior_amend` exits 0 and persists `\"./C:/Windows/win.ini\"` to `.ro/behaviors/B-1.json` and `ro-index.sqlite`."
+          },
+          {
+            "kind": "command",
+            "reference": "ro behavior relocate --id B-1 --to './{/etc/passwd,src/a.rs}' --json",
+            "input_origin": "in-scope CLI invocation of SC-0002 with `./`-prefixed brace-smuggled absolute escape (also fails identically for `./{C:/Windows/win.ini,src/a.rs}` and `./{~/secret.rs,src/a.rs}`)",
+            "expected": "Exits 1 with `error.code == \"path_outside_workspace\"` and leaves `.ro/behaviors/B-1.json` unchanged.",
+            "observed": "`validate_applies_to_pattern` expands to `[\".//etc/passwd\", \"./src/a.rs\"]` and accepts both; `path_matches_pattern` strips `./`, filters out `/etc/passwd`, and matches `src/a.rs`, so `behavior_relocate` exits 0 and persists `\"./{/etc/passwd,src/a.rs}\"`."
+          },
+          {
+            "kind": "command",
+            "reference": "ro behavior relocate --id B-1 --to './C:/Windows/win.ini' --json",
+            "input_origin": "in-scope CLI invocation of SC-0002 with single `./`-prefixed Windows drive escape (also applies to `.//etc/passwd`)",
+            "expected": "Exits 1 with `error.code == \"path_outside_workspace\"`.",
+            "observed": "Passes `validate_applies_to_pattern`, then fails workspace scan with `error.code == \"invalid_argument\"` (matched zero regular workspace files) instead of `path_outside_workspace`."
+          },
+          {
+            "kind": "command",
+            "reference": "ro behavior relocate --id B-1 --to '{src/a.rs,~root/secret.rs}' --json",
+            "input_origin": "in-scope CLI invocation with POSIX `~<user>` home escape (also persists via `ro behavior amend --id B-1 --applies-to '~root/secret.rs' --json`)",
+            "expected": "Exits 1 with `error.code == \"path_outside_workspace\"` per Row I4 in `docs/invariants/batch-2a-slice-1.md`.",
+            "observed": "`is_pattern_confined(\"~root/secret.rs\")` returns `true` (only checks `~` and `~/`), so both `behavior amend` and `behavior relocate` exit 0 and persist the `~root/secret.rs` glob."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0001",
+          "SC-0002",
+          "SC-0004",
+          "CON-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T22:44:20.170Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Fixed is_pattern_confined and validate_applies_to_pattern in crates/ro-core/src/traceability.rs to strip repeated leading ./ prefixes before confinement checks and reject all ~-prefixed home paths (~, ~/..., ~user/...) across raw globs and every brace-expanded branch; added permanent seeded property test find0004_seeded_dot_slash_and_tilde_user_glob_escape_property, CLI E2E assertions across add/amend/relocate, and Row I4 documentation in docs/invariants/batch-2a-slice-1.md.",
+          "evidence": [
+            "EVD-0032"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-03T22:46:33.709Z"
+        },
+        "resolution": "Fixed is_pattern_confined and validate_applies_to_pattern in crates/ro-core/src/traceability.rs to strip repeated leading ./ prefixes before confinement checks and reject all ~-prefixed home paths (~, ~/..., ~user/...) across raw globs and every brace-expanded branch; added permanent seeded property test find0004_seeded_dot_slash_and_tilde_user_glob_escape_property, CLI E2E assertions across add/amend/relocate, and Row I4 documentation in docs/invariants/batch-2a-slice-1.md.",
+        "independent_assessment": {
+          "finding_id": "FIND-0004",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "The original defect was triggered by realistic CLI invocations of ro behavior amend, relocate, and add supplying ./-prefixed paths (such as ./C:/Windows/win.ini or ./{/etc/passwd,src/a.rs}) or POSIX ~<user> home paths (~root/secret.rs), which are ordinary workspace/glob inputs inside the brief's stated input forms. The coder's rationale agrees with this failure mode and directly fixes it in the shared validation chokepoint.",
+            "evidence": [
+              {
+                "kind": "command",
+                "reference": "ro behavior relocate --id B-1 --to './{/etc/passwd,src/a.rs}' --json",
+                "input_origin": "in-scope CLI invocation of SC-0002 with ./-prefixed brace-expanded path",
+                "expected": "Refused with path_outside_workspace and zero canonical state mutation.",
+                "observed": "Prior to commit d49ce3e3, is_pattern_confined failed to strip leading ./ or reject ~<user>, permitting persistence; at HEAD, validate_applies_to_pattern strips repeated leading ./ prefixes and rejects all ~-prefixed paths across raw and expanded branches."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-1394d83e",
+            "rationale": "Allowing out-of-workspace globs (./C:/..., .//etc/passwd, ./{/etc/passwd,src/a.rs}, ~root/secret.rs) to persist in .ro/behaviors/*.json and ro-index.sqlite directly violated the workspace confinement guarantee promised by O-1394d83e, SC-0001, SC-0002, SC-0004, and CON-0002 (Row I4).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:1042-1106",
+                "input_origin": "direct code review of shared glob confinement validator used by behavior_add, behavior_amend, behavior_relocate, and migrate",
+                "expected": "All escaping globs fail closed with CoreError::PathOutsideWorkspace before writing .ro/behaviors/*.json.",
+                "observed": "strip_leading_dot_slashes + is_pattern_confined (checking starts_with('/') || starts_with('~'), Windows drive prefix X:, and .. segments) + check_pattern_confined now enforce confinement across raw normalized patterns and every brace-expanded branch."
+              }
+            ]
+          },
+          "rationale": "Coder adjudication marked FIND-0004 fixed (citing EVD-0032). Independent code review at HEAD confirms the fix in crates/ro-core/src/traceability.rs:1042-1106 strips repeated leading ./ prefixes (with whitespace trimming and backslash normalization) and rejects all ~-prefixed paths across raw patterns and every brace-expanded branch, covering all callers (behavior_add, behavior_amend, behavior_relocate, and migrate::stage_behaviors). Independent test review confirms dedicated deterministic offline property tests (glob_confinement_counterexamples_and_property_test and find0004_seeded_dot_slash_and_tilde_user_glob_escape_property in batch_2a_slice_1_properties.rs), CLI E2E assertions in ro_cli_e2e.rs, and Row I4 documentation in docs/invariants/batch-2a-slice-1.md, all verified by clean-HEAD controller gate EVD-0033 (Gates at HEAD, registry revision 5).",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/traceability.rs:1042-1106",
+              "input_origin": "independent code verification of FIND-0004 repair at HEAD",
+              "expected": "strip_leading_dot_slashes normalizes leading ./ prefixes before checking /, ~ (including ~user), Windows drive letters, and .. across raw and brace-expanded globs.",
+              "observed": "strip_leading_dot_slashes loops strip_prefix(\"./\") + trim_start(); is_pattern_confined checks trimmed.starts_with('/') || trimmed.starts_with('~'), ASCII drive prefix X:, NUL, and .. segments; validate_applies_to_pattern calls check_pattern_confined on &norm and every branch of expand_braces(&norm, 256)."
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/tests/batch_2a_slice_1_properties.rs:1388-1437",
+              "input_origin": "independent verification of FIND-0004 property test and CLI E2E assertions (crates/ro-cli/tests/ro_cli_e2e.rs:5657-5674)",
+              "expected": "Deterministic offline property and CLI E2E tests assert path_outside_workspace and zero persistence across behavior_add, behavior_amend, and behavior_relocate for ./-prefixed and ~<user> escapes.",
+              "observed": "find0004_seeded_dot_slash_and_tilde_user_glob_escape_property runs 80 seeded combinations across all three mutators with snapshot equality checks, alongside explicit counterexamples at lines 230-264 and CLI E2E checks at ro_cli_e2e.rs:5657-5674."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0033",
+              "input_origin": "controller gate run RUN-20261203T224641Z-d49ce3e3 in registry.json (revision 5)",
+              "expected": "Workspace test gate passes cleanly on the commit containing the FIND-0004 fix and regression tests.",
+              "observed": "T-5e72f8b2 (**/*.rs, 51 files) passed on clean commit d49ce3e3a0775d954597e63400fa326eb04d6bba (dirty: false)."
+            }
+          ],
+          "transcript_fingerprint": "sha256:c6d0891852aa7922c22b27b6ff0c6132239a072828064397f8b8254fc8f4cf41"
+        }
+      },
+      "created_at": "2026-12-03T22:44:20.170Z",
+      "updated_at": "2026-12-03T22:46:33.709Z"
+    },
+    {
+      "id": "EVD-0032",
+      "type": "evidence",
+      "title": "test pass for FIND-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0004",
+        "fingerprint": "5d57ff258838c80b5fa915dfc058a43e91968ecaa0bb992be031319893267dd7",
+        "summary": "cargo test --offline -p ro-core --test batch_2a_slice_1_properties (8 passed including find0004_seeded_dot_slash_and_tilde_user_glob_escape_property) and ro_cli_e2e -- batch_2a_slice_1 (passed)",
+        "references": [
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-03T22:45:41.437Z",
+      "updated_at": "2026-12-03T22:45:41.437Z"
+    },
+    {
+      "id": "EVD-0033",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "fingerprint": "sha256:8eff593c5f4ea01ab4eaf65ffdda59b0123fed443fb5cc5b0b98195be7fe803b",
+        "commit": "d49ce3e3a0775d954597e63400fa326eb04d6bba",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 1091551,
+        "run_id": "RUN-20261203T224641Z-d49ce3e3",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 5,
+        "registry_digest": "f6766842d19410a20d7129b5c0dfbd49fc11d5d2793c17339ec077aac3fe9281",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T224641Z-d49ce3e3.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "8b7c55eb622eff6a6b141cce8c3e0492d5d26e254ef629d4df14774253645a8e"
+      },
+      "created_at": "2026-12-03T22:46:41.799Z",
+      "updated_at": "2026-12-03T22:46:41.799Z"
+    },
+    {
+      "id": "EVD-0034",
+      "type": "evidence",
+      "title": "test pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "4baa5b5182c1e6b6c670d5c2eb9feb3508990659b4345b00c065df89659f4652",
+        "summary": "Clean-HEAD workspace test run RUN-20261203T224641Z-d49ce3e3 on d49ce3e verified all preserved behaviors and FIND-0004 glob confinement regression tests across ro-store, ro-core, ro-cli, and integration suites.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T224641Z-d49ce3e3.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:dec3f2cdcd520b4f51918c5c9906b3ed4e76ba416be2ca0aa12d6a8885a505b0"
+      },
+      "created_at": "2026-12-03T23:05:42.396Z",
+      "updated_at": "2026-12-03T23:05:42.396Z"
+    },
+    {
+      "id": "EVD-0035",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "aa9c113edb3caed59617dedeedf46f4669ed28338e18dbcaf18c093b55bcfbd4",
+        "summary": "Clean-HEAD workspace test run RUN-20261203T224641Z-d49ce3e3 on d49ce3e verified all preserved behaviors and FIND-0004 glob confinement regression tests across ro-store, ro-core, ro-cli, and integration suites.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T224641Z-d49ce3e3.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:d5d6bd9e9dfeeac08fafb79ecc2458f2ca99c50f0a8dea7674c5c0a66374e9e4"
+      },
+      "created_at": "2026-12-03T23:05:42.396Z",
+      "updated_at": "2026-12-03T23:05:42.396Z"
+    },
+    {
+      "id": "EVD-0036",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "cceecbbeec06016b283282bc85df821c40fc17b667e61e68bce9f6c3bc6f0494",
+        "summary": "Clean-HEAD workspace test run RUN-20261203T224641Z-d49ce3e3 on d49ce3e verified all preserved behaviors and FIND-0004 glob confinement regression tests across ro-store, ro-core, ro-cli, and integration suites.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T224641Z-d49ce3e3.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:426dc78a188b848bb847d91ec2b5702d077cb3883578c55b005d6061c867ebbe"
+      },
+      "created_at": "2026-12-03T23:05:42.396Z",
+      "updated_at": "2026-12-03T23:05:42.396Z"
+    },
+    {
+      "id": "EVD-0037",
+      "type": "evidence",
+      "title": "test pass for CON-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0010",
+        "fingerprint": "b854e67626a98d25e5a47ad9cff0d4943c390fbc83894a4d9bc75b77218c0449",
+        "summary": "Clean-HEAD workspace test run RUN-20261203T224641Z-d49ce3e3 on d49ce3e verified all preserved behaviors and FIND-0004 glob confinement regression tests across ro-store, ro-core, ro-cli, and integration suites.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T224641Z-d49ce3e3.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:c2a4eb9e75b48912e75e9ea3a1fac28ad0d70071d8a3569f5e7c8def9f6d5593"
+      },
+      "created_at": "2026-12-03T23:05:42.396Z",
+      "updated_at": "2026-12-03T23:05:42.396Z"
+    },
+    {
+      "id": "EVD-0038",
+      "type": "evidence",
+      "title": "test pass for CON-0015",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0015",
+        "fingerprint": "ce4ef1e0065337bcc05a509f808cdccdfb4d89f9410738e4c9f812f51103c978",
+        "summary": "Clean-HEAD workspace test run RUN-20261203T224641Z-d49ce3e3 on d49ce3e verified all preserved behaviors and FIND-0004 glob confinement regression tests across ro-store, ro-core, ro-cli, and integration suites.",
+        "references": [
+          ".gdd/test-runs/RUN-20261203T224641Z-d49ce3e3.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:69d77b2cc06f3c560051a0c1c4ec6e6f9e114cda1b4972d00f92408fce9e2246"
+      },
+      "created_at": "2026-12-03T23:05:42.396Z",
+      "updated_at": "2026-12-03T23:05:42.396Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-parity-hardening-batch-2a-behavior: Structural debt / helper duplication ([engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L3370-L3409) `detect_git_head_sha` duplicates [acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L1906-L1930) `detect_git_head_commit`): both run identical zero-shell `git --no-optional-locks rev-parse --is-inside-work-tree` and `rev-parse --verify HEAD` probes; `ro-cli` already depends on `ro-core`, so a single shared helper in `ro-core` (or `ro-exec`) would avoid maintaining two copies. Reproducing command: `grep -n \"detect_git_head\" crates/ro-core/src/engine.rs crates/ro-cli/src/acp.rs`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Structural debt / helper duplication ([engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L3370-L3409) `detect_git_head_sha` duplicates [acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L1906-L1930) `detect_git_head_commit`): both run identical zero-shell `git --no-optional-locks rev-parse --is-inside-work-tree` and `rev-parse --verify HEAD` probes; `ro-cli` already depends on `ro-core`, so a single shared helper in `ro-core` (or `ro-exec`) would avoid maintaining two copies. Reproducing command: `grep -n \"detect_git_head\" crates/ro-core/src/engine.rs crates/ro-cli/src/acp.rs`.",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+          "round": 1,
+          "transcript_fingerprint": "sha256:c6d0891852aa7922c22b27b6ff0c6132239a072828064397f8b8254fc8f4cf41"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T23:12:17.138Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-03T23:12:17.138Z",
+      "updated_at": "2026-12-03T23:12:17.138Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-parity-hardening-batch-2a-behavior: Untrimmed `--applies-to` persistence on `ro behavior amend` ([engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L1316-L1318), [traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L1070), [traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L1142)): `validate_applies_to_pattern` trims the pattern before validating, `behavior_amend` stores `patterns` untrimmed (unlike `statement`, which is trimmed), and `path_matches_pattern` does not trim `pattern`, so a space-padded glob persists and silently fails to match. Reproducing command: `ro behavior amend --id B-1 --applies-to \" src/a.rs \" --json`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Untrimmed `--applies-to` persistence on `ro behavior amend` ([engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L1316-L1318), [traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L1070), [traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L1142)): `validate_applies_to_pattern` trims the pattern before validating, `behavior_amend` stores `patterns` untrimmed (unlike `statement`, which is trimmed), and `path_matches_pattern` does not trim `pattern`, so a space-padded glob persists and silently fails to match. Reproducing command: `ro behavior amend --id B-1 --applies-to \" src/a.rs \" --json`.",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+          "round": 1,
+          "transcript_fingerprint": "sha256:c6d0891852aa7922c22b27b6ff0c6132239a072828064397f8b8254fc8f4cf41"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T23:12:17.138Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-03T23:12:17.138Z",
+      "updated_at": "2026-12-03T23:12:17.138Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-parity-hardening-batch-2a-behavior: `behavior_relocate` workspace scan does not skip `target` or `node_modules` ([engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L1355-L1361)): constructing `SkipRules::new([\".git\", \".ro\", \".gdd\", \".ds_store\", \"thumbs.db\", \"desktop.ini\"])` instead of `SkipRules::default()` causes `scan_workspace_files` to traverse build/dependency trees and run `check_case_insensitive_collisions` across them. Reproducing command: `ro behavior relocate --id B-1 --to \"src/a.rs\" --json` (in a workspace containing case-colliding files inside `target/` or `node_modules/` on Linux).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`behavior_relocate` workspace scan does not skip `target` or `node_modules` ([engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L1355-L1361)): constructing `SkipRules::new([\".git\", \".ro\", \".gdd\", \".ds_store\", \"thumbs.db\", \"desktop.ini\"])` instead of `SkipRules::default()` causes `scan_workspace_files` to traverse build/dependency trees and run `check_case_insensitive_collisions` across them. Reproducing command: `ro behavior relocate --id B-1 --to \"src/a.rs\" --json` (in a workspace containing case-colliding files inside `target/` or `node_modules/` on Linux).",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+          "round": 1,
+          "transcript_fingerprint": "sha256:c6d0891852aa7922c22b27b6ff0c6132239a072828064397f8b8254fc8f4cf41"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T23:12:17.138Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-03T23:12:17.138Z",
+      "updated_at": "2026-12-03T23:12:17.138Z"
+    },
+    {
+      "id": "EVD-0039",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "fingerprint": "8b7c55eb622eff6a6b141cce8c3e0492d5d26e254ef629d4df14774253645a8e",
+        "summary": "Independent certifier PASS on 4e549c5 verifying Slice 1 behavior governance, FIND-0004 confinement repair, RUN-20261203T224641Z-d49ce3e3, and 27 governing behaviors.",
+        "references": [],
+        "admissible": true,
+        "producer": "claude-sonnet-5-5 / execution model",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:c6d0891852aa7922c22b27b6ff0c6132239a072828064397f8b8254fc8f4cf41",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:c6d0891852aa7922c22b27b6ff0c6132239a072828064397f8b8254fc8f4cf41",
+          "brief_fingerprint": "sha256:6031e27aae8a42a75a4f3bd7fe5ff54d9e88f2055a03c37ed86c8dc36f24a2a0",
+          "assessment_fingerprint": "62f83d13d8da496cc456d2e6dd8a8fe1a33c1a254e37fb5451e9ecc97ae6b4f3",
+          "result": "certified",
+          "code_fingerprint": "5fb6ffa087aacbf0e83082abe8e15d1cc66385177290fb41fdbecf443c23591d",
+          "contract_fingerprint": "a496fca48620f761c29a2d7fddd78d1e8a65f9a52210a40c5e9cdc9ec2c9c0e0",
+          "receipt_event_id": "EVT-000039",
+          "receipt_fingerprint": "5650a84f8b998332e0023ef23d5b6f637c01bd5ef67023309721843f7d1f50cc"
+        },
+        "notes": [
+          "[batch-2a-slice-1.md](file:///Users/rodneywillis/development/ro-core/docs/invariants/batch-2a-slice-1.md#L15) Row I7 writes that `ro audit`, `ro preflight`, and `ro goal close` refuse with `(CloseGateRefused)`, whereas `ro audit` returns `audit_failed` (`AuditFailed`) and `ro preflight` exits 1 with `ok: false` / `report.ok: false` (only `ro goal close` returns `close_gate_refused`); additionally, no Slice 1 test calls `preflight` directly during an active conflict, though `RoEngine::preflight` directly delegates to `RoEngine::audit` ([engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L2740-L2752)).",
+          "[batch-2a-slice-1.md](file:///Users/rodneywillis/development/ro-core/docs/invariants/batch-2a-slice-1.md#L18) Row I10 refers to an \"exact 40-char commit SHA\", which assumes SHA-1 git repositories (SHA-256 git repositories produce 64-char SHAs; the implementation itself accepts any non-empty `HEAD` SHA).",
+          "[goal.json](file:///Users/rodneywillis/development/ro-core/.gdd/goals/GOAL-2026-12-ro-parity-hardening-batch-2a-behavior/goal.json#L215-L219) attaches sibling Batch 2A plan outcomes `O-18bdb603` (Slice 2: detached `ro close-check` and `.ro/close-attempts/`) and `O-fa6495fc` (Slice 3: evidence/finding/work lifecycle) alongside Slice 1's primary outcome `O-1394d83e` ([2026-12-ro-parity-hardening-batch-2a.md](file:///Users/rodneywillis/development/ro-core/.gdd/plans/2026-12-ro-parity-hardening-batch-2a.md#L10-L14)); both sibling outcomes have no supporting behaviors yet and are unaffected by this goal's changes.",
+          "`FIND-0004` is independently verified as fixed at `HEAD` (`4e549c575cc4e352f74e0359604f883a1e0e1388`), and its retained review gap (`gaps:28352ef804a3e7013cfcf7fed5dc3f7e3f951ddc9e47b6f088b362ffd6cc35fe`) is explicitly withdrawn via the structured `corrections` array; all other non-blocking retained auxiliary observations from `REV-0001` (wording correction for `SC-0003`, minor findings, and notes) carry forward unchanged.",
+          "`path_matches_pattern` in [traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L1147-L1166) strips leading `./` before brace expansion, so a `./` placed inside braces (e.g., `{./src/a.rs}`) passes confinement but fails to match `src/a.rs` in `single_pattern_matches` (failing closed as zero matches in `behavior relocate`); this is safe and does not allow workspace escape."
+        ],
+        "wording_corrections": [
+          {
+            "text": "SC-0003 changes meaning \"`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.\"",
+            "readable": true,
+            "subject_id": "SC-0003",
+            "mark": "changes meaning",
+            "proposed": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.",
+            "as_it_stands": "sha256:44a321712c0891767a7b36410f4b2559fd47a16942cc1a512698e43cce3bf4de",
+            "round": 1
+          }
+        ]
+      },
+      "created_at": "2026-12-03T23:12:45.002Z",
+      "updated_at": "2026-12-03T23:12:45.002Z"
+    },
+    {
+      "id": "DEC-0001",
+      "type": "decision",
+      "title": "The certifier listed a wording correction marked as changing meaning: \"SC-0003 changes meaning \"`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.\"\". Should the wording change?",
+      "status": "resolved",
+      "attributes": {
+        "question": "The certifier listed a wording correction marked as changing meaning: \"SC-0003 changes meaning \"`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.\"\". Should the wording change?",
+        "trigger": "material_intent_change",
+        "options": [
+          "Keep the wording as it stands",
+          "Change the wording as proposed",
+          "Change the wording another way"
+        ],
+        "recommendation": null,
+        "choice": "Change the wording as proposed",
+        "routing": "assessment",
+        "wording_correction": "SC-0003 changes meaning \"`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.\"",
+        "evidence_id": "EVD-0039",
+        "correction": {
+          "subject_id": "SC-0003",
+          "proposed": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.",
+          "as_it_stands": "sha256:44a321712c0891767a7b36410f4b2559fd47a16942cc1a512698e43cce3bf4de"
+        },
+        "rationale": "Option 1 approved by Rodney Willis: replace ro close-check with ro preflight in Slice 1 SC-0003 since ro close-check is delivered in Slice 2.",
+        "answered_by": "Rodney Willis",
+        "answered_at": "2026-12-04T00:35:50.483Z",
+        "by": "human",
+        "route": "person",
+        "outcome_touched": "unknown"
+      },
+      "created_at": "2026-12-03T23:12:45.002Z",
+      "updated_at": "2026-12-04T00:35:50.483Z"
+    },
+    {
+      "id": "PROP-0001",
+      "type": "specification",
+      "title": "Proposal for DEC-0001",
+      "status": "proposed",
+      "attributes": {
+        "protocol": "gdd-bound-proposal/1",
+        "decision_id": "DEC-0001",
+        "revision": 1,
+        "digest": "e37d0a993a76ebac11a182c6da589d6080c39cb53533d14d7853f893e97f969e",
+        "payload": {
+          "protocol": "gdd-decision-proposal/1",
+          "selected": "Change the wording as proposed",
+          "rejected": [
+            {
+              "option": "Keep the wording as it stands",
+              "reason": "SC-0003 currently references `ro close-check`, which is delivered in the next slice (GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro) rather than in Slice 1 (`O-1394d83e`). Keeping `ro close-check` leaves Slice 1 claiming a command that does not exist yet on this branch."
+            },
+            {
+              "option": "Change the wording another way",
+              "reason": "Replacing `ro close-check` with `ro preflight` already accurately states the three close/audit commands enforced in Slice 1 (`ro audit`, `ro preflight`, and `ro goal close`) without adding or dropping any behavior."
+            }
+          ],
+          "rationale": "Updating `ro close-check` to `ro preflight` in SC-0003 aligns the criterion with the actual commands implemented and verified on Slice 1 (`ro audit`, `ro preflight`, `ro goal close`) while preserving full conflict close-gating for `O-1394d83e`; `ro close-check` is scheduled in dependent Slice 2 (`GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro`).",
+          "outcome_ids": [
+            "O-1394d83e"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012",
+            "CON-0013",
+            "CON-0014",
+            "CON-0015",
+            "CON-0016",
+            "CON-0017",
+            "CON-0018",
+            "CON-0019",
+            "CON-0020",
+            "CON-0021",
+            "CON-0022"
+          ],
+          "evidence_refs": [
+            "EVD-0027",
+            "EVD-0033",
+            "EVD-0039"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "Active behavior conflicts displayed in behavior list/acceptance-report and enforced as close/audit blockers until resolved by amend --resolves-conflict or retire.",
+            "remaining_checks": [
+              "ro audit conflict refusal",
+              "ro preflight conflict refusal",
+              "ro goal close conflict refusal",
+              "ro close-check conflict refusal (Slice 2 command)"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Baseline statement before wording alignment."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Active behavior conflicts displayed in behavior list/acceptance-report and enforced as close/audit blockers across ro audit, ro preflight, and ro goal close until resolved by amend --resolves-conflict or retire.",
+            "remaining_checks": [
+              "ro audit conflict refusal",
+              "ro preflight conflict refusal",
+              "ro goal close conflict refusal"
+            ],
+            "removed_checks": [
+              "ro close-check conflict refusal (Slice 2 command)"
+            ],
+            "removal_reason": "`ro close-check` belongs to dependent Slice 2 (`O-18bdb603`), not Slice 1 (`O-1394d83e`). All Slice 1 close/audit entrypoints remain checked via `ro audit`, `ro preflight`, and `ro goal close`."
+          },
+          "effects": {
+            "outcome_scope": {
+              "verdict": "absent",
+              "rationale": "O-1394d83e covers behavior lifecycle commands and audit conflict gating; `ro close-check` is in Slice 2 (O-18bdb603). Naming `ro preflight` keeps Slice 1 strictly within O-1394d83e.",
+              "evidence_refs": [
+                "EVD-0027",
+                "EVD-0039"
+              ]
+            },
+            "destructive_irreversible": {
+              "verdict": "absent",
+              "rationale": "Criterion wording update only; no data deletion or irreversible state change.",
+              "evidence_refs": [
+                "EVD-0039"
+              ]
+            },
+            "trust_regulated_data": {
+              "verdict": "absent",
+              "rationale": "No authentication, trust-boundary, or regulated-data behavior is changed.",
+              "evidence_refs": [
+                "EVD-0039"
+              ]
+            },
+            "breaking": {
+              "verdict": "absent",
+              "rationale": "Preserves existing conflict close-gating across ro audit, ro preflight, and ro goal close.",
+              "evidence_refs": [
+                "EVD-0033",
+                "EVD-0039"
+              ]
+            },
+            "planned_break_authorization": null
+          },
+          "amendment": [
+            {
+              "operation": "amend_success",
+              "target": "SC-0003",
+              "before": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro close-check`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.",
+              "after": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict."
+            }
+          ]
+        },
+        "producer": {
+          "run_id": "EVT-000041",
+          "role": "planner",
+          "rung": {
+            "provider": "gemini",
+            "model": "gemini-4-neon-high",
+            "reasoning": "high"
+          }
+        },
+        "reviewed_fingerprint": "3acca5b03f8cc8ada803c6a71b8a8e9506dfc5de5dcf19fa7ba7aa5b39e012d1"
+      },
+      "created_at": "2026-12-03T23:20:15.881Z",
+      "updated_at": "2026-12-03T23:20:15.881Z"
     }
   ],
   "edges": [
@@ -538,23 +2774,288 @@
       "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
       "relation": "derived_from",
       "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-03T21:13:11.047Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-03T21:13:11.047Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-03T21:13:12.511Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-03T21:13:12.511Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+      "relation": "verifies",
+      "created_at": "2026-12-03T21:13:54.948Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+      "relation": "verifies",
+      "created_at": "2026-12-03T21:34:12.366Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "CON-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "CON-0011",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "CON-0012",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "CON-0013",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "CON-0014",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "CON-0015",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "CON-0016",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "CON-0017",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "CON-0018",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "CON-0019",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "CON-0020",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0022",
+      "target": "CON-0021",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0023",
+      "target": "CON-0022",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:02:06.034Z"
+    },
+    {
+      "source": "EVD-0024",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:07:06.124Z"
+    },
+    {
+      "source": "EVD-0025",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "source": "EVD-0026",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "source": "EVD-0028",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "source": "EVD-0029",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:32:21.713Z"
+    },
+    {
+      "source": "EVD-0030",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:34:00.080Z"
+    },
+    {
+      "source": "EVD-0031",
+      "target": "CON-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:34:00.080Z"
+    },
+    {
+      "source": "FIND-0004",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-03T22:44:20.170Z"
+    },
+    {
+      "source": "EVD-0032",
+      "target": "FIND-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:45:41.437Z"
+    },
+    {
+      "source": "EVD-0033",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+      "relation": "verifies",
+      "created_at": "2026-12-03T22:46:41.799Z"
+    },
+    {
+      "source": "EVD-0034",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-03T23:05:42.396Z"
+    },
+    {
+      "source": "EVD-0035",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-03T23:05:42.396Z"
+    },
+    {
+      "source": "EVD-0036",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-03T23:05:42.396Z"
+    },
+    {
+      "source": "EVD-0037",
+      "target": "CON-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-03T23:05:42.396Z"
+    },
+    {
+      "source": "EVD-0038",
+      "target": "CON-0015",
+      "relation": "verifies",
+      "created_at": "2026-12-03T23:05:42.396Z"
+    },
+    {
+      "source": "EVD-0039",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+      "relation": "verifies",
+      "created_at": "2026-12-03T23:12:45.002Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 1,
-    "FIND": 1,
-    "DEC": 1,
+    "EVD": 40,
+    "FIND": 8,
+    "DEC": 2,
     "RISK": 1,
     "HYP": 1,
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 3,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 5,
-    "CON": 23
+    "CON": 23,
+    "PROP": 2
   }
 }

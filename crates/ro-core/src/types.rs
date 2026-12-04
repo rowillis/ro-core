@@ -1,5 +1,5 @@
 //! Canonical `.ro/` domain records and reports.
-// governs: B-29645faa, B-7e012129, B-74ab0d91
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd
 
 use std::collections::BTreeMap;
 
@@ -711,6 +711,84 @@ pub fn validate_safe_id(label: &str, id: &str) -> Result<(), CoreError> {
         });
     }
     Ok(())
+}
+
+/// Conflict classification between two recorded behaviors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BehaviorConflictKind {
+    Contradiction,
+    Duplicate,
+}
+
+impl BehaviorConflictKind {
+    pub fn parse(raw: &str) -> Result<Self, CoreError> {
+        match raw {
+            "contradiction" => Ok(Self::Contradiction),
+            "duplicate" => Ok(Self::Duplicate),
+            _ => Err(CoreError::InvalidArgument {
+                detail: format!("unrecognized behavior conflict kind: {raw:?}"),
+            }),
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Contradiction => "contradiction",
+            Self::Duplicate => "duplicate",
+        }
+    }
+}
+
+/// Lifecycle state of a recorded behavior conflict.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BehaviorConflictStatus {
+    Active,
+    Resolved,
+}
+
+/// Canonical conflict record stored under `.ro/behavior-conflicts/<CONF-ID>.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BehaviorConflictRecord {
+    pub schema_version: String,
+    pub id: String,
+    pub behavior_id: String,
+    pub against_behavior_id: String,
+    pub kind: BehaviorConflictKind,
+    pub status: BehaviorConflictStatus,
+    pub why: String,
+    pub reported_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_by_behavior_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolution_reason: Option<String>,
+}
+
+impl BehaviorConflictRecord {
+    pub fn validate(&self) -> Result<(), CoreError> {
+        validate_schema_version(&self.schema_version)?;
+        validate_safe_id("conflict_id", &self.id)?;
+        validate_safe_id("behavior_id", &self.behavior_id)?;
+        validate_safe_id("against_behavior_id", &self.against_behavior_id)?;
+        if self.behavior_id == self.against_behavior_id {
+            return Err(CoreError::InvalidArgument {
+                detail: format!(
+                    "behavior conflict {} cannot target self behavior {:?}",
+                    self.id, self.behavior_id
+                ),
+            });
+        }
+        if self.why.trim().is_empty() {
+            return Err(CoreError::SchemaViolation {
+                detail: format!("behavior conflict {} why must not be empty", self.id),
+            });
+        }
+        Ok(())
+    }
 }
 
 /// Convenience helper for converting a `BehaviorRecord` list into IDs.

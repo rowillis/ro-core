@@ -1,4 +1,5 @@
 //! Structured Markdown **Before you accept** report generation and auditing.
+// governs: B-e329adf1, B-945b55cd
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -8,8 +9,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::traceability::path_matches_pattern;
 use crate::types::{
-    AuditReport, CertificationRecord, DecisionStatus, FindingRecord, FindingSeverity,
-    FindingStatus, GoalDetail, LifecycleStatus, OutcomeRecord, TestRunRecord,
+    AuditReport, BehaviorConflictKind, BehaviorConflictRecord, CertificationRecord, DecisionStatus,
+    FindingRecord, FindingSeverity, FindingStatus, GoalDetail, LifecycleStatus, OutcomeRecord,
+    TestRunRecord,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,6 +74,16 @@ pub struct AcceptanceDecisionRow {
     pub selected_option: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AcceptanceBehaviorConflictRow {
+    pub id: String,
+    pub behavior_id: String,
+    pub against_behavior_id: String,
+    pub kind: BehaviorConflictKind,
+    pub why: String,
+}
+
 /// Deterministic, human-readable **Before you accept** report for a goal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -91,6 +103,8 @@ pub struct BeforeYouAcceptReport {
     pub ignored_blocking_findings: Vec<AcceptanceFindingRow>,
     pub uncovered_code_paths: Vec<String>,
     pub unlinked_behaviors: Vec<UnlinkedBehaviorRow>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub active_behavior_conflicts: Vec<AcceptanceBehaviorConflictRow>,
     pub decisions: Vec<AcceptanceDecisionRow>,
 }
 
@@ -147,11 +161,13 @@ fn md_cell(raw: &str) -> String {
 }
 
 // governs: B-74ab0d91
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_before_you_accept_report(
     goal: &GoalRecord,
     detail: &GoalDetail,
     outcomes_list: &[OutcomeRecord],
     active_behaviors: &[BehaviorRecord],
+    active_conflicts: &[BehaviorConflictRecord],
     audit: &AuditReport,
     events: &[EventRecord],
     test_issues: Vec<String>,
@@ -336,6 +352,18 @@ pub(crate) fn build_before_you_accept_report(
         audit_issues: audit.issues.clone(),
     };
 
+    let mut active_behavior_conflicts: Vec<AcceptanceBehaviorConflictRow> = active_conflicts
+        .iter()
+        .map(|c| AcceptanceBehaviorConflictRow {
+            id: c.id.clone(),
+            behavior_id: c.behavior_id.clone(),
+            against_behavior_id: c.against_behavior_id.clone(),
+            kind: c.kind,
+            why: c.why.clone(),
+        })
+        .collect();
+    active_behavior_conflicts.sort_by(|a, b| a.id.cmp(&b.id));
+
     let markdown = render_acceptance_markdown(
         goal,
         &primary_outcome_statement,
@@ -348,6 +376,7 @@ pub(crate) fn build_before_you_accept_report(
         &ignored_blocking_findings,
         &uncovered_code_paths,
         &unlinked_behaviors,
+        &active_behavior_conflicts,
         &decisions,
         events.len(),
     );
@@ -369,6 +398,7 @@ pub(crate) fn build_before_you_accept_report(
         ignored_blocking_findings,
         uncovered_code_paths,
         unlinked_behaviors,
+        active_behavior_conflicts,
         decisions,
     }
 }
@@ -409,6 +439,7 @@ fn render_acceptance_markdown(
     ignored_blocking_findings: &[AcceptanceFindingRow],
     uncovered_code_paths: &[String],
     unlinked_behaviors: &[UnlinkedBehaviorRow],
+    active_behavior_conflicts: &[AcceptanceBehaviorConflictRow],
     decisions: &[AcceptanceDecisionRow],
     event_count: usize,
 ) -> String {
@@ -635,6 +666,23 @@ fn render_acceptance_markdown(
                 },
                 md_cell(&b.reason),
                 md_cell(&b.statement)
+            ));
+        }
+        out.push('\n');
+    }
+
+    if !active_behavior_conflicts.is_empty() {
+        out.push_str("## Active Behavior Conflicts\n\n");
+        out.push_str("| Conflict ID | Behavior | Against | Kind | Why |\n");
+        out.push_str("| --- | --- | --- | --- | --- |\n");
+        for conflict in active_behavior_conflicts {
+            out.push_str(&format!(
+                "| `{}` | `{}` | `{}` | `{}` | {} |\n",
+                md_cell(&conflict.id),
+                md_cell(&conflict.behavior_id),
+                md_cell(&conflict.against_behavior_id),
+                md_cell(conflict.kind.as_str()),
+                md_cell(&conflict.why),
             ));
         }
         out.push('\n');

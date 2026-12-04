@@ -728,6 +728,7 @@ fn stage_behaviors(dir: &Path, now: &str, staged: &mut StagedMigration) -> Resul
             statement,
             status,
             applies_to,
+            last_acknowledged: None,
             created_at: opt_str(&obj, "created_at").unwrap_or_else(|| now.to_string()),
             updated_at: opt_str(&obj, "updated_at").unwrap_or_else(|| now.to_string()),
         };

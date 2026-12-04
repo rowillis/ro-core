@@ -1,5 +1,5 @@
 //! Command handlers for all Stream 1 `ro` CLI commands with human-readable and `--json` parity.
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-c85c32f6
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-c85c32f6, B-945b55cd
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -20,8 +20,8 @@ use ro_core::traceability::{
     read_rel_path_within_workspace, resolve_rel_path_within_workspace,
 };
 use ro_core::types::{
-    validate_optional_consequence, EvidenceKind, EvidenceVerdict, FindingSeverity, IdeaStatus,
-    RepoCapabilities, RO_CORE_VERSION,
+    validate_optional_consequence, BehaviorConflictKind, EvidenceKind, EvidenceVerdict,
+    FindingSeverity, IdeaStatus, RepoCapabilities, RO_CORE_VERSION,
 };
 use ro_exec::config_pin::{compute_sha256_digest, ConfigKind, ConfigPinStore};
 use ro_store::atomic::atomic_write_bytes;
@@ -120,7 +120,7 @@ COMMANDS:
   outcome            Add, list, show, and confirm outcomes
   goal               Create, list, inspect, close, and accept goals (SDEC-08)
   work               Add, start, complete, and list work items
-  behavior           Add, list, and retire governing behaviors
+  behavior           Add, amend, relocate, acknowledge, report conflicts, list, and retire governing behaviors
   decide             Request, list, and resolve decisions (CON-01)
   config             Digest, pin, verify, and list execution configs (CON-04)
   authority          Inspect trust root, generate Ed25519 keys, enable Regulated mode, sign actions
@@ -976,6 +976,105 @@ fn cmd_behavior(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 json!({ "command": "behavior.add", "behavior": rec }),
             ))
         }
+        Some("amend") => {
+            args.validate(
+                "behavior amend",
+                2,
+                &["id", "statement", "supports", "applies-to", "resolves-conflict"],
+                &[],
+                false,
+            )?;
+            let id = args.req_opt("id")?;
+            let statement = args.opt("statement").map(str::to_string);
+            let supports = {
+                let items = args.opt_all("supports");
+                if items.is_empty() {
+                    None
+                } else {
+                    Some(items)
+                }
+            };
+            let applies_to = {
+                let items = args.opt_all("applies-to");
+                if items.is_empty() {
+                    None
+                } else {
+                    Some(items)
+                }
+            };
+            let resolves_conflict = args.opt("resolves-conflict");
+            let rec =
+                engine.behavior_amend(id, statement, supports, applies_to, resolves_conflict)?;
+            Ok(CommandOutput::new(
+                format!("Behavior {} amended: {}", rec.behavior_id, rec.statement),
+                json!({
+                    "command": "behavior.amend",
+                    "behavior": rec,
+                    "resolved_conflict": resolves_conflict,
+                }),
+            ))
+        }
+        Some("relocate") => {
+            args.validate("behavior relocate", 2, &["id", "to"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let to = args.opt_all("to");
+            if to.is_empty() {
+                return Err(CliError::invalid_argument(
+                    "missing required option --to",
+                ));
+            }
+            let rec = engine.behavior_relocate(id, to)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Behavior {} relocated: {}",
+                    rec.behavior_id,
+                    rec.applies_to.join(", ")
+                ),
+                json!({ "command": "behavior.relocate", "behavior": rec }),
+            ))
+        }
+        Some("acknowledge") => {
+            args.validate("behavior acknowledge", 2, &["id", "why"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let why = args.req_opt("why")?;
+            let rec = engine.behavior_acknowledge(id, why)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Behavior {} acknowledged at {}",
+                    rec.behavior_id,
+                    rec.last_acknowledged
+                        .as_ref()
+                        .map(|a| a.commit_sha.as_str())
+                        .unwrap_or("-")
+                ),
+                json!({ "command": "behavior.acknowledge", "behavior": rec }),
+            ))
+        }
+        Some("report-conflict") => {
+            args.validate(
+                "behavior report-conflict",
+                2,
+                &["id", "against", "kind", "why"],
+                &[],
+                false,
+            )?;
+            let id = args.req_opt("id")?;
+            let against = args.req_opt("against")?;
+            let kind = BehaviorConflictKind::parse(args.req_opt("kind")?)?;
+            let why = args.req_opt("why")?;
+            let rec = engine.behavior_report_conflict(id, against, kind, why)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Behavior conflict {} [{}] {} <-> {}: {}",
+                    rec.id,
+                    rec.kind.as_str(),
+                    rec.behavior_id,
+                    rec.against_behavior_id,
+                    rec.why
+                ),
+                json!({ "command": "behavior.report-conflict", "conflict": rec }),
+            ))
+        }
         Some("retire") => {
             args.validate("behavior retire", 2, &["id"], &[], false)?;
             let id = args.req_opt("id")?;
@@ -1008,7 +1107,20 @@ fn cmd_behavior(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 None => None,
             };
             let items = engine.behavior_list(applies_to, outcome_id, status)?;
-            let human = if items.is_empty() {
+            let non_retired_ids: std::collections::BTreeSet<&str> = items
+                .iter()
+                .filter(|b| b.status != BehaviorStatus::Retired)
+                .map(|b| b.behavior_id.as_str())
+                .collect();
+            let active_conflicts: Vec<_> = engine
+                .live_active_behavior_conflicts()?
+                .into_iter()
+                .filter(|c| {
+                    non_retired_ids.contains(c.behavior_id.as_str())
+                        || non_retired_ids.contains(c.against_behavior_id.as_str())
+                })
+                .collect();
+            let mut human = if items.is_empty() {
                 "Behaviors: none".to_string()
             } else {
                 items
@@ -1025,13 +1137,36 @@ fn cmd_behavior(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                     .collect::<Vec<_>>()
                     .join("\n")
             };
+            if !active_conflicts.is_empty() {
+                human.push_str("\nActive conflicts:\n");
+                human.push_str(
+                    &active_conflicts
+                        .iter()
+                        .map(|c| {
+                            format!(
+                                "{} [{}] {} <-> {}: {}",
+                                c.id,
+                                c.kind.as_str(),
+                                c.behavior_id,
+                                c.against_behavior_id,
+                                c.why
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n"),
+                );
+            }
             Ok(CommandOutput::new(
                 human,
-                json!({ "command": "behavior.list", "behaviors": items }),
+                json!({
+                    "command": "behavior.list",
+                    "behaviors": items,
+                    "active_conflicts": active_conflicts,
+                }),
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized behavior subcommand {other:?}; expected add, list, retire"
+            "unrecognized behavior subcommand {other:?}; expected add, amend, relocate, acknowledge, report-conflict, list, retire"
         ))),
     }
 }
