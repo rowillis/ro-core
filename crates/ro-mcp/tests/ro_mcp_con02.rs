@@ -41,33 +41,40 @@ struct StagedRoMcpBin {
 static STAGED_RO_MCP_BIN: OnceLock<StagedRoMcpBin> = OnceLock::new();
 
 fn is_etxtbsy(err: &std::io::Error) -> bool {
-    err.kind() == std::io::ErrorKind::ExecutableFileBusy || err.raw_os_error() == Some(26)
+    err.kind() == std::io::ErrorKind::ExecutableFileBusy
+        || (cfg!(unix) && err.raw_os_error() == Some(26))
+}
+
+fn retry_etxtbsy_with_delay<T, F>(
+    mut op: F,
+    max_attempts: usize,
+    backoff: std::time::Duration,
+    label: &str,
+) -> T
+where
+    F: FnMut() -> std::io::Result<T>,
+{
+    assert!(max_attempts > 0, "max_attempts must be positive");
+    for attempt in 0..max_attempts {
+        match op() {
+            Ok(val) => return val,
+            Err(err) if is_etxtbsy(&err) && attempt + 1 < max_attempts => {
+                if !backoff.is_zero() {
+                    std::thread::sleep(backoff);
+                }
+            }
+            Err(err) => panic!("{label}: {err:?}"),
+        }
+    }
+    unreachable!("loop returns or panics by attempt max_attempts - 1");
 }
 
 fn output_with_etxtbsy_retry(cmd: &mut Command, label: &str) -> Output {
-    for attempt in 0..40 {
-        match cmd.output() {
-            Ok(out) => return out,
-            Err(err) if is_etxtbsy(&err) && attempt < 39 => {
-                std::thread::sleep(std::time::Duration::from_millis(10));
-            }
-            Err(err) => panic!("{label}: {err:?}"),
-        }
-    }
-    unreachable!("loop returns or panics on attempt 39");
+    retry_etxtbsy_with_delay(|| cmd.output(), 40, std::time::Duration::from_millis(10), label)
 }
 
 fn spawn_with_etxtbsy_retry(cmd: &mut Command, label: &str) -> Child {
-    for attempt in 0..40 {
-        match cmd.spawn() {
-            Ok(child) => return child,
-            Err(err) if is_etxtbsy(&err) && attempt < 39 => {
-                std::thread::sleep(std::time::Duration::from_millis(10));
-            }
-            Err(err) => panic!("{label}: {err:?}"),
-        }
-    }
-    unreachable!("loop returns or panics on attempt 39");
+    retry_etxtbsy_with_delay(|| cmd.spawn(), 40, std::time::Duration::from_millis(10), label)
 }
 
 fn staged_ro_mcp_bin(_home: &Path) -> PathBuf {
@@ -1138,20 +1145,23 @@ fn slice4_mcp_notifications_non_deadlock_solo_and_content_arrays() {
 // verifies: B-0bf8e637
 #[test]
 fn staged_ro_mcp_bin_concurrent_spawn_no_etxtbsy_property() {
-    let home = TempDir::new().unwrap();
-    let expected_bin = staged_ro_mcp_bin(home.path());
-    assert!(expected_bin.is_file(), "staged ro-mcp binary must exist");
+    use std::collections::BTreeSet;
+    use std::sync::{Arc, Barrier, Mutex};
 
+    let barrier = Arc::new(Barrier::new(12));
+    let resolved_paths: Arc<Mutex<Vec<PathBuf>>> = Arc::new(Mutex::new(Vec::new()));
+
+    // 1. Cold concurrent OnceLock race behind a Barrier across 12 worker threads.
     let handles: Vec<_> = (0..12)
         .map(|tid| {
-            let expected = expected_bin.clone();
+            let b = Arc::clone(&barrier);
+            let paths = Arc::clone(&resolved_paths);
             std::thread::spawn(move || {
                 let sub_home = TempDir::new().unwrap();
+                b.wait();
                 let resolved = staged_ro_mcp_bin(sub_home.path());
-                assert_eq!(
-                    resolved, expected,
-                    "thread {tid} must reuse the single OnceLock-staged ro-mcp binary"
-                );
+                assert!(resolved.is_file(), "staged ro-mcp binary must exist");
+                paths.lock().unwrap().push(resolved.clone());
                 for iter in 0..3 {
                     let _ = Command::new("git").arg("--version").output();
                     let mut cmd = Command::new(&resolved);
@@ -1172,4 +1182,72 @@ fn staged_ro_mcp_bin_concurrent_spawn_no_etxtbsy_property() {
     for handle in handles {
         handle.join().expect("concurrent staged_ro_mcp_bin thread panicked");
     }
+    let unique: BTreeSet<PathBuf> = resolved_paths.lock().unwrap().iter().cloned().collect();
+    assert_eq!(unique.len(), 1, "all 12 cold threads must receive identical ro-mcp path: {unique:?}");
+
+    // 2. Deterministic ETXTBSY retry recovery, errno 26 Unix gating, exhaustion, and fail-fast.
+    assert_eq!(
+        is_etxtbsy(&std::io::Error::from_raw_os_error(26)),
+        cfg!(unix)
+    );
+    for k in 0..40 {
+        let mut attempts = 0usize;
+        let val = retry_etxtbsy_with_delay(
+            || {
+                attempts += 1;
+                if attempts <= k {
+                    Err(std::io::Error::new(
+                        std::io::ErrorKind::ExecutableFileBusy,
+                        "synthetic busy",
+                    ))
+                } else {
+                    Ok(k)
+                }
+            },
+            40,
+            std::time::Duration::ZERO,
+            "synthetic mcp recovery",
+        );
+        assert_eq!(val, k);
+        assert_eq!(attempts, k + 1);
+    }
+
+    let exhausted_attempts = Arc::new(Mutex::new(0usize));
+    let ex_clone = Arc::clone(&exhausted_attempts);
+    assert!(
+        std::panic::catch_unwind(move || {
+            retry_etxtbsy_with_delay::<(), _>(
+                || {
+                    *ex_clone.lock().unwrap() += 1;
+                    Err(std::io::Error::new(
+                        std::io::ErrorKind::ExecutableFileBusy,
+                        "still busy",
+                    ))
+                },
+                40,
+                std::time::Duration::ZERO,
+                "mcp exhaustion",
+            )
+        })
+        .is_err()
+    );
+    assert_eq!(*exhausted_attempts.lock().unwrap(), 40);
+
+    let ff_attempts = Arc::new(Mutex::new(0usize));
+    let ff_clone = Arc::clone(&ff_attempts);
+    assert!(
+        std::panic::catch_unwind(move || {
+            retry_etxtbsy_with_delay::<(), _>(
+                || {
+                    *ff_clone.lock().unwrap() += 1;
+                    Err(std::io::Error::from(std::io::ErrorKind::NotFound))
+                },
+                40,
+                std::time::Duration::ZERO,
+                "mcp fail fast",
+            )
+        })
+        .is_err()
+    );
+    assert_eq!(*ff_attempts.lock().unwrap(), 1);
 }

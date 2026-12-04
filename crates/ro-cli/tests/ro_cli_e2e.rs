@@ -32,33 +32,40 @@ struct StagedRoBin {
 static STAGED_RO_BIN: OnceLock<StagedRoBin> = OnceLock::new();
 
 fn is_etxtbsy(err: &std::io::Error) -> bool {
-    err.kind() == std::io::ErrorKind::ExecutableFileBusy || err.raw_os_error() == Some(26)
+    err.kind() == std::io::ErrorKind::ExecutableFileBusy
+        || (cfg!(unix) && err.raw_os_error() == Some(26))
+}
+
+fn retry_etxtbsy_with_delay<T, F>(
+    mut op: F,
+    max_attempts: usize,
+    backoff: std::time::Duration,
+    label: &str,
+) -> T
+where
+    F: FnMut() -> std::io::Result<T>,
+{
+    assert!(max_attempts > 0, "max_attempts must be positive");
+    for attempt in 0..max_attempts {
+        match op() {
+            Ok(val) => return val,
+            Err(err) if is_etxtbsy(&err) && attempt + 1 < max_attempts => {
+                if !backoff.is_zero() {
+                    std::thread::sleep(backoff);
+                }
+            }
+            Err(err) => panic!("{label}: {err:?}"),
+        }
+    }
+    unreachable!("loop returns or panics by attempt max_attempts - 1");
 }
 
 fn output_with_etxtbsy_retry(cmd: &mut Command, label: &str) -> Output {
-    for attempt in 0..40 {
-        match cmd.output() {
-            Ok(out) => return out,
-            Err(err) if is_etxtbsy(&err) && attempt < 39 => {
-                std::thread::sleep(std::time::Duration::from_millis(10));
-            }
-            Err(err) => panic!("{label}: {err:?}"),
-        }
-    }
-    unreachable!("loop returns or panics on attempt 39");
+    retry_etxtbsy_with_delay(|| cmd.output(), 40, std::time::Duration::from_millis(10), label)
 }
 
 fn spawn_with_etxtbsy_retry(cmd: &mut Command, label: &str) -> Child {
-    for attempt in 0..40 {
-        match cmd.spawn() {
-            Ok(child) => return child,
-            Err(err) if is_etxtbsy(&err) && attempt < 39 => {
-                std::thread::sleep(std::time::Duration::from_millis(10));
-            }
-            Err(err) => panic!("{label}: {err:?}"),
-        }
-    }
-    unreachable!("loop returns or panics on attempt 39");
+    retry_etxtbsy_with_delay(|| cmd.spawn(), 40, std::time::Duration::from_millis(10), label)
 }
 
 fn staged_ro_bin(_home: &Path) -> PathBuf {
@@ -7124,23 +7131,28 @@ fn batch_2a_debt_cleanup_leading_space_subdir_e2e() {
 // verifies: B-0bf8e637
 #[test]
 fn staged_ro_bin_concurrent_spawn_no_etxtbsy_property() {
+    use std::collections::BTreeSet;
+    use std::sync::{Arc, Barrier, Mutex};
+
     let dir = TempDir::new().unwrap();
     let home = TempDir::new().unwrap();
-    let expected_bin = staged_ro_bin(home.path());
-    assert!(expected_bin.is_file(), "staged ro binary must exist on disk");
+    let barrier = Arc::new(Barrier::new(16));
+    let resolved_paths: Arc<Mutex<Vec<PathBuf>>> = Arc::new(Mutex::new(Vec::new()));
 
+    // 1. Cold concurrent OnceLock race: zero pre-warming on the main thread; all 16 threads
+    // hit staged_ro_bin behind a Barrier and must observe the exact same immutable executable.
     let handles: Vec<_> = (0..16)
         .map(|tid| {
             let ws_path = dir.path().to_path_buf();
             let h_path = home.path().to_path_buf();
-            let expected = expected_bin.clone();
+            let b = Arc::clone(&barrier);
+            let paths = Arc::clone(&resolved_paths);
             std::thread::spawn(move || {
                 let sub_home = TempDir::new().unwrap();
+                b.wait();
                 let resolved = staged_ro_bin(sub_home.path());
-                assert_eq!(
-                    resolved, expected,
-                    "thread {tid} must reuse the single OnceLock-staged binary path"
-                );
+                assert!(resolved.is_file(), "staged ro binary must exist on disk");
+                paths.lock().unwrap().push(resolved);
                 for iter in 0..4 {
                     // Interleave unrelated child fork (git --version) with staged ro spawn.
                     let _ = Command::new("git").arg("--version").output();
@@ -7156,6 +7168,102 @@ fn staged_ro_bin_concurrent_spawn_no_etxtbsy_property() {
 
     for handle in handles {
         handle.join().expect("concurrent staged_ro_bin thread panicked");
+    }
+    let unique: BTreeSet<PathBuf> = resolved_paths.lock().unwrap().iter().cloned().collect();
+    assert_eq!(unique.len(), 1, "all 16 cold threads must receive identical path: {unique:?}");
+
+    // 2. Deterministic ETXTBSY retry recovery, errno 26 Unix gating, exhaustion, and fail-fast.
+    assert_eq!(
+        is_etxtbsy(&std::io::Error::from_raw_os_error(26)),
+        cfg!(unix),
+        "raw_os_error(26) must match only on Unix (Windows 26 is ERROR_NOT_DOS_DISK)"
+    );
+    assert!(is_etxtbsy(&std::io::Error::new(
+        std::io::ErrorKind::ExecutableFileBusy,
+        "busy"
+    )));
+    assert!(!is_etxtbsy(&std::io::Error::from(std::io::ErrorKind::NotFound)));
+
+    for k in 0..40 {
+        let mut attempts = 0usize;
+        let val = retry_etxtbsy_with_delay(
+            || {
+                attempts += 1;
+                if attempts <= k {
+                    Err(std::io::Error::new(
+                        std::io::ErrorKind::ExecutableFileBusy,
+                        "synthetic busy",
+                    ))
+                } else {
+                    Ok(k)
+                }
+            },
+            40,
+            std::time::Duration::ZERO,
+            "synthetic recovery",
+        );
+        assert_eq!(val, k);
+        assert_eq!(attempts, k + 1);
+    }
+
+    #[cfg(unix)]
+    {
+        let mut attempts = 0usize;
+        let val = retry_etxtbsy_with_delay(
+            || {
+                attempts += 1;
+                if attempts <= 3 {
+                    Err(std::io::Error::from_raw_os_error(26))
+                } else {
+                    Ok("recovered-errno-26")
+                }
+            },
+            40,
+            std::time::Duration::ZERO,
+            "unix errno 26 recovery",
+        );
+        assert_eq!(val, "recovered-errno-26");
+        assert_eq!(attempts, 4);
+    }
+
+    let exhausted_attempts = Arc::new(Mutex::new(0usize));
+    let ex_clone = Arc::clone(&exhausted_attempts);
+    let exhausted = std::panic::catch_unwind(move || {
+        retry_etxtbsy_with_delay::<(), _>(
+            || {
+                *ex_clone.lock().unwrap() += 1;
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::ExecutableFileBusy,
+                    "still busy",
+                ))
+            },
+            40,
+            std::time::Duration::ZERO,
+            "exhaustion",
+        )
+    });
+    assert!(exhausted.is_err(), "40 consecutive ETXTBSY errors must panic");
+    assert_eq!(*exhausted_attempts.lock().unwrap(), 40);
+
+    for kind in [
+        std::io::ErrorKind::NotFound,
+        std::io::ErrorKind::PermissionDenied,
+    ] {
+        let fail_fast_attempts = Arc::new(Mutex::new(0usize));
+        let ff_clone = Arc::clone(&fail_fast_attempts);
+        let res = std::panic::catch_unwind(move || {
+            retry_etxtbsy_with_delay::<(), _>(
+                || {
+                    *ff_clone.lock().unwrap() += 1;
+                    Err(std::io::Error::from(kind))
+                },
+                40,
+                std::time::Duration::ZERO,
+                "fail fast",
+            )
+        });
+        assert!(res.is_err(), "{kind:?} must fail fast");
+        assert_eq!(*fail_fast_attempts.lock().unwrap(), 1);
     }
 }
 

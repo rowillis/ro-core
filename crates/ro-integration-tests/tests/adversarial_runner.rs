@@ -125,7 +125,32 @@ fn bins() -> &'static BuiltBins {
 }
 
 fn is_etxtbsy(err: &std::io::Error) -> bool {
-    err.kind() == std::io::ErrorKind::ExecutableFileBusy || err.raw_os_error() == Some(26)
+    err.kind() == std::io::ErrorKind::ExecutableFileBusy
+        || (cfg!(unix) && err.raw_os_error() == Some(26))
+}
+
+fn retry_etxtbsy_with_delay<T, F>(
+    mut op: F,
+    max_attempts: usize,
+    backoff: std::time::Duration,
+    label: &str,
+) -> T
+where
+    F: FnMut() -> std::io::Result<T>,
+{
+    assert!(max_attempts > 0, "max_attempts must be positive");
+    for attempt in 0..max_attempts {
+        match op() {
+            Ok(val) => return val,
+            Err(err) if is_etxtbsy(&err) && attempt + 1 < max_attempts => {
+                if !backoff.is_zero() {
+                    std::thread::sleep(backoff);
+                }
+            }
+            Err(err) => panic!("{label}: {err:?}"),
+        }
+    }
+    unreachable!("loop returns or panics by attempt max_attempts - 1");
 }
 
 fn run_ro(ws: &Path, home: &Path, args: &[&str]) -> Output {
@@ -136,16 +161,7 @@ fn run_ro(ws: &Path, home: &Path, args: &[&str]) -> Output {
         .arg("--home")
         .arg(home)
         .args(args);
-    for attempt in 0..40 {
-        match cmd.output() {
-            Ok(out) => return out,
-            Err(err) if is_etxtbsy(&err) && attempt < 39 => {
-                std::thread::sleep(std::time::Duration::from_millis(10));
-            }
-            Err(err) => panic!("execute ro: {err:?}"),
-        }
-    }
-    unreachable!("loop returns or panics on attempt 39");
+    retry_etxtbsy_with_delay(|| cmd.output(), 40, std::time::Duration::from_millis(10), "execute ro")
 }
 
 fn run_ro_json(ws: &Path, home: &Path, args: &[&str]) -> Value {
@@ -1032,4 +1048,120 @@ fn slice1_review_run_and_ladder_certify_probe_real_git_hygiene() {
     );
     assert_eq!(cert_dirty["certification"]["dirty"], true);
     assert_eq!(cert_dirty["certification"]["commit_sha"], head3);
+}
+
+// verifies: B-0bf8e637
+#[test]
+fn adversarial_runner_concurrent_staging_and_etxtbsy_retry_property() {
+    use std::collections::BTreeSet;
+    use std::sync::{Arc, Barrier, Mutex};
+
+    let barrier = Arc::new(Barrier::new(12));
+    let resolved_paths: Arc<Mutex<Vec<(PathBuf, PathBuf)>>> = Arc::new(Mutex::new(Vec::new()));
+    let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+
+    // 1. Cold concurrent bins() race behind a Barrier + concurrent ro spawns interleaved with git forks.
+    let handles: Vec<_> = (0..12)
+        .map(|tid| {
+            let b = Arc::clone(&barrier);
+            let paths = Arc::clone(&resolved_paths);
+            let ws_path = dir.path().to_path_buf();
+            let h_path = home.path().to_path_buf();
+            std::thread::spawn(move || {
+                b.wait();
+                let staged = bins();
+                assert!(staged.ro.is_file() && staged.stub.is_file());
+                paths
+                    .lock()
+                    .unwrap()
+                    .push((staged.ro.clone(), staged.stub.clone()));
+                for iter in 0..3 {
+                    let _ = Command::new("git").arg("--version").output();
+                    let out = Command::new(&staged.ro)
+                        .current_dir(&ws_path)
+                        .arg("--workspace")
+                        .arg(&ws_path)
+                        .arg("--home")
+                        .arg(&h_path)
+                        .args(["version", "--json"])
+                        .output()
+                        .unwrap_or_else(|e| panic!("version spawn tid={tid} iter={iter}: {e:?}"));
+                    assert!(out.status.success(), "version exit nonzero");
+                }
+            })
+        })
+        .collect();
+
+    for h in handles {
+        h.join().expect("concurrent bins() thread panicked");
+    }
+    let unique: BTreeSet<(PathBuf, PathBuf)> =
+        resolved_paths.lock().unwrap().iter().cloned().collect();
+    assert_eq!(unique.len(), 1, "all threads must share single OnceLock bins: {unique:?}");
+
+    // 2. Deterministic ETXTBSY recovery, Unix errno 26 gating, budget exhaustion, and fail-fast.
+    assert_eq!(
+        is_etxtbsy(&std::io::Error::from_raw_os_error(26)),
+        cfg!(unix)
+    );
+    for k in 0..40 {
+        let mut attempts = 0usize;
+        let v = retry_etxtbsy_with_delay(
+            || {
+                attempts += 1;
+                if attempts <= k {
+                    Err(std::io::Error::new(
+                        std::io::ErrorKind::ExecutableFileBusy,
+                        "synthetic busy",
+                    ))
+                } else {
+                    Ok(k)
+                }
+            },
+            40,
+            std::time::Duration::ZERO,
+            "adv synthetic recovery",
+        );
+        assert_eq!(v, k);
+        assert_eq!(attempts, k + 1);
+    }
+    let ex_attempts = Arc::new(Mutex::new(0usize));
+    let ex_clone = Arc::clone(&ex_attempts);
+    assert!(
+        std::panic::catch_unwind(move || {
+            retry_etxtbsy_with_delay::<(), _>(
+                || {
+                    *ex_clone.lock().unwrap() += 1;
+                    Err(std::io::Error::new(
+                        std::io::ErrorKind::ExecutableFileBusy,
+                        "busy",
+                    ))
+                },
+                40,
+                std::time::Duration::ZERO,
+                "adv exhaustion",
+            )
+        })
+        .is_err()
+    );
+    assert_eq!(*ex_attempts.lock().unwrap(), 40);
+
+    let ff_attempts = Arc::new(Mutex::new(0usize));
+    let ff_clone = Arc::clone(&ff_attempts);
+    assert!(
+        std::panic::catch_unwind(move || {
+            retry_etxtbsy_with_delay::<(), _>(
+                || {
+                    *ff_clone.lock().unwrap() += 1;
+                    Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
+                },
+                40,
+                std::time::Duration::ZERO,
+                "adv fail fast",
+            )
+        })
+        .is_err()
+    );
+    assert_eq!(*ff_attempts.lock().unwrap(), 1);
 }
