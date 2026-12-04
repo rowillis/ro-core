@@ -1,5 +1,5 @@
 //! Structured Markdown **Before you accept** report generation and auditing.
-// governs: B-e329adf1, B-945b55cd
+// governs: B-e329adf1, B-1c3cce70, B-945b55cd, B-f8c74d39
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -53,6 +53,14 @@ pub struct AcceptanceFindingRow {
     pub resolution: Option<String>,
     pub consequence: Option<String>,
     pub consequence_missing: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_to_goal_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_target_finding_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_to_behavior_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,6 +109,10 @@ pub struct BeforeYouAcceptReport {
     pub non_blocking_findings: Vec<AcceptanceFindingRow>,
     #[serde(default)]
     pub ignored_blocking_findings: Vec<AcceptanceFindingRow>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waived_findings: Vec<AcceptanceFindingRow>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carried_findings: Vec<AcceptanceFindingRow>,
     pub uncovered_code_paths: Vec<String>,
     pub unlinked_behaviors: Vec<UnlinkedBehaviorRow>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -142,6 +154,8 @@ fn finding_status_str(status: FindingStatus) -> &'static str {
         FindingStatus::Open => "open",
         FindingStatus::Resolved => "resolved",
         FindingStatus::Ignored => "ignored",
+        FindingStatus::Waived => "waived",
+        FindingStatus::Carried => "carried",
     }
 }
 
@@ -265,7 +279,8 @@ pub(crate) fn build_before_you_accept_report(
         .findings
         .iter()
         .filter(|f| {
-            f.severity == FindingSeverity::Advisory && f.status != FindingStatus::Resolved
+            f.severity == FindingSeverity::Advisory
+                && matches!(f.status, FindingStatus::Open | FindingStatus::Ignored)
         })
         .map(to_finding_row)
         .collect();
@@ -280,6 +295,22 @@ pub(crate) fn build_before_you_accept_report(
         .map(to_finding_row)
         .collect();
     ignored_blocking_findings.sort_by(|a, b| a.id.cmp(&b.id));
+
+    let mut waived_findings: Vec<AcceptanceFindingRow> = detail
+        .findings
+        .iter()
+        .filter(|f| f.status == FindingStatus::Waived)
+        .map(to_finding_row)
+        .collect();
+    waived_findings.sort_by(|a, b| a.id.cmp(&b.id));
+
+    let mut carried_findings: Vec<AcceptanceFindingRow> = detail
+        .findings
+        .iter()
+        .filter(|f| f.status == FindingStatus::Carried)
+        .map(to_finding_row)
+        .collect();
+    carried_findings.sort_by(|a, b| a.id.cmp(&b.id));
 
     let mut unlinked_behaviors: Vec<UnlinkedBehaviorRow> = Vec::new();
     for b in active_behaviors {
@@ -374,6 +405,8 @@ pub(crate) fn build_before_you_accept_report(
         &tests_and_certification,
         &non_blocking_findings,
         &ignored_blocking_findings,
+        &waived_findings,
+        &carried_findings,
         &uncovered_code_paths,
         &unlinked_behaviors,
         &active_behavior_conflicts,
@@ -396,6 +429,8 @@ pub(crate) fn build_before_you_accept_report(
         tests_and_certification,
         non_blocking_findings,
         ignored_blocking_findings,
+        waived_findings,
+        carried_findings,
         uncovered_code_paths,
         unlinked_behaviors,
         active_behavior_conflicts,
@@ -416,6 +451,10 @@ fn to_finding_row(f: &FindingRecord) -> AcceptanceFindingRow {
             .consequence
             .as_deref()
             .is_none_or(|s| s.trim().is_empty()),
+        decision_id: f.decision_id.clone(),
+        carried_to_goal_id: f.carried_to_goal_id.clone(),
+        carried_target_finding_id: f.carried_target_finding_id.clone(),
+        carried_to_behavior_id: f.carried_to_behavior_id.clone(),
     }
 }
 
@@ -437,6 +476,8 @@ fn render_acceptance_markdown(
     tests_and_cert: &AcceptanceTestsAndCert,
     non_blocking_findings: &[AcceptanceFindingRow],
     ignored_blocking_findings: &[AcceptanceFindingRow],
+    waived_findings: &[AcceptanceFindingRow],
+    carried_findings: &[AcceptanceFindingRow],
     uncovered_code_paths: &[String],
     unlinked_behaviors: &[UnlinkedBehaviorRow],
     active_behavior_conflicts: &[AcceptanceBehaviorConflictRow],
@@ -629,6 +670,58 @@ fn render_acceptance_markdown(
                 md_cell(&f.why),
                 rationale_cell,
                 consequence_cell
+            ));
+        }
+        out.push('\n');
+    }
+
+    if !waived_findings.is_empty() {
+        out.push_str("## Waived Findings\n\n");
+        out.push_str("| ID | Severity | Title | Why | Decision | Waiver Rationale |\n");
+        out.push_str("| --- | --- | --- | --- | --- | --- |\n");
+        for f in waived_findings {
+            let severity_cell = match f.severity {
+                FindingSeverity::Blocking => "blocking",
+                FindingSeverity::Advisory => "advisory",
+            };
+            let decision_cell = f.decision_id.as_deref().unwrap_or("-");
+            let rationale_cell = md_cell(f.resolution.as_deref().unwrap_or("-"));
+            out.push_str(&format!(
+                "| `{}` | `{}` | {} | {} | `{}` | {} |\n",
+                md_cell(&f.id),
+                severity_cell,
+                md_cell(&f.title),
+                md_cell(&f.why),
+                md_cell(decision_cell),
+                rationale_cell
+            ));
+        }
+        out.push('\n');
+    }
+
+    if !carried_findings.is_empty() {
+        out.push_str("## Carried Findings\n\n");
+        out.push_str("| ID | Title | Why | Carried Target | Rationale |\n");
+        out.push_str("| --- | --- | --- | --- | --- |\n");
+        for f in carried_findings {
+            let target_cell = match (
+                f.carried_to_goal_id.as_deref(),
+                f.carried_target_finding_id.as_deref(),
+                f.carried_to_behavior_id.as_deref(),
+            ) {
+                (Some(gid), Some(fid), _) => format!("goal `{}` (`{}`)", md_cell(gid), md_cell(fid)),
+                (Some(gid), None, _) => format!("goal `{}`", md_cell(gid)),
+                (_, _, Some(bid)) => format!("behavior `{}`", md_cell(bid)),
+                _ => "-".to_string(),
+            };
+            let rationale_cell = md_cell(f.resolution.as_deref().unwrap_or("-"));
+            out.push_str(&format!(
+                "| `{}` | {} | {} | {} | {} |\n",
+                md_cell(&f.id),
+                md_cell(&f.title),
+                md_cell(&f.why),
+                target_cell,
+                rationale_cell
             ));
         }
         out.push('\n');

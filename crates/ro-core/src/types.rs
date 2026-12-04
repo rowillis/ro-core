@@ -1,9 +1,9 @@
 //! Canonical `.ro/` domain records and reports.
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4, B-f8c74d39
 
 use std::collections::BTreeMap;
 
-use ro_store::store::{BehaviorRecord, GoalRecord, GoalStatus, STORE_SCHEMA_VERSION};
+use ro_store::store::{BehaviorRecord, BehaviorStatus, GoalRecord, GoalStatus, STORE_SCHEMA_VERSION};
 use serde::{Deserialize, Serialize};
 use suite_contracts::handoff::DeliverableHandoff;
 
@@ -238,6 +238,24 @@ impl PlanRecord {
     }
 }
 
+pub const DEFAULT_WORK_RETRY_LIMIT: u32 = 3;
+
+fn default_work_retry_limit() -> u32 {
+    DEFAULT_WORK_RETRY_LIMIT
+}
+
+fn is_default_work_retry_limit(limit: &u32) -> bool {
+    *limit == DEFAULT_WORK_RETRY_LIMIT
+}
+
+fn is_zero_u32(value: &u32) -> bool {
+    *value == 0
+}
+
+fn is_true(value: &bool) -> bool {
+    *value
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkItemStatus {
@@ -246,6 +264,7 @@ pub enum WorkItemStatus {
     Done,
     Waived,
     Blocked,
+    Failed,
     Superseded,
 }
 
@@ -263,6 +282,19 @@ pub struct WorkItemRecord {
     pub changed_paths: Vec<String>,
     #[serde(default)]
     pub claim: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fail_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub retry_count: u32,
+    #[serde(
+        default = "default_work_retry_limit",
+        skip_serializing_if = "is_default_work_retry_limit"
+    )]
+    pub retry_limit: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub superseded_by: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -326,6 +358,14 @@ pub struct EvidenceRecord {
     pub commit_sha: Option<String>,
     #[serde(default)]
     pub dirty: bool,
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub admissible: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inadmissible_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inadmissible_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inadmissible_by: Option<String>,
     pub created_at: String,
 }
 
@@ -354,6 +394,8 @@ pub enum FindingStatus {
     Open,
     Resolved,
     Ignored,
+    Waived,
+    Carried,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -368,6 +410,24 @@ pub struct FindingRecord {
     pub consequence: Option<String>,
     #[serde(default)]
     pub resolution: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approval_receipt_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_to_goal_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_target_finding_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_to_behavior_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_prior_behavior_status: Option<BehaviorStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_report: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_from_goal_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried_from_finding_id: Option<String>,
     pub actor: String,
     pub created_at: String,
     pub updated_at: String,
