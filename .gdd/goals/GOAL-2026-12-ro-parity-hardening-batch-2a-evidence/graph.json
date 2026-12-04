@@ -1158,7 +1158,7 @@
       "id": "FIND-0005",
       "type": "finding",
       "title": "independent_review failure for GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "Independent advisor review (round 27) found 4 blocking defects: multi-carry behavior uncarry deletes active defect sidecar & reverts to Active (live-reproduced I6 counterexample), finding_uncarry post-lock TOCTOU target check & self-lock guard missing, latest_work_event_index misses Slice 3 work events for same-second staleness, and SC-0001 lacks non-vacuous close_check + goal_close refusal/recovery test.",
@@ -1176,10 +1176,11 @@
           "producer": null,
           "at": "2026-12-04T03:51:37.916Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Round-27 review failure cleared: its four defects (FIND-0001..FIND-0004) were fixed in fabadb6 and resolved; round-28 independent re-review at c255ad5 passed (EVD-0054)."
       },
       "created_at": "2026-12-04T03:51:37.916Z",
-      "updated_at": "2026-12-04T03:51:37.916Z"
+      "updated_at": "2026-12-04T04:25:45.501Z"
     },
     {
       "id": "EVD-0028",
@@ -1789,6 +1790,28 @@
       },
       "created_at": "2026-12-04T04:23:53.038Z",
       "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0054",
+      "type": "evidence",
+      "title": "independent_review pass for GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+        "fingerprint": "dbc542b8724b6d759ab75d098ab3e1366dc5836e63b595e4effcafbb4d5bb90c",
+        "summary": "Advisor re-review (round 28) at c255ad5: fabadb6 fixes FIND-0001..0004 (multi-carry uncarry refcount+rollback, uncarry self-guard and under-lock target re-check, all 8 work events in staleness, non-vacuous close-check/goal-close inadmissibility tests) verified by reading; regressions would fail on prior code. Test gate at HEAD passed; cargo probes not permitted here. Advisory: TOCTOU re-check and rollback branch untested directly.",
+        "references": [
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T04:25:42.601Z",
+      "updated_at": "2026-12-04T04:25:42.601Z"
     }
   ],
   "edges": [
@@ -2141,12 +2164,6 @@
       "created_at": "2026-12-04T03:51:37.916Z"
     },
     {
-      "source": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
-      "target": "FIND-0005",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:37.916Z"
-    },
-    {
       "source": "EVD-0028",
       "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
       "relation": "verifies",
@@ -2301,11 +2318,17 @@
       "target": "CON-0021",
       "relation": "verifies",
       "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0054",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:25:42.601Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 54,
+    "EVD": 55,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,
