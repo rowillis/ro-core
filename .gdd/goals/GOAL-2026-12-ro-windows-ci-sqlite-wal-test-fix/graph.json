@@ -39,17 +39,38 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Fix Windows SQLite WAL handle teardown and gitignore in non_ascii_subdir_and_no_renames_close_check_standing",
-      "status": "active",
+      "status": "done",
       "attributes": {
         "kind": "defect",
         "provenance": "engineering",
         "priority": 50,
         "capability": "implement",
         "retry_count": 0,
-        "retry_limit": 3
+        "retry_limit": 3,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Added gitignore for SQLite/lock files and scoped RoEngine lifetimes so SQLite handles close before git reset/commit in non_ascii_subdir_and_no_renames_close_check_standing",
+          "scope": "in",
+          "at": "2026-12-04T12:57:08.640Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-04T12:56:32.129Z",
-      "updated_at": "2026-12-04T12:56:32.539Z"
+      "updated_at": "2026-12-04T12:57:08.640Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "crates/ro-core/tests/batch_2a_minor_findings_properties.rs",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-core/tests/batch_2a_minor_findings_properties.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-04T12:57:08.640Z",
+      "updated_at": "2026-12-04T12:57:08.640Z"
     }
   ],
   "edges": [
@@ -76,6 +97,12 @@
       "target": "SC-0002",
       "relation": "satisfies",
       "created_at": "2026-12-04T12:56:32.129Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-04T12:57:08.640Z"
     }
   ],
   "next_sequences": {
@@ -88,7 +115,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 2,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,
