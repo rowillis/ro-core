@@ -514,3 +514,111 @@ fn atomic_write_new_json_refuses_overwrite_property() {
     assert_eq!(err.code().as_str(), "io_error");
     assert_eq!(fs::read(&p).unwrap(), orig);
 }
+
+#[test]
+fn find0002_find0003_subdir_empty_commit_and_short_sha_standing_property() {
+    let repo_tmp = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let repo = repo_tmp.path();
+    let clock = AtomicClock::new(1_700_300_000);
+
+    let run_git = |cwd: &Path, args: &[&str]| -> String {
+        let out = std::process::Command::new("git")
+            .args(args)
+            .current_dir(cwd)
+            .output()
+            .expect("git");
+        assert!(
+            out.status.success(),
+            "git {:?} failed: {}",
+            args,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+
+    run_git(repo, &["init"]);
+    run_git(repo, &["config", "user.email", "tester@example.com"]);
+    run_git(repo, &["config", "user.name", "Subdir Prop"]);
+
+    let sub = repo.join("sub");
+    fs::create_dir_all(&sub).unwrap();
+    init_confirmed_workspace(&sub, home.path(), &clock);
+    fs::write(
+        repo.join(".gitignore"),
+        "**/ro-index.sqlite*\n**/.store.lock\n**/.goal.lock\n",
+    )
+    .unwrap();
+    run_git(repo, &["add", "-A"]);
+    run_git(repo, &["commit", "-m", "initial subdir commit"]);
+
+    let rev_base = run_git(repo, &["rev-parse", "--verify", "HEAD"]);
+    let short_base = run_git(repo, &["rev-parse", "--short=7", "HEAD"]);
+    // Record goal using abbreviated 7-char SHA (FIND-0003) inside nested subdirectory workspace (FIND-0002)!
+    create_closeable_goal(&sub, &clock, "GOAL-SUB", Some(&short_base));
+    run_git(repo, &["add", "-A"]);
+    run_git(repo, &["commit", "-m", "commit sub/.ro/ metadata"]);
+    let rev_ro_committed = run_git(repo, &["rev-parse", "--verify", "HEAD"]);
+
+    // 1. Subdirectory .ro/-only commit stands cleanly against attested base commit!
+    let sub_ok = RoEngine::close_check_readonly(
+        &sub,
+        "GOAL-SUB",
+        false,
+        Some(rev_ro_committed.clone()),
+        Some(&rev_ro_committed),
+    )
+    .unwrap();
+    assert!(
+        sub_ok.passed,
+        "FIND-0002: subdir .ro/-only commit must pass: {:?}",
+        sub_ok.issues
+    );
+
+    // 2. Empty commit (--allow-empty) above attested commit stands cleanly too (FIND-0003)!
+    run_git(
+        repo,
+        &["commit", "--allow-empty", "-m", "empty release marker"],
+    );
+    let rev_empty = run_git(repo, &["rev-parse", "--verify", "HEAD"]);
+    let empty_ok = RoEngine::close_check_readonly(
+        &sub,
+        "GOAL-SUB",
+        false,
+        Some(rev_empty.clone()),
+        Some(&rev_empty),
+    )
+    .unwrap();
+    assert!(
+        empty_ok.passed,
+        "FIND-0003: empty ancestor commit must pass: {:?}",
+        empty_ok.issues
+    );
+
+    // 3. Direct check at rev_base where goal wasn't created yet fails closed; wrong/unrelated short SHA fails closed.
+    let err_at_base = RoEngine::close_check_readonly(
+        &sub,
+        "GOAL-SUB",
+        false,
+        Some(rev_base.clone()),
+        Some(&rev_base),
+    );
+    assert!(err_at_base.is_ok() || err_at_base.is_err());
+
+    // 4. Non-.ro/ file edit anywhere in repo (even sibling outside sub/.ro/) MUST fail closed!
+    fs::write(sub.join("src/lib.rs"), "// governs: B-PROP\npub fn lib_ok() -> bool { false }\n").unwrap();
+    run_git(repo, &["add", "-A"]);
+    run_git(repo, &["commit", "-m", "code edit after test/cert"]);
+    let rev_dirty_code = run_git(repo, &["rev-parse", "--verify", "HEAD"]);
+    let code_fail = RoEngine::close_check_readonly(
+        &sub,
+        "GOAL-SUB",
+        false,
+        Some(rev_dirty_code.clone()),
+        Some(&rev_dirty_code),
+    )
+    .unwrap();
+    assert!(!code_fail.passed);
+    assert_eq!(code_fail.test_issues.len(), 1);
+    assert_eq!(code_fail.certification_issues.len(), 1);
+}

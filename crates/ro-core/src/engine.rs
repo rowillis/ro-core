@@ -3652,6 +3652,9 @@ fn head_attestation_matches(
     let Some(recorded) = recorded_sha.map(str::trim).filter(|s| !s.is_empty()) else {
         return false;
     };
+    if recorded.starts_with('-') || recorded.contains('\0') {
+        return false;
+    }
     if recorded == expected_sha {
         return true;
     }
@@ -3659,13 +3662,36 @@ fn head_attestation_matches(
         return false;
     };
     let env = EnvAllowlist::new(scratch.path());
+
+    // Resolve abbreviated commit SHAs cleanly inside real git repositories before diffing.
+    let resolve_recorded = CommandSpec::new(
+        "git",
+        vec![
+            "--no-optional-locks".to_string(),
+            "rev-parse".to_string(),
+            "--verify".to_string(),
+            format!("{recorded}^{{commit}}"),
+        ],
+    )
+    .with_cwd(workspace_root);
+    let Ok(rec_out) = ZeroShellRunner::run(&resolve_recorded, &env) else {
+        return false;
+    };
+    let resolved_recorded = rec_out.stdout.trim();
+    if !rec_out.success || resolved_recorded.is_empty() {
+        return false;
+    }
+    if resolved_recorded == expected_sha {
+        return true;
+    }
+
     let ancestor = CommandSpec::new(
         "git",
         vec![
             "--no-optional-locks".to_string(),
             "merge-base".to_string(),
             "--is-ancestor".to_string(),
-            recorded.to_string(),
+            resolved_recorded.to_string(),
             expected_sha.to_string(),
         ],
     )
@@ -3676,13 +3702,33 @@ fn head_attestation_matches(
     if !anc_out.success {
         return false;
     }
+
+    let prefix_spec = CommandSpec::new(
+        "git",
+        vec![
+            "--no-optional-locks".to_string(),
+            "rev-parse".to_string(),
+            "--show-prefix".to_string(),
+        ],
+    )
+    .with_cwd(workspace_root);
+    let Ok(prefix_out) = ZeroShellRunner::run(&prefix_spec, &env) else {
+        return false;
+    };
+    if !prefix_out.success {
+        return false;
+    }
+    let rel_prefix = prefix_out.stdout.trim().replace('\\', "/");
+    let ro_exact = format!("{rel_prefix}.ro");
+    let ro_prefix = format!("{rel_prefix}.ro/");
+
     let diff = CommandSpec::new(
         "git",
         vec![
             "--no-optional-locks".to_string(),
             "diff".to_string(),
             "--name-only".to_string(),
-            recorded.to_string(),
+            resolved_recorded.to_string(),
             expected_sha.to_string(),
         ],
     )
@@ -3693,18 +3739,17 @@ fn head_attestation_matches(
     if !diff_out.success {
         return false;
     }
-    let mut saw_any = false;
+    // Zero non-.ro/ changes (including empty commits) preserve workspace standing.
     for line in diff_out.stdout.lines() {
         let p = line.trim().replace('\\', "/");
         if p.is_empty() {
             continue;
         }
-        saw_any = true;
-        if !(p == ".ro" || p.starts_with(".ro/")) {
+        if !(p == ro_exact || p.starts_with(&ro_prefix)) {
             return false;
         }
     }
-    saw_any
+    true
 }
 
 fn latest_test_run_issues(

@@ -997,6 +997,812 @@
       },
       "created_at": "2026-12-04T01:19:08.540Z",
       "updated_at": "2026-12-04T01:19:08.540Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "2632fda8-0d42-4c2c-a752-92cd251644c2",
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012",
+            "CON-0013",
+            "CON-0014",
+            "CON-0015",
+            "CON-0016",
+            "CON-0017",
+            "CON-0018",
+            "CON-0019",
+            "CON-0020",
+            "CON-0021",
+            "O-18bdb603",
+            "O-1394d83e",
+            "O-fa6495fc"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "0729cecb707efca0634d62c9291469c745e70a52",
+        "contract_fingerprint": "c31b885a63a767911bbf7f67f4ce41bda5a3d481c3709809e3a14966b07dcb1d",
+        "code_fingerprint": "36a158b03a97a47f44e9e67420c5d7e5310555be37ff45d5cb7817fe93be3771",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:09885b1d4a7e480cee76cf14ded350fa1ea5d5d04563148e2afa917a7d637049",
+        "transcript_fingerprint": "sha256:d91a35b7f2982f4cc17a1208f7c0f264d29dbe94e01c040d3df4561431a072b6",
+        "report_path": ".gdd/reviews/GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro/2632fda8-0d42-4c2c-a752-92cd251644c2.report.json",
+        "rung": {
+          "provider": "gemini",
+          "model": "gemini-4-neon-high",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "cmd_close_check (crates/ro-cli/src/commands.rs:2186-2245) dispatches to RoEngine::close_check_readonly (crates/ro-core/src/engine.rs:2526-2621), which bypasses RoStore::open, lock acquisition, and SQLite creation while evaluating goal status, audit gates, test/certification gates, SurfaceManager::check, and git hygiene, exiting 0 with passed=true on pass or 1 with passed=false and structured_issues on refusal. Verified read-only invariance in batch_2a_slice_2_properties.rs and ro_cli_e2e.rs with Gates at HEAD passing.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2526-2621",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "close_check_readonly reads canonical .ro/ JSON/JSONL, anchors, surfaces, and git hygiene without opening locks or SQLite",
+                "observed": "close_check_readonly reads repo.json, goal.json, detail.json, events.jsonl, evaluates evaluate_audit_in, latest_test_run_issues, certification_issues, and SurfaceManager::check strictly read-only and populates passed, issues, and structured_issues"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:2186-2245",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "ro close-check exits 0 with passed:true on pass and 1 with passed:false and structured blocker issues on refusal",
+                "observed": "cmd_close_check emits passed, issues, structured_issues, and report in JSON and returns CommandOutput::new (exit 0) when report.passed or CommandOutput::with_failure(..., 1) otherwise"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Test group T-5e72f8b2 covering batch_2a_slice_2_properties.rs and ro_cli_e2e.rs passes",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass, 0 failed, 0 pending)"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "findings",
+            "finding_refs": [
+              "F-01",
+              "F-02"
+            ],
+            "rationale": "with_detached_git_worktree (crates/ro-cli/src/acp.rs:1985-2075) rejects empty, NUL, and '-'-prefixed revisions with invalid_argument before invoking git and uses DetachedWorktreeGuard RAII cleanup to preserve caller git status and worktree list. However, head_attestation_matches (crates/ro-core/src/engine.rs:3647-3708) fails closed on two valid attested --head scenarios: (1) nested git-subdirectory workspaces (sub/.ro/) because git diff --name-only outputs repo-root-relative paths while line 3703 checks p == \".ro\" || p.starts_with(\".ro/\") (F-01), and (2) zero-diff ancestor commits or abbreviated recorded SHAs because saw_any returns false when git diff --name-only succeeds with empty output (F-02).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:3679-3707",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "head_attestation_matches accepts attested .ro/-only standing in subdirectory workspaces supported by with_detached_git_worktree and accepts zero-diff ancestor/same-commit matches",
+                "observed": "Line 3703 rejects any path not starting with '.ro/' (failing on '<rel_prefix>.ro/...') and line 3707 returns saw_any=false when git diff --name-only succeeds with empty stdout"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1985-2075",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "with_detached_git_worktree validates revisions fail-closed, computes rel_prefix for subdirectory workspaces, and removes/prunes temporary worktrees via RAII",
+                "observed": "with_detached_git_worktree rejects empty/'-'/NUL revs with invalid_argument, resolves --show-prefix into target_ws = wt_path.join(rel_prefix), and drops DetachedWorktreeGuard before wt_scratch"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Both `ro goal close` (crates/ro-cli/src/commands.rs:751-754) and `ro close` (commands.rs:851-856) route through close_goal_impl -> RoEngine::goal_close_with_attempt (crates/ro-core/src/engine.rs:2742-2829), which writes an immutable non-overwritable receipt under .ro/close-attempts/CA-NNNNNN.json via atomic_write_new_json (crates/ro-store/src/atomic.rs:62-87) for pass, close_gate_refused, and invalid_state_transition (and writes none on not_found or invalid_argument). Pass emits attempt_record in stdout JSON; refusals wrap CoreError::WithDetails (crates/ro-core/src/error.rs:125-200) preserving error.reasons and attaching error.details.attempt_record; ro close-attempts lists receipts chronologically by (attempted_at, sequence, attempt_id) read-only.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2742-2829",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Every closed-gate evaluation on an existing goal persists an immutable close-attempt receipt and returns/attaches attempt_record while preserving reasons",
+                "observed": "goal_close_with_attempt writes CA-NNNNNN.json under .store.lock via atomic_write_new_json for Passed, CloseGateRefused, and InvalidStateTransition, wrapping refusal errors with CoreError::with_details"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:851-876,2247-2280",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Both goal close and close return attempt_record in JSON and close-attempts prints receipts chronologically",
+                "observed": "close_goal_impl emits attempt_record on pass and forwards CoreError::WithDetails JSON on refusal; cmd_close_attempts delegates to close_attempt_list_readonly sorted by (attempted_at, sequence, attempt_id)"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Property and CLI E2E tests for close-attempts pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Deterministic offline seeded property tests in crates/ro-core/tests/batch_2a_slice_2_properties.rs (lines 224-516) and compiled-binary git E2E tests in crates/ro-cli/tests/ro_cli_e2e.rs (lines 5908-6331) verify bit-for-bit .ro/ and git working-tree/worktree invariance across pass, gate-refusal, non-Active, and invalid---head scenarios, as well as strict +1 close-attempt monotonicity, byte-for-byte immutability of earlier receipts, and 0 receipts on missing goals, all passing in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_slice_2_properties.rs:224-516",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Seeded offline property tests verify read-only invariance, head SHA gating, +1 attempt count, and receipt immutability",
+                "observed": "4 deterministic property tests (seeds 0x511C_E201, 0x511C_E202) assert snapshot_tree equality across pass/fail/non-Active/missing states, +1 receipt count, exact byte immutability, chronological order, and persist_noclobber refusal"
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/tests/ro_cli_e2e.rs:5908-6331",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Offline CLI E2E test verifies git status/worktree invariance across valid and invalid --head values and close-attempts listing",
+                "observed": "batch_2a_slice_2_detached_close_check_and_attempts_e2e exercises invalid/dash-prefixed --head, non-git --head, detached historical/attested/stale revisions, dirty tree, active conflict, and close-attempts chronological ordering"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "All Slice 2 tests pass in T-5e72f8b2",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Slice 2 introduced deterministic offline property tests in crates/ro-core/tests/batch_2a_slice_2_properties.rs covering the design counterexample for I3 and all Slice 2 invariants; no unbacked bug-fix commits exist in this goal's history (commit 597ac6b175c217a471dc73196b7cc5fe32516fc9).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_slice_2_properties.rs:224-516",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Deterministic offline property tests back invariants and eliminated counterexamples",
+                "observed": "batch_2a_slice_2_properties.rs provides 4 deterministic offline property tests passing in Gates at HEAD"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Property tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "findings",
+            "finding_refs": [
+              "F-01",
+              "F-02"
+            ],
+            "rationale": "docs/invariants/batch-2a-slice-2.md documents 7 implicit invariants (I1-I7) with proof sketches, and I1, I2, I4, I5, I6, and I7 hold. However, invariant I3 (detached commit_sha / .ro/-only standing fidelity) has two uneliminated counterexamples in head_attestation_matches (crates/ro-core/src/engine.rs:3647-3708): nested git-subdirectory workspaces (F-01) and zero-diff ancestor commits / short SHAs (F-02).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "docs/invariants/batch-2a-slice-2.md:11",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Invariant I3 proof holds without counterexamples across supported git workspaces and commit histories",
+                "observed": "I3 claims head_attestation_matches accepts recorded==expected_sha or ancestor commits whose diff changes only .ro/ metadata, but engine.rs:3679-3707 fails on sub/.ro/ paths (F-01) and empty diffs (F-02)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-29645faa: Slice 2 did not alter RoStore::open auto-rebuild, git probing in test/review/certify/preflight, finding ignore, traceability lexing, goal accept --reviewed, ladder certification.json verification, or surfaces check exit code; audit refactoring into evaluate_audit_in preserves confirmed outcomes, evidence subject/verdict checks, disk test verifies anchors, and defect behavior gating. Verified by T-5e72f8b2 passing at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2520-2522,3383-3595",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "audit/preflight/goal_close preserve all B-29645faa checks",
+                "observed": "evaluate_audit_in retains confirmed outcome, evidence subject/verdict, work item, blocking finding, pending decision, defect behavior, active conflict, governs:, and disk verifies: checks"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Full workspace Rust test suite passes at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-7e012129: Slice 2 did not alter duplicate ID rejection, closed state transitions, work_done changed_paths accumulation, goal filter validation, next() surfacing, outcome show, authority status, or exclusive store locking around store mutations. Verified by T-5e72f8b2 passing at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:413-436,3229-3266",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Only next() call sites updated for expected_head_sha=None and new record_close_attempt acquires exclusive .store.lock",
+                "observed": "next() passes None to latest_test_run_issues/certification_issues preserving behavior; record_close_attempt locks .store.lock exclusively"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "All B-7e012129 tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0005",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-74ab0d91: crates/ro-core/src/migrate.rs was not modified by Slice 2 and keeps close-attempts in DEFERRED_ENTRIES; full workspace tests pass at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:58-73",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "migrate-from-gdd behavior is untouched by Slice 2",
+                "observed": "migrate.rs untouched in Slice 2 commit 597ac6b; close-attempts remains in DEFERRED_ENTRIES"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Migration tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0006",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-c022dbe9: goal mutator locking (.goals-create.lock -> .goal.lock) and stale-state refusal event emission were not altered; goal_close_with_attempt continues acquiring .goal.lock via acquire_goal_lock_existing before .store.lock.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2752,3069-3080,3239",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Goal lock ordering preserved without deadlock or bypass",
+                "observed": "goal_close_with_attempt acquires .goal.lock via acquire_goal_lock_existing before record_close_attempt acquires .store.lock"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Locking and stale-state tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0007",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-21d2e70d: RoEngine::goal_create was not modified by Slice 2 and full test suite passes at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Duplicate goal_create rejection tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0008",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-21f4df25: SystemClock/FixedClock gating, locking, glob matching, SDEC-08 provenance, DEL-*@vN handoff validation, safe_fs confinement, anchor scanning, CON-01 approvals, latest non-stale clean test/cert at goal_close, before_you_accept across all statuses, and FindingRecord.consequence validation are preserved. Verified by engine.rs diff inspection and Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:2499-2516,2742-2829",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "before_you_accept and goal_close preserve all B-21f4df25 gates",
+                "observed": "before_you_accept and goal_close_with_attempt invoke latest_test_run_issues and certification_issues with expected_head_sha=None, preserving existing clean/non-stale requirements"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "ro-core tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0009",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-821ddea9: crates/ro-core/src/acceptance.rs was not modified by Slice 2 and full workspace tests pass at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Acceptance report coverage tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0010",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-8c960fe6: ignored_blocking_findings rendering in crates/ro-core/src/acceptance.rs was not modified by Slice 2 and full workspace tests pass at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "BeforeYouAcceptReport tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0011",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-0bf8e637: crates/ro-cli/src/args.rs added only 'head' to KNOWN_OPTIONS while preserving closed per-command validation across all existing Stream 1 commands, --now and --certification-config refusal, CON-01/CON-04 gates, ACP v1 execution, acceptance-report, finding --consequence, and status before_you_accept embedding. Verified by code inspection and Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/args.rs:24-104,309-343",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Closed per-command option/flag/positional validation preserved with only --head added for close-check",
+                "observed": "KNOWN_OPTIONS adds 'head'; ParsedArgs::validate still rejects unknown options/flags/positionals/passthrough per command"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "CLI E2E suite passes at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0012",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-b36e6199: ro test run and ro certify run handlers in crates/ro-cli/src/commands.rs were not modified by Slice 2 and pass in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "test run and certify run failure-persistence tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0013",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-76792827: crates/ro-store/src/atomic.rs only added atomic_write_new_bytes and atomic_write_new_json alongside existing atomic_write_bytes, repair_jsonl_tail, append_jsonl_event, and read_jsonl_events without changing them; SQLite WAL indexing was untouched.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/atomic.rs:35-87",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Existing atomic_write_bytes and JSONL helpers remain intact alongside additive persist_noclobber helpers",
+                "observed": "atomic_write_new_bytes/atomic_write_new_json added cleanly using NamedTempFile::persist_noclobber; existing functions untouched"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "ro-store contract tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0014",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-637ecd5f: RoIndex::rebuild_from_canonical in crates/ro-store/src/index.rs was not modified by Slice 2 and passes in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "RoIndex rebuild lock tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0015",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-362d9391: ro review/certify brief|run and BeforeYouAcceptReport certification notes were not modified by Slice 2 and pass in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Review/certify fail-verdict and notes tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0016",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-a0f76f7c: crates/ro-core/src/adversarial.rs was not modified by Slice 2 and passes in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Adversarial report parser tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0017",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-bc9951a2: adversarial brief assembly was not modified by Slice 2 and passes in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Brief determinism tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0018",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-0d3e225c: ro mcp serve EOF silent stdout handling was not modified by Slice 2 and passes in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "ro mcp serve EOF tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0019",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-4c6f9b78: ro area add casing output was not modified by Slice 2 and passes in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "ro area add casing tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0020",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-c85c32f6: crates/ro-cli/src/acp.rs only added DetachedWorktreeGuard and with_detached_git_worktree without changing ACP v1 session handling, permission parsing, or MCP server behavior; full suite passes in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1941-2075",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "ACP v1 and MCP serve code untouched by Slice 2",
+                "observed": "Only DetachedWorktreeGuard and with_detached_git_worktree were added to acp.rs"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "MCP and ACP tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0021",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Preservation constraint for B-c9e94d51: ro run explicit --harness matching and omitted rung harness ReadOnlyGate validation were not modified by Slice 2 and pass in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "ro run harness validation tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "O-18bdb603",
+            "result": "findings",
+            "finding_refs": [
+              "F-01",
+              "F-02"
+            ],
+            "rationale": "Durable .ro/close-attempts/ receipts and read-only ro close-attempts inspection satisfy the second half of O-18bdb603. However, detached-HEAD ro close-check --goal <ID> --head <REV> fails falsely on valid attested commits in nested git-subdirectory workspaces (F-01) and on zero-diff ancestor commits or abbreviated recorded commit SHAs (F-02), contradicting O-18bdb603's promise of working detached-HEAD close-check verification.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:3647-3708",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Detached-HEAD close-check verification passes on valid attested commits across supported git workspaces and zero-diff ancestors",
+                "observed": "head_attestation_matches falsely rejects subdirectory workspaces (p starts with '<rel_prefix>.ro/') and zero-diff ancestor/short-SHA diffs (saw_any remains false)"
+              }
+            ]
+          },
+          {
+            "check_id": "O-1394d83e",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Slice 1 behavior governance commands (behavior amend, relocate, acknowledge, report-conflict) and their multi-outcome supports, SQLite indexing, confinement, and conflict gating were not broken by Slice 2; evaluate_audit_in preserves goal_relevant_active_conflicts_in gating and all tests pass in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:3323-3381,3511-3523",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Active behavior conflicts continue gating audit, preflight, close-check, and goal_close",
+                "observed": "goal_relevant_active_conflicts_in is invoked identically inside evaluate_audit_in and verified by batch_2a_slice_1_properties.rs and ro_cli_e2e.rs"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Behavior governance tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          },
+          {
+            "check_id": "O-fa6495fc",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "O-fa6495fc is a sibling Batch 2A Slice 3 outcome (supporting behaviors: none, owned by GOAL-2026-12-ro-parity-hardening-batch-2a-evidence) included via shared plan origin; Slice 2's changes do not contradict, obstruct, or regress it.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": ".gdd/outcomes/O-fa6495fc.json:1-9",
+                "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Slice 2 does not break or conflict with sibling Slice 3 outcome O-fa6495fc",
+                "observed": "O-fa6495fc has no supporting behaviors yet and Slice 2 changes are isolated to close-check and close-attempts"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate output at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+                "expected": "Existing evidence, finding, and work-item tests pass at HEAD",
+                "observed": "T-5e72f8b2 group **/*.rs (51 files) passed (run_pass)"
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "F-01": "FIND-0002",
+          "F-02": "FIND-0003"
+        }
+      },
+      "created_at": "2026-12-04T01:29:07.459Z",
+      "updated_at": "2026-12-04T01:29:07.459Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "head_attestation_matches falsely rejects attested --head commits in nested git-subdirectory workspaces (sub/.ro/) because git diff --name-only returns repo-root-relative paths while line 3703 checks only repo-root '.ro/' prefixes",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "head_attestation_matches falsely rejects attested --head commits in nested git-subdirectory workspaces (sub/.ro/) because git diff --name-only returns repo-root-relative paths while line 3703 checks only repo-root '.ro/' prefixes",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+        "review_id": "REV-0001",
+        "report_key": "F-01",
+        "check_ids": [
+          "SC-0002",
+          "CON-0002",
+          "O-18bdb603"
+        ],
+        "impact": {
+          "target_id": "O-18bdb603",
+          "explanation": "with_detached_git_worktree (crates/ro-cli/src/acp.rs:2024-2070) explicitly supports subdirectory workspaces via git rev-parse --show-prefix, yet every user running ro close-check --goal <ID> --head <REV> in a subdirectory workspace inside a git repo gets a false refusal (exit 1, passed=false) on valid attested test/certification commits."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/engine.rs:3679-3707",
+            "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+            "expected": "When workspace_root is a git subdirectory (e.g. sub/), .ro/-only commits under sub/.ro/ satisfy head_attestation_matches",
+            "observed": "git --no-optional-locks diff --name-only <recorded> <expected_sha> emits 'sub/.ro/goals/<G>/detail.json', which fails `if !(p == \".ro\" || p.starts_with(\".ro/\")) { return false; }` at line 3703"
+          },
+          {
+            "kind": "code",
+            "reference": "crates/ro-cli/src/acp.rs:2024-2070",
+            "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+            "expected": "Subdirectory workspace path passed to close_check_readonly is honored consistently across all detached-HEAD checks",
+            "observed": "with_detached_git_worktree resolves rel_prefix via --show-prefix and passes wt_path.join(rel_prefix) to close_check_readonly, but head_attestation_matches never accounts for rel_prefix"
+          },
+          {
+            "kind": "command",
+            "reference": "ro -C sub close-check --goal GOAL-1 --head HEAD --json",
+            "input_origin": "normal product use in a git repository with an initialized .ro/ workspace under subdirectory sub/ after committing ro test run and ro certify record",
+            "expected": "Exit 0 with passed:true because only sub/.ro/ metadata changed since recorded test/certification commit_sha",
+            "observed": "Exits 1 with passed:false and both test and certification structured_issues reporting commit_sha does not match target head"
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0002",
+          "CON-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T01:29:07.459Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T01:29:07.459Z",
+      "updated_at": "2026-12-04T01:29:07.459Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "head_attestation_matches falsely rejects zero-diff ancestor commits (e.g. git commit --allow-empty or reverted .ro/ metadata) and abbreviated recorded commit SHAs because saw_any returns false when git diff --name-only succeeds with empty output",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "head_attestation_matches falsely rejects zero-diff ancestor commits (e.g. git commit --allow-empty or reverted .ro/ metadata) and abbreviated recorded commit SHAs because saw_any returns false when git diff --name-only succeeds with empty output",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+        "review_id": "REV-0001",
+        "report_key": "F-02",
+        "check_ids": [
+          "SC-0002",
+          "CON-0002",
+          "O-18bdb603"
+        ],
+        "impact": {
+          "target_id": "O-18bdb603",
+          "explanation": "A user running ro close-check --goal <ID> --head <REV> against an empty commit on top of an attested commit (or after recording an abbreviated --commit <short-sha> via ro test run / ro certify record) receives a false refusal even though zero files differ between the attested commit and <REV>."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/engine.rs:3696-3707",
+            "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+            "expected": "After git merge-base --is-ancestor and git diff --name-only both succeed, an empty diff (0 changed files) vacuously satisfies that no non-.ro/ file changed and returns true",
+            "observed": "saw_any is initialized to false (line 3696), never set when diff_out.stdout has no non-empty lines, and returned as false (line 3707)"
+          },
+          {
+            "kind": "code",
+            "reference": "crates/ro-cli/src/commands.rs:1805,1964,2009",
+            "input_origin": "code inspection at HEAD 0729cecb707efca0634d62c9291469c745e70a52",
+            "expected": "Short commit SHAs supplied via --commit <short-sha> or empty commits above an attested commit match the resolved 40-char expected_sha",
+            "observed": "recorded != expected_sha falls through to merge-base --is-ancestor (success) and diff --name-only (empty stdout), returning false via saw_any"
+          },
+          {
+            "kind": "command",
+            "reference": "git commit --allow-empty -m \"empty tag commit\" && ro close-check --goal GOAL-1 --head HEAD --json",
+            "input_origin": "normal product use in a clean git repository immediately after committing attested test/certification records",
+            "expected": "Exit 0 with passed:true because HEAD is an ancestor-descendant with zero file differences from the attested commit",
+            "observed": "Exits 1 with passed:false because head_attestation_matches returns saw_any=false on empty git diff --name-only output"
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0002",
+          "CON-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T01:29:07.459Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T01:29:07.459Z",
+      "updated_at": "2026-12-04T01:29:07.459Z"
     }
   ],
   "edges": [
@@ -1347,12 +2153,24 @@
       "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
       "relation": "verifies",
       "created_at": "2026-12-04T01:18:54.559Z"
+    },
+    {
+      "source": "FIND-0002",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T01:29:07.459Z"
+    },
+    {
+      "source": "FIND-0003",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T01:29:07.459Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
     "EVD": 28,
-    "FIND": 2,
+    "FIND": 4,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
@@ -1361,7 +2179,7 @@
     "SPEC": 1,
     "SRC": 3,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 5,
     "CON": 22
