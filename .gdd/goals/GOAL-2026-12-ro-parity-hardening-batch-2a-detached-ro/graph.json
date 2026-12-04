@@ -1748,7 +1748,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-04T01:52:26.997Z"
         },
-        "resolution": "Updated head_attestation_matches in crates/ro-core/src/engine.rs to account for git rev-parse --show-prefix relative paths on nested subdirectory workspaces (sub/.ro/). Added property test find0002_find0003_subdir_empty_commit_and_short_sha_standing_property and updated docs/invariants/batch-2a-slice-2.md I3."
+        "resolution": "Updated head_attestation_matches in crates/ro-core/src/engine.rs to account for git rev-parse --show-prefix relative paths on nested subdirectory workspaces (sub/.ro/). Added property test find0002_find0003_subdir_empty_commit_and_short_sha_standing_property and updated docs/invariants/batch-2a-slice-2.md I3.",
+        "independent_assessment": {
+          "finding_id": "FIND-0002",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "with_detached_git_worktree explicitly resolves --show-prefix to support nested git-subdirectory workspaces (sub/.ro/), so running ro -C sub close-check --goal <ID> --head HEAD --json in a monorepo subdirectory is normal product use.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:2033-2079",
+                "input_origin": "code inspection at HEAD 6c09d3077cd78d2375a3cd1b1a629c0cc60876e9",
+                "expected": "Subdirectory workspaces are a supported product usage for --head",
+                "observed": "with_detached_git_worktree resolves rel_prefix via git rev-parse --show-prefix and passes wt_path.join(rel_prefix) to close_check_readonly"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-18bdb603",
+            "rationale": "Checking only repo-root .ro/ prefixes caused false close-check refusals on valid attested commits in nested subdirectory workspaces, directly violating detached-HEAD close-check verification promised by O-18bdb603 and SC-0002.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:3706-3752",
+                "input_origin": "code inspection at HEAD 6c09d3077cd78d2375a3cd1b1a629c0cc60876e9",
+                "expected": "head_attestation_matches must recognize <rel_prefix>.ro/ paths when workspace_root is a git subdirectory",
+                "observed": "Without --show-prefix scoping, git diff --name-only paths under sub/.ro/ failed the .ro/ prefix check and produced false test/cert commit_sha refusals"
+              }
+            ]
+          },
+          "rationale": "Coder adjudication (fixed, EVD-0038) is independently confirmed: head_attestation_matches now queries git --no-optional-locks rev-parse --show-prefix to build <rel_prefix>.ro and <rel_prefix>.ro/, find0002_find0003_subdir_empty_commit_and_short_sha_standing_property verifies nested sub/.ro/-only commits pass while code edits fail closed, docs/invariants/batch-2a-slice-2.md I3 is updated, and Gates at HEAD (T-5e72f8b2, EVD-0043) passes cleanly.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/engine.rs:3706-3752",
+              "input_origin": "code inspection at HEAD 6c09d3077cd78d2375a3cd1b1a629c0cc60876e9",
+              "expected": "head_attestation_matches prefixes .ro/ checks with normalized git --show-prefix",
+              "observed": "Computes rel_prefix via git rev-parse --show-prefix, builds ro_exact and ro_prefix, and rejects any changed path outside <rel_prefix>.ro/"
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/tests/batch_2a_slice_2_properties.rs:519-624",
+              "input_origin": "test inspection at HEAD 6c09d3077cd78d2375a3cd1b1a629c0cc60876e9",
+              "expected": "Regression test verifies nested sub/.ro/ commit standing and rejects subsequent code edit",
+              "observed": "find0002_find0003_subdir_empty_commit_and_short_sha_standing_property passes on sub/.ro/-only commit and fails closed after editing sub/src/lib.rs"
+            },
+            {
+              "kind": "record",
+              "reference": "Gates at HEAD",
+              "input_origin": "controller gate results at commit 6c09d3077cd78d2375a3cd1b1a629c0cc60876e9",
+              "expected": "Clean HEAD test gate confirms the repair passes",
+              "observed": "T-5e72f8b2 PASS (EVD-0043, registry revision 4)"
+            }
+          ],
+          "transcript_fingerprint": "sha256:aba69dc05142ab294ed5870f8424dd7a1b3927c1c8598d21e105506db0e051de"
+        }
       },
       "created_at": "2026-12-04T01:29:07.459Z",
       "updated_at": "2026-12-04T01:52:26.997Z"
@@ -1819,7 +1875,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-04T01:52:27.563Z"
         },
-        "resolution": "Updated head_attestation_matches in crates/ro-core/src/engine.rs to resolve <recorded>^{commit} for abbreviated SHAs and allow empty diff after merge-base --is-ancestor. Added property regression coverage in find0002_find0003_subdir_empty_commit_and_short_sha_standing_property."
+        "resolution": "Updated head_attestation_matches in crates/ro-core/src/engine.rs to resolve <recorded>^{commit} for abbreviated SHAs and allow empty diff after merge-base --is-ancestor. Added property regression coverage in find0002_find0003_subdir_empty_commit_and_short_sha_standing_property.",
+        "independent_assessment": {
+          "finding_id": "FIND-0003",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Users routinely create --allow-empty commits (e.g., release markers) or pass abbreviated --commit <short-sha> to ro test run and ro certify record, so zero-diff ancestor commits and short SHAs occur in normal product use.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:1805,1964,2009",
+                "input_origin": "code inspection at HEAD 6c09d3077cd78d2375a3cd1b1a629c0cc60876e9",
+                "expected": "CLI accepts user-supplied --commit values such as abbreviated SHAs",
+                "observed": "test run, certify record, and certify run store args.opt(\"commit\") directly as commit_sha"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-18bdb603",
+            "rationale": "Rejecting zero-diff ancestor commits via saw_any=false and failing to resolve abbreviated SHAs caused false refusals on valid detached-HEAD close-check runs promised by O-18bdb603 and SC-0002.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:3666-3686,3742-3752",
+                "input_origin": "code inspection at HEAD 6c09d3077cd78d2375a3cd1b1a629c0cc60876e9",
+                "expected": "Abbreviated SHAs resolve cleanly and empty diffs after merge-base --is-ancestor return true",
+                "observed": "Previously saw_any returned false on empty diff output and abbreviated SHAs were not resolved before comparing to expected_sha"
+              }
+            ]
+          },
+          "rationale": "Coder adjudication (fixed, EVD-0039) is independently confirmed: head_attestation_matches now resolves <recorded>^{commit} via git rev-parse --verify (matching abbreviated SHAs directly against expected_sha or before merge-base) and vacuously accepts zero-diff output after merge-base --is-ancestor succeeds, verified by find0002_find0003_subdir_empty_commit_and_short_sha_standing_property and controller Gates at HEAD (T-5e72f8b2, EVD-0043).",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/engine.rs:3666-3752",
+              "input_origin": "code inspection at HEAD 6c09d3077cd78d2375a3cd1b1a629c0cc60876e9",
+              "expected": "Resolves abbreviated commit SHAs and returns true when diff --name-only has zero non-.ro/ entries including empty diffs",
+              "observed": "Resolves <recorded>^{commit}, short-circuits on resolved_recorded == expected_sha, verifies merge-base --is-ancestor, and returns true when no diff line lies outside <rel_prefix>.ro/"
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/tests/batch_2a_slice_2_properties.rs:556-596",
+              "input_origin": "test inspection at HEAD 6c09d3077cd78d2375a3cd1b1a629c0cc60876e9",
+              "expected": "Regression test verifies both 7-char short SHA and --allow-empty ancestor commit pass",
+              "observed": "Tests short_base (--short=7) and git commit --allow-empty, asserting sub_ok.passed and empty_ok.passed"
+            },
+            {
+              "kind": "record",
+              "reference": "Gates at HEAD",
+              "input_origin": "controller gate results at commit 6c09d3077cd78d2375a3cd1b1a629c0cc60876e9",
+              "expected": "Clean HEAD test gate confirms the repair passes",
+              "observed": "T-5e72f8b2 PASS (EVD-0043, registry revision 4)"
+            }
+          ],
+          "transcript_fingerprint": "sha256:aba69dc05142ab294ed5870f8424dd7a1b3927c1c8598d21e105506db0e051de"
+        }
       },
       "created_at": "2026-12-04T01:29:07.459Z",
       "updated_at": "2026-12-04T01:52:27.563Z"
@@ -3116,7 +3228,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-04T02:26:56.681Z"
         },
-        "resolution": "Removed global git worktree prune from DetachedWorktreeGuard::drop in crates/ro-cli/src/acp.rs, cleaning only this invocation's wt_path and its own gitdir admin directory, with FIND-0004 regression check in batch_2a_slice_2_detached_close_check_and_attempts_e2e and updated I2 in docs/invariants/batch-2a-slice-2.md."
+        "resolution": "Removed global git worktree prune from DetachedWorktreeGuard::drop in crates/ro-cli/src/acp.rs, cleaning only this invocation's wt_path and its own gitdir admin directory, with FIND-0004 regression check in batch_2a_slice_2_detached_close_check_and_attempts_e2e and updated I2 in docs/invariants/batch-2a-slice-2.md.",
+        "independent_assessment": {
+          "finding_id": "FIND-0004",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Real adopter git repositories frequently have pre-existing stale/prunable worktrees (from manually removed directories or temp tooling); running ro close-check --goal <ID> --head <REV> in such a repository is normal product use.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1961-1989",
+                "input_origin": "code inspection at HEAD 6c09d3077cd78d2375a3cd1b1a629c0cc60876e9",
+                "expected": "Detached worktree cleanup touches only the invocation's own temporary worktree",
+                "observed": "Prior to commit 601a509b, DetachedWorktreeGuard::drop unconditionally ran git worktree prune, removing unrelated stale worktree registrations"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-18bdb603",
+            "rationale": "Pruning unrelated caller worktree registrations mutated git worktree list during a read-only check, directly violating SC-0002 ('leaving caller git status --porcelain=v1 and git worktree list identical after completion (even on error)') and O-18bdb603's read-only detached-HEAD promise.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/tests/ro_cli_e2e.rs:6332-6361",
+                "input_origin": "test inspection at HEAD 6c09d3077cd78d2375a3cd1b1a629c0cc60876e9",
+                "expected": "Caller git worktree list --porcelain with a pre-existing prunable entry remains identical across --head pass and error runs",
+                "observed": "Global git worktree prune previously dropped the prunable entry from git worktree list --porcelain"
+              }
+            ]
+          },
+          "rationale": "Coder adjudication (fixed, EVD-0051) is independently confirmed: DetachedWorktreeGuard::drop removed global git worktree prune completely and now runs only git --no-optional-locks worktree remove --force <wt_path> plus targeted removal of self.wt_path and its own gitdir admin directory from read_worktree_admin_dir. Verified by the new stale-worktree regression check in batch_2a_slice_2_detached_close_check_and_attempts_e2e across both pass and not_found error, updated I2 in docs/invariants/batch-2a-slice-2.md, and controller Gates at HEAD (T-5e72f8b2, EVD-0043).",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-cli/src/acp.rs:1946-1989",
+              "input_origin": "code inspection at HEAD 6c09d3077cd78d2375a3cd1b1a629c0cc60876e9",
+              "expected": "DetachedWorktreeGuard::drop never calls git worktree prune and removes only self.wt_path and its own admin dir",
+              "observed": "Reads admin_dir from wt_path/.git, runs git worktree remove --force <wt_path>, and falls back to fs::remove_dir_all on self.wt_path and admin_dir only; grep confirms zero worktree prune calls across crates/"
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-cli/tests/ro_cli_e2e.rs:6332-6361",
+              "input_origin": "test inspection at HEAD 6c09d3077cd78d2375a3cd1b1a629c0cc60876e9",
+              "expected": "E2E regression test creates a pre-existing prunable worktree and asserts identical git worktree list --porcelain after pass and error --head invocations",
+              "observed": "Asserts wt_with_stale contains prunable and equals git worktree list --porcelain after both passing close-check --head and GOAL-MISSING not_found error"
+            },
+            {
+              "kind": "record",
+              "reference": "Gates at HEAD",
+              "input_origin": "controller gate results at commit 6c09d3077cd78d2375a3cd1b1a629c0cc60876e9",
+              "expected": "Clean HEAD test gate confirms FIND-0004 fix and regression test pass",
+              "observed": "T-5e72f8b2 PASS on clean commit 601a509b / HEAD 6c09d307 (EVD-0043, registry revision 4)"
+            }
+          ],
+          "transcript_fingerprint": "sha256:aba69dc05142ab294ed5870f8424dd7a1b3927c1c8598d21e105506db0e051de"
+        }
       },
       "created_at": "2026-12-04T02:01:18.811Z",
       "updated_at": "2026-12-04T02:26:56.681Z"
@@ -3376,6 +3544,323 @@
       },
       "created_at": "2026-12-04T02:26:59.317Z",
       "updated_at": "2026-12-04T02:26:59.317Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro: SC-0002 (`crates/ro-core/src/engine.rs:3725-3750`), same root cause as FIND-0002 (paths written differently in two places). `git diff --name-only` runs with git's default `core.quotePath=true`, so a non-ASCII workspace subdirectory prints as `\"caf\\303\\251/.ro/...\"`. `--show-prefix` prints `café/` unquoted, so valid `.ro/`-only commits are wrongly refused. It fails closed. Fix with `-z` or `-c core.quotePath=false`. Reproduce: `mkdir café && cd café && ro init --name x && <record goal, test, cert at commit C> && git commit -qam ro-only && ro close-check --goal GOAL-1 --head HEAD --json`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "SC-0002 (`crates/ro-core/src/engine.rs:3725-3750`), same root cause as FIND-0002 (paths written differently in two places). `git diff --name-only` runs with git's default `core.quotePath=true`, so a non-ASCII workspace subdirectory prints as `\"caf\\303\\251/.ro/...\"`. `--show-prefix` prints `café/` unquoted, so valid `.ro/`-only commits are wrongly refused. It fails closed. Fix with `-z` or `-c core.quotePath=false`. Reproduce: `mkdir café && cd café && ro init --name x && <record goal, test, cert at commit C> && git commit -qam ro-only && ro close-check --goal GOAL-1 --head HEAD --json`.",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+          "round": 1,
+          "transcript_fingerprint": "sha256:aba69dc05142ab294ed5870f8424dd7a1b3927c1c8598d21e105506db0e051de"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T02:34:58.088Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T02:34:58.088Z",
+      "updated_at": "2026-12-04T02:34:58.088Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro: SC-0002 (`crates/ro-core/src/engine.rs:3725-3750`). This has the same root cause as FIND-0002: the same path is written differently in two places.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "SC-0002 (`crates/ro-core/src/engine.rs:3725-3750`). This has the same root cause as FIND-0002: the same path is written differently in two places.",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+          "round": 1,
+          "transcript_fingerprint": "sha256:aba69dc05142ab294ed5870f8424dd7a1b3927c1c8598d21e105506db0e051de"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T02:34:58.088Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T02:34:58.088Z",
+      "updated_at": "2026-12-04T02:34:58.088Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro: `git diff --name-only` uses git's default `core.quotePath=true`, so a non-ASCII workspace subdirectory prints as `\"caf\\303\\251/.ro/...\"`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`git diff --name-only` uses git's default `core.quotePath=true`, so a non-ASCII workspace subdirectory prints as `\"caf\\303\\251/.ro/...\"`.",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+          "round": 1,
+          "transcript_fingerprint": "sha256:aba69dc05142ab294ed5870f8424dd7a1b3927c1c8598d21e105506db0e051de"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T02:34:58.088Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T02:34:58.088Z",
+      "updated_at": "2026-12-04T02:34:58.088Z"
+    },
+    {
+      "id": "FIND-0008",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro: `--show-prefix` prints `café/` unquoted, so valid `.ro/`-only commits are wrongly refused. The check fails closed.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`--show-prefix` prints `café/` unquoted, so valid `.ro/`-only commits are wrongly refused. The check fails closed.",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+          "round": 1,
+          "transcript_fingerprint": "sha256:aba69dc05142ab294ed5870f8424dd7a1b3927c1c8598d21e105506db0e051de"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T02:34:58.088Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T02:34:58.088Z",
+      "updated_at": "2026-12-04T02:34:58.088Z"
+    },
+    {
+      "id": "FIND-0009",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro: Fix: add `-z` or `-c core.quotePath=false`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Fix: add `-z` or `-c core.quotePath=false`.",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+          "round": 1,
+          "transcript_fingerprint": "sha256:aba69dc05142ab294ed5870f8424dd7a1b3927c1c8598d21e105506db0e051de"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T02:34:58.088Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T02:34:58.088Z",
+      "updated_at": "2026-12-04T02:34:58.088Z"
+    },
+    {
+      "id": "FIND-0010",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro: Reproduce: `mkdir café && cd café && ro init --name x && <record goal, test, cert at commit C> && git commit -qam ro-only && ro close-check --goal GOAL-1 --head HEAD --json`",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Reproduce: `mkdir café && cd café && ro init --name x && <record goal, test, cert at commit C> && git commit -qam ro-only && ro close-check --goal GOAL-1 --head HEAD --json`",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+          "round": 1,
+          "transcript_fingerprint": "sha256:aba69dc05142ab294ed5870f8424dd7a1b3927c1c8598d21e105506db0e051de"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T02:34:58.088Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T02:34:58.088Z",
+      "updated_at": "2026-12-04T02:34:58.088Z"
+    },
+    {
+      "id": "EVD-0055",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+        "fingerprint": "a6fa5703615fa25d5b772502dbd1bcb19d6c4f1a25d3ffb175b75924e434ba8e",
+        "summary": "Independent certifier PASS on Slice 2 detached close-check and immutable close-attempts with zero blocking findings or gaps.",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini-4-neon-high",
+        "certifier": "claude-opus-5-5",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:aba69dc05142ab294ed5870f8424dd7a1b3927c1c8598d21e105506db0e051de",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:aba69dc05142ab294ed5870f8424dd7a1b3927c1c8598d21e105506db0e051de",
+          "brief_fingerprint": "sha256:d6bafb1cec381e5eb7ee01c1325198079ea8b6920e976df2ebd7f70dc0f715d9",
+          "assessment_fingerprint": "8be7a9c5be848ae44ba25dce1018b19d9cb28172ef2817553284c2cf3e75901e",
+          "result": "certified",
+          "code_fingerprint": "f33e2d533315e0ddff335764e2465e4ad4f192980b05fa9495b5c739ea9f985e",
+          "contract_fingerprint": "c31b885a63a767911bbf7f67f4ce41bda5a3d481c3709809e3a14966b07dcb1d",
+          "receipt_event_id": "EVT-000050",
+          "receipt_fingerprint": "e9664f84ec0503fb4277ff754b2153f93cdd5dbdad388c0d9709eb59cf19134d"
+        },
+        "scope_gaps": [
+          "The `ro close-check` input form covers `--goal`/`--head` only. It does not cover caller repository state that ordinary users have, such as stale or locked linked worktrees and non-ASCII workspace subdirectories. These come from the usage the outcome O-18bdb603 describes (adopter git repositories).",
+          "The `ro close-check` input form covers only `--goal` and `--head`. It leaves out caller repository state that ordinary users have, such as stale or locked linked worktrees and non-ASCII workspace subdirectories. This input comes from the usage outcome O-18bdb603 describes: adopter git repositories."
+        ],
+        "notes": [
+          "Finding stance review for `FIND-0001`: the recorder marked `FIND-0001` as `non_blocking` arguing standard repo-root `.ro/` workspaces pass, but `with_detached_git_worktree` (`crates/ro-cli/src/acp.rs:2024-2070`) and `detect_git_hygiene` (`crates/ro-cli/src/acp.rs:2077-2114`) explicitly implement subdirectory workspace support via `--show-prefix`; therefore this defect is reported as `F-01` against `SC-0002`, `CON-0002`, and `O-18bdb603`. Note also that fixing `F-01` by adding `--relative` alone to `git diff --name-only` would ignore changes outside the subdirectory, whereas resolving `rel_prefix` (`git rev-parse --show-prefix`) and checking `<rel_prefix>.ro/` (or deciding whether sibling monorepo paths should invalidate `sub/`) keeps the standing rule explicit.",
+          "Duplicate git-HEAD helper (`structural_debt` / reuse note): `detect_git_head_sha` in `crates/ro-core/src/engine.rs:3809-3848` duplicates `detect_git_head_commit` in `crates/ro-cli/src/acp.rs:1907-1931`; because `ro-cli` already depends on `ro-core`, exporting a single helper from `ro-core` would avoid maintaining two copies.",
+          "`O-fa6495fc` appears in the brief's `Outcomes` list because it shares the Batch 2A plan origin, with `supporting behaviors: (none)` and owned by sibling Slice 3 goal `GOAL-2026-12-ro-parity-hardening-batch-2a-evidence`; Slice 2's changes do not conflict with or regress it.",
+          "`crates/ro-core/tests/batch_2a_slice_2_properties.rs:606`: `assert!(err_at_base.is_ok() || err_at_base.is_err())` is always true. The \"wrong/unrelated short SHA fails closed\" case its comment promises is never tested.",
+          "`head_attestation_matches` runs `git diff --name-only` with rename detection on (git's default). A source file renamed *into* `.ro/` shows only its new name and would count as `.ro/`-only. This is unlikely in normal use; `--no-renames` closes it.",
+          "A SIGINT or SIGKILL during `close-check --head` skips the cleanup that runs on exit, so the temporary worktree stays registered. That is outside the \"even on error\" wording.",
+          "`docs/invariants/batch-2a-slice-2.md` invariant I2 says the end-to-end test checks `git worktree list` across passing and failing historical revisions. It checks only invalid revisions, because `wt_before` is recorded after those runs.",
+          "A pass writes `goal.json` as Satisfied before the receipt. If the receipt write fails, the goal is closed with no receipt and the command returns an error. This needs a disk or I/O fault.",
+          "The retained duplicate-helper note still stands: `detect_git_head_sha` in `engine.rs:3854` duplicates `detect_git_head_commit` in `acp.rs:1907`.",
+          "`crates/ro-core/tests/batch_2a_slice_2_properties.rs:606`: `assert!(err_at_base.is_ok() || err_at_base.is_err())` is always true. The case its comment promises, that a wrong or unrelated short SHA fails closed, is never tested.",
+          "`head_attestation_matches` runs `git diff --name-only` with rename detection on, which is git's default. A source file renamed into `.ro/` shows only its new name, so it would count as a `.ro/`-only change. This is unlikely in normal use; `--no-renames` would close it.",
+          "A SIGINT or SIGKILL during `close-check --head` skips the cleanup that runs on exit, so the temporary worktree stays registered. That case is outside the \"even on error\" wording.",
+          "Invariant I2 in `docs/invariants/batch-2a-slice-2.md` says the end-to-end test checks `git worktree list` across passing and failing historical revisions. It checks only invalid revisions, because `wt_before` is recorded after those runs.",
+          "A pass writes `goal.json` as Satisfied before it writes the receipt. If the receipt write then fails, the goal is closed with no receipt and the command returns an error. This needs a disk or I/O fault to happen.",
+          "`detect_git_head_sha` in `engine.rs:3854` duplicates `detect_git_head_commit` in `acp.rs:1907`. This note is retained from an earlier round.",
+          "Correction diagnostics: the earlier round filed its three corrections under the sections `gaps` and `notes`. They are now filed under `auxiliary`, with the same references, rationale and evidence.",
+          "[ro_cli_e2e.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/tests/ro_cli_e2e.rs#L6349) discards the `run_ro` result (`let _ = run_ro(...)`) for the passing `--head` stale-worktree check rather than asserting `passed == true`, though `rev_attested` is the same passing revision verified at line 6188 and the error case at lines 6355-6356 asserts `not_found`.",
+          "[acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L1946-L1959) (`read_worktree_admin_dir`) returns `PathBuf::from(gitdir)` directly without joining relative `gitdir:` entries against `wt_path`; this only matters as a fallback if `git worktree remove --force` fails in a repo with `worktree.useRelativePaths=true`.",
+          "[engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L3667-L3686) (`head_attestation_matches`) passes `recorded` to `git rev-parse --verify <recorded>^{commit}` without restricting `recorded` to hex object IDs; normal callers record hex SHAs, whereas a symbolic ref like `\"HEAD\"` stored in `commit_sha` would resolve to the detached worktree's own `HEAD`.",
+          "[registry.json](file:///Users/rodneywillis/development/ro-core/.gdd/goals/GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro/registry.json#L20-L72) lists 51 `.rs` files in `T-5e72f8b2` (`entry_pattern: \"**/*.rs\"`) without listing `crates/ro-core/tests/batch_2a_slice_2_properties.rs` in `identity.files`; because [tests.json](file:///Users/rodneywillis/development/ro-core/.gdd/tests.json#L15-L18) executes `cargo test --offline`, Cargo compiles and runs `batch_2a_slice_2_properties.rs` during the passing controller gate run (`EVD-0043`)."
+        ],
+        "wording_corrections": [
+          {
+            "text": "SC-0002 changes meaning \"When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`).\"",
+            "readable": true,
+            "subject_id": "SC-0002",
+            "mark": "changes meaning",
+            "proposed": "When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`).",
+            "as_it_stands": "sha256:d3060f58a67a26c25fef12ef82007639c75bb0f667bf1117521acd35d4aa97ff",
+            "round": 1
+          }
+        ]
+      },
+      "created_at": "2026-12-04T02:35:24.928Z",
+      "updated_at": "2026-12-04T02:35:24.928Z"
+    },
+    {
+      "id": "DEC-0001",
+      "type": "decision",
+      "title": "The certifier listed a scope gap: \"The `ro close-check` input form covers `--goal`/`--head` only. It does not cover caller repository state that ordinary users have, such as stale or locked linked worktrees and non-ASCII workspace subdirectories. These come from the usage the outcome O-18bdb603 describes (adopter git repositories).\". Does the scope the goal's Input forms state stand?",
+      "status": "pending",
+      "attributes": {
+        "question": "The certifier listed a scope gap: \"The `ro close-check` input form covers `--goal`/`--head` only. It does not cover caller repository state that ordinary users have, such as stale or locked linked worktrees and non-ASCII workspace subdirectories. These come from the usage the outcome O-18bdb603 describes (adopter git repositories).\". Does the scope the goal's Input forms state stand?",
+        "trigger": "material_intent_change",
+        "options": [
+          "The scope stands as stated",
+          "Widen the scope",
+          "File it for later"
+        ],
+        "recommendation": null,
+        "choice": null,
+        "routing": "assessment",
+        "scope_gap": "The `ro close-check` input form covers `--goal`/`--head` only. It does not cover caller repository state that ordinary users have, such as stale or locked linked worktrees and non-ASCII workspace subdirectories. These come from the usage the outcome O-18bdb603 describes (adopter git repositories).",
+        "evidence_id": "EVD-0055"
+      },
+      "created_at": "2026-12-04T02:35:24.928Z",
+      "updated_at": "2026-12-04T02:35:24.928Z"
+    },
+    {
+      "id": "DEC-0002",
+      "type": "decision",
+      "title": "The certifier listed a scope gap: \"The `ro close-check` input form covers only `--goal` and `--head`. It leaves out caller repository state that ordinary users have, such as stale or locked linked worktrees and non-ASCII workspace subdirectories. This input comes from the usage outcome O-18bdb603 describes: adopter git repositories.\". Does the scope the goal's Input forms state stand?",
+      "status": "pending",
+      "attributes": {
+        "question": "The certifier listed a scope gap: \"The `ro close-check` input form covers only `--goal` and `--head`. It leaves out caller repository state that ordinary users have, such as stale or locked linked worktrees and non-ASCII workspace subdirectories. This input comes from the usage outcome O-18bdb603 describes: adopter git repositories.\". Does the scope the goal's Input forms state stand?",
+        "trigger": "material_intent_change",
+        "options": [
+          "The scope stands as stated",
+          "Widen the scope",
+          "File it for later"
+        ],
+        "recommendation": null,
+        "choice": null,
+        "routing": "assessment",
+        "scope_gap": "The `ro close-check` input form covers only `--goal` and `--head`. It leaves out caller repository state that ordinary users have, such as stale or locked linked worktrees and non-ASCII workspace subdirectories. This input comes from the usage outcome O-18bdb603 describes: adopter git repositories.",
+        "evidence_id": "EVD-0055"
+      },
+      "created_at": "2026-12-04T02:35:24.928Z",
+      "updated_at": "2026-12-04T02:35:24.928Z"
+    },
+    {
+      "id": "DEC-0003",
+      "type": "decision",
+      "title": "The certifier listed a wording correction marked as changing meaning: \"SC-0002 changes meaning \"When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`).\"\". Should the wording change?",
+      "status": "pending",
+      "attributes": {
+        "question": "The certifier listed a wording correction marked as changing meaning: \"SC-0002 changes meaning \"When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`).\"\". Should the wording change?",
+        "trigger": "material_intent_change",
+        "options": [
+          "Keep the wording as it stands",
+          "Change the wording as proposed",
+          "Change the wording another way"
+        ],
+        "recommendation": null,
+        "choice": null,
+        "routing": "assessment",
+        "wording_correction": "SC-0002 changes meaning \"When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`).\"",
+        "evidence_id": "EVD-0055",
+        "correction": {
+          "subject_id": "SC-0002",
+          "proposed": "When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`).",
+          "as_it_stands": "sha256:d3060f58a67a26c25fef12ef82007639c75bb0f667bf1117521acd35d4aa97ff"
+        }
+      },
+      "created_at": "2026-12-04T02:35:24.928Z",
+      "updated_at": "2026-12-04T02:35:24.928Z"
     }
   ],
   "edges": [
@@ -3906,13 +4391,19 @@
       "target": "CON-0002",
       "relation": "verifies",
       "created_at": "2026-12-04T02:26:59.317Z"
+    },
+    {
+      "source": "EVD-0055",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "verifies",
+      "created_at": "2026-12-04T02:35:24.928Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 55,
-    "FIND": 5,
-    "DEC": 1,
+    "EVD": 56,
+    "FIND": 11,
+    "DEC": 4,
     "RISK": 1,
     "HYP": 1,
     "REQ": 1,
