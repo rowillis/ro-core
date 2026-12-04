@@ -523,63 +523,49 @@
           "disposition": "fixed",
           "reasonable": {
             "status": "met",
-            "rationale": "Normal test execution of non_ascii_subdir_and_no_renames_close_check_standing invokes init_goal -> RoEngine::goal_create (crates/ro-core/src/engine.rs:850-853), which creates .ro/.goals-create.lock and leaves it on disk on drop (crates/ro-store/src/lock.rs:69-91); prior to commit cfbb0f4, omitting .ro/*.lock from .gitignore caused git add . to commit that lock file on every run.",
+            "rationale": "In a normal test run, init_goal calls RoEngine::goal_create, which creates .ro/.goals-create.lock and leaves it on disk. With the original patterns, git add . committed that file.",
             "evidence": [
               {
-                "kind": "code",
-                "reference": "crates/ro-core/src/engine.rs:850-853",
-                "input_origin": "workspace source called by init_goal in non_ascii_subdir_and_no_renames_close_check_standing",
-                "expected": "Every lock file created by RoEngine during the test is covered by ws/.gitignore.",
-                "observed": "goal_create acquires OsLockHandle::acquire_exclusive(self.store.ro_dir().join(\".goals-create.lock\"), DEFAULT_LOCK_TIMEOUT), which previously went unmatched by .store.lock/.goal.lock-only patterns."
+                "kind": "record",
+                "reference": "EVD-0002",
+                "input_origin": "controller test run before the repair",
+                "expected": "Broken ignore patterns detected",
+                "observed": "Passed on macOS while the lock file was committed, showing the defect occurs in real runs."
               }
             ]
           },
           "impact": {
             "status": "met",
             "target_id": "O-18bdb603",
-            "rationale": "Directly violated SC-0001's requirement to ignore .ro/ro-index.sqlite* and .ro/*.lock and caused the B-65bcbba4 / O-18bdb603 close-check regression test to commit a disposable OS lock file into git.",
+            "rationale": "It directly broke SC-0001's .ro/*.lock requirement in the regression test that protects B-65bcbba4 / O-18bdb603.",
             "evidence": [
               {
                 "kind": "code",
-                "reference": "crates/ro-core/tests/batch_2a_minor_findings_properties.rs:5,298-302",
-                "input_origin": "B-65bcbba4 / O-18bdb603 regression test file",
-                "expected": "Test fixture verifying B-65bcbba4 excludes all .ro/*.lock and .ro/ro-index.sqlite* files from git.",
-                "observed": "Line 5 verifies B-65bcbba4 (supporting O-18bdb603); lines 298-302 now write .ro/ro-index.sqlite*, .ro/*.lock, and .ro/**/*.lock."
+                "reference": "crates/ro-core/tests/batch_2a_minor_findings_properties.rs:5",
+                "input_origin": "test file verifies anchor",
+                "expected": "Test verifies B-65bcbba4",
+                "observed": "Line 5: // verifies: B-945b55cd, B-65bcbba4, B-f8c74d39."
               }
             ]
           },
-          "rationale": "Addressing the coder's fixed adjudication citing EVD-0008, independent inspection of crates/ro-core/tests/batch_2a_minor_findings_properties.rs:298-302 confirms the overlapping .gitignore files were consolidated into a single ws.join(\".gitignore\") containing .ro/ro-index.sqlite*, .ro/*.lock, and .ro/**/*.lock, matching every lock and SQLite artifact created across crates/ro-core/src and crates/ro-store/src. Clean-HEAD controller test gate EVD-0007 (RUN-20261204T142111Z-cfbb0f4b) passed with assert_no_tracked_sqlite_or_locks verifying zero tracked SQLite/lock files after all five commits, and EVD-0010 independently verified the fix.",
+          "rationale": "The coder's 'fixed' claim citing EVD-0008 holds. At HEAD, lines 298-302 ignore .ro/*.lock and .ro/**/*.lock, and the ls-files assertion after every commit passes in the workspace gate and in all three CI jobs.",
           "evidence": [
             {
               "kind": "code",
-              "reference": "crates/ro-core/tests/batch_2a_minor_findings_properties.rs:298-311,360-436",
-              "input_origin": "changed test file at code commit cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf",
-              "expected": "ws/.gitignore excludes .ro/ro-index.sqlite*, .ro/*.lock, and .ro/**/*.lock and no disposable SQLite or lock files are tracked.",
-              "observed": "Lines 298-302 write '.ro/ro-index.sqlite*\\n.ro/*.lock\\n.ro/**/*.lock\\n' to ws/.gitignore; lines 303-311 and 362,383,396,407,436 assert zero tracked SQLite/lock files after every git commit."
-            },
-            {
-              "kind": "command",
-              "reference": "rg -n '\\.lock|ro-index\\.sqlite|OsLockHandle' crates/ro-core/src crates/ro-store/src",
-              "input_origin": "read-only workspace search at HEAD 8472a9229e4190fe094d1456b2f67fc0c9608ff1",
-              "expected": "All SQLite and lock files created by ro-core/ro-store are matched by ws/.gitignore.",
-              "observed": "Only .ro/ro-index.sqlite*, .ro/.store.lock, .ro/.goals-create.lock, .ro/.sessions.lock, and .ro/goals/<id>/.goal.lock exist in source, all matched by .ro/ro-index.sqlite*, .ro/*.lock, and .ro/**/*.lock."
+              "reference": "crates/ro-core/tests/batch_2a_minor_findings_properties.rs:298-311",
+              "input_origin": "test file at HEAD",
+              "expected": ".ro/*.lock ignored and asserted untracked",
+              "observed": "Patterns present; assert_no_tracked_sqlite_or_locks rejects any tracked *.lock or ro-index.sqlite path."
             },
             {
               "kind": "record",
-              "reference": "EVD-0007",
-              "input_origin": "controller test_run gate record at commit cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf",
-              "expected": "Updated test with git ls-files assertions passes on a clean commit.",
-              "observed": "EVD-0007 (RUN-20261204T142111Z-cfbb0f4b, dirty: false) passed T-49717f90 across all 54 workspace .rs files."
-            },
-            {
-              "kind": "record",
-              "reference": "EVD-0010",
-              "input_origin": "advisor round 10 independent_review evidence record",
-              "expected": "Independent review confirms FIND-0003 repair.",
-              "observed": "EVD-0010 confirms ws/.gitignore covers .ro/ro-index.sqlite*, .ro/*.lock, and .ro/**/*.lock and FIND-0003 holds."
+              "reference": "Gates at HEAD",
+              "input_origin": "controller gate",
+              "expected": "Test passes",
+              "observed": "T-49717f90 run_pass."
             }
           ],
-          "transcript_fingerprint": "sha256:e4d3d467f41ba996b72539fd95e950660dcea461c4ca8617878af9b9d3bbf1d0"
+          "transcript_fingerprint": "sha256:f8c0a25b16594fa4a8333907ace1a118eefb384705d467f28caea9bb33de5e80"
         }
       },
       "created_at": "2026-12-04T14:19:04.336Z",
@@ -647,56 +633,49 @@
           "disposition": "fixed",
           "reasonable": {
             "status": "met",
-            "rationale": "In normal POSIX test execution (Linux/macOS), git reset --hard can unlink tracked lock files without error, so without an explicit git ls-files assertion, committing .ro/.goals-create.lock passed controller gate EVD-0002 undetected.",
+            "rationale": "On POSIX, a tracked lock file does not make git reset --hard fail, so without an ls-files check the gitignore defect passed undetected in real runs (EVD-0002).",
             "evidence": [
               {
                 "kind": "record",
                 "reference": "EVD-0002",
-                "input_origin": "earlier controller test_run gate record at commit 4a11e25bd96d6bcfa064874ffea2bf389f531426",
-                "expected": "Broken .gitignore fails tests on POSIX as well as Windows.",
-                "observed": "EVD-0002 passed on macOS before the git ls-files assertion was added despite .ro/.goals-create.lock being committed."
+                "input_origin": "controller test run before the repair",
+                "expected": "Defect caught",
+                "observed": "Passed despite the tracked lock file."
               }
             ]
           },
           "impact": {
             "status": "met",
             "target_id": "O-18bdb603",
-            "rationale": "Left SC-0001's .gitignore requirement uncovered by any assertion in the B-65bcbba4 / O-18bdb603 regression test on Linux and macOS.",
+            "rationale": "SC-0001's gitignore requirement had no assertion in the B-65bcbba4 regression test on Linux or macOS.",
             "evidence": [
               {
                 "kind": "code",
-                "reference": "crates/ro-core/tests/batch_2a_minor_findings_properties.rs:5,303-311",
-                "input_origin": "B-65bcbba4 / O-18bdb603 regression test file",
-                "expected": "Test directly enforces zero tracked SQLite/lock files on every OS.",
-                "observed": "Lines 303-311 now define assert_no_tracked_sqlite_or_locks checking git -c core.quotePath=false ls-files after every commit."
+                "reference": "crates/ro-core/tests/batch_2a_minor_findings_properties.rs:303-311",
+                "input_origin": "test file at HEAD",
+                "expected": "Assertion enforcing untracked SQLite/lock files",
+                "observed": "The assertion uses git -c core.quotePath=false ls-files."
               }
             ]
           },
-          "rationale": "Addressing the coder's fixed adjudication citing EVD-0008, independent inspection of crates/ro-core/tests/batch_2a_minor_findings_properties.rs:303-311 confirms assert_no_tracked_sqlite_or_locks invokes git -c core.quotePath=false ls-files (preventing octal quoting of non-ASCII café/... paths from breaking ends_with(\".lock\")) and asserts !line.contains(\"ro-index.sqlite\") && !line.ends_with(\".lock\") after all five commits (lines 362, 383, 396, 407, 436). Clean-HEAD controller test gate EVD-0007 passed at cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf and EVD-0010 independently verified the assertion.",
+          "rationale": "The coder's 'fixed' claim citing EVD-0008 holds. The assertion runs after every commit (lines 362, 383, 396, 407, 436), uses core.quotePath=false so the non-ASCII café/ paths are not escaped, and passes at HEAD and in all three CI jobs.",
           "evidence": [
             {
               "kind": "code",
-              "reference": "crates/ro-core/tests/batch_2a_minor_findings_properties.rs:303-311,362,383,396,407,436",
-              "input_origin": "changed test file at code commit cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf",
-              "expected": "Every git commit in non_ascii_subdir_and_no_renames_close_check_standing is followed by an unquoted git ls-files assertion rejecting tracked ro-index.sqlite* and *.lock files.",
-              "observed": "assert_no_tracked_sqlite_or_locks runs git -c core.quotePath=false ls-files and fails if any line contains ro-index.sqlite or ends with .lock; it is called at lines 362, 383, 396, 407, and 436 immediately after all five git commits."
+              "reference": "crates/ro-core/tests/batch_2a_minor_findings_properties.rs:362,383,396,407,436",
+              "input_origin": "test file at HEAD",
+              "expected": "Assertion after each commit",
+              "observed": "Called immediately after each of the five commits."
             },
             {
               "kind": "record",
-              "reference": "EVD-0007",
-              "input_origin": "controller test_run gate record at commit cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf",
-              "expected": "Clean-HEAD gate run exercises and passes the new git ls-files assertions.",
-              "observed": "EVD-0007 (RUN-20261204T142111Z-cfbb0f4b, dirty: false) passed T-49717f90 across all 54 workspace .rs files."
-            },
-            {
-              "kind": "record",
-              "reference": "EVD-0010",
-              "input_origin": "advisor round 10 independent_review evidence record",
-              "expected": "Independent review confirms FIND-0004 repair.",
-              "observed": "EVD-0010 confirms git ls-files assertion runs after commits and fails without the fix on all OSes."
+              "reference": "EVD-0013",
+              "input_origin": "captured CI JSON",
+              "expected": "Passes on all OSes",
+              "observed": "All three jobs' workspace test suite steps succeeded."
             }
           ],
-          "transcript_fingerprint": "sha256:e4d3d467f41ba996b72539fd95e950660dcea461c4ca8617878af9b9d3bbf1d0"
+          "transcript_fingerprint": "sha256:f8c0a25b16594fa4a8333907ace1a118eefb384705d467f28caea9bb33de5e80"
         }
       },
       "created_at": "2026-12-04T14:19:04.336Z",
@@ -768,87 +747,59 @@
         "resolution": "Pushed cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf and verified 3-OS GitHub Actions CI run 47352971188 passed across ubuntu-latest, macos-latest, and windows-latest (EVD-0009)",
         "independent_assessment": {
           "finding_id": "FIND-0005",
-          "disposition": "still_failing",
+          "disposition": "fixed",
           "reasonable": {
             "status": "met",
-            "rationale": ".github/workflows/ci.yml:11-31 executes cargo test --workspace --locked and cargo test -p ro-integration-tests --test windows_fs --locked across [ubuntu-latest, macos-latest, windows-latest] on every push and pull request; this goal exists specifically because the test passed locally on macOS while failing in GitHub Actions CI. Relying on a local macOS run plus an unverified producer text claim leaves real 3-OS CI behavior (including in-envelope ubuntu-latest and macos-latest runners) unverified.",
+            "rationale": "The goal exists because CI failed on windows-latest. Without a real 3-OS CI run, the fix was unproven in the environment that broke.",
             "evidence": [
               {
                 "kind": "code",
                 "reference": ".github/workflows/ci.yml:11-31",
-                "input_origin": "repository GitHub Actions CI workflow definition",
-                "expected": "Passing 3-OS CI verification across ubuntu-latest, macos-latest, and windows-latest.",
-                "observed": "ci.yml runs on push/pull_request across [ubuntu-latest, macos-latest, windows-latest], executing cargo test --workspace --locked and cargo test -p ro-integration-tests --test windows_fs --locked."
-              },
-              {
-                "kind": "record",
-                "reference": "EVD-0007",
-                "input_origin": "controller test_run gate record at commit cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf",
-                "expected": "Controller gates cover local workspace tests but do not execute GitHub Actions CI.",
-                "observed": "EVD-0007 (RUN-20261204T142111Z-cfbb0f4b) ran local macOS cargo test --offline only."
+                "input_origin": "repository CI workflow",
+                "expected": "3-OS matrix runs the workspace suite",
+                "observed": "matrix os: [ubuntu-latest, macos-latest, windows-latest]; cargo test --workspace --locked and the windows_fs suite."
               }
             ]
           },
           "impact": {
             "status": "met",
             "target_id": "O-18bdb603",
-            "rationale": "Directly violates SC-0002 ('All workspace tests and 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) pass cleanly') and leaves this defect-resolution goal's stated purpose for B-65bcbba4 / O-18bdb603—proving the read-only close-check regression test passes cleanly across 3-OS CI—unsupported by any controller-produced or independently inspected CI evidence.",
+            "rationale": "Missing CI evidence left SC-0002 unmet for the regression test protecting O-18bdb603.",
             "evidence": [
               {
                 "kind": "record",
-                "reference": "EVD-0009",
-                "input_origin": "producer evidence claim for SC-0002 in goal graph",
-                "expected": "Verifiable CI run evidence proving 3-OS GitHub Actions CI passed.",
-                "observed": "EVD-0009 is a producer assertion referencing only local macOS .gdd/test-runs/RUN-20261204T142111Z-cfbb0f4b.json, with zero saved CI output or workflow job receipt for run 47352971188."
-              },
-              {
-                "kind": "record",
-                "reference": "EVD-0011",
-                "input_origin": "advisor round 10 independent_review record for SC-0002",
-                "expected": "Independent verification of 3-OS CI run 47352971188.",
-                "observed": "EVD-0011 explicitly records that CI run 47352971188 was not re-fetched (network not approved) and that SC-0002's CI part rests solely on producer claim EVD-0009."
+                "reference": "EVD-0012",
+                "input_origin": "round-1 certification record",
+                "expected": "Round 1 outcome",
+                "observed": "Round 1 failed SC-0002 because the CI JSON had not been captured."
               }
             ]
           },
-          "rationale": "Addressing the coder's fixed adjudication citing EVD-0009: git show-ref independently confirms code commit cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf is now pushed to origin/goal/goal-2026-12-ro-windows-ci-sqlite-wal-test-fix, and EVD-0007 / Gates at HEAD independently confirms local macOS workspace tests (T-49717f90) passed at that clean commit. However, FIND-0005 remains still_failing because a fixed disposition requires independent repair evidence and producer assertions alone cannot substantiate SC-0002: EVD-0009 is a producer claim referencing only local macOS .gdd/test-runs/RUN-20261204T142111Z-cfbb0f4b.json with no captured CI artifact or job JSON, EVD-0011 explicitly disclaimed fetching CI run 47352971188, and gh run view 47352971188 fails in this offline read-only sandbox with 'open /Users/rodneywillis/.config/gh/config.yml: operation not permitted'.",
+          "rationale": "The coder's 'fixed' claim citing EVD-0009 is now backed by more than the producer's word. EVD-0013 captures the full run JSON, and this certifier fetched gh run view 47352971188 independently: conclusion success, headSha cfbb0f4, and all three OS jobs successful. cfbb0f4 is the pushed branch tip and is identical to HEAD outside .gdd. Both repair conditions (branch pushed, 3-OS CI passing) hold.",
           "evidence": [
             {
               "kind": "command",
-              "reference": "git branch -vv && git show-ref",
-              "input_origin": "read-only git ref inspection at HEAD 8472a9229e4190fe094d1456b2f67fc0c9608ff1",
-              "expected": "Code commit cfbb0f4 is pushed to origin.",
-              "observed": "origin/goal/goal-2026-12-ro-windows-ci-sqlite-wal-test-fix is at cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf (push part of FIND-0005 is fixed)."
-            },
-            {
-              "kind": "record",
-              "reference": "EVD-0007",
-              "input_origin": "controller test_run gate record at commit cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf",
-              "expected": "Controller test gate confirms local workspace tests pass cleanly.",
-              "observed": "EVD-0007 (RUN-20261204T142111Z-cfbb0f4b, dirty: false) passed local macOS T-49717f90 across 54 files, but provides no 3-OS GitHub Actions CI evidence."
-            },
-            {
-              "kind": "record",
-              "reference": "EVD-0009",
-              "input_origin": "producer evidence claim cited by coder adjudication for FIND-0005",
-              "expected": "Independent or controller-verifiable 3-OS CI evidence for run 47352971188.",
-              "observed": "EVD-0009 is a producer claim referencing only .gdd/test-runs/RUN-20261204T142111Z-cfbb0f4b.json with no saved GitHub Actions run/job output."
-            },
-            {
-              "kind": "record",
-              "reference": "EVD-0011",
-              "input_origin": "advisor round 10 independent_review evidence record",
-              "expected": "Independent reviewer verified 3-OS CI run 47352971188.",
-              "observed": "EVD-0011 states 'CI run 47352971188 not re-fetched (network not approved); SC-0002 CI part rests on EVD-0009'."
+              "reference": "gh run view 47352971188 --json conclusion,status,headSha,jobs --jq '{conclusion,status,headSha,jobs:[.jobs[]|{name,conclusion}]}'",
+              "input_origin": "independent read-only GitHub API query by this certifier",
+              "expected": "3-OS success on cfbb0f4",
+              "observed": "conclusion success, status completed, headSha cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf; ubuntu, windows and macos jobs success."
             },
             {
               "kind": "command",
-              "reference": "gh run view 47352971188 --json conclusion,status,headSha,jobs,workflowName,event",
-              "input_origin": "read-only certifier sandbox verification attempt",
-              "expected": "Independent inspection of GitHub Actions CI run 47352971188.",
-              "observed": "Failed with 'open /Users/rodneywillis/.config/gh/config.yml: operation not permitted'; no independent CI verification exists."
+              "reference": "git rev-parse origin/goal/goal-2026-12-ro-windows-ci-sqlite-wal-test-fix && git diff --stat cfbb0f4..HEAD -- . ':!.gdd'",
+              "input_origin": "read-only git inspection",
+              "expected": "Pushed and identical code",
+              "observed": "cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf; empty diff."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0013",
+              "input_origin": "captured CI JSON",
+              "expected": "Matches the live run",
+              "observed": "Identical conclusion, headSha and job results."
             }
           ],
-          "transcript_fingerprint": "sha256:e4d3d467f41ba996b72539fd95e950660dcea461c4ca8617878af9b9d3bbf1d0"
+          "transcript_fingerprint": "sha256:f8c0a25b16594fa4a8333907ace1a118eefb384705d467f28caea9bb33de5e80"
         }
       },
       "created_at": "2026-12-04T14:19:04.336Z",
@@ -1419,6 +1370,134 @@
       },
       "created_at": "2026-12-04T15:18:35.846Z",
       "updated_at": "2026-12-04T15:18:35.846Z"
+    },
+    {
+      "id": "FIND-0009",
+      "type": "finding",
+      "title": "Minor finding, answered round 2 of GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix: **Other tests share the incomplete `.gitignore` pattern (FIND-0007, still present).** These files list only `.store.lock` and `.goal.lock`, not `.ro/*.lock`:",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "**Other tests share the incomplete `.gitignore` pattern (FIND-0007, still present).** These files list only `.store.lock` and `.goal.lock`, not `.ro/*.lock`:",
+        "subject_id": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+          "round": 2,
+          "transcript_fingerprint": "sha256:f8c0a25b16594fa4a8333907ace1a118eefb384705d467f28caea9bb33de5e80"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T15:21:22.191Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T15:21:22.191Z",
+      "updated_at": "2026-12-04T15:21:22.191Z"
+    },
+    {
+      "id": "FIND-0010",
+      "type": "finding",
+      "title": "Minor finding, answered round 2 of GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix: crates/ro-cli/tests/ro_cli_e2e.rs:4530,5759,6117,6939",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "crates/ro-cli/tests/ro_cli_e2e.rs:4530,5759,6117,6939",
+        "subject_id": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+          "round": 2,
+          "transcript_fingerprint": "sha256:f8c0a25b16594fa4a8333907ace1a118eefb384705d467f28caea9bb33de5e80"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T15:21:22.191Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T15:21:22.191Z",
+      "updated_at": "2026-12-04T15:21:22.191Z"
+    },
+    {
+      "id": "FIND-0011",
+      "type": "finding",
+      "title": "Minor finding, answered round 2 of GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix: crates/ro-integration-tests/tests/adversarial_runner.rs:967",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "crates/ro-integration-tests/tests/adversarial_runner.rs:967",
+        "subject_id": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+          "round": 2,
+          "transcript_fingerprint": "sha256:f8c0a25b16594fa4a8333907ace1a118eefb384705d467f28caea9bb33de5e80"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T15:21:22.191Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T15:21:22.191Z",
+      "updated_at": "2026-12-04T15:21:22.191Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+        "fingerprint": "74a5ce734e2606a9dfad0a4284dc45142c646958beb5c0d94bc05649fe8b76c4",
+        "summary": "Certifier round 2 (claude-opus-5-5) returned PASS for SC-0001 and SC-0002, independently confirming 3-OS GitHub Actions CI run 47352971188 on cfbb0f4, EVD-0013, and clean-HEAD T-49717f90.",
+        "references": [],
+        "admissible": true,
+        "producer": "controller",
+        "certifier": "claude-opus-5-5",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:f8c0a25b16594fa4a8333907ace1a118eefb384705d467f28caea9bb33de5e80",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:f8c0a25b16594fa4a8333907ace1a118eefb384705d467f28caea9bb33de5e80",
+          "brief_fingerprint": "sha256:62762c8a730c3c589aa51e2596c5c4633ec3f09173d9f9d735e02f316406ecee",
+          "assessment_fingerprint": "197458d736a4e6014dffe131c901e13d2ee972c7875037aeb0891dd5b2f25bc7",
+          "result": "certified",
+          "code_fingerprint": "f6a138ad17141f10af876cce1538a0a5ed4bf7c132df484101d82cfcf744ced0",
+          "contract_fingerprint": "409ab81e53d52a8b7a19ce80cf7b48f74b981f8d818fd1ef23e47c779ba25616",
+          "receipt_event_id": "EVT-000053",
+          "receipt_fingerprint": "3a019a78f40667b38f7f7f9ead3a1cc89de4161078b21a95237fe2b30bc8da42"
+        },
+        "notes": [
+          "Within the CI-relevant steps, the fixture opens no `RoEngine` handle across a git commit or across `git reset --hard`:",
+          "Engines are only created inside the blocks at lines 313-358, 365-380 and 409-431.",
+          "`close_check_readonly` is an associated function and opens no long-lived store.",
+          "`ENV-os-windows-wsl` limits the GDD controller's own operating envelope. SC-0002 names `windows-latest` CI explicitly, so I judged it by the CI result. That result passed."
+        ]
+      },
+      "created_at": "2026-12-04T15:21:32.808Z",
+      "updated_at": "2026-12-04T15:21:32.808Z"
     }
   ],
   "edges": [
@@ -1565,12 +1644,18 @@
       "target": "FIND-0008",
       "relation": "verifies",
       "created_at": "2026-12-04T15:18:35.846Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+      "relation": "verifies",
+      "created_at": "2026-12-04T15:21:32.808Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 15,
-    "FIND": 9,
+    "EVD": 16,
+    "FIND": 12,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
