@@ -1,0 +1,173 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "kind": "plan",
+    "id": "2026-12-ro-pre-cutover-parity-and-readiness"
+  },
+  "node_id": null,
+  "round": null,
+  "role": "advisor",
+  "provider": "gemini",
+  "model": "gemini-4-neon-high",
+  "reasoning": null,
+  "source": "read",
+  "attribution": "given",
+  "backfilled": false,
+  "started_at": "2026-12-04T22:27:35.000Z",
+  "ended_at": "2026-12-04T22:30:51.000Z",
+  "tokens": {
+    "input": 217159,
+    "cache_read": 1807150,
+    "output": 31361
+  },
+  "as_reported": {
+    "input_tokens": 217159,
+    "cache_read_tokens": 1807150,
+    "output_tokens": 31361
+  },
+  "turns": 12,
+  "turn_lines": [
+    {
+      "n": 1,
+      "tokens": {
+        "input": 80599,
+        "cache_read": 0,
+        "output": 2406
+      },
+      "started_at": "2026-12-04T22:27:35.000Z",
+      "ended_at": "2026-12-04T22:27:35.000Z",
+      "duration_ms": 0
+    },
+    {
+      "n": 2,
+      "tokens": {
+        "input": 21405,
+        "cache_read": 80600,
+        "output": 1012
+      },
+      "started_at": "2026-12-04T22:27:35.000Z",
+      "ended_at": "2026-12-04T22:27:59.000Z",
+      "duration_ms": 24000
+    },
+    {
+      "n": 3,
+      "tokens": {
+        "input": 11621,
+        "cache_read": 102006,
+        "output": 770
+      },
+      "started_at": "2026-12-04T22:27:59.000Z",
+      "ended_at": "2026-12-04T22:28:09.000Z",
+      "duration_ms": 10000
+    },
+    {
+      "n": 4,
+      "tokens": {
+        "input": 39381,
+        "cache_read": 113628,
+        "output": 1431
+      },
+      "started_at": "2026-12-04T22:28:09.000Z",
+      "ended_at": "2026-12-04T22:28:18.000Z",
+      "duration_ms": 9000
+    },
+    {
+      "n": 5,
+      "tokens": {
+        "input": 13615,
+        "cache_read": 153010,
+        "output": 1503
+      },
+      "started_at": "2026-12-04T22:28:18.000Z",
+      "ended_at": "2026-12-04T22:28:34.000Z",
+      "duration_ms": 16000
+    },
+    {
+      "n": 6,
+      "tokens": {
+        "input": 14748,
+        "cache_read": 166626,
+        "output": 628
+      },
+      "started_at": "2026-12-04T22:28:34.000Z",
+      "ended_at": "2026-12-04T22:28:59.000Z",
+      "duration_ms": 25000
+    },
+    {
+      "n": 7,
+      "tokens": {
+        "input": 8758,
+        "cache_read": 181375,
+        "output": 584
+      },
+      "started_at": "2026-12-04T22:28:59.000Z",
+      "ended_at": "2026-12-04T22:29:09.000Z",
+      "duration_ms": 10000
+    },
+    {
+      "n": 8,
+      "tokens": {
+        "input": 5579,
+        "cache_read": 190134,
+        "output": 373
+      },
+      "started_at": "2026-12-04T22:29:09.000Z",
+      "ended_at": "2026-12-04T22:29:18.000Z",
+      "duration_ms": 9000
+    },
+    {
+      "n": 9,
+      "tokens": {
+        "input": 4392,
+        "cache_read": 195714,
+        "output": 6924
+      },
+      "started_at": "2026-12-04T22:29:18.000Z",
+      "ended_at": "2026-12-04T22:29:26.000Z",
+      "duration_ms": 8000
+    },
+    {
+      "n": 10,
+      "tokens": {
+        "input": 11611,
+        "cache_read": 200107,
+        "output": 683
+      },
+      "started_at": "2026-12-04T22:29:26.000Z",
+      "ended_at": "2026-12-04T22:30:28.000Z",
+      "duration_ms": 62000
+    },
+    {
+      "n": 11,
+      "tokens": {
+        "input": 2561,
+        "cache_read": 211719,
+        "output": 335
+      },
+      "started_at": "2026-12-04T22:30:28.000Z",
+      "ended_at": "2026-12-04T22:30:43.000Z",
+      "duration_ms": 15000
+    },
+    {
+      "n": 12,
+      "tokens": {
+        "input": 2889,
+        "cache_read": 212231,
+        "output": 14712
+      },
+      "started_at": "2026-12-04T22:30:43.000Z",
+      "ended_at": "2026-12-04T22:30:51.000Z",
+      "duration_ms": 8000
+    }
+  ],
+  "tool_uses": 47,
+  "time_ms": {
+    "model": 196000
+  },
+  "worker": {
+    "session_id": "6c5ad639-fd3a-4231-bbfb-7500334ed082"
+  },
+  "transcript_sha256": "a62b80c2f5e7743f059977af3ca6269bef040a61496c2685600e61f8a2cf7707",
+  "recorded_by": "controller",
+  "recorded_at": "2026-12-04T22:27:33.741Z"
+}
