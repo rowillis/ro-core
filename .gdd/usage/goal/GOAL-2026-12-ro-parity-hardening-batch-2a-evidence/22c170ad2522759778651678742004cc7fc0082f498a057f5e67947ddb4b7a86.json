@@ -1,0 +1,316 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "kind": "goal",
+    "id": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence"
+  },
+  "node_id": null,
+  "round": 1,
+  "role": "certifier",
+  "provider": "gemini",
+  "model": "gemini-4-neon-high",
+  "reasoning": null,
+  "source": "read",
+  "attribution": "given",
+  "backfilled": false,
+  "started_at": "2026-12-04T04:26:23.000Z",
+  "ended_at": "2026-12-04T04:32:23.000Z",
+  "tokens": {
+    "input": 259122,
+    "cache_read": 3580536,
+    "output": 49601
+  },
+  "as_reported": {
+    "input_tokens": 259122,
+    "cache_read_tokens": 3580536,
+    "output_tokens": 49601
+  },
+  "turns": 25,
+  "turn_lines": [
+    {
+      "n": 1,
+      "tokens": {
+        "input": 26000,
+        "cache_read": 0,
+        "output": 466
+      },
+      "started_at": "2026-12-04T04:26:23.000Z",
+      "ended_at": "2026-12-04T04:26:23.000Z",
+      "duration_ms": 0
+    },
+    {
+      "n": 2,
+      "tokens": {
+        "input": 4303,
+        "cache_read": 26001,
+        "output": 306
+      },
+      "started_at": "2026-12-04T04:26:23.000Z",
+      "ended_at": "2026-12-04T04:26:31.000Z",
+      "duration_ms": 8000
+    },
+    {
+      "n": 3,
+      "tokens": {
+        "input": 3689,
+        "cache_read": 28255,
+        "output": 250
+      },
+      "started_at": "2026-12-04T04:26:31.000Z",
+      "ended_at": "2026-12-04T04:26:37.000Z",
+      "duration_ms": 6000
+    },
+    {
+      "n": 4,
+      "tokens": {
+        "input": 25889,
+        "cache_read": 31945,
+        "output": 166
+      },
+      "started_at": "2026-12-04T04:26:37.000Z",
+      "ended_at": "2026-12-04T04:26:42.000Z",
+      "duration_ms": 5000
+    },
+    {
+      "n": 5,
+      "tokens": {
+        "input": 4952,
+        "cache_read": 57835,
+        "output": 1266
+      },
+      "started_at": "2026-12-04T04:26:42.000Z",
+      "ended_at": "2026-12-04T04:26:48.000Z",
+      "duration_ms": 6000
+    },
+    {
+      "n": 6,
+      "tokens": {
+        "input": 15580,
+        "cache_read": 62788,
+        "output": 526
+      },
+      "started_at": "2026-12-04T04:26:48.000Z",
+      "ended_at": "2026-12-04T04:27:07.000Z",
+      "duration_ms": 19000
+    },
+    {
+      "n": 7,
+      "tokens": {
+        "input": 2708,
+        "cache_read": 78369,
+        "output": 809
+      },
+      "started_at": "2026-12-04T04:27:07.000Z",
+      "ended_at": "2026-12-04T04:27:15.000Z",
+      "duration_ms": 8000
+    },
+    {
+      "n": 8,
+      "tokens": {
+        "input": 15253,
+        "cache_read": 81078,
+        "output": 466
+      },
+      "started_at": "2026-12-04T04:27:15.000Z",
+      "ended_at": "2026-12-04T04:27:24.000Z",
+      "duration_ms": 9000
+    },
+    {
+      "n": 9,
+      "tokens": {
+        "input": 2636,
+        "cache_read": 96332,
+        "output": 326
+      },
+      "started_at": "2026-12-04T04:27:24.000Z",
+      "ended_at": "2026-12-04T04:27:32.000Z",
+      "duration_ms": 8000
+    },
+    {
+      "n": 10,
+      "tokens": {
+        "input": 24052,
+        "cache_read": 98969,
+        "output": 396
+      },
+      "started_at": "2026-12-04T04:27:32.000Z",
+      "ended_at": "2026-12-04T04:27:38.000Z",
+      "duration_ms": 6000
+    },
+    {
+      "n": 11,
+      "tokens": {
+        "input": 19127,
+        "cache_read": 123022,
+        "output": 4021
+      },
+      "started_at": "2026-12-04T04:27:38.000Z",
+      "ended_at": "2026-12-04T04:27:45.000Z",
+      "duration_ms": 7000
+    },
+    {
+      "n": 12,
+      "tokens": {
+        "input": 14176,
+        "cache_read": 142150,
+        "output": 3307
+      },
+      "started_at": "2026-12-04T04:27:45.000Z",
+      "ended_at": "2026-12-04T04:28:19.000Z",
+      "duration_ms": 34000
+    },
+    {
+      "n": 13,
+      "tokens": {
+        "input": 10046,
+        "cache_read": 156327,
+        "output": 352
+      },
+      "started_at": "2026-12-04T04:28:19.000Z",
+      "ended_at": "2026-12-04T04:28:49.000Z",
+      "duration_ms": 30000
+    },
+    {
+      "n": 14,
+      "tokens": {
+        "input": 8158,
+        "cache_read": 166374,
+        "output": 767
+      },
+      "started_at": "2026-12-04T04:28:49.000Z",
+      "ended_at": "2026-12-04T04:28:55.000Z",
+      "duration_ms": 6000
+    },
+    {
+      "n": 15,
+      "tokens": {
+        "input": 22709,
+        "cache_read": 174533,
+        "output": 271
+      },
+      "started_at": "2026-12-04T04:28:55.000Z",
+      "ended_at": "2026-12-04T04:29:07.000Z",
+      "duration_ms": 12000
+    },
+    {
+      "n": 16,
+      "tokens": {
+        "input": 11139,
+        "cache_read": 197243,
+        "output": 453
+      },
+      "started_at": "2026-12-04T04:29:07.000Z",
+      "ended_at": "2026-12-04T04:29:13.000Z",
+      "duration_ms": 6000
+    },
+    {
+      "n": 17,
+      "tokens": {
+        "input": 4680,
+        "cache_read": 208383,
+        "output": 100
+      },
+      "started_at": "2026-12-04T04:29:13.000Z",
+      "ended_at": "2026-12-04T04:29:20.000Z",
+      "duration_ms": 7000
+    },
+    {
+      "n": 18,
+      "tokens": {
+        "input": 3572,
+        "cache_read": 213064,
+        "output": 3419
+      },
+      "started_at": "2026-12-04T04:29:20.000Z",
+      "ended_at": "2026-12-04T04:29:26.000Z",
+      "duration_ms": 6000
+    },
+    {
+      "n": 19,
+      "tokens": {
+        "input": 4060,
+        "cache_read": 216637,
+        "output": 3297
+      },
+      "started_at": "2026-12-04T04:29:26.000Z",
+      "ended_at": "2026-12-04T04:29:55.000Z",
+      "duration_ms": 29000
+    },
+    {
+      "n": 20,
+      "tokens": {
+        "input": 6867,
+        "cache_read": 220698,
+        "output": 3278
+      },
+      "started_at": "2026-12-04T04:29:55.000Z",
+      "ended_at": "2026-12-04T04:30:26.000Z",
+      "duration_ms": 31000
+    },
+    {
+      "n": 21,
+      "tokens": {
+        "input": 7423,
+        "cache_read": 227566,
+        "output": 824
+      },
+      "started_at": "2026-12-04T04:30:26.000Z",
+      "ended_at": "2026-12-04T04:30:56.000Z",
+      "duration_ms": 30000
+    },
+    {
+      "n": 22,
+      "tokens": {
+        "input": 6258,
+        "cache_read": 234990,
+        "output": 1894
+      },
+      "started_at": "2026-12-04T04:30:56.000Z",
+      "ended_at": "2026-12-04T04:31:06.000Z",
+      "duration_ms": 10000
+    },
+    {
+      "n": 23,
+      "tokens": {
+        "input": 2598,
+        "cache_read": 241249,
+        "output": 5086
+      },
+      "started_at": "2026-12-04T04:31:06.000Z",
+      "ended_at": "2026-12-04T04:31:28.000Z",
+      "duration_ms": 22000
+    },
+    {
+      "n": 24,
+      "tokens": {
+        "input": 9031,
+        "cache_read": 243848,
+        "output": 229
+      },
+      "started_at": "2026-12-04T04:31:28.000Z",
+      "ended_at": "2026-12-04T04:32:12.000Z",
+      "duration_ms": 44000
+    },
+    {
+      "n": 25,
+      "tokens": {
+        "input": 4216,
+        "cache_read": 252880,
+        "output": 17326
+      },
+      "started_at": "2026-12-04T04:32:12.000Z",
+      "ended_at": "2026-12-04T04:32:23.000Z",
+      "duration_ms": 11000
+    }
+  ],
+  "tool_uses": 56,
+  "time_ms": {
+    "model": 360000
+  },
+  "worker": {
+    "session_id": "8662b482-e471-41cd-8a71-de46c92467cd"
+  },
+  "transcript_sha256": "d1d4ec7a7f0dd549aed1f9b31d75b1d27e16b254fd61a55cc81b0abb116fb7f5",
+  "recorded_by": "controller",
+  "recorded_at": "2026-12-04T04:26:12.761Z"
+}

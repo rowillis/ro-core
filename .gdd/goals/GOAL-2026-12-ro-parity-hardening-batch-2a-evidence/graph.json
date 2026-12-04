@@ -1812,6 +1812,75 @@
       },
       "created_at": "2026-12-04T04:25:42.601Z",
       "updated_at": "2026-12-04T04:25:42.601Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-parity-hardening-batch-2a-evidence: `crates/ro-core/src/engine.rs:4618-4624,4792-4796` (`SC-0001` / `O-18bdb603`): `evaluate_audit_in` formats inadmissible-evidence audit issues as `\"{:?} evidence {} for subject {} was marked inadmissible...\"` (starting with `\"Test evidence ...\"`, `\"Review evidence ...\"`, etc.), whereas `audit_issue_category` only matches `msg.starts_with(\"evidence \") || msg.starts_with(\"latest \")`, causing `ro close-check --json` to tag inadmissible-evidence entries in `structured_issues` with `\"category\": \"audit\"` instead of `\"evidence\"` (refusal behavior and messages are unaffected). Reproducing command sequence: `ro evidence record --goal GOAL-1 --subject SC-0001 --kind test --verdict pass --summary ok --json && ro evidence inadmissible --goal GOAL-1 --id EVD-0001 --why stale --json && ro close-check --goal GOAL-1 --json`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`crates/ro-core/src/engine.rs:4618-4624,4792-4796` (`SC-0001` / `O-18bdb603`): `evaluate_audit_in` formats inadmissible-evidence audit issues as `\"{:?} evidence {} for subject {} was marked inadmissible...\"` (starting with `\"Test evidence ...\"`, `\"Review evidence ...\"`, etc.), whereas `audit_issue_category` only matches `msg.starts_with(\"evidence \") || msg.starts_with(\"latest \")`, causing `ro close-check --json` to tag inadmissible-evidence entries in `structured_issues` with `\"category\": \"audit\"` instead of `\"evidence\"` (refusal behavior and messages are unaffected). Reproducing command sequence: `ro evidence record --goal GOAL-1 --subject SC-0001 --kind test --verdict pass --summary ok --json && ro evidence inadmissible --goal GOAL-1 --id EVD-0001 --why stale --json && ro close-check --goal GOAL-1 --json`.",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+          "round": 1,
+          "transcript_fingerprint": "sha256:831355f1644ebe988d823aa521e1ab1173124e37678c1c15a5733e7a242646f0"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T04:34:37.781Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T04:34:37.781Z",
+      "updated_at": "2026-12-04T04:34:37.781Z"
+    },
+    {
+      "id": "EVD-0055",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+        "fingerprint": "dbc542b8724b6d759ab75d098ab3e1366dc5836e63b595e4effcafbb4d5bb90c",
+        "summary": "Independent certification round 1 PASS at HEAD efa270ed with zero blocking findings or scope gaps",
+        "references": [],
+        "admissible": true,
+        "producer": "execution-coordinator",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:831355f1644ebe988d823aa521e1ab1173124e37678c1c15a5733e7a242646f0",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:831355f1644ebe988d823aa521e1ab1173124e37678c1c15a5733e7a242646f0",
+          "brief_fingerprint": "sha256:a11fc100e61dd5539c69fb3ef009039faac18a993550452ef5a28fb23cca35ea",
+          "assessment_fingerprint": "534f68e0db958f14d2b5a6c0232418da207d3f3a75af2bb32f74a50c3c8c6a9a",
+          "result": "certified",
+          "code_fingerprint": "2cf0356a78ad647b0b7c735ef434637b63a1baa685ebaef3b74ff53e339ebb00",
+          "contract_fingerprint": "0ec40651f671009590994bf655f625500f32379d96e4d0ec9d083b23837923d5",
+          "receipt_event_id": "EVT-000037",
+          "receipt_fingerprint": "0933dc8509c8a47def070682f3f042cb45a9bbc22e5e5408573be78898cceb48"
+        },
+        "notes": [
+          "The brief's Input forms heading for evidence/finding flags lists `--node` alongside `--id`, whereas `ro evidence inadmissible` and `ro finding waive|carry|uncarry` accept `--id` (matching `SC-0001`, `SC-0002`, and existing `ro finding resolve|ignore`), while `ro work` accepts `--node` or `--id`.",
+          "In [engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L2807-L2830), `finding_carry_to_behavior` rolls back both the behavior file and defect sidecar if `write_goal_detail` fails, though an I/O failure specifically on `atomic_write_json(&defect_path, &defect_doc)` at line 2808 would not roll back `write_behavior_locked` at line 2807.",
+          "In [engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L2772-L2790) and [engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L3111-L3118), if a pre-existing `BehaviorStatus::Defect` behavior had no `.ro/behavior-defects/<B-ID>.json` sidecar before carry, carrying records `\"pre_existing_defect\": true` and writes the carried entry into `\"defect\"`; uncarrying properly keeps `BehaviorStatus::Defect` but leaves the carried entry under `\"defect\"` because `pre` is boolean."
+        ]
+      },
+      "created_at": "2026-12-04T04:34:55.354Z",
+      "updated_at": "2026-12-04T04:34:55.354Z"
     }
   ],
   "edges": [
@@ -2324,12 +2393,18 @@
       "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
       "relation": "verifies",
       "created_at": "2026-12-04T04:25:42.601Z"
+    },
+    {
+      "source": "EVD-0055",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:34:55.354Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 55,
-    "FIND": 6,
+    "EVD": 56,
+    "FIND": 7,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
