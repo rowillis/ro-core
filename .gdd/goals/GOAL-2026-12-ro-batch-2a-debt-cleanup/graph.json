@@ -572,6 +572,27 @@
       },
       "created_at": "2026-12-04T19:34:56.149Z",
       "updated_at": "2026-12-04T19:34:56.149Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "independent_review pass for GOAL-2026-12-ro-batch-2a-debt-cleanup",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+        "fingerprint": "6622eb6fce1b939bf36c9ae4773f66a7d553e82a4854c648d778e448c7f6398c",
+        "summary": "Advisor review of a798aa0 at ab0c5a4: SC-0001..0006 met; each fix has a test failing on 26f5114 code by reading (brace/migrate/diff_relative properties, leading_space e2e, ls-files lock asserts). Mutation probes and gh CI lookup refused by session permissions; CI run 47401491093 is producer-cited. Advisory: adversarial_runner.rs and older e2e .gitignore edits have no own ls-files assert.",
+        "references": [
+          "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-debt-cleanup.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T19:36:54.552Z",
+      "updated_at": "2026-12-04T19:36:54.552Z"
     }
   ],
   "edges": [
@@ -718,11 +739,17 @@
       "target": "CON-0002",
       "relation": "verifies",
       "created_at": "2026-12-04T19:34:56.149Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+      "relation": "verifies",
+      "created_at": "2026-12-04T19:36:54.552Z"
     }
   ],
   "next_sequences": {
     "WORK": 2,
-    "EVD": 10,
+    "EVD": 11,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
