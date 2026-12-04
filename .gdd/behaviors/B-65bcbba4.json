@@ -47,12 +47,17 @@
     }
   ],
   "created_at": "2026-12-04T00:49:03.525Z",
-  "updated_at": "2026-12-04T11:33:41.007Z",
+  "updated_at": "2026-12-04T12:56:31.444Z",
   "amended_by": [
     "GOAL-2026-12-ro-batch-2a-minor-findings"
   ],
   "last_amended": {
     "at": "2026-12-04T11:33:41.007Z",
     "goal_id": "GOAL-2026-12-ro-batch-2a-minor-findings"
+  },
+  "defect": {
+    "report": "Windows CI failure in crates/ro-core/tests/batch_2a_minor_findings_properties.rs (non_ascii_subdir_and_no_renames_close_check_standing): git reset --hard fails on Windows trying to unlink café/app/.ro/ro-index.sqlite-wal while RoEngine still holds an open SQLite handle and .gitignore does not exclude SQLite/lock files.",
+    "reported_by": "controller",
+    "at": "2026-12-04T12:56:31.444Z"
   }
 }

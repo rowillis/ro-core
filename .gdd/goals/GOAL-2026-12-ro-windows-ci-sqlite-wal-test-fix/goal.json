@@ -1,0 +1,68 @@
+{
+  "schema_version": "1.0",
+  "id": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+  "title": "Fix Windows SQLite WAL handle teardown in non_ascii_subdir_and_no_renames_close_check_standing",
+  "outcome": "non_ascii_subdir_and_no_renames_close_check_standing ignores disposable SQLite/lock files in git and closes RoEngine handles before git reset --hard so 3-OS CI (Linux, macOS, Windows) passes cleanly.",
+  "success": [
+    {
+      "id": "SC-0001",
+      "statement": "non_ascii_subdir_and_no_renames_close_check_standing adds .gitignore for .ro/ro-index.sqlite* and .ro/*.lock and drops RoEngine handles before git reset --hard and git commits."
+    },
+    {
+      "id": "SC-0002",
+      "statement": "All workspace tests and 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) pass cleanly."
+    }
+  ],
+  "constraints": [],
+  "scope": {
+    "in": [],
+    "out": []
+  },
+  "risk": {
+    "level": "lightweight",
+    "triggers": [
+      "authority_expansion_or_external_commitment"
+    ]
+  },
+  "authority": {
+    "autonomous_repairs": true,
+    "scope_change": "human",
+    "preauthorized_actions": [],
+    "autonomous": {
+      "id": "AUT-0001",
+      "granted_by": null,
+      "repository_grant": "RAG-0001",
+      "plan": null,
+      "plan_approved_by": null,
+      "plan_digest": null,
+      "covers": [
+        "behavior amend",
+        "behavior remove",
+        "behavior report-defect",
+        "behavior capture --defect",
+        "work add --kind defect",
+        "finding waive",
+        "goal amend (criteria, constraints, promises)"
+      ],
+      "at": "2026-12-04T12:56:31.619Z"
+    }
+  },
+  "base_commit": "bdca3529d841c9902c20b8ab6f2602f30a501d57",
+  "status": "active",
+  "branch": "goal/goal-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+  "integration_branch": "main",
+  "created_at": "2026-12-04T12:56:31.619Z",
+  "updated_at": "2026-12-04T12:56:32.539Z",
+  "origin": {
+    "defect_behavior_id": "B-65bcbba4"
+  },
+  "certification_required": true,
+  "test_registry_required": true,
+  "input_forms_none": "modifies only test fixture gitignore and SQLite handle drop timing in batch_2a_minor_findings_properties.rs",
+  "resolves": [
+    "B-65bcbba4"
+  ],
+  "outcomes": [
+    "O-18bdb603"
+  ]
+}
