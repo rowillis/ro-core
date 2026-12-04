@@ -1078,16 +1078,11 @@ fn adversarial_runner_concurrent_staging_and_etxtbsy_retry_property() {
                     .push((staged.ro.clone(), staged.stub.clone()));
                 for iter in 0..3 {
                     let _ = Command::new("git").arg("--version").output();
-                    let out = Command::new(&staged.ro)
-                        .current_dir(&ws_path)
-                        .arg("--workspace")
-                        .arg(&ws_path)
-                        .arg("--home")
-                        .arg(&h_path)
-                        .args(["version", "--json"])
-                        .output()
-                        .unwrap_or_else(|e| panic!("version spawn tid={tid} iter={iter}: {e:?}"));
-                    assert!(out.status.success(), "version exit nonzero");
+                    let out = run_ro(&ws_path, &h_path, &["version", "--json"]);
+                    assert!(
+                        out.status.success(),
+                        "version exit nonzero tid={tid} iter={iter}"
+                    );
                 }
             })
         })

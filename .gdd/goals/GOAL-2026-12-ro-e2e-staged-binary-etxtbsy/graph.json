@@ -28,12 +28,12 @@
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "All staged binary Command::output and Command::spawn call sites in crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-mcp/tests/ro_mcp_con02.rs, and crates/ro-integration-tests/tests/adversarial_runner.rs retry transient ExecutableFileBusy (ETXTBSY / raw_os_error 26) with bounded backoff instead of panicking.",
-      "status": "verified",
+      "status": "failed",
       "attributes": {
         "statement": "All staged binary Command::output and Command::spawn call sites in crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-mcp/tests/ro_mcp_con02.rs, and crates/ro-integration-tests/tests/adversarial_runner.rs retry transient ExecutableFileBusy (ETXTBSY / raw_os_error 26) with bounded backoff instead of panicking."
       },
       "created_at": "2026-12-04T20:08:50.699Z",
-      "updated_at": "2026-12-04T21:43:19.951Z"
+      "updated_at": "2026-12-04T21:44:47.551Z"
     },
     {
       "id": "SC-0003",
@@ -735,6 +735,120 @@
       },
       "created_at": "2026-12-04T21:43:21.361Z",
       "updated_at": "2026-12-04T21:43:21.361Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "independent_review fail for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "fail",
+        "subject_id": "SC-0002",
+        "fingerprint": "e069c9d5b019d9af78bb2cd8f12e59730a07a2678d3aa35a8bd63e36fb360fa7",
+        "summary": "At 5e670406: new test adversarial_runner_concurrent_staging_and_etxtbsy_retry_property in adversarial_runner.rs spawns staged bins().ro via bare .output() in 12 threads interleaved with git forks, bypassing retry_etxtbsy_with_delay/run_ro. SC-0002 requires all staged call sites to retry; on Linux this call can panic with ExecutableFileBusy. Fix: route through run_ro. Other staged call sites in ro_cli_e2e.rs/ro_mcp_con02.rs retry correctly.",
+        "references": [
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:44:47.551Z",
+      "updated_at": "2026-12-04T21:44:47.551Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "independent_review failure for SC-0002",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "At 5e670406: new test adversarial_runner_concurrent_staging_and_etxtbsy_retry_property in adversarial_runner.rs spawns staged bins().ro via bare .output() in 12 threads interleaved with git forks, bypassing retry_etxtbsy_with_delay/run_ro. SC-0002 requires all staged call sites to retry; on Linux this call can panic with ExecutableFileBusy. Fix: route through run_ro. Other staged call sites in ro_cli_e2e.rs/ro_mcp_con02.rs retry correctly.",
+        "subject_id": "SC-0002",
+        "evidence_id": "EVD-0014",
+        "blocking": true,
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T21:44:47.551Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T21:44:47.551Z",
+      "updated_at": "2026-12-04T21:44:47.551Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "8f81957b20916423b43759dffbe0f15bb6962b5265210f2758df4ba997618d03",
+        "summary": "At 5e670406: staged_ro_bin/staged_ro_mcp_bin stage once in a static OnceLock TempDir via write, chmod 0755, rename; cold Barrier tests assert one shared path. Synthetic tests in all three suites cover ETXTBSY recovery for k<40, 40-attempt exhaustion, NotFound/PermissionDenied fail-fast and Unix-only errno 26; these fail to compile without the helper. Proofs I1-I3 consistent with code. Gates T-12d562c8, T-b13d67b5, T-4d461794 pass, exit-only.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:44:52.165Z",
+      "updated_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "b8f71025eeb4ed3115918ef262ee523712248b6eb8e8ebd9c6ddb9f8b1c1e15e",
+        "summary": "At 5e670406: staged_ro_bin/staged_ro_mcp_bin stage once in a static OnceLock TempDir via write, chmod 0755, rename; cold Barrier tests assert one shared path. Synthetic tests in all three suites cover ETXTBSY recovery for k<40, 40-attempt exhaustion, NotFound/PermissionDenied fail-fast and Unix-only errno 26; these fail to compile without the helper. Proofs I1-I3 consistent with code. Gates T-12d562c8, T-b13d67b5, T-4d461794 pass, exit-only.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:44:52.165Z",
+      "updated_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "97c92576b64a68275dce4983ed1796de2c19e5d3e794c50f0d4c59f4a609f0b5",
+        "summary": "At 5e670406: staged_ro_bin/staged_ro_mcp_bin stage once in a static OnceLock TempDir via write, chmod 0755, rename; cold Barrier tests assert one shared path. Synthetic tests in all three suites cover ETXTBSY recovery for k<40, 40-attempt exhaustion, NotFound/PermissionDenied fail-fast and Unix-only errno 26; these fail to compile without the helper. Proofs I1-I3 consistent with code. Gates T-12d562c8, T-b13d67b5, T-4d461794 pass, exit-only.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:44:52.165Z",
+      "updated_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "independent_review pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "55359d2afd2603bcf03ff8482a786aaee4e4cf67f9ee85e377b35ebf809bd191",
+        "summary": "At 5e670406: staged_ro_bin/staged_ro_mcp_bin stage once in a static OnceLock TempDir via write, chmod 0755, rename; cold Barrier tests assert one shared path. Synthetic tests in all three suites cover ETXTBSY recovery for k<40, 40-attempt exhaustion, NotFound/PermissionDenied fail-fast and Unix-only errno 26; these fail to compile without the helper. Proofs I1-I3 consistent with code. Gates T-12d562c8, T-b13d67b5, T-4d461794 pass, exit-only.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:44:52.165Z",
+      "updated_at": "2026-12-04T21:44:52.165Z"
     }
   ],
   "edges": [
@@ -869,12 +983,48 @@
       "target": "CON-0002",
       "relation": "verifies",
       "created_at": "2026-12-04T21:43:21.361Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:44:47.551Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T21:44:47.551Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:44:52.165Z"
     }
   ],
   "next_sequences": {
     "WORK": 2,
-    "EVD": 14,
-    "FIND": 3,
+    "EVD": 19,
+    "FIND": 4,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
