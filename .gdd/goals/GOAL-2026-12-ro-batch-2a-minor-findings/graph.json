@@ -384,6 +384,132 @@
       },
       "created_at": "2026-12-04T12:43:47.833Z",
       "updated_at": "2026-12-04T12:43:47.833Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-batch-2a-minor-findings: [traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L1147-L1166) (`path_matches_pattern`, pre-existing): `strip_leading_dot_slashes` runs before `expand_braces` rather than per expanded branch, so a brace pattern like `{./src/a.rs,src/b.rs}` passes `validate_applies_to_pattern` (which strips `./` per branch) but returns `false` from `path_matches_pattern(\"src/a.rs\", \"{./src/a.rs,src/b.rs}\")`; additionally, `.filter(|pat| is_pattern_confined(pat))` filters unconfined branches instead of rejecting the whole pattern on direct library calls like `path_matches_pattern(\"src/a.rs\", \"{src/a.rs,../secret.rs}\")` (never persisted via `behavior_add`/`amend`/`relocate` because `validate_applies_to_pattern` rejects it, and unconfined paths still never match). Reproducing command: `cargo test --offline -p ro-core traceability` (evaluating `assert!(path_matches_pattern(\"src/a.rs\", \"{./src/a.rs,src/b.rs}\"))`).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L1147-L1166) (`path_matches_pattern`, pre-existing): `strip_leading_dot_slashes` runs before `expand_braces` rather than per expanded branch, so a brace pattern like `{./src/a.rs,src/b.rs}` passes `validate_applies_to_pattern` (which strips `./` per branch) but returns `false` from `path_matches_pattern(\"src/a.rs\", \"{./src/a.rs,src/b.rs}\")`; additionally, `.filter(|pat| is_pattern_confined(pat))` filters unconfined branches instead of rejecting the whole pattern on direct library calls like `path_matches_pattern(\"src/a.rs\", \"{src/a.rs,../secret.rs}\")` (never persisted via `behavior_add`/`amend`/`relocate` because `validate_applies_to_pattern` rejects it, and unconfined paths still never match). Reproducing command: `cargo test --offline -p ro-core traceability` (evaluating `assert!(path_matches_pattern(\"src/a.rs\", \"{./src/a.rs,src/b.rs}\"))`).",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+          "round": 1,
+          "transcript_fingerprint": "sha256:73459655c54588c6a4a5b9806e718c6e3cafbb26e779dfbe3ae660ab6e5db487"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T12:51:51.303Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T12:51:51.303Z",
+      "updated_at": "2026-12-04T12:51:51.303Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-batch-2a-minor-findings: [acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L1995-L1999) (`with_detached_git_worktree`, pre-existing): calls `prefix_out.stdout.trim()` instead of `prefix_out.stdout.trim_end_matches(['\\r', '\\n'])` (unlike `head_attestation_matches` at [engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L4907-L4910)), which would strip a leading space from a git subdirectory path whose name begins with a space. Reproducing command: `ro --workspace \"<repo>/ sub\" close-check --goal GOAL-1 --head HEAD --json`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L1995-L1999) (`with_detached_git_worktree`, pre-existing): calls `prefix_out.stdout.trim()` instead of `prefix_out.stdout.trim_end_matches(['\\r', '\\n'])` (unlike `head_attestation_matches` at [engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L4907-L4910)), which would strip a leading space from a git subdirectory path whose name begins with a space. Reproducing command: `ro --workspace \"<repo>/ sub\" close-check --goal GOAL-1 --head HEAD --json`.",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+          "round": 1,
+          "transcript_fingerprint": "sha256:73459655c54588c6a4a5b9806e718c6e3cafbb26e779dfbe3ae660ab6e5db487"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T12:51:51.303Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T12:51:51.303Z",
+      "updated_at": "2026-12-04T12:51:51.303Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-batch-2a-minor-findings: [migrate.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/migrate.rs#L712-L730) (outside `SC-0002` scope): `migrate` validates imported behavior `applies_to` globs with `validate_applies_to_pattern` but persists raw strings from `str_vec` without trimming (runtime matching still succeeds because `path_matches_pattern` trims inputs). Reproducing command: `ro migrate --from <legacy-dir-with-padded-applies-to> --json`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[migrate.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/migrate.rs#L712-L730) (outside `SC-0002` scope): `migrate` validates imported behavior `applies_to` globs with `validate_applies_to_pattern` but persists raw strings from `str_vec` without trimming (runtime matching still succeeds because `path_matches_pattern` trims inputs). Reproducing command: `ro migrate --from <legacy-dir-with-padded-applies-to> --json`.",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+          "round": 1,
+          "transcript_fingerprint": "sha256:73459655c54588c6a4a5b9806e718c6e3cafbb26e779dfbe3ae660ab6e5db487"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T12:51:51.303Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T12:51:51.303Z",
+      "updated_at": "2026-12-04T12:51:51.303Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-batch-2a-minor-findings",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+        "fingerprint": "267b7a2cbe30bec7eb784ab1cef658076625d9db934b15a9cad7e5a9371a01dc",
+        "summary": "Independent certifier (gemini-4-neon-high) returned PASS with zero not_met criteria and zero gaps across all 5 Batch 2A minor finding fixes",
+        "references": [],
+        "admissible": true,
+        "producer": "controller",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:73459655c54588c6a4a5b9806e718c6e3cafbb26e779dfbe3ae660ab6e5db487",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:73459655c54588c6a4a5b9806e718c6e3cafbb26e779dfbe3ae660ab6e5db487",
+          "brief_fingerprint": "sha256:1a05eb1d22d5fe9faaef8c819159e009524335cea3580b6ff95a0e3bb8f5c0b5",
+          "assessment_fingerprint": "ae4dbb82aa70cef4a1e57ce5c96147e38c93f3027594282d54d82282fa639a23",
+          "result": "certified",
+          "code_fingerprint": "af811b5061892ccf9d2855cbf146ea4a484eb6d43665a8fc3b33ed6b5921093b",
+          "contract_fingerprint": "8c82b7cac292d31d18028f12d5515cc592ee5e4e375152a6703e6f7000e4c412",
+          "receipt_event_id": "EVT-000024",
+          "receipt_fingerprint": "0029660c69050373ee18b652b92078f8600e54ad53c257eb9764b0c3dd8675f9"
+        },
+        "notes": [
+          "In [registry.json](file:///Users/rodneywillis/development/ro-core/.gdd/goals/GOAL-2026-12-ro-batch-2a-minor-findings/registry.json#L20-L74), `T-ed1240e5`'s `identity.files` list was snapshotted at 53 `.rs` files before `crates/ro-core/tests/batch_2a_minor_findings_properties.rs` was created; because its configured command (`set -- {files}; cargo test --offline`) executes the entire Cargo workspace, the controller run (`RUN-20261204T120700Z-3426389b`) compiled and ran the new property test binary as well.",
+          "In [engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L4914-L4928), `head_attestation_matches` relies on default `diff.relative=false`; passing `-c diff.relative=false` or `--no-relative` would additionally guard against a user repo explicitly configured with `diff.relative=true`."
+        ]
+      },
+      "created_at": "2026-12-04T12:52:28.073Z",
+      "updated_at": "2026-12-04T12:52:28.073Z"
     }
   ],
   "edges": [
@@ -542,12 +668,18 @@
       "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
       "relation": "verifies",
       "created_at": "2026-12-04T12:43:47.833Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "verifies",
+      "created_at": "2026-12-04T12:52:28.073Z"
     }
   ],
   "next_sequences": {
     "WORK": 2,
-    "EVD": 12,
-    "FIND": 1,
+    "EVD": 13,
+    "FIND": 4,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
