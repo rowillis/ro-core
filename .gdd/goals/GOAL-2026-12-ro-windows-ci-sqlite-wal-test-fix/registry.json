@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
-  "revision": 4,
-  "digest": "678a75480fa5312299e92442110d775a19af12136f06f89e2211b3e76f2a7008",
+  "revision": 5,
+  "digest": "3b2f9b5c60ffeb535ce4fd774d46e3ec7e4ed0c71433743fa725efda5b49ec40",
   "created_at": "2026-12-04T12:57:07.890Z",
-  "updated_at": "2026-12-04T14:20:51.851Z",
+  "updated_at": "2026-12-04T14:21:11.946Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-04T12:57:07.890Z",
@@ -75,7 +75,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PENDING",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "ad2a2295c326355463ec0f415bf1544f8d8677a580aa199904931955299e4e64",
@@ -203,6 +203,27 @@
               "crates/ro-surfaces/tests/surface_manager.rs"
             ],
             "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-04T14:21:11.946Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261204T142111Z-cfbb0f4b",
+            "evidence_id": "EVD-0007",
+            "invocation_id": "RUN-20261204T142111Z-cfbb0f4b:inv-54",
+            "commit": "cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf",
+            "dirty": false,
+            "inputs_digest": "501b370769b90ae55820b1d1d2837b195e1b811b27269660faddac17108a92da"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
           }
         }
       ]

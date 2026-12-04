@@ -17,23 +17,23 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "non_ascii_subdir_and_no_renames_close_check_standing adds .gitignore for .ro/ro-index.sqlite* and .ro/*.lock and drops RoEngine handles before git reset --hard and git commits.",
-      "status": "failed",
+      "status": "verified",
       "attributes": {
         "statement": "non_ascii_subdir_and_no_renames_close_check_standing adds .gitignore for .ro/ro-index.sqlite* and .ro/*.lock and drops RoEngine handles before git reset --hard and git commits."
       },
       "created_at": "2026-12-04T12:56:31.619Z",
-      "updated_at": "2026-12-04T14:13:05.800Z"
+      "updated_at": "2026-12-04T15:03:43.631Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "All workspace tests and 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) pass cleanly.",
-      "status": "failed",
+      "status": "verified",
       "attributes": {
         "statement": "All workspace tests and 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) pass cleanly."
       },
       "created_at": "2026-12-04T12:56:31.619Z",
-      "updated_at": "2026-12-04T14:13:20.781Z"
+      "updated_at": "2026-12-04T15:03:44.107Z"
     },
     {
       "id": "WORK-0001",
@@ -209,7 +209,7 @@
       "id": "FIND-0001",
       "type": "finding",
       "title": "independent_review failure for SC-0001",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "Independent review at e79b712 (code cd08c29): RoEngine drop scopes before git commit/reset are sound, but .gitignore in non_ascii_subdir_and_no_renames_close_check_standing only lists .store.lock and .goal.lock, omitting .ro/*.lock so .ro/.goals-create.lock created by goal_create is still committed by git add. Also add an assertion verifying git ls-files tracks no ro-index.sqlite* or *.lock files so SC-0001 fails without the fix on all OSes.",
@@ -227,10 +227,11 @@
           "producer": null,
           "at": "2026-12-04T14:13:05.800Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Single ws .gitignore now includes .ro/*.lock and .ro/**/*.lock alongside .ro/ro-index.sqlite*, and git ls-files assertions run after every commit (EVD-0008)"
       },
       "created_at": "2026-12-04T14:13:05.800Z",
-      "updated_at": "2026-12-04T14:13:05.800Z"
+      "updated_at": "2026-12-04T15:03:44.572Z"
     },
     {
       "id": "EVD-0006",
@@ -253,7 +254,7 @@
       "id": "FIND-0002",
       "type": "finding",
       "title": "independent_review failure for SC-0002",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "Independent review at e79b712 (code cd08c29): local macOS controller gate RUN-20261204T132455Z-4a11e25b passed (exit-only T-49717f90), but SC-0002 also requires 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) to pass cleanly. Commit cd08c29 is unpushed and no 3-OS CI run exists; local macOS cannot verify Windows SQLite WAL handle teardown.",
@@ -271,10 +272,11 @@
           "producer": null,
           "at": "2026-12-04T14:13:20.781Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Pushed commit cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf and passed 3-OS GitHub Actions CI run 47352971188 across ubuntu-latest, macos-latest, and windows-latest plus clean-HEAD RUN-20261204T142111Z-cfbb0f4b (EVD-0009)"
       },
       "created_at": "2026-12-04T14:13:20.781Z",
-      "updated_at": "2026-12-04T14:13:20.781Z"
+      "updated_at": "2026-12-04T15:03:45.041Z"
     },
     {
       "id": "REV-0001",
@@ -449,7 +451,7 @@
       "id": "FIND-0003",
       "type": "finding",
       "title": "Incomplete .gitignore in non_ascii_subdir_and_no_renames_close_check_standing (crates/ro-core/tests/batch_2a_minor_findings_properties.rs:298-307) omits .ro/*.lock, leaving .ro/.goals-create.lock (created by init_goal -> RoEngine::goal_create at crates/ro-core/src/engine.rs:850-853 and retained on disk by LockGuard::drop at crates/ro-store/src/lock.rs:69-91) tracked and committed by git add . at lines 356-357. Root cause: enumerating specific lock filenames (.store.lock, .goal.lock) instead of matching .ro/*.lock (and **/*.lock); same pattern recurs in sibling tests crates/ro-core/tests/batch_2a_slice_2_properties.rs:549, crates/ro-cli/tests/ro_cli_e2e.rs:4530,5759,6117,6939, and crates/ro-integration-tests/tests/adversarial_runner.rs:967. Reproducing command: rg -n '\\.gitignore|\\.lock|init_goal' crates/ro-core/tests/batch_2a_minor_findings_properties.rs crates/ro-core/src/engine.rs crates/ro-store/src/lock.rs (or verify git check-ignore against 'café/app/.ro/.goals-create.lock' using the patterns at lines 300 and 305).",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -505,16 +507,26 @@
           "producer": null,
           "at": "2026-12-04T14:19:04.336Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Single ws .gitignore excludes .ro/ro-index.sqlite*, .ro/*.lock (including .ro/.goals-create.lock), and .ro/**/*.lock cleanly (EVD-0008)",
+          "evidence": [
+            "EVD-0008"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-04T15:03:45.506Z"
+        },
+        "resolution": "Single ws .gitignore excludes .ro/ro-index.sqlite*, .ro/*.lock (including .ro/.goals-create.lock), and .ro/**/*.lock cleanly (EVD-0008)"
       },
       "created_at": "2026-12-04T14:19:04.336Z",
-      "updated_at": "2026-12-04T14:19:04.336Z"
+      "updated_at": "2026-12-04T15:03:45.506Z"
     },
     {
       "id": "FIND-0004",
       "type": "finding",
       "title": "Missing test assertion in non_ascii_subdir_and_no_renames_close_check_standing (crates/ro-core/tests/batch_2a_minor_findings_properties.rs:287-435) verifying that git tracks no ro-index.sqlite* or *.lock files (e.g., via git ls-files). Root cause: relying solely on Windows unlink failure to detect tracked disposable SQLite/lock files means SC-0001's .gitignore requirement is unverified on Linux/macOS and passed local gate RUN-20261204T132455Z-4a11e25b despite .ro/.goals-create.lock being committed. Reproducing command: rg -n 'ls-files|gitignore|sqlite|\\.lock' crates/ro-core/tests/batch_2a_minor_findings_properties.rs.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -556,16 +568,26 @@
           "producer": null,
           "at": "2026-12-04T14:19:04.336Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Added assert_no_tracked_sqlite_or_locks checking git -c core.quotePath=false ls-files after every commit in non_ascii_subdir_and_no_renames_close_check_standing (EVD-0008)",
+          "evidence": [
+            "EVD-0008"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-04T15:03:45.973Z"
+        },
+        "resolution": "Added assert_no_tracked_sqlite_or_locks checking git -c core.quotePath=false ls-files after every commit in non_ascii_subdir_and_no_renames_close_check_standing (EVD-0008)"
       },
       "created_at": "2026-12-04T14:19:04.336Z",
-      "updated_at": "2026-12-04T14:19:04.336Z"
+      "updated_at": "2026-12-04T15:03:45.973Z"
     },
     {
       "id": "FIND-0005",
       "type": "finding",
       "title": "Missing 3-OS GitHub Actions CI verification required by SC-0002: branch goal/goal-2026-12-ro-windows-ci-sqlite-wal-test-fix (code commit cd08c29b79cad626d7ca1822aa9650229c74cd12, HEAD 4c942a97df2a4d1218b0b615b965d06aa4e97594) is unpushed and zero GitHub Actions runs of .github/workflows/ci.yml (ubuntu-latest, macos-latest, windows-latest) have been executed or evidenced. Root cause: recording local macOS test run RUN-20261204T132455Z-4a11e25b alone as EVD-0004 without pushing the branch or obtaining passing 3-OS CI evidence. Reproducing command: git branch -vv && git show-ref.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -614,10 +636,20 @@
           "producer": null,
           "at": "2026-12-04T14:19:04.336Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Pushed cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf and verified 3-OS GitHub Actions CI run 47352971188 passed across ubuntu-latest, macos-latest, and windows-latest (EVD-0009)",
+          "evidence": [
+            "EVD-0009"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-04T15:03:46.458Z"
+        },
+        "resolution": "Pushed cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf and verified 3-OS GitHub Actions CI run 47352971188 passed across ubuntu-latest, macos-latest, and windows-latest (EVD-0009)"
       },
       "created_at": "2026-12-04T14:19:04.336Z",
-      "updated_at": "2026-12-04T14:19:04.336Z"
+      "updated_at": "2026-12-04T15:03:46.458Z"
     },
     {
       "id": "WORK-0002",
@@ -655,6 +687,85 @@
       },
       "created_at": "2026-12-04T14:20:51.851Z",
       "updated_at": "2026-12-04T14:20:51.851Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+        "fingerprint": "sha256:75a6a1f935fa0dadac3de40687217ffa585d6fc94de844968f4f0097d0c215d6",
+        "commit": "cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 2519057,
+        "run_id": "RUN-20261204T142111Z-cfbb0f4b",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 5,
+        "registry_digest": "3b2f9b5c60ffeb535ce4fd774d46e3ec7e4ed0c71433743fa725efda5b49ec40",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T142111Z-cfbb0f4b.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "74a5ce734e2606a9dfad0a4284dc45142c646958beb5c0d94bc05649fe8b76c4"
+      },
+      "created_at": "2026-12-04T14:21:11.946Z",
+      "updated_at": "2026-12-04T14:21:11.946Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "5f306de7de02f9193bc728c34ab899444508d106fa91ebec0a493f677180d063",
+        "summary": "Replaced overlapping .gitignore files with single complete ws .gitignore covering .ro/ro-index.sqlite*, .ro/*.lock, and .ro/**/*.lock, scoped RoEngine SQLite handles inside blocks, and added core.quotePath=false git ls-files assertions (RUN-20261204T142111Z-cfbb0f4b; 3-OS CI run 47352971188)",
+        "references": [
+          "crates/ro-core/tests/batch_2a_minor_findings_properties.rs",
+          ".gdd/test-runs/RUN-20261204T142111Z-cfbb0f4b.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T15:03:43.631Z",
+      "updated_at": "2026-12-04T15:03:43.631Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "1941f1d83011c718c1871e9f1f6c2851701af8147d516658e02a45e41cc95762",
+        "summary": "Clean-HEAD gate run RUN-20261204T142111Z-cfbb0f4b passed all 54 workspace test invocations (T-49717f90 PASS) and 3-OS GitHub Actions CI run 47352971188 on commit cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf passed ubuntu-latest (1m12s), macos-latest (1m22s), and windows-latest (3m14s)",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T142111Z-cfbb0f4b.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T15:03:44.107Z",
+      "updated_at": "2026-12-04T15:03:44.107Z"
     }
   ],
   "edges": [
@@ -719,21 +830,9 @@
       "created_at": "2026-12-04T14:13:05.800Z"
     },
     {
-      "source": "SC-0001",
-      "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T14:13:05.800Z"
-    },
-    {
       "source": "EVD-0006",
       "target": "SC-0002",
       "relation": "verifies",
-      "created_at": "2026-12-04T14:13:20.781Z"
-    },
-    {
-      "source": "SC-0002",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
       "created_at": "2026-12-04T14:13:20.781Z"
     },
     {
@@ -765,11 +864,29 @@
       "target": "SRC-0002",
       "relation": "implements",
       "created_at": "2026-12-04T14:20:51.851Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+      "relation": "verifies",
+      "created_at": "2026-12-04T14:21:11.946Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T15:03:43.631Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T15:03:44.107Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 7,
+    "EVD": 10,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,
