@@ -1,0 +1,224 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+  "nodes": [
+    {
+      "id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "type": "goal",
+      "title": "Fix Batch 2A Unaddressed Minor Findings (Git HEAD Helper, applies_to Trimming, SkipRules, Non-ASCII Close-Check & Evidence Category)",
+      "status": "active",
+      "attributes": {
+        "outcome": "Resolve all five unaddressed Batch 2A minor findings cleanly under Standing Rules 1 and 2 while preserving every Batch 2A invariant and close gate."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "Single canonical is_inside_git_work_tree and detect_git_head_sha helpers live in ro-core and ro-cli delegates directly to them with zero duplicate git HEAD probe implementations.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Single canonical is_inside_git_work_tree and detect_git_head_sha helpers live in ro-core and ro-cli delegates directly to them with zero duplicate git HEAD probe implementations."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "id": "SC-0002",
+      "type": "success_criterion",
+      "title": "behavior_add, behavior_amend, and behavior_relocate persist trimmed applies_to patterns and path_matches_pattern trims pattern inputs while preserving workspace glob confinement.",
+      "status": "pending",
+      "attributes": {
+        "statement": "behavior_add, behavior_amend, and behavior_relocate persist trimmed applies_to patterns and path_matches_pattern trims pattern inputs while preserving workspace glob confinement."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "id": "SC-0003",
+      "type": "success_criterion",
+      "title": "behavior_relocate scans workspace files with SkipRules::default() (skipping target and node_modules alongside .git/.ro/.gdd).",
+      "status": "pending",
+      "attributes": {
+        "statement": "behavior_relocate scans workspace files with SkipRules::default() (skipping target and node_modules alongside .git/.ro/.gdd)."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "id": "SC-0004",
+      "type": "success_criterion",
+      "title": "head_attestation_matches runs git -c core.quotePath=false diff --name-only --no-renames -z so valid .ro/-only commits in non-ASCII subdirectories stand while non-.ro/ changes and renames into .ro/ fail closed.",
+      "status": "pending",
+      "attributes": {
+        "statement": "head_attestation_matches runs git -c core.quotePath=false diff --name-only --no-renames -z so valid .ro/-only commits in non-ASCII subdirectories stand while non-.ro/ changes and renames into .ro/ fail closed."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "id": "SC-0005",
+      "type": "success_criterion",
+      "title": "audit_issue_category classifies all five EvidenceKind inadmissible-evidence messages (Test/Review/Certify/Manual/Probe) as 'evidence' in ro close-check --json while unrecognized strings fall back safely to 'audit'.",
+      "status": "pending",
+      "attributes": {
+        "statement": "audit_issue_category classifies all five EvidenceKind inadmissible-evidence messages (Test/Review/Certify/Manual/Probe) as 'evidence' in ro close-check --json while unrecognized strings fall back safely to 'audit'."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "id": "SC-0006",
+      "type": "success_criterion",
+      "title": "Deterministic offline property tests, CLI E2E coverage, and formal invariant proofs verify all five fixes and pass cleanly.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Deterministic offline property tests, CLI E2E coverage, and formal invariant proofs verify all five fixes and pass cleanly."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "Standing Rule 1: every bug fixed must have a corresponding deterministic offline property test.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Standing Rule 1: every bug fixed must have a corresponding deterministic offline property test."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "id": "CON-0002",
+      "type": "constraint",
+      "title": "Standing Rule 2: identify all implicit invariants across these five fixes and formally prove them or produce and eliminate counterexamples.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Standing Rule 2: identify all implicit invariants across these five fixes and formally prove them or produce and eliminate counterexamples."
+      },
+      "created_at": "2026-12-04T11:27:21.183Z",
+      "updated_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "id": "WORK-0001",
+      "type": "work_item",
+      "title": "Fix all five Batch 2A minor findings with invariant proofs and property/E2E tests",
+      "status": "active",
+      "attributes": {
+        "kind": "defect",
+        "provenance": "engineering",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3
+      },
+      "created_at": "2026-12-04T11:27:44.668Z",
+      "updated_at": "2026-12-04T11:27:45.058Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "SC-0005",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "SC-0006",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T11:27:21.183Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T11:27:44.668Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T11:27:44.668Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0003",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T11:27:44.668Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T11:27:44.668Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0005",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T11:27:44.668Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0006",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T11:27:44.668Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 2,
+    "EVD": 1,
+    "FIND": 1,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 1,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 7,
+    "CON": 3
+  }
+}

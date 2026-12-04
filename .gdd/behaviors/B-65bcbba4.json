@@ -47,5 +47,10 @@
     }
   ],
   "created_at": "2026-12-04T00:49:03.525Z",
-  "updated_at": "2026-12-04T00:49:03.525Z"
+  "updated_at": "2026-12-04T11:27:10.349Z",
+  "defect": {
+    "report": "Batch 2A Slice 2 minor finding FIND-0005: head_attestation_matches runs git diff --name-only with default core.quotePath=true without -z/--no-renames, falsely rejecting valid .ro/-only commits inside non-ASCII workspace subdirectories",
+    "reported_by": "controller",
+    "at": "2026-12-04T11:27:10.349Z"
+  }
 }

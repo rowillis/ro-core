@@ -17,7 +17,7 @@
     "goal_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior"
   },
   "created_at": "2026-12-03T21:11:56.391Z",
-  "updated_at": "2026-12-03T21:12:51.330Z",
+  "updated_at": "2026-12-04T11:27:10.160Z",
   "file_grain": [
     {
       "path": "crates/ro-store/src/store.rs",
@@ -54,5 +54,10 @@
   "last_amended": {
     "at": "2026-12-03T21:12:51.330Z",
     "goal_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior"
+  },
+  "defect": {
+    "report": "Batch 2A Slice 1 minor findings FIND-0005..FIND-0007: duplicate git HEAD helper (detect_git_head_sha vs detect_git_head_commit), untrimmed --applies-to persistence on behavior amend/add/relocate, and behavior_relocate skipping only .git/.ro/.gdd instead of SkipRules::default() (target/node_modules)",
+    "reported_by": "controller",
+    "at": "2026-12-04T11:27:10.160Z"
   }
 }
