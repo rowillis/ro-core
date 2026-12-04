@@ -17,89 +17,89 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "path_matches_pattern normalizes leading ./ per expanded brace branch and rejects the entire pattern if any expanded branch is empty or unconfined, matching validate_applies_to_pattern.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "path_matches_pattern normalizes leading ./ per expanded brace branch and rejects the entire pattern if any expanded branch is empty or unconfined, matching validate_applies_to_pattern."
       },
       "created_at": "2026-12-04T18:44:10.435Z",
-      "updated_at": "2026-12-04T18:44:10.435Z"
+      "updated_at": "2026-12-04T19:34:52.677Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "with_detached_git_worktree preserves leading spaces in git rev-parse --show-prefix using trim_end_matches(['\\r', '\\n']) so detached ro close-check --head works inside leading-space subdirectories.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "with_detached_git_worktree preserves leading spaces in git rev-parse --show-prefix using trim_end_matches(['\\r', '\\n']) so detached ro close-check --head works inside leading-space subdirectories."
       },
       "created_at": "2026-12-04T18:44:10.435Z",
-      "updated_at": "2026-12-04T18:44:10.435Z"
+      "updated_at": "2026-12-04T19:34:53.170Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "migrate_from_gdd persists trimmed applies_to patterns on imported BehaviorRecord values while preserving MigrationSourceInvalid rejection for invalid globs.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "migrate_from_gdd persists trimmed applies_to patterns on imported BehaviorRecord values while preserving MigrationSourceInvalid rejection for invalid globs."
       },
       "created_at": "2026-12-04T18:44:10.435Z",
-      "updated_at": "2026-12-04T18:44:10.435Z"
+      "updated_at": "2026-12-04T19:34:53.662Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "head_attestation_matches passes -c diff.relative=false to git diff so .ro/-only commit standing in subdirectories succeeds even when git config diff.relative=true.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "head_attestation_matches passes -c diff.relative=false to git diff so .ro/-only commit standing in subdirectories succeeds even when git config diff.relative=true."
       },
       "created_at": "2026-12-04T18:44:10.435Z",
-      "updated_at": "2026-12-04T18:44:10.435Z"
+      "updated_at": "2026-12-04T19:34:54.160Z"
     },
     {
       "id": "SC-0005",
       "type": "success_criterion",
       "title": "Sibling close-check test fixtures (batch_2a_slice_2_properties.rs, ro_cli_e2e.rs, adversarial_runner.rs) ignore .ro/ro-index.sqlite*, .ro/*.lock, and .ro/**/*.lock consistently without tracking .ro/.goals-create.lock.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Sibling close-check test fixtures (batch_2a_slice_2_properties.rs, ro_cli_e2e.rs, adversarial_runner.rs) ignore .ro/ro-index.sqlite*, .ro/*.lock, and .ro/**/*.lock consistently without tracking .ro/.goals-create.lock."
       },
       "created_at": "2026-12-04T18:44:10.435Z",
-      "updated_at": "2026-12-04T18:44:10.435Z"
+      "updated_at": "2026-12-04T19:34:54.655Z"
     },
     {
       "id": "SC-0006",
       "type": "success_criterion",
       "title": "Deterministic offline property tests, CLI E2E coverage, formal invariant proofs (docs/invariants/batch-2a-debt-cleanup.md), and 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) pass cleanly.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Deterministic offline property tests, CLI E2E coverage, formal invariant proofs (docs/invariants/batch-2a-debt-cleanup.md), and 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) pass cleanly."
       },
       "created_at": "2026-12-04T18:44:10.435Z",
-      "updated_at": "2026-12-04T18:44:10.435Z"
+      "updated_at": "2026-12-04T19:34:55.148Z"
     },
     {
       "id": "CON-0001",
       "type": "constraint",
       "title": "Standing Rule 1: every bug fixed must have a corresponding deterministic offline property test.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Standing Rule 1: every bug fixed must have a corresponding deterministic offline property test."
       },
       "created_at": "2026-12-04T18:44:10.435Z",
-      "updated_at": "2026-12-04T18:44:10.435Z"
+      "updated_at": "2026-12-04T19:34:55.647Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "Standing Rule 2: identify all implicit invariants across these fixes and formally prove them or produce and eliminate counterexamples.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Standing Rule 2: identify all implicit invariants across these fixes and formally prove them or produce and eliminate counterexamples."
       },
       "created_at": "2026-12-04T18:44:10.435Z",
-      "updated_at": "2026-12-04T18:44:10.435Z"
+      "updated_at": "2026-12-04T19:34:56.149Z"
     },
     {
       "id": "WORK-0001",
@@ -145,6 +145,433 @@
       },
       "created_at": "2026-12-04T18:47:20.798Z",
       "updated_at": "2026-12-04T18:47:20.798Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+        "fingerprint": "sha256:8f50dc3357632f8a1ecb6bffa32e2d6a946e48c8f3f2047b173c0ee47c4b8137",
+        "commit": "a8e675f49c02fc563d6bd3376f465855d5f89536",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 2717686,
+        "run_id": "RUN-20261204T184854Z-a8e675f4",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "09bf85365d28aaa976f2faf7a03e9d04f54288cae7bf1f5d071fe1cc69cd2540",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T184854Z-a8e675f4.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "6622eb6fce1b939bf36c9ae4773f66a7d553e82a4854c648d778e448c7f6398c"
+      },
+      "created_at": "2026-12-04T18:48:54.801Z",
+      "updated_at": "2026-12-04T18:48:54.801Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "9a9dedeba15a404c34cdd9b871090f166c48949da987165e1e69d769bad7d179",
+        "summary": "path_matches_pattern normalizes leading ./ per expanded brace branch and rejects whole pattern when any expanded branch is empty or unconfined; verified by brace_dot_slash_and_all_branch_confinement_property (RUN-20261204T184854Z-a8e675f4).",
+        "references": [
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs",
+          ".gdd/test-runs/RUN-20261204T184854Z-a8e675f4.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T19:34:52.677Z",
+      "updated_at": "2026-12-04T19:34:52.677Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "932cc420b33b44bdb702b54801e11df2ed5efb104a15b51f9393da1623ec3305",
+        "summary": "with_detached_git_worktree trims only trailing CR/LF via trim_end_matches(['\\r','\\n']); verified in real leading-space subdir ' sub' by batch_2a_debt_cleanup_leading_space_subdir_e2e across all 3 CI OSes.",
+        "references": [
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          ".gdd/test-runs/RUN-20261204T184854Z-a8e675f4.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T19:34:53.170Z",
+      "updated_at": "2026-12-04T19:34:53.170Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "5b475eb0b383abc1d746de19356943d19f1f9a1af8a9e17eac1b6c263bdf76ff",
+        "summary": "migrate_from_gdd trims persisted applies_to strings on BehaviorRecord while preserving MigrationSourceInvalid rejection; verified across 25 randomized padding trials by migrate_from_gdd_trims_persisted_applies_to_property.",
+        "references": [
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs",
+          ".gdd/test-runs/RUN-20261204T184854Z-a8e675f4.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T19:34:53.662Z",
+      "updated_at": "2026-12-04T19:34:53.662Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "test pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "491c845d08725053af8c577cf44e7cb9e9264c86c3e4d2c74ff542e2b4e44905",
+        "summary": "head_attestation_matches passes -c diff.relative=false so .ro/-only commit standing succeeds in ' sub' and 'café/ sub' when diff.relative=true while non-.ro/ changes fail closed; verified by diff_relative_true_close_check_standing_property and E2E.",
+        "references": [
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs",
+          ".gdd/test-runs/RUN-20261204T184854Z-a8e675f4.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T19:34:54.160Z",
+      "updated_at": "2026-12-04T19:34:54.160Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test pass for SC-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0005",
+        "fingerprint": "b2e216bd7565878a45189a3e9980fbebea1820d227ed762c6d442757e84af539",
+        "summary": "Updated .gitignore patterns in batch_2a_slice_2_properties.rs, ro_cli_e2e.rs, and adversarial_runner.rs to exclude .ro/ro-index.sqlite*, .ro/*.lock, and .ro/**/*.lock; git ls-files asserts zero tracked SQLite or lock files.",
+        "references": [
+          "crates/ro-core/tests/batch_2a_slice_2_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T19:34:54.655Z",
+      "updated_at": "2026-12-04T19:34:54.655Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "Clean-HEAD gate RUN-20261204T184854Z-a8e675f4 and 3-OS GitHub Actions CI run 47401491093",
+      "status": "verified",
+      "attributes": {
+        "ci_command": "gh run view 47401491093 --json databaseId,workflowName,event,status,conclusion,headBranch,headSha,url,createdAt,updatedAt,jobs",
+        "ci_run": {
+          "conclusion": "success",
+          "createdAt": "2026-12-04T18:47:41Z",
+          "databaseId": 47401491093,
+          "event": "push",
+          "headBranch": "goal/goal-2026-12-ro-batch-2a-debt-cleanup",
+          "headSha": "a798aa0b25b70af29b90f9347e55d2243f49fc97",
+          "jobs": [
+            {
+              "completedAt": "2026-12-04T18:48:49Z",
+              "conclusion": "success",
+              "databaseId": 145280793568,
+              "name": "Test (ubuntu-latest)",
+              "startedAt": "2026-12-04T18:47:45Z",
+              "status": "completed",
+              "steps": [
+                {
+                  "completedAt": "2026-12-04T18:47:47Z",
+                  "conclusion": "success",
+                  "name": "Set up job",
+                  "number": 1,
+                  "startedAt": "2026-12-04T18:47:46Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:47:48Z",
+                  "conclusion": "success",
+                  "name": "Checkout repository",
+                  "number": 2,
+                  "startedAt": "2026-12-04T18:47:47Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:47:49Z",
+                  "conclusion": "success",
+                  "name": "Install Rust stable toolchain",
+                  "number": 3,
+                  "startedAt": "2026-12-04T18:47:49Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:48:46Z",
+                  "conclusion": "success",
+                  "name": "Run workspace test suite",
+                  "number": 4,
+                  "startedAt": "2026-12-04T18:47:49Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:48:46Z",
+                  "conclusion": "success",
+                  "name": "Run cross-platform filesystem integration suite",
+                  "number": 5,
+                  "startedAt": "2026-12-04T18:48:46Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:48:47Z",
+                  "conclusion": "success",
+                  "name": "Post Checkout repository",
+                  "number": 10,
+                  "startedAt": "2026-12-04T18:48:46Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:48:47Z",
+                  "conclusion": "success",
+                  "name": "Complete job",
+                  "number": 11,
+                  "startedAt": "2026-12-04T18:48:47Z",
+                  "status": "completed"
+                }
+              ],
+              "url": "https://github.com/rowillis/ro-core/actions/runs/47401491093/job/145280793568"
+            },
+            {
+              "completedAt": "2026-12-04T18:51:15Z",
+              "conclusion": "success",
+              "databaseId": 145280794086,
+              "name": "Test (windows-latest)",
+              "startedAt": "2026-12-04T18:47:45Z",
+              "status": "completed",
+              "steps": [
+                {
+                  "completedAt": "2026-12-04T18:47:47Z",
+                  "conclusion": "success",
+                  "name": "Set up job",
+                  "number": 1,
+                  "startedAt": "2026-12-04T18:47:46Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:47:54Z",
+                  "conclusion": "success",
+                  "name": "Checkout repository",
+                  "number": 2,
+                  "startedAt": "2026-12-04T18:47:47Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:48:01Z",
+                  "conclusion": "success",
+                  "name": "Install Rust stable toolchain",
+                  "number": 3,
+                  "startedAt": "2026-12-04T18:47:54Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:51:11Z",
+                  "conclusion": "success",
+                  "name": "Run workspace test suite",
+                  "number": 4,
+                  "startedAt": "2026-12-04T18:48:01Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:51:12Z",
+                  "conclusion": "success",
+                  "name": "Run cross-platform filesystem integration suite",
+                  "number": 5,
+                  "startedAt": "2026-12-04T18:51:11Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:51:14Z",
+                  "conclusion": "success",
+                  "name": "Post Checkout repository",
+                  "number": 10,
+                  "startedAt": "2026-12-04T18:51:12Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:51:14Z",
+                  "conclusion": "success",
+                  "name": "Complete job",
+                  "number": 11,
+                  "startedAt": "2026-12-04T18:51:14Z",
+                  "status": "completed"
+                }
+              ],
+              "url": "https://github.com/rowillis/ro-core/actions/runs/47401491093/job/145280794086"
+            },
+            {
+              "completedAt": "2026-12-04T18:49:42Z",
+              "conclusion": "success",
+              "databaseId": 145280794216,
+              "name": "Test (macos-latest)",
+              "startedAt": "2026-12-04T18:47:46Z",
+              "status": "completed",
+              "steps": [
+                {
+                  "completedAt": "2026-12-04T18:47:49Z",
+                  "conclusion": "success",
+                  "name": "Set up job",
+                  "number": 1,
+                  "startedAt": "2026-12-04T18:47:48Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:47:52Z",
+                  "conclusion": "success",
+                  "name": "Checkout repository",
+                  "number": 2,
+                  "startedAt": "2026-12-04T18:47:49Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:47:53Z",
+                  "conclusion": "success",
+                  "name": "Install Rust stable toolchain",
+                  "number": 3,
+                  "startedAt": "2026-12-04T18:47:52Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:49:36Z",
+                  "conclusion": "success",
+                  "name": "Run workspace test suite",
+                  "number": 4,
+                  "startedAt": "2026-12-04T18:47:53Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:49:37Z",
+                  "conclusion": "success",
+                  "name": "Run cross-platform filesystem integration suite",
+                  "number": 5,
+                  "startedAt": "2026-12-04T18:49:36Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:49:38Z",
+                  "conclusion": "success",
+                  "name": "Post Checkout repository",
+                  "number": 10,
+                  "startedAt": "2026-12-04T18:49:37Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:49:39Z",
+                  "conclusion": "success",
+                  "name": "Complete job",
+                  "number": 11,
+                  "startedAt": "2026-12-04T18:49:38Z",
+                  "status": "completed"
+                }
+              ],
+              "url": "https://github.com/rowillis/ro-core/actions/runs/47401491093/job/145280794216"
+            }
+          ],
+          "status": "completed",
+          "updatedAt": "2026-12-04T18:51:16Z",
+          "url": "https://github.com/rowillis/ro-core/actions/runs/47401491093",
+          "workflowName": "CI"
+        },
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0006",
+        "fingerprint": "616b7b5d3a3509f99abe52e899292aef080793ad980e669ac7f0a9dd6fd6bc96",
+        "summary": "Clean-HEAD RUN-20261204T184854Z-a8e675f4 passed 55/55 workspace invocations (dirty=false); GitHub Actions CI run 47401491093 on commit a798aa0b25b70af29b90f9347e55d2243f49fc97 passed ubuntu-latest (145280793568), macos-latest (145280794216), and windows-latest (145280794086); proofs I1-I5 documented.",
+        "references": [
+          "docs/invariants/batch-2a-debt-cleanup.md",
+          ".gdd/test-runs/RUN-20261204T184854Z-a8e675f4.json",
+          "https://github.com/rowillis/ro-core/actions/runs/47401491093",
+          "https://github.com/rowillis/ro-core/actions/runs/47401491093/job/145280793568",
+          "https://github.com/rowillis/ro-core/actions/runs/47401491093/job/145280794086",
+          "https://github.com/rowillis/ro-core/actions/runs/47401491093/job/145280794216"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T19:34:55.148Z",
+      "updated_at": "2026-12-04T19:34:55.148Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "97c92576b64a68275dce4983ed1796de2c19e5d3e794c50f0d4c59f4a609f0b5",
+        "summary": "All 5 bug fixes are backed by deterministic offline property tests in batch_2a_debt_cleanup_properties.rs, batch_2a_slice_2_properties.rs, and batch_2a_debt_cleanup_leading_space_subdir_e2e.",
+        "references": [
+          "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_2_properties.rs",
+          ".gdd/test-runs/RUN-20261204T184854Z-a8e675f4.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T19:34:55.647Z",
+      "updated_at": "2026-12-04T19:34:55.647Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "71c37caa12daef25f9b8418db88b729d45e5e4b633c773120bf47615a880a6a3",
+        "summary": "All 5 implicit invariants I1-I5 are formally stated and proved in docs/invariants/batch-2a-debt-cleanup.md with property tests covering boundary cases.",
+        "references": [
+          "docs/invariants/batch-2a-debt-cleanup.md",
+          ".gdd/test-runs/RUN-20261204T184854Z-a8e675f4.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T19:34:56.149Z",
+      "updated_at": "2026-12-04T19:34:56.149Z"
     }
   ],
   "edges": [
@@ -237,11 +664,65 @@
       "target": "SRC-0001",
       "relation": "implements",
       "created_at": "2026-12-04T18:47:20.798Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+      "relation": "verifies",
+      "created_at": "2026-12-04T18:48:54.801Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T19:34:52.677Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T19:34:53.170Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-04T19:34:53.662Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-04T19:34:54.160Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "SC-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-04T19:34:54.655Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "SC-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-04T19:34:55.148Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T19:34:55.647Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T19:34:56.149Z"
     }
   ],
   "next_sequences": {
     "WORK": 2,
-    "EVD": 1,
+    "EVD": 10,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,

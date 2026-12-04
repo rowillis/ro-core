@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
-  "revision": 1,
-  "digest": "dcbda48d6e2a9a9597dfe0b0db853cbc24e5ce917bca5ccc26e719fb26d76c21",
+  "revision": 2,
+  "digest": "09bf85365d28aaa976f2faf7a03e9d04f54288cae7bf1f5d071fe1cc69cd2540",
   "created_at": "2026-12-04T18:47:55.434Z",
-  "updated_at": "2026-12-04T18:47:55.434Z",
+  "updated_at": "2026-12-04T18:48:54.801Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-04T18:47:55.434Z",
@@ -76,7 +76,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PENDING",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "5cf2a345738e344ceae6a8306f250ef6f4f3e50656169d58821064505711dc71",
@@ -93,6 +93,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-04T18:48:54.801Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261204T184854Z-a8e675f4",
+            "evidence_id": "EVD-0001",
+            "invocation_id": "RUN-20261204T184854Z-a8e675f4:inv-55",
+            "commit": "a8e675f49c02fc563d6bd3376f465855d5f89536",
+            "dirty": false,
+            "inputs_digest": "8d7afdd4babccfce70051fa3c95a53a5d99c6408d73526a3c0b1b2539c8657f3"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
           }
         }
       ]
