@@ -766,6 +766,48 @@
       },
       "created_at": "2026-12-04T15:03:44.107Z",
       "updated_at": "2026-12-04T15:03:44.107Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "5f306de7de02f9193bc728c34ab899444508d106fa91ebec0a493f677180d063",
+        "summary": "Advisor review at 4083f0d (code cfbb0f4 = origin). non_ascii_subdir_and_no_renames_close_check_standing ignores .ro/ro-index.sqlite*, .ro/*.lock, .ro/**/*.lock, scopes RoEngine handles before git ops, and asserts git ls-files tracks none (fails without fix on all OSes). Gate T-49717f90 passed at cfbb0f4. CI run 47352971188 not re-fetched (network not approved); SC-0002 CI part rests on EVD-0009. FIND-0001..0005 fixes hold; no new findings.",
+        "references": [
+          "crates/ro-core/tests/batch_2a_minor_findings_properties.rs",
+          "EVD-0009",
+          "RUN-20261204T142111Z-cfbb0f4b"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T15:04:48.046Z",
+      "updated_at": "2026-12-04T15:04:48.046Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "independent_review pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "1941f1d83011c718c1871e9f1f6c2851701af8147d516658e02a45e41cc95762",
+        "summary": "Advisor review at 4083f0d (code cfbb0f4 = origin). non_ascii_subdir_and_no_renames_close_check_standing ignores .ro/ro-index.sqlite*, .ro/*.lock, .ro/**/*.lock, scopes RoEngine handles before git ops, and asserts git ls-files tracks none (fails without fix on all OSes). Gate T-49717f90 passed at cfbb0f4. CI run 47352971188 not re-fetched (network not approved); SC-0002 CI part rests on EVD-0009. FIND-0001..0005 fixes hold; no new findings.",
+        "references": [
+          "crates/ro-core/tests/batch_2a_minor_findings_properties.rs",
+          "EVD-0009",
+          "RUN-20261204T142111Z-cfbb0f4b"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T15:04:48.046Z",
+      "updated_at": "2026-12-04T15:04:48.046Z"
     }
   ],
   "edges": [
@@ -882,11 +924,23 @@
       "target": "SC-0002",
       "relation": "verifies",
       "created_at": "2026-12-04T15:03:44.107Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T15:04:48.046Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T15:04:48.046Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 10,
+    "EVD": 12,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,
