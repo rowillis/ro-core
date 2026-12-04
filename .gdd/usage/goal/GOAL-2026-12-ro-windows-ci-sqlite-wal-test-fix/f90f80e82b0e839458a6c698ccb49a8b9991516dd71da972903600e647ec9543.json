@@ -1,0 +1,250 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "kind": "goal",
+    "id": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix"
+  },
+  "node_id": "FIND-0008",
+  "round": null,
+  "role": "advisor",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "reasoning": "high",
+  "source": "read",
+  "attribution": "given",
+  "backfilled": false,
+  "started_at": "2026-12-04T15:17:54.479Z",
+  "ended_at": "2026-12-04T15:18:43.072Z",
+  "tokens": {
+    "input": 28,
+    "cache_read": 737830,
+    "cache_write_5m": 0,
+    "cache_write_1h": 51544,
+    "output": 3667,
+    "reasoning": 809
+  },
+  "as_reported": {
+    "input_tokens": 28,
+    "output_tokens": 4476,
+    "cache_creation_input_tokens": 51544,
+    "cache_read_input_tokens": 737830,
+    "output_tokens_details.thinking_tokens": 809,
+    "cache_creation.ephemeral_5m_input_tokens": 0,
+    "cache_creation.ephemeral_1h_input_tokens": 51544
+  },
+  "cache_rewrite": {
+    "cache_write_5m": 0,
+    "cache_write_1h": 0
+  },
+  "turns": 14,
+  "turn_lines": [
+    {
+      "n": 1,
+      "tokens": {
+        "input": 2,
+        "cache_read": 14678,
+        "cache_write_5m": 0,
+        "cache_write_1h": 29065,
+        "output": 145,
+        "reasoning": 11
+      },
+      "started_at": "2026-12-04T15:17:54.488Z",
+      "ended_at": "2026-12-04T15:17:58.280Z",
+      "duration_ms": 3792
+    },
+    {
+      "n": 2,
+      "tokens": {
+        "input": 2,
+        "cache_read": 43743,
+        "cache_write_5m": 0,
+        "cache_write_1h": 4218,
+        "output": 132,
+        "reasoning": 0
+      },
+      "started_at": "2026-12-04T15:17:58.280Z",
+      "ended_at": "2026-12-04T15:18:00.464Z",
+      "duration_ms": 2184
+    },
+    {
+      "n": 3,
+      "tokens": {
+        "input": 2,
+        "cache_read": 47961,
+        "cache_write_5m": 0,
+        "cache_write_1h": 4125,
+        "output": 153,
+        "reasoning": 102
+      },
+      "started_at": "2026-12-04T15:18:00.464Z",
+      "ended_at": "2026-12-04T15:18:03.685Z",
+      "duration_ms": 3221
+    },
+    {
+      "n": 4,
+      "tokens": {
+        "input": 2,
+        "cache_read": 52086,
+        "cache_write_5m": 0,
+        "cache_write_1h": 375,
+        "output": 200,
+        "reasoning": 0
+      },
+      "started_at": "2026-12-04T15:18:03.685Z",
+      "ended_at": "2026-12-04T15:18:05.593Z",
+      "duration_ms": 1908
+    },
+    {
+      "n": 5,
+      "tokens": {
+        "input": 2,
+        "cache_read": 52461,
+        "cache_write_5m": 0,
+        "cache_write_1h": 575,
+        "output": 91,
+        "reasoning": 26
+      },
+      "started_at": "2026-12-04T15:18:05.593Z",
+      "ended_at": "2026-12-04T15:18:07.133Z",
+      "duration_ms": 1540
+    },
+    {
+      "n": 6,
+      "tokens": {
+        "input": 2,
+        "cache_read": 53036,
+        "cache_write_5m": 0,
+        "cache_write_1h": 445,
+        "output": 119,
+        "reasoning": 58
+      },
+      "started_at": "2026-12-04T15:18:07.133Z",
+      "ended_at": "2026-12-04T15:18:09.051Z",
+      "duration_ms": 1918
+    },
+    {
+      "n": 7,
+      "tokens": {
+        "input": 2,
+        "cache_read": 53481,
+        "cache_write_5m": 0,
+        "cache_write_1h": 319,
+        "output": 247,
+        "reasoning": 0
+      },
+      "started_at": "2026-12-04T15:18:09.051Z",
+      "ended_at": "2026-12-04T15:18:11.681Z",
+      "duration_ms": 2630
+    },
+    {
+      "n": 8,
+      "tokens": {
+        "input": 2,
+        "cache_read": 53800,
+        "cache_write_5m": 0,
+        "cache_write_1h": 303,
+        "output": 180,
+        "reasoning": 0
+      },
+      "started_at": "2026-12-04T15:18:11.681Z",
+      "ended_at": "2026-12-04T15:18:13.755Z",
+      "duration_ms": 2074
+    },
+    {
+      "n": 9,
+      "tokens": {
+        "input": 2,
+        "cache_read": 54103,
+        "cache_write_5m": 0,
+        "cache_write_1h": 3214,
+        "output": 154,
+        "reasoning": 0
+      },
+      "started_at": "2026-12-04T15:18:13.755Z",
+      "ended_at": "2026-12-04T15:18:15.237Z",
+      "duration_ms": 1482
+    },
+    {
+      "n": 10,
+      "tokens": {
+        "input": 2,
+        "cache_read": 57317,
+        "cache_write_5m": 0,
+        "cache_write_1h": 4636,
+        "output": 322,
+        "reasoning": 240
+      },
+      "started_at": "2026-12-04T15:18:15.237Z",
+      "ended_at": "2026-12-04T15:18:20.718Z",
+      "duration_ms": 5481
+    },
+    {
+      "n": 11,
+      "tokens": {
+        "input": 2,
+        "cache_read": 61953,
+        "cache_write_5m": 0,
+        "cache_write_1h": 1116,
+        "output": 241,
+        "reasoning": 194
+      },
+      "started_at": "2026-12-04T15:18:20.718Z",
+      "ended_at": "2026-12-04T15:18:25.089Z",
+      "duration_ms": 4371
+    },
+    {
+      "n": 12,
+      "tokens": {
+        "input": 2,
+        "cache_read": 63069,
+        "cache_write_5m": 0,
+        "cache_write_1h": 1521,
+        "output": 652,
+        "reasoning": 157
+      },
+      "started_at": "2026-12-04T15:18:25.089Z",
+      "ended_at": "2026-12-04T15:18:32.484Z",
+      "duration_ms": 7395
+    },
+    {
+      "n": 13,
+      "tokens": {
+        "input": 2,
+        "cache_read": 64590,
+        "cache_write_5m": 0,
+        "cache_write_1h": 962,
+        "output": 339,
+        "reasoning": 0
+      },
+      "started_at": "2026-12-04T15:18:32.484Z",
+      "ended_at": "2026-12-04T15:18:35.687Z",
+      "duration_ms": 3203
+    },
+    {
+      "n": 14,
+      "tokens": {
+        "input": 2,
+        "cache_read": 65552,
+        "cache_write_5m": 0,
+        "cache_write_1h": 670,
+        "output": 692,
+        "reasoning": 21
+      },
+      "started_at": "2026-12-04T15:18:35.687Z",
+      "ended_at": "2026-12-04T15:18:43.033Z",
+      "duration_ms": 7346
+    }
+  ],
+  "tool_uses": 16,
+  "time_ms": {
+    "unclassified": 3448,
+    "model": 42878,
+    "tool": 2271
+  },
+  "worker": {
+    "session_id": "dcfae53b-4762-4664-a036-5c4405438f79"
+  },
+  "transcript_sha256": "141f9aaaf4c319f20f66bc317e8a128e9538037cd6ac715dc417f5594ffc3cd6",
+  "recorded_by": "controller",
+  "recorded_at": "2026-12-04T15:17:00.757Z"
+}

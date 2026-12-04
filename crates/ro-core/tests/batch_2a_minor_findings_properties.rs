@@ -295,65 +295,92 @@ fn non_ascii_subdir_and_no_renames_close_check_standing() {
     fs::write(ws.join("src/a.rs"), "// governs: B-1\npub fn a() {}\n").unwrap();
     fs::create_dir_all(ws.join("tests")).unwrap();
     fs::write(ws.join("tests/a_test.rs"), "// verifies: B-1\n#[test] fn t() {}\n").unwrap();
-
-    let engine = RoEngine::init(
-        &ws,
-        "non-ascii",
-        None,
-        RepoCapabilities::default(),
-        &SystemClock,
+    fs::write(
+        ws.join(".gitignore"),
+        ".ro/ro-index.sqlite*\n.ro/*.lock\n.ro/**/*.lock\n",
     )
-    .expect("init in non-ASCII subdir")
-    .with_tty_reader(&OK_TTY);
-    engine.area_add("AREA-1", "Area 1", "desc").unwrap();
-    engine
-        .area_confirm("AREA-1", "tester", home.path(), solo_approval())
-        .unwrap();
-    engine
-        .outcome_add("O-1", "Outcome 1", Some("AREA-1".to_string()), Vec::new())
-        .unwrap();
-    engine
-        .outcome_confirm("O-1", "tester", home.path(), solo_approval())
-        .unwrap();
-    engine
-        .behavior_add("B-1", "O-1", "Behavior", vec!["src/*.rs".to_string()])
-        .unwrap();
-    init_goal(&engine, "Non-ASCII subdir close check");
-    engine
-        .test_register("GOAL-1", "tests/*.rs", vec!["true".to_string()], vec!["B-1".to_string()], "coder")
-        .unwrap();
-    engine
-        .evidence_record(
-            "GOAL-1",
-            "SC-0001",
-            EvidenceKind::Test,
-            EvidenceVerdict::Pass,
-            "ok",
-            "tester",
+    .unwrap();
+    let assert_no_tracked_sqlite_or_locks = || {
+        let tracked = run_git(repo_root, &["-c", "core.quotePath=false", "ls-files"]);
+        for line in tracked.lines() {
+            assert!(
+                !line.contains("ro-index.sqlite") && !line.ends_with(".lock"),
+                "disposable SQLite/lock file must not be tracked by git: {line:?}\ntracked:\n{tracked}"
+            );
+        }
+    };
+
+    {
+        let engine = RoEngine::init(
+            &ws,
+            "non-ascii",
             None,
-            false,
+            RepoCapabilities::default(),
+            &SystemClock,
         )
-        .unwrap();
+        .expect("init in non-ASCII subdir")
+        .with_tty_reader(&OK_TTY);
+        engine.area_add("AREA-1", "Area 1", "desc").unwrap();
+        engine
+            .area_confirm("AREA-1", "tester", home.path(), solo_approval())
+            .unwrap();
+        engine
+            .outcome_add("O-1", "Outcome 1", Some("AREA-1".to_string()), Vec::new())
+            .unwrap();
+        engine
+            .outcome_confirm("O-1", "tester", home.path(), solo_approval())
+            .unwrap();
+        engine
+            .behavior_add("B-1", "O-1", "Behavior", vec!["src/*.rs".to_string()])
+            .unwrap();
+        init_goal(&engine, "Non-ASCII subdir close check");
+        engine
+            .test_register(
+                "GOAL-1",
+                "tests/*.rs",
+                vec!["true".to_string()],
+                vec!["B-1".to_string()],
+                "coder",
+            )
+            .unwrap();
+        engine
+            .evidence_record(
+                "GOAL-1",
+                "SC-0001",
+                EvidenceKind::Test,
+                EvidenceVerdict::Pass,
+                "ok",
+                "tester",
+                None,
+                false,
+            )
+            .unwrap();
+    }
 
     run_git(repo_root, &["add", "."]);
     run_git(repo_root, &["commit", "-m", "code and initial .ro commit"]);
+    assert_no_tracked_sqlite_or_locks();
     let code_sha = detect_git_head_sha(&ws).expect("code SHA");
 
-    engine
-        .test_record_run("GOAL-1", true, false, Some(code_sha.clone()), "pass", "runner")
-        .unwrap();
-    engine
-        .certify_record(
-            "GOAL-1",
-            EvidenceVerdict::Pass,
-            false,
-            Some(code_sha.clone()),
-            "cert pass",
-            "certifier",
-        )
-        .unwrap();
+    {
+        let engine = RoEngine::open(&ws, &SystemClock).unwrap();
+        engine
+            .test_record_run("GOAL-1", true, false, Some(code_sha.clone()), "pass", "runner")
+            .unwrap();
+        engine
+            .certify_record(
+                "GOAL-1",
+                EvidenceVerdict::Pass,
+                false,
+                Some(code_sha.clone()),
+                "cert pass",
+                "certifier",
+            )
+            .unwrap();
+    }
     run_git(repo_root, &["add", "."]);
     run_git(repo_root, &["commit", "-m", "ro metadata commit"]);
+    assert_no_tracked_sqlite_or_locks();
     let ro_only_head = detect_git_head_sha(&ws).expect("ro metadata head");
 
     let rep_ok = RoEngine::close_check_readonly(&ws, "GOAL-1", false, Some(ro_only_head.clone()), Some(&ro_only_head))
@@ -366,6 +393,7 @@ fn non_ascii_subdir_and_no_renames_close_check_standing() {
     fs::write(ws.join("src/a.rs"), "// governs: B-1\npub fn a() { /* changed */ }\n").unwrap();
     run_git(repo_root, &["add", "."]);
     run_git(repo_root, &["commit", "-m", "source edit after cert"]);
+    assert_no_tracked_sqlite_or_locks();
     let edited_head = detect_git_head_sha(&ws).expect("edited head");
     let rep_bad = RoEngine::close_check_readonly(&ws, "GOAL-1", false, Some(edited_head.clone()), Some(&edited_head))
         .expect("close_check_readonly edited");
@@ -376,24 +404,36 @@ fn non_ascii_subdir_and_no_renames_close_check_standing() {
     fs::write(ws.join("src/rename_me.txt"), &rename_payload).unwrap();
     run_git(repo_root, &["add", "."]);
     run_git(repo_root, &["commit", "-m", "before rename"]);
+    assert_no_tracked_sqlite_or_locks();
     let before_rename = detect_git_head_sha(&ws).unwrap();
-    engine
-        .test_record_run("GOAL-1", true, false, Some(before_rename.clone()), "pass", "runner")
-        .unwrap();
-    engine
-        .certify_record(
-            "GOAL-1",
-            EvidenceVerdict::Pass,
-            false,
-            Some(before_rename.clone()),
-            "cert pass",
-            "certifier",
-        )
-        .unwrap();
+    {
+        let engine = RoEngine::open(&ws, &SystemClock).unwrap();
+        engine
+            .test_record_run(
+                "GOAL-1",
+                true,
+                false,
+                Some(before_rename.clone()),
+                "pass",
+                "runner",
+            )
+            .unwrap();
+        engine
+            .certify_record(
+                "GOAL-1",
+                EvidenceVerdict::Pass,
+                false,
+                Some(before_rename.clone()),
+                "cert pass",
+                "certifier",
+            )
+            .unwrap();
+    }
     fs::remove_file(ws.join("src/rename_me.txt")).unwrap();
     fs::write(ws.join(".ro/renamed_in.txt"), &rename_payload).unwrap();
     run_git(repo_root, &["add", "-A"]);
     run_git(repo_root, &["commit", "-m", "rename source file into .ro/"]);
+    assert_no_tracked_sqlite_or_locks();
     let after_rename = detect_git_head_sha(&ws).unwrap();
     let rep_rename = RoEngine::close_check_readonly(&ws, "GOAL-1", false, Some(after_rename.clone()), Some(&after_rename))
         .expect("close_check_readonly rename");
