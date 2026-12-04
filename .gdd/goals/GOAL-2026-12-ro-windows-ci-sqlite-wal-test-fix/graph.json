@@ -17,23 +17,23 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "non_ascii_subdir_and_no_renames_close_check_standing adds .gitignore for .ro/ro-index.sqlite* and .ro/*.lock and drops RoEngine handles before git reset --hard and git commits.",
-      "status": "verified",
+      "status": "failed",
       "attributes": {
         "statement": "non_ascii_subdir_and_no_renames_close_check_standing adds .gitignore for .ro/ro-index.sqlite* and .ro/*.lock and drops RoEngine handles before git reset --hard and git commits."
       },
       "created_at": "2026-12-04T12:56:31.619Z",
-      "updated_at": "2026-12-04T14:07:19.467Z"
+      "updated_at": "2026-12-04T14:13:05.800Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "All workspace tests and 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) pass cleanly.",
-      "status": "verified",
+      "status": "failed",
       "attributes": {
         "statement": "All workspace tests and 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) pass cleanly."
       },
       "created_at": "2026-12-04T12:56:31.619Z",
-      "updated_at": "2026-12-04T14:07:19.919Z"
+      "updated_at": "2026-12-04T14:13:20.781Z"
     },
     {
       "id": "WORK-0001",
@@ -164,10 +164,11 @@
         "fingerprint": "5f306de7de02f9193bc728c34ab899444508d106fa91ebec0a493f677180d063",
         "summary": "Added .gitignore for ro-index.sqlite*/*.lock and scoped RoEngine lifetimes so SQLite handles close before git reset/commit in non_ascii_subdir_and_no_renames_close_check_standing (RUN-20261204T132455Z-4a11e25b)",
         "references": [],
-        "admissible": true
+        "admissible": false,
+        "inadmissible_reason": "Commit cd08c29 does not ignore .ro/*.lock in non_ascii_subdir_and_no_renames_close_check_standing: init_goal calls goal_create which creates .ro/.goals-create.lock, unmatched by .store.lock/.goal.lock entries, so git add still commits it; test also lacks an assertion failing without .gitignore on POSIX."
       },
       "created_at": "2026-12-04T14:07:19.467Z",
-      "updated_at": "2026-12-04T14:07:19.467Z"
+      "updated_at": "2026-12-04T14:12:39.937Z"
     },
     {
       "id": "EVD-0004",
@@ -181,10 +182,99 @@
         "fingerprint": "1941f1d83011c718c1871e9f1f6c2851701af8147d516658e02a45e41cc95762",
         "summary": "All 54 clean-HEAD workspace test invocations passed serially (RUN-20261204T132455Z-4a11e25b) and local batch_2a_minor_findings_properties passed 5/5",
         "references": [],
-        "admissible": true
+        "admissible": false,
+        "inadmissible_reason": "SC-0002 requires 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) to pass cleanly, but EVD-0004 cites only local macOS RUN-20261204T132455Z-4a11e25b and a local 5/5 run. Commit cd08c29 is unpushed with zero GitHub Actions CI runs observed or referenced."
       },
       "created_at": "2026-12-04T14:07:19.919Z",
-      "updated_at": "2026-12-04T14:07:19.919Z"
+      "updated_at": "2026-12-04T14:12:52.797Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "independent_review fail for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "fail",
+        "subject_id": "SC-0001",
+        "fingerprint": "5f306de7de02f9193bc728c34ab899444508d106fa91ebec0a493f677180d063",
+        "summary": "Independent review at e79b712 (code cd08c29): RoEngine drop scopes before git commit/reset are sound, but .gitignore in non_ascii_subdir_and_no_renames_close_check_standing only lists .store.lock and .goal.lock, omitting .ro/*.lock so .ro/.goals-create.lock created by goal_create is still committed by git add. Also add an assertion verifying git ls-files tracks no ro-index.sqlite* or *.lock files so SC-0001 fails without the fix on all OSes.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T14:13:05.800Z",
+      "updated_at": "2026-12-04T14:13:05.800Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "independent_review failure for SC-0001",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Independent review at e79b712 (code cd08c29): RoEngine drop scopes before git commit/reset are sound, but .gitignore in non_ascii_subdir_and_no_renames_close_check_standing only lists .store.lock and .goal.lock, omitting .ro/*.lock so .ro/.goals-create.lock created by goal_create is still committed by git add. Also add an assertion verifying git ls-files tracks no ro-index.sqlite* or *.lock files so SC-0001 fails without the fix on all OSes.",
+        "subject_id": "SC-0001",
+        "evidence_id": "EVD-0005",
+        "blocking": true,
+        "affected_node_ids": [
+          "SC-0001"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T14:13:05.800Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T14:13:05.800Z",
+      "updated_at": "2026-12-04T14:13:05.800Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "independent_review fail for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "fail",
+        "subject_id": "SC-0002",
+        "fingerprint": "1941f1d83011c718c1871e9f1f6c2851701af8147d516658e02a45e41cc95762",
+        "summary": "Independent review at e79b712 (code cd08c29): local macOS controller gate RUN-20261204T132455Z-4a11e25b passed (exit-only T-49717f90), but SC-0002 also requires 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) to pass cleanly. Commit cd08c29 is unpushed and no 3-OS CI run exists; local macOS cannot verify Windows SQLite WAL handle teardown.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T14:13:20.781Z",
+      "updated_at": "2026-12-04T14:13:20.781Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "independent_review failure for SC-0002",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Independent review at e79b712 (code cd08c29): local macOS controller gate RUN-20261204T132455Z-4a11e25b passed (exit-only T-49717f90), but SC-0002 also requires 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) to pass cleanly. Commit cd08c29 is unpushed and no 3-OS CI run exists; local macOS cannot verify Windows SQLite WAL handle teardown.",
+        "subject_id": "SC-0002",
+        "evidence_id": "EVD-0006",
+        "blocking": true,
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T14:13:20.781Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T14:13:20.781Z",
+      "updated_at": "2026-12-04T14:13:20.781Z"
     }
   ],
   "edges": [
@@ -241,12 +331,36 @@
       "target": "SC-0002",
       "relation": "verifies",
       "created_at": "2026-12-04T14:07:19.919Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T14:13:05.800Z"
+    },
+    {
+      "source": "SC-0001",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T14:13:05.800Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T14:13:20.781Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T14:13:20.781Z"
     }
   ],
   "next_sequences": {
     "WORK": 2,
-    "EVD": 5,
-    "FIND": 1,
+    "EVD": 7,
+    "FIND": 3,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
