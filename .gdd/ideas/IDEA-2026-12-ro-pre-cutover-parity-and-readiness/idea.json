@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "id": "IDEA-2026-12-ro-pre-cutover-parity-and-readiness",
+  "title": "Ro Parity Hardening Batch 2B: Pre-Cutover Verdict 4 Blockers, Daily-Driver GDD Workflows & Cutover Readiness",
+  "status": "open",
+  "revision": 1,
+  "need": "Close all 24 remaining Verdict 4 blockers from the 196-command gdd-v2 32.1.3 vs ro-core comparison plus the full daily-driver GDD workflow surface (idea/plan/goal/work/behavior/test/run/hooks/surfaces/migrate-from-gdd), FIND-0004 (parity_32_1_3.rs ETXTBSY retry), Effort to fix estimates (IDEA-2026-12-effort-to-fix-finding-reviews), standing outcomes O-8f089489 (adopter CI self-containment) and O-a58c4099 (standing verification rules in surfaces/briefs), and both standing verification rules so ro-core can cut over off gdd without losing safety gates, daily commands, or migrated state.",
+  "beneficiaries": [],
+  "desired_outcomes": [],
+  "signals": [],
+  "assumptions": [],
+  "open_questions": [],
+  "constraints": [],
+  "risks": [],
+  "solution_options": [],
+  "evaluations": [],
+  "specifications": [],
+  "plan_ids": [
+    ".gdd/plans/2026-12-ro-pre-cutover-parity-and-readiness.md"
+  ],
+  "goal_ids": [],
+  "source": "unspecified",
+  "next_sequences": {
+    "SIG": 1,
+    "ASM": 1,
+    "Q": 1,
+    "OPT": 1,
+    "EVAL": 1,
+    "SPEC": 1,
+    "PLAN": 1
+  },
+  "created_at": "2026-12-04T22:05:22.791Z",
+  "updated_at": "2026-12-04T22:05:36.163Z",
+  "tags": [
+    "ro-parity",
+    "batch-2b",
+    "cutover"
+  ]
+}
