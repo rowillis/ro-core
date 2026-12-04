@@ -1145,10 +1145,10 @@ fn validate_glob_syntax(pat: &str, max_expansions: usize) -> Result<(), String> 
 /// `src/**/*.rs`), single-segment `*`, `?`, `[...]` char classes, brace alternation `{a,b}`,
 /// and basename suffix globs (`*.rs`, `*.{ts,tsx}`).
 pub fn path_matches_pattern(rel_path: &str, pattern: &str) -> bool {
-    let norm_path = rel_path.replace('\\', "/");
-    let norm_path = norm_path.trim_start_matches("./");
-    let norm_pat = pattern.replace('\\', "/");
-    let norm_pat = norm_pat.trim_start_matches("./");
+    let norm_path = rel_path.trim().replace('\\', "/");
+    let norm_path = strip_leading_dot_slashes(&norm_path).trim();
+    let norm_pat = pattern.trim().replace('\\', "/");
+    let norm_pat = strip_leading_dot_slashes(&norm_pat).trim();
 
     if norm_path.is_empty()
         || norm_pat.is_empty()

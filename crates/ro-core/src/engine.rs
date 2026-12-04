@@ -1410,9 +1410,7 @@ impl<'a> RoEngine<'a> {
         statement: impl Into<String>,
         applies_to: Vec<String>,
     ) -> Result<BehaviorRecord, CoreError> {
-        for pat in &applies_to {
-            validate_applies_to_pattern(pat)?;
-        }
+        let applies_to = validate_and_trim_applies_to(applies_to)?;
         let now = now_iso8601(self.clock);
         let rec = BehaviorRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
@@ -1503,16 +1501,17 @@ impl<'a> RoEngine<'a> {
                 });
             }
         }
-        if let Some(ref patterns) = applies_to {
-            if patterns.is_empty() {
-                return Err(CoreError::InvalidArgument {
-                    detail: "behavior applies_to must contain at least one pattern".to_string(),
-                });
+        let applies_to = match applies_to {
+            Some(patterns) => {
+                if patterns.is_empty() {
+                    return Err(CoreError::InvalidArgument {
+                        detail: "behavior applies_to must contain at least one pattern".to_string(),
+                    });
+                }
+                Some(validate_and_trim_applies_to(patterns)?)
             }
-            for pat in patterns {
-                validate_applies_to_pattern(pat)?;
-            }
-        }
+            None => None,
+        };
         if let Some(cid) = resolves_conflict {
             validate_safe_id("conflict_id", cid)?;
         }
@@ -1634,9 +1633,7 @@ impl<'a> RoEngine<'a> {
                 detail: "behavior relocate requires at least one --to glob".to_string(),
             });
         }
-        for pat in &to_globs {
-            validate_applies_to_pattern(pat)?;
-        }
+        let to_globs = validate_and_trim_applies_to(to_globs)?;
 
         let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         let mut rec = self.read_behavior_exact(behavior_id)?;
@@ -1649,8 +1646,7 @@ impl<'a> RoEngine<'a> {
             });
         }
 
-        let skip_rules =
-            SkipRules::new([".git", ".ro", ".gdd", ".ds_store", "thumbs.db", "desktop.ini"]);
+        let skip_rules = SkipRules::default();
         let files = scan_workspace_files(
             &self.workspace_root,
             &skip_rules,
@@ -4792,7 +4788,14 @@ fn summarize_surface_issues(surfaces: &CheckReport) -> (bool, Vec<String>) {
 fn audit_issue_category(msg: &str) -> &'static str {
     if msg.starts_with("goal ") {
         "outcome"
-    } else if msg.starts_with("evidence ") || msg.starts_with("latest ") {
+    } else if msg.starts_with("evidence ")
+        || msg.starts_with("latest ")
+        || matches!(
+            msg.split_once(' '),
+            Some(("Test" | "Review" | "Certify" | "Manual" | "Probe", rest))
+                if rest.starts_with("evidence ")
+        )
+    {
         "evidence"
     } else if msg.starts_with("work item ") {
         "work"
@@ -4901,16 +4904,23 @@ fn head_attestation_matches(
     if !prefix_out.success {
         return false;
     }
-    let rel_prefix = prefix_out.stdout.trim().replace('\\', "/");
+    let rel_prefix = prefix_out
+        .stdout
+        .trim_end_matches(['\r', '\n'])
+        .replace('\\', "/");
     let ro_exact = format!("{rel_prefix}.ro");
     let ro_prefix = format!("{rel_prefix}.ro/");
 
     let diff = CommandSpec::new(
         "git",
         vec![
+            "-c".to_string(),
+            "core.quotePath=false".to_string(),
             "--no-optional-locks".to_string(),
             "diff".to_string(),
             "--name-only".to_string(),
+            "--no-renames".to_string(),
+            "-z".to_string(),
             resolved_recorded.to_string(),
             expected_sha.to_string(),
         ],
@@ -4923,11 +4933,11 @@ fn head_attestation_matches(
         return false;
     }
     // Zero non-.ro/ changes (including empty commits) preserve workspace standing.
-    for line in diff_out.stdout.lines() {
-        let p = line.trim().replace('\\', "/");
-        if p.is_empty() {
+    for raw in diff_out.stdout.split('\0') {
+        if raw.is_empty() {
             continue;
         }
+        let p = raw.replace('\\', "/");
         if !(p == ro_exact || p.starts_with(&ro_prefix)) {
             return false;
         }
@@ -5034,11 +5044,24 @@ fn certification_issues(
     issues
 }
 
-fn detect_git_head_sha(workspace_root: &Path) -> Option<String> {
+fn validate_and_trim_applies_to(patterns: Vec<String>) -> Result<Vec<String>, CoreError> {
+    patterns
+        .into_iter()
+        .map(|pat| {
+            validate_applies_to_pattern(&pat)?;
+            Ok(pat.trim().to_string())
+        })
+        .collect()
+}
+
+/// Returns `true` when `workspace_root` resides inside a live git work tree.
+pub fn is_inside_git_work_tree(workspace_root: &Path) -> bool {
     if !workspace_root.exists() {
-        return None;
+        return false;
     }
-    let scratch = ScratchDir::new("ro-core-git-head").ok()?;
+    let Ok(scratch) = ScratchDir::new("ro-core-git-worktree") else {
+        return false;
+    };
     let env = EnvAllowlist::new(scratch.path());
     let inside = CommandSpec::new(
         "git",
@@ -5049,10 +5072,19 @@ fn detect_git_head_sha(workspace_root: &Path) -> Option<String> {
         ],
     )
     .with_cwd(workspace_root);
-    let inside_out = ZeroShellRunner::run(&inside, &env).ok()?;
-    if !inside_out.success || inside_out.stdout.trim() != "true" {
+    match ZeroShellRunner::run(&inside, &env) {
+        Ok(out) if out.success => out.stdout.trim() == "true",
+        _ => false,
+    }
+}
+
+/// Resolves current `HEAD` commit via zero-shell git when inside a repository, or `None`.
+pub fn detect_git_head_sha(workspace_root: &Path) -> Option<String> {
+    if !is_inside_git_work_tree(workspace_root) {
         return None;
     }
+    let scratch = ScratchDir::new("ro-core-git-head").ok()?;
+    let env = EnvAllowlist::new(scratch.path());
     let head = CommandSpec::new(
         "git",
         vec![
@@ -5376,4 +5408,36 @@ fn clear_carry_fields(f: &mut FindingRecord, now: &str) {
     f.carried_prior_behavior_status = None;
     f.carried_report = None;
     f.updated_at = now.to_string();
+}
+
+#[cfg(test)]
+mod minor_finding_unit_tests {
+    use super::audit_issue_category;
+
+    #[test]
+    fn audit_issue_category_recognizes_closed_set_and_falls_back_safely() {
+        for kind in ["Test", "Review", "Certify", "Manual", "Probe"] {
+            let msg = format!(
+                "{kind} evidence EVD-0001 for subject SC-0001 was marked inadmissible without a newer admissible pass: stale"
+            );
+            assert_eq!(audit_issue_category(&msg), "evidence", "{msg}");
+        }
+        assert_eq!(
+            audit_issue_category("evidence EVD-1 references unknown subject"),
+            "evidence"
+        );
+        assert_eq!(
+            audit_issue_category("latest Test evidence EVD-1 failed"),
+            "evidence"
+        );
+        // Rule 17: unrecognized inputs fall back deterministically to "audit".
+        for unknown in [
+            "",
+            "Unknown evidence EVD-1 was marked inadmissible",
+            "Test bogus prefix",
+            "arbitrary custom failure string",
+        ] {
+            assert_eq!(audit_issue_category(unknown), "audit", "{unknown}");
+        }
+    }
 }

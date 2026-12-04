@@ -6787,4 +6787,190 @@ fn batch_2a_slice_3_evidence_findings_and_work_lifecycle_e2e() {
     assert_eq!(closed["goal"]["status"].as_str(), Some("satisfied"));
 }
 
+// verifies: B-945b55cd, B-65bcbba4, B-f8c74d39, B-29645faa
+#[test]
+fn batch_2a_minor_findings_e2e() {
+    let tmp = TempDir::new().expect("tempdir");
+    let home = TempDir::new().expect("home");
+    let repo_root = tmp.path();
+    let h = home.path();
+
+    let run_git = |cwd: &Path, args: &[&str]| -> String {
+        let out = Command::new("git")
+            .args(args)
+            .current_dir(cwd)
+            .output()
+            .expect("spawn git");
+        assert!(
+            out.status.success(),
+            "git {:?} failed: {}",
+            args,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).to_string()
+    };
+    run_git(repo_root, &["init"]);
+    run_git(repo_root, &["config", "user.email", "tester@example.com"]);
+    run_git(repo_root, &["config", "user.name", "Minor E2E"]);
+
+    // Non-ASCII nested subdirectory workspace (`café/sub`).
+    let ws = repo_root.join("café").join("sub");
+    fs::create_dir_all(ws.join("src")).unwrap();
+    fs::write(ws.join("src/a.rs"), "// governs: B-1\npub fn a() {}\n").unwrap();
+    fs::create_dir_all(ws.join("tests")).unwrap();
+    fs::write(ws.join("tests/a_test.rs"), "// verifies: B-1\n#[test] fn t() {}\n").unwrap();
+    fs::create_dir_all(ws.join("target/debug")).unwrap();
+    fs::write(ws.join("target/debug/gen.rs"), "pub fn gen() {}\n").unwrap();
+    fs::create_dir_all(ws.join("node_modules/pkg")).unwrap();
+    fs::write(ws.join("node_modules/pkg/idx.js"), "module.exports = 1;\n").unwrap();
+
+    assert_ok_json(&run_ro(&ws, h, &["init", "--name", "minor-e2e", "--json"]), "init");
+    assert_ok_json(
+        &run_ro_with_env(
+            &ws,
+            h,
+            &[
+                "authority",
+                "keygen",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "keygen",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            &ws,
+            h,
+            &[
+                "authority",
+                "enable-regulated",
+                "--approver-id",
+                "rodney",
+                "--role",
+                "lead",
+                "--key-id",
+                "rodney",
+                "--passphrase-env",
+                "RO_TEST_PASS",
+                "--json",
+            ],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "authority enable-regulated",
+    );
+    let sign_con01 = |action: &str, subject: &str, payload: &str| -> String {
+        let sig = assert_ok_json(
+            &run_ro_with_env(
+                &ws,
+                h,
+                &[
+                    "authority",
+                    "sign-action",
+                    "--action",
+                    action,
+                    "--subject",
+                    subject,
+                    "--payload",
+                    payload,
+                    "--key-id",
+                    "rodney",
+                    "--approver",
+                    "rodney",
+                    "--role",
+                    "lead",
+                    "--passphrase-env",
+                    "RO_TEST_PASS",
+                    "--json",
+                ],
+                &[("RO_TEST_PASS", "test-pass-123")],
+            ),
+            &format!("sign {action} {subject}"),
+        );
+        serde_json::to_string(&sig["proof"]).unwrap()
+    };
+    assert_ok_json(&run_ro(&ws, h, &["area", "add", "--id", "AREA-1", "--name", "Core", "--json"]), "area add");
+    let area_proof = sign_con01("area.confirm", "AREA-1", "AREA-1");
+    assert_ok_json(&run_ro(&ws, h, &["area", "confirm", "--id", "AREA-1", "--actor", "agent", "--proof-json", &area_proof, "--json"]), "area confirm");
+    assert_ok_json(&run_ro(&ws, h, &["outcome", "add", "--id", "O-1", "--area", "AREA-1", "--statement", "Core outcome", "--json"]), "outcome add");
+    let out_proof = sign_con01("outcome.confirm", "O-1", "O-1");
+    assert_ok_json(&run_ro(&ws, h, &["outcome", "confirm", "--id", "O-1", "--actor", "agent", "--proof-json", &out_proof, "--json"]), "outcome confirm");
+
+    // 1. Padded applies_to stored trimmed across add / amend / relocate; target/ and node_modules/ skipped on relocate.
+    let add_b = assert_ok_json(
+        &run_ro(&ws, h, &["behavior", "add", "--id", "B-1", "--outcome", "O-1", "--statement", "B1", "--applies-to", "  src/*.rs  ", "--json"]),
+        "behavior add padded",
+    );
+    assert_eq!(add_b["behavior"]["applies_to"][0].as_str(), Some("src/*.rs"));
+
+    let amend_b = assert_ok_json(
+        &run_ro(&ws, h, &["behavior", "amend", "--id", "B-1", "--applies-to", "  src/a.rs\t", "--json"]),
+        "behavior amend padded",
+    );
+    assert_eq!(amend_b["behavior"]["applies_to"][0].as_str(), Some("src/a.rs"));
+
+    let reloc_b = assert_ok_json(
+        &run_ro(&ws, h, &["behavior", "relocate", "--id", "B-1", "--to", "  src/*.rs  ", "--json"]),
+        "behavior relocate padded + skips target/node_modules",
+    );
+    assert_eq!(reloc_b["behavior"]["applies_to"][0].as_str(), Some("src/*.rs"));
+
+    // 2. Goal setup + test/cert pinning + non-ASCII `café/sub` close-check --head + evidence category check.
+    assert_ok_json(
+        &run_ro(
+            &ws,
+            h,
+            &["goal", "create", "--id", "GOAL-1", "--outcome", "O-1", "--title", "Minor E2E", "--criterion", "SC1", "--provenance", "unlinked", "--owner", "rodney", "--break-glass-reason", "e2e", "--json"],
+        ),
+        "goal create",
+    );
+    let ro_cmd_exe = staged_ro_bin(h).to_string_lossy().to_string();
+    write_json(&ws.join(".ro/tests.json"), &json!({ "schema_version": "1.0", "command": [ro_cmd_exe, "version"] }));
+    let dig = assert_ok_json(&run_ro(&ws, h, &["config", "digest", "--kind", "tests", "--path", ".ro/tests.json", "--json"]), "digest");
+    let pin_proof = sign_con01("config.pin", "tests", dig["sha256"].as_str().unwrap());
+    assert_ok_json(&run_ro(&ws, h, &["config", "pin", "--kind", "tests", "--path", ".ro/tests.json", "--actor", "agent", "--proof-json", &pin_proof, "--json"]), "pin");
+
+    fs::write(
+        ws.join(".gitignore"),
+        ".ro/ro-index.sqlite*\n.ro/**/.store.lock\n.ro/.store.lock\n.ro/**/.goal.lock\n",
+    )
+    .unwrap();
+    run_git(repo_root, &["add", "."]);
+    run_git(repo_root, &["commit", "-m", "clean base in café/sub"]);
+    assert_ok_json(&run_ro(&ws, h, &["test", "run", "--goal", "GOAL-1", "--json"]), "test run");
+    run_git(repo_root, &["add", "."]);
+    run_git(repo_root, &["commit", "-m", "commit test run in café/sub"]);
+    let cert_proof = sign_con01("certify.record", "GOAL-1", "Pass:clean");
+    assert_ok_json(&run_ro(&ws, h, &["certify", "record", "--goal", "GOAL-1", "--verdict", "pass", "--summary", "clean", "--actor", "certifier", "--proof-json", &cert_proof, "--json"]), "certify record");
+    let ev = assert_ok_json(
+        &run_ro(&ws, h, &["evidence", "record", "--goal", "GOAL-1", "--subject", "SC-0001", "--kind", "review", "--verdict", "pass", "--summary", "ok", "--json"]),
+        "evidence record",
+    )["evidence"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    // Commit .ro/ updates ONLY -> `close-check --head HEAD` in `café/sub` MUST pass!
+    run_git(repo_root, &["add", "."]);
+    run_git(repo_root, &["commit", "-m", "ro-only commit in café/sub"]);
+    let cc_ok = assert_ok_json(&run_ro(&ws, h, &["close-check", "--goal", "GOAL-1", "--head", "HEAD", "--json"]), "close-check --head HEAD in café/sub");
+    assert_eq!(cc_ok["passed"], true);
+
+    // 3. Mark Review evidence inadmissible -> close-check --json must tag category == "evidence"!
+    assert_ok_json(&run_ro(&ws, h, &["evidence", "inadmissible", "--goal", "GOAL-1", "--id", &ev, "--why", "stale", "--json"]), "evidence inadmissible");
+    let cc_inadm = run_ro(&ws, h, &["close-check", "--goal", "GOAL-1", "--json"]);
+    assert_eq!(cc_inadm.status.code(), Some(1));
+    let cc_json: Value = serde_json::from_str(&String::from_utf8_lossy(&cc_inadm.stdout)).unwrap();
+    let structured = cc_json["structured_issues"].as_array().unwrap();
+    let ev_issue = structured
+        .iter()
+        .find(|item| item["message"].as_str().unwrap_or("").contains("was marked inadmissible"))
+        .expect("inadmissible issue present");
+    assert_eq!(ev_issue["category"].as_str(), Some("evidence"));
+}
+
 
