@@ -912,6 +912,76 @@
       },
       "created_at": "2026-12-04T21:47:12.164Z",
       "updated_at": "2026-12-04T21:47:12.164Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-e2e-staged-binary-etxtbsy: [parity_32_1_3.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-integration-tests/tests/parity_32_1_3.rs#L235-L243) (and lines [1557-1570](file:///Users/rodneywillis/development/ro-core/crates/ro-integration-tests/tests/parity_32_1_3.rs#L1557-L1570), [1938-1964](file:///Users/rodneywillis/development/ro-core/crates/ro-integration-tests/tests/parity_32_1_3.rs#L1938-L1964)): Outside this goal's changed paths and stated scope (`ro_cli_e2e`, `ro_mcp_con02`, `adversarial_runner`), `parity_32_1_3.rs` also stages `ro`, `ro-mcp`, and `acp_stub_agent` via `OnceLock<BuiltBins>` (`stage_binary_into`) and spawns them with bare `.output()`/`.spawn()` without bounded `ETXTBSY` retry, leaving a sibling Linux `ETXTBSY` window if another thread forks during `stage_binary_into`. **Reproducing command:** `rg -n \"compiled_bins\\(\\)\\.(ro|ro_mcp)\" -A 10 crates/ro-integration-tests/tests/parity_32_1_3.rs`. **Effort to fix:** Small (~15–20 min; touch 1 file `crates/ro-integration-tests/tests/parity_32_1_3.rs` to wrap the 4 staged spawn/output call sites in the same bounded `retry_etxtbsy_with_delay` helper and add a targeted offline test).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[parity_32_1_3.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-integration-tests/tests/parity_32_1_3.rs#L235-L243) (and lines [1557-1570](file:///Users/rodneywillis/development/ro-core/crates/ro-integration-tests/tests/parity_32_1_3.rs#L1557-L1570), [1938-1964](file:///Users/rodneywillis/development/ro-core/crates/ro-integration-tests/tests/parity_32_1_3.rs#L1938-L1964)): Outside this goal's changed paths and stated scope (`ro_cli_e2e`, `ro_mcp_con02`, `adversarial_runner`), `parity_32_1_3.rs` also stages `ro`, `ro-mcp`, and `acp_stub_agent` via `OnceLock<BuiltBins>` (`stage_binary_into`) and spawns them with bare `.output()`/`.spawn()` without bounded `ETXTBSY` retry, leaving a sibling Linux `ETXTBSY` window if another thread forks during `stage_binary_into`. **Reproducing command:** `rg -n \"compiled_bins\\(\\)\\.(ro|ro_mcp)\" -A 10 crates/ro-integration-tests/tests/parity_32_1_3.rs`. **Effort to fix:** Small (~15–20 min; touch 1 file `crates/ro-integration-tests/tests/parity_32_1_3.rs` to wrap the 4 staged spawn/output call sites in the same bounded `retry_etxtbsy_with_delay` helper and add a targeted offline test).",
+        "subject_id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+          "round": 1,
+          "transcript_fingerprint": "sha256:a53c06524915fd54c1533321eec6649cff988b52038b7174ca22720578d94d93"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T21:53:35.313Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T21:53:35.313Z",
+      "updated_at": "2026-12-04T21:53:35.313Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+        "fingerprint": "2924adb4ec8f3dfb512fdd78fda5a6b217b1210ccd69d77425d869f2ddf03e5e",
+        "summary": "Certified PASS by gemini-4-neon-high (round 1): all SC-0001..0003, CON-0001..0002, and O-c4c044ec met cleanly; 1 minor note FIND-0004 (parity_32_1_3.rs outside scope).",
+        "references": [],
+        "admissible": true,
+        "producer": "agent",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:a53c06524915fd54c1533321eec6649cff988b52038b7174ca22720578d94d93",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:a53c06524915fd54c1533321eec6649cff988b52038b7174ca22720578d94d93",
+          "brief_fingerprint": "sha256:070003a38fdcc0c1a1a1bdc38c977251a23787fbeb990260aa6ac633dba7e8a7",
+          "assessment_fingerprint": "9844a1da0edbd3f02c764f0d34d2cfe7fcea43f9e22ea7943b5e5da0e3dc88bb",
+          "result": "certified",
+          "code_fingerprint": "877e9bebc6591e7bc82b99ce9a01a18978560e47ae47494d2efb48adb031e3ee",
+          "contract_fingerprint": "57b81ba8867a1126c8f9e85748c37dc02af6ba149e968eab92e65c484b46ec5a",
+          "receipt_event_id": "EVT-000039",
+          "receipt_fingerprint": "812227dc3efcbd1990ea50780e89a5831b052fd94dd3835a1267437e0f7bc041"
+        },
+        "notes": [
+          "All three active test registry groups (`T-12d562c8`, `T-b13d67b5`, `T-4d461794`) use `results: \"exit\"` (exit-code-only attribution) per `.gdd/tests.json`; individual test names are verified by code inspection rather than structured per-test runtime attribution.",
+          "`STAGED_RO_BIN`, `STAGED_RO_MCP_BIN`, and `BINS` store `TempDir` inside `static OnceLock<...>`, so `Drop` does not run on test process exit and staged temp directories remain in `TMPDIR` until OS cleanup; this matches the pre-existing pattern in `adversarial_runner.rs` and `parity_32_1_3.rs` and matches Proof `I1`'s statement (\"kept alive for the lifetime of the test process\").",
+          "`is_etxtbsy` and `retry_etxtbsy_with_delay` are duplicated locally across the three integration test files because the workspace has no shared test-support crate across `ro-cli`, `ro-mcp`, and `ro-integration-tests`; extracting a shared `dev-dependency` helper crate later would eliminate that minor duplication.",
+          "`SC-0001` uses the descriptive type `OnceLock<StagedBin>` while the implementations use crate-specific names `OnceLock<StagedRoBin>` and `OnceLock<StagedRoMcpBin>`, which matches the criterion's intent."
+        ]
+      },
+      "created_at": "2026-12-04T21:53:53.153Z",
+      "updated_at": "2026-12-04T21:53:53.153Z"
     }
   ],
   "edges": [
@@ -1088,12 +1158,18 @@
       "target": "SC-0002",
       "relation": "verifies",
       "created_at": "2026-12-04T21:47:12.164Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:53:53.153Z"
     }
   ],
   "next_sequences": {
     "WORK": 2,
-    "EVD": 21,
-    "FIND": 4,
+    "EVD": 22,
+    "FIND": 5,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
