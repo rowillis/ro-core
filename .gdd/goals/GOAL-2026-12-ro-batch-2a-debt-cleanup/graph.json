@@ -1,0 +1,259 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+  "nodes": [
+    {
+      "id": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+      "type": "goal",
+      "title": "Fix Remaining Batch 2A Non-Blocking Findings and diff.relative Edge Case",
+      "status": "active",
+      "attributes": {
+        "outcome": "Eliminate all remaining Batch 2A non-blocking debt across traceability brace matching, detached close-check subdir/diff.relative handling, migration applies_to trimming, and sibling test .gitignore lock hygiene under Standing Rules 1 and 2."
+      },
+      "created_at": "2026-12-04T18:44:10.435Z",
+      "updated_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "path_matches_pattern normalizes leading ./ per expanded brace branch and rejects the entire pattern if any expanded branch is empty or unconfined, matching validate_applies_to_pattern.",
+      "status": "pending",
+      "attributes": {
+        "statement": "path_matches_pattern normalizes leading ./ per expanded brace branch and rejects the entire pattern if any expanded branch is empty or unconfined, matching validate_applies_to_pattern."
+      },
+      "created_at": "2026-12-04T18:44:10.435Z",
+      "updated_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "id": "SC-0002",
+      "type": "success_criterion",
+      "title": "with_detached_git_worktree preserves leading spaces in git rev-parse --show-prefix using trim_end_matches(['\\r', '\\n']) so detached ro close-check --head works inside leading-space subdirectories.",
+      "status": "pending",
+      "attributes": {
+        "statement": "with_detached_git_worktree preserves leading spaces in git rev-parse --show-prefix using trim_end_matches(['\\r', '\\n']) so detached ro close-check --head works inside leading-space subdirectories."
+      },
+      "created_at": "2026-12-04T18:44:10.435Z",
+      "updated_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "id": "SC-0003",
+      "type": "success_criterion",
+      "title": "migrate_from_gdd persists trimmed applies_to patterns on imported BehaviorRecord values while preserving MigrationSourceInvalid rejection for invalid globs.",
+      "status": "pending",
+      "attributes": {
+        "statement": "migrate_from_gdd persists trimmed applies_to patterns on imported BehaviorRecord values while preserving MigrationSourceInvalid rejection for invalid globs."
+      },
+      "created_at": "2026-12-04T18:44:10.435Z",
+      "updated_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "id": "SC-0004",
+      "type": "success_criterion",
+      "title": "head_attestation_matches passes -c diff.relative=false to git diff so .ro/-only commit standing in subdirectories succeeds even when git config diff.relative=true.",
+      "status": "pending",
+      "attributes": {
+        "statement": "head_attestation_matches passes -c diff.relative=false to git diff so .ro/-only commit standing in subdirectories succeeds even when git config diff.relative=true."
+      },
+      "created_at": "2026-12-04T18:44:10.435Z",
+      "updated_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "id": "SC-0005",
+      "type": "success_criterion",
+      "title": "Sibling close-check test fixtures (batch_2a_slice_2_properties.rs, ro_cli_e2e.rs, adversarial_runner.rs) ignore .ro/ro-index.sqlite*, .ro/*.lock, and .ro/**/*.lock consistently without tracking .ro/.goals-create.lock.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Sibling close-check test fixtures (batch_2a_slice_2_properties.rs, ro_cli_e2e.rs, adversarial_runner.rs) ignore .ro/ro-index.sqlite*, .ro/*.lock, and .ro/**/*.lock consistently without tracking .ro/.goals-create.lock."
+      },
+      "created_at": "2026-12-04T18:44:10.435Z",
+      "updated_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "id": "SC-0006",
+      "type": "success_criterion",
+      "title": "Deterministic offline property tests, CLI E2E coverage, formal invariant proofs (docs/invariants/batch-2a-debt-cleanup.md), and 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) pass cleanly.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Deterministic offline property tests, CLI E2E coverage, formal invariant proofs (docs/invariants/batch-2a-debt-cleanup.md), and 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) pass cleanly."
+      },
+      "created_at": "2026-12-04T18:44:10.435Z",
+      "updated_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "Standing Rule 1: every bug fixed must have a corresponding deterministic offline property test.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Standing Rule 1: every bug fixed must have a corresponding deterministic offline property test."
+      },
+      "created_at": "2026-12-04T18:44:10.435Z",
+      "updated_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "id": "CON-0002",
+      "type": "constraint",
+      "title": "Standing Rule 2: identify all implicit invariants across these fixes and formally prove them or produce and eliminate counterexamples.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Standing Rule 2: identify all implicit invariants across these fixes and formally prove them or produce and eliminate counterexamples."
+      },
+      "created_at": "2026-12-04T18:44:10.435Z",
+      "updated_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "id": "WORK-0001",
+      "type": "work_item",
+      "title": "Fix Batch 2A brace ./ matching, leading-space subdir trim, migrate trimming, diff.relative=false, and test .gitignore lock patterns",
+      "status": "done",
+      "attributes": {
+        "kind": "defect",
+        "provenance": "engineering",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented all 5 fixes (per-branch ./ strip + all-branch confinement in path_matches_pattern, trim_end_matches(['\\r', '\\n']) in with_detached_git_worktree, trimmed applies_to in migrate_from_gdd, -c diff.relative=false in head_attestation_matches, .ro/*.lock & .ro/**/*.lock in sibling test .gitignore fixtures) plus 4 deterministic property tests, leading-space subdir E2E test, and formal invariant proofs I1-I5.",
+          "scope": "in",
+          "at": "2026-12-04T18:47:20.798Z",
+          "by": "agent"
+        }
+      },
+      "created_at": "2026-12-04T18:44:16.222Z",
+      "updated_at": "2026-12-04T18:47:20.798Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "9 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_2_properties.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          "docs/invariants/batch-2a-debt-cleanup.md"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-04T18:47:20.798Z",
+      "updated_at": "2026-12-04T18:47:20.798Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "source": "SC-0005",
+      "target": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "source": "SC-0006",
+      "target": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T18:44:10.435Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T18:44:16.222Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T18:44:16.222Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0003",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T18:44:16.222Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T18:44:16.222Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0005",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T18:44:16.222Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0006",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T18:44:16.222Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-04T18:47:20.798Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 2,
+    "EVD": 1,
+    "FIND": 1,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 2,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 7,
+    "CON": 3
+  }
+}
