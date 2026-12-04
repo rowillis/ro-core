@@ -939,6 +939,64 @@
       },
       "created_at": "2026-12-04T01:13:03.662Z",
       "updated_at": "2026-12-04T01:13:03.662Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "independent_review pass for GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+        "fingerprint": "a6fa5703615fa25d5b772502dbd1bcb19d6c4f1a25d3ffb175b75924e434ba8e",
+        "summary": "Independent advisor review at 09cd4dc (code 597ac6b): verified SC-0001..SC-0004, CON-0001..CON-0021, B-65bcbba4 anchors, read-only close-check/close-attempts, RAII worktree cleanup, and docs/invariants/batch-2a-slice-2.md I1-I7. Gate T-5e72f8b2 passed (exit-only, clean 597ac6b); gdd surfaces check ok. Live CLI probes on target/debug/ro verified dirty-caller --head pass, missing-goal worktree cleanup, and --head=-bad refusal.",
+        "references": [
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-store/src/atomic.rs",
+          "crates/ro-core/tests/batch_2a_slice_2_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-2.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T01:18:54.559Z",
+      "updated_at": "2026-12-04T01:18:54.559Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "head_attestation_matches fails closed on nested git-subdirectory workspaces because git diff --name-only omits --relative",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "head_attestation_matches fails closed on nested git-subdirectory workspaces because git diff --name-only omits --relative",
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "Reproduced live against target/debug/ro: with_detached_git_worktree resolves rel_prefix for subdirectory workspaces (sub/.ro/), but head_attestation_matches runs git diff --name-only without --relative and checks p.starts_with(\".ro/\"), causing false-positive commit_sha mismatches in monorepo subdirectories. Non-blocking because it fails closed safely and standard repo-root .ro/ workspaces pass all SC-0001..SC-0004 criteria.",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000019",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-04T01:19:08.540Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T01:19:08.540Z",
+      "updated_at": "2026-12-04T01:19:08.540Z"
     }
   ],
   "edges": [
@@ -1283,12 +1341,18 @@
       "target": "CON-0021",
       "relation": "verifies",
       "created_at": "2026-12-04T01:13:03.662Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:18:54.559Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 27,
-    "FIND": 1,
+    "EVD": 28,
+    "FIND": 2,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
