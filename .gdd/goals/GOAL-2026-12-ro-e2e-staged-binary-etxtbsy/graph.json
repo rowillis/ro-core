@@ -28,12 +28,12 @@
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "All staged binary Command::output and Command::spawn call sites in crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-mcp/tests/ro_mcp_con02.rs, and crates/ro-integration-tests/tests/adversarial_runner.rs retry transient ExecutableFileBusy (ETXTBSY / raw_os_error 26) with bounded backoff instead of panicking.",
-      "status": "verified",
+      "status": "failed",
       "attributes": {
         "statement": "All staged binary Command::output and Command::spawn call sites in crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-mcp/tests/ro_mcp_con02.rs, and crates/ro-integration-tests/tests/adversarial_runner.rs retry transient ExecutableFileBusy (ETXTBSY / raw_os_error 26) with bounded backoff instead of panicking."
       },
       "created_at": "2026-12-04T20:08:50.699Z",
-      "updated_at": "2026-12-04T20:55:42.893Z"
+      "updated_at": "2026-12-04T21:00:57.858Z"
     },
     {
       "id": "SC-0003",
@@ -61,12 +61,12 @@
       "id": "CON-0002",
       "type": "constraint",
       "title": "Standing Rule 2: identify all implicit invariants across this fix and formally prove them or produce and eliminate counterexamples.",
-      "status": "verified",
+      "status": "failed",
       "attributes": {
         "statement": "Standing Rule 2: identify all implicit invariants across this fix and formally prove them or produce and eliminate counterexamples."
       },
       "created_at": "2026-12-04T20:08:50.699Z",
-      "updated_at": "2026-12-04T20:55:44.249Z"
+      "updated_at": "2026-12-04T21:00:58.312Z"
     },
     {
       "id": "WORK-0001",
@@ -469,6 +469,104 @@
       },
       "created_at": "2026-12-04T20:55:44.249Z",
       "updated_at": "2026-12-04T20:55:44.249Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "independent_review fail for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "fail",
+        "subject_id": "SC-0002",
+        "fingerprint": "e069c9d5b019d9af78bb2cd8f12e59730a07a2678d3aa35a8bd63e36fb360fa7",
+        "summary": "At 9e30e0e3: SC-0002/CON-0001 have no test that fails without ETXTBSY retry logic. Both new tests init OnceLock before threading and never test ExecutableFileBusy/errno 26 retry, 40-attempt exhaustion, or non-ETXTBSY fail-fast; adversarial_runner.rs adds no test. Also is_etxtbsy matches raw_os_error 26 without cfg(unix) (Win32 ERROR_NOT_DOS_DISK). Local cargo probe blocked in sandbox (target lock EPERM); gate RUN-20261204T201033Z-b541feac is exit-only.",
+        "references": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          ".gdd/test-runs/RUN-20261204T201033Z-b541feac.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:00:57.858Z",
+      "updated_at": "2026-12-04T21:00:57.858Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "independent_review failure for SC-0002",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "At 9e30e0e3: SC-0002/CON-0001 have no test that fails without ETXTBSY retry logic. Both new tests init OnceLock before threading and never test ExecutableFileBusy/errno 26 retry, 40-attempt exhaustion, or non-ETXTBSY fail-fast; adversarial_runner.rs adds no test. Also is_etxtbsy matches raw_os_error 26 without cfg(unix) (Win32 ERROR_NOT_DOS_DISK). Local cargo probe blocked in sandbox (target lock EPERM); gate RUN-20261204T201033Z-b541feac is exit-only.",
+        "subject_id": "SC-0002",
+        "evidence_id": "EVD-0007",
+        "blocking": true,
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T21:00:57.858Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T21:00:57.858Z",
+      "updated_at": "2026-12-04T21:00:57.858Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "independent_review fail for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "fail",
+        "subject_id": "CON-0002",
+        "fingerprint": "55359d2afd2603bcf03ff8482a786aaee4e4cf67f9ee85e377b35ebf809bd191",
+        "summary": "At 9e30e0e3: CON-0002 proof in docs/invariants/e2e-staged-binary-etxtbsy.md has counterexamples. I1 claims writers(inode)==0 permanently after OnceLock init, false kernel-wide if a concurrent fork during fs::write inherits the tmp O_WRONLY fd before rename (contradicting I2). I2 claims non-ETXTBSY fail-fast despite unguarded raw_os_error 26 on Windows and omits its 390ms execve-latency assumption. Implicit invariant I3 (Command reuse with Stdio/pre_exec in run_ro_in_pty) is unproved.",
+        "references": [
+          "docs/invariants/e2e-staged-binary-etxtbsy.md",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:00:58.312Z",
+      "updated_at": "2026-12-04T21:00:58.312Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "independent_review failure for CON-0002",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "At 9e30e0e3: CON-0002 proof in docs/invariants/e2e-staged-binary-etxtbsy.md has counterexamples. I1 claims writers(inode)==0 permanently after OnceLock init, false kernel-wide if a concurrent fork during fs::write inherits the tmp O_WRONLY fd before rename (contradicting I2). I2 claims non-ETXTBSY fail-fast despite unguarded raw_os_error 26 on Windows and omits its 390ms execve-latency assumption. Implicit invariant I3 (Command reuse with Stdio/pre_exec in run_ro_in_pty) is unproved.",
+        "subject_id": "CON-0002",
+        "evidence_id": "EVD-0008",
+        "blocking": true,
+        "affected_node_ids": [
+          "CON-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T21:00:58.312Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-04T21:00:58.312Z",
+      "updated_at": "2026-12-04T21:00:58.312Z"
     }
   ],
   "edges": [
@@ -561,12 +659,36 @@
       "target": "CON-0002",
       "relation": "verifies",
       "created_at": "2026-12-04T20:55:44.249Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:00:57.858Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T21:00:57.858Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:00:58.312Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-04T21:00:58.312Z"
     }
   ],
   "next_sequences": {
     "WORK": 2,
-    "EVD": 7,
-    "FIND": 1,
+    "EVD": 9,
+    "FIND": 3,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
