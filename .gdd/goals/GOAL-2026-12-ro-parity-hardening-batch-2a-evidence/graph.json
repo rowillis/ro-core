@@ -1019,7 +1019,7 @@
       "id": "FIND-0001",
       "type": "finding",
       "title": "finding_uncarry on a behavior with multiple carried findings deletes the defect sidecar and reverts BehaviorStatus::Defect to Active while other carried findings remain",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -1039,16 +1039,17 @@
           "producer": null,
           "at": "2026-12-04T03:51:35.770Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Fixed multi-carry behavior uncarry in crates/ro-core/src/engine.rs via pre_existing_defect tracking, promoting remaining carried_findings entries into defect, restoring Active + deleting sidecar only when carried_findings is empty and no non-carried defect pre-existed, adding write_goal_detail rollback, and adding Standing Rule 1 property regression prop_advisor_regressions_multi_carry_self_guard_same_second_staleness_and_non_vacuous_close."
       },
       "created_at": "2026-12-04T03:51:35.770Z",
-      "updated_at": "2026-12-04T03:51:35.770Z"
+      "updated_at": "2026-12-04T04:24:03.911Z"
     },
     {
       "id": "FIND-0002",
       "type": "finding",
       "title": "finding_uncarry fails to re-verify locked target linkage after lock acquisition (TOCTOU) and lacks self-lock guard when carried_to_goal_id == goal_id",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -1067,16 +1068,17 @@
           "producer": null,
           "at": "2026-12-04T03:51:36.324Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Fixed finding_uncarry in crates/ro-core/src/engine.rs to reject target_goal_id == goal_id before acquire_dual_goal_locks and re-verify carried_to_goal_id / carried_to_behavior_id under lock, verified by Standing Rule 1 property regression."
       },
       "created_at": "2026-12-04T03:51:36.324Z",
-      "updated_at": "2026-12-04T03:51:36.324Z"
+      "updated_at": "2026-12-04T04:24:04.465Z"
     },
     {
       "id": "FIND-0003",
       "type": "finding",
       "title": "latest_work_event_index omits Slice 3 work lifecycle events (work.blocked/unblocked/failed/retried/superseded), bypassing same-second test/certification staleness",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -1096,16 +1098,17 @@
           "producer": null,
           "at": "2026-12-04T03:51:36.876Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Updated latest_work_event_index in crates/ro-core/src/engine.rs to include work.blocked, work.unblocked, work.failed, work.retried, and work.superseded so same-second post-test/post-cert Slice 3 transitions trigger staleness cleanly; verified across all 5 events in batch_2a_slice_3_properties.rs."
       },
       "created_at": "2026-12-04T03:51:36.876Z",
-      "updated_at": "2026-12-04T03:51:36.876Z"
+      "updated_at": "2026-12-04T04:24:04.995Z"
     },
     {
       "id": "FIND-0004",
       "type": "finding",
       "title": "SC-0001 close-gate tests omit ro goal close on inadmissible evidence and assert close_check vacuously on an uncertified goal",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -1123,10 +1126,11 @@
           "producer": null,
           "at": "2026-12-04T03:51:37.404Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Added non-vacuous SC-0001 close_check + goal_close refusal/recovery tests, Advisory waive without CON-01 proof, and cross-goal DEC refusal coverage across batch_2a_slice_3_properties.rs and ro_cli_e2e.rs (RUN-20261204T035454Z-fabadb68)."
       },
       "created_at": "2026-12-04T03:51:37.404Z",
-      "updated_at": "2026-12-04T03:51:37.404Z"
+      "updated_at": "2026-12-04T04:24:05.518Z"
     },
     {
       "id": "EVD-0027",
@@ -1176,6 +1180,615 @@
       },
       "created_at": "2026-12-04T03:51:37.916Z",
       "updated_at": "2026-12-04T03:51:37.916Z"
+    },
+    {
+      "id": "EVD-0028",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+        "fingerprint": "sha256:e392c78a8d500b46d7f63c3dccbd93f04dbb8d8a872ea3a890ffb994966f3122",
+        "commit": "fabadb686a7a7a82f77b06a18efeb658f20d32ff",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 1703309,
+        "run_id": "RUN-20261204T035454Z-fabadb68",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 3,
+        "registry_digest": "5a75fba428dab0bebd5f5e579c50a1a0b0a7be67409321bf77065abae100a0b3",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T035454Z-fabadb68.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "dbc542b8724b6d759ab75d098ab3e1366dc5836e63b595e4effcafbb4d5bb90c"
+      },
+      "created_at": "2026-12-04T03:54:54.254Z",
+      "updated_at": "2026-12-04T03:54:54.254Z"
+    },
+    {
+      "id": "EVD-0029",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "bd3bf0b2047b30e19cd05903ff288dea7badabaf3bf8ff9998bf1fef7067631b",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0030",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "32c7461c966cf98f765452fc35fc77ab826f1c21873965ed1ec6ff0a59b7d9ac",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0031",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "132e392264de9c977f58e3e30b2eb52f17f712f17baac0f07bd04195d9b23c5c",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0032",
+      "type": "evidence",
+      "title": "test pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "1ad87f2c331412b0f5983b205f917acddd1ea14049d1ab76950758c66cff65d1",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0033",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "5a05772b69a8e7eee9bea0c201a2e4c0a190e37a462a94ba6c8dc68597f78e9e",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0034",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "2fc6fb6c170b5e3335d7d4eadfa62201944414183bd8bac16fbe5808f19729ec",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0035",
+      "type": "evidence",
+      "title": "test pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "4baa5b5182c1e6b6c670d5c2eb9feb3508990659b4345b00c065df89659f4652",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:aa9f024d39a9f7c7a35f54cdbd255a18d76c20b019267e644bd06131dfb6a015"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0036",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "d05d96ec22a73c4841e1a4494172398ae3408e2bdad6cc9d89152e1b96f34504",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f140b432cf306d3114bb21b1dd5f8555217b80d88a487dd05bdc1f4a32f77af5"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0037",
+      "type": "evidence",
+      "title": "test pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "51c3aaeb51cfc816af3babcc900fefef77ff67ed245b27481ea01afc4ad867b9",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:bd710502e8c3af651953d90f73217134c17a11bbc7d2403a83c0cf91d177616c"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0038",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "9c21f7ec1acc393f419b019d31558d9e7d8d924cb04f2d6834484bd82ea604ba",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:48a7d61d2e3823dada67936ea4fd5f97522f13bb9554e73ddae7f813305b0c0e"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0039",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "1dc640b5c17b0fb68b4756135e5be49a57e1930df320367b76f8a54fe7acc05c",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e2822b3126d3cd0bc31c103cd7f81b40dfa9116f6036622357cd61bdcc610bce"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0040",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "aa9c113edb3caed59617dedeedf46f4669ed28338e18dbcaf18c093b55bcfbd4",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:8fbc614d61bb1cc1e7c310a3c8955f645007e5143c31a21e83bfa200dfb5d123"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0041",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "cceecbbeec06016b283282bc85df821c40fc17b667e61e68bce9f6c3bc6f0494",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:27ff3f22f0b544e30b7229341d04dd3c47b7a730576087bda59f432b94ad8af2"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0042",
+      "type": "evidence",
+      "title": "test pass for CON-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0010",
+        "fingerprint": "b854e67626a98d25e5a47ad9cff0d4943c390fbc83894a4d9bc75b77218c0449",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:88eab6e7f84bfa64779130b08c6d9134938d5c0d20f4a4a8e5b8caead0119104"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0043",
+      "type": "evidence",
+      "title": "test pass for CON-0011",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0011",
+        "fingerprint": "6727c294aa319ef7a3e5252f87d6c723c03fad3f934a1243066eef91fd77c21a",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:7a4b7e97712a91a241528a5fa6691f8068c321ad47ad1e1a82c05da7ed1e482f"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0044",
+      "type": "evidence",
+      "title": "test pass for CON-0012",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0012",
+        "fingerprint": "b4067b33112a989513d0a7055a066d2a7b180b278874bf1701ae9aab612e6578",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f27a88a6dccf253f92c9049fa498b2bf0fc589c92e1ac503993e754be4b71e1d"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0045",
+      "type": "evidence",
+      "title": "test pass for CON-0013",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0013",
+        "fingerprint": "61b78a83456d11521855e9d3ca31b44c80e79a5293da67747a8a41239d4f90a3",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:07d3b63193d0068d5f0924c24d97d66a39ce5fb90e19e1189fd83541a73566c4"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0046",
+      "type": "evidence",
+      "title": "test pass for CON-0014",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0014",
+        "fingerprint": "c70a3d5fb99f8883ac90b92d75e4639fd11492f04339e45f0786a16d4c38ab10",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e616921dc96e167a532ae1798a6ba0512d23e18c7020eff5753cf1708f65d8ab"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0047",
+      "type": "evidence",
+      "title": "test pass for CON-0015",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0015",
+        "fingerprint": "0b1a50741683e047337c7b774aa45400714905295e26829b2ccf3049c7dcaac0",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f8ec3d81d9fe8618738fe7397b1866eac23b3077eb3bb2881f280ac85eed0e6d"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0048",
+      "type": "evidence",
+      "title": "test pass for CON-0016",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0016",
+        "fingerprint": "38ce2f039cf6b2e4245c2158a9187216d5c9e7ca7a9b9eb492e6e55f165ac558",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:082b69600aa6502dca895a59c4d7900ba87c3239f1c2e911e06e988ac527c243"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0049",
+      "type": "evidence",
+      "title": "test pass for CON-0017",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0017",
+        "fingerprint": "7f6ad18b491fe864f9e2ecbc2a02c56cdc04e4a7abb47a1b8d7c3508267770f7",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:89b5bddafbfd1784a142df047bccd96dcbf8fb3e152de0a3d82f4aa625ff7b59"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0050",
+      "type": "evidence",
+      "title": "test pass for CON-0018",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0018",
+        "fingerprint": "ff13124d1b66c20a1999d9dfaf222cd90c0c1cc670772df880f9664b8b1d95a6",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f27a88a6dccf253f92c9049fa498b2bf0fc589c92e1ac503993e754be4b71e1d"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0051",
+      "type": "evidence",
+      "title": "test pass for CON-0019",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0019",
+        "fingerprint": "c61b90553f35e60995dc1cae86e385b293bd54c0e4f01b70071cceccff03cd65",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:4515a74d728efeb8b76367fd3993b3fa44b0cbd8f4aabac52798a450f163567e"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0052",
+      "type": "evidence",
+      "title": "test pass for CON-0020",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0020",
+        "fingerprint": "3ea69b68fa7f0ee81d9311819e199748683444cda7d388faec632b82c6b44046",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:7390606e8a069593a96983a40b1f63772f331b51615cd17a0e5ff6899bf04d47"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "id": "EVD-0053",
+      "type": "evidence",
+      "title": "test pass for CON-0021",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0021",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "Verified fixes for FIND-0001..FIND-0004 (multi-carry behavior uncarry sidecar & rollback, finding_uncarry post-lock TOCTOU/self-lock guard, latest_work_event_index Slice 3 staleness, non-vacuous SC-0001/SC-0002 checks) across clean-HEAD GDD test run RUN-20261204T035454Z-fabadb68 and Standing Rule 1 property regressions.",
+        "references": [
+          "RUN-20261204T035454Z-fabadb68",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f622dcb8a26f551ec586f1ee8a5585449745f1a47ac3061720883af4416a6286"
+      },
+      "created_at": "2026-12-04T04:23:53.038Z",
+      "updated_at": "2026-12-04T04:23:53.038Z"
     }
   ],
   "edges": [
@@ -1522,108 +2135,6 @@
       "created_at": "2026-12-04T03:43:58.253Z"
     },
     {
-      "source": "WORK-0001",
-      "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:35.770Z"
-    },
-    {
-      "source": "SC-0002",
-      "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:35.770Z"
-    },
-    {
-      "source": "SC-0004",
-      "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:35.770Z"
-    },
-    {
-      "source": "CON-0001",
-      "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:35.770Z"
-    },
-    {
-      "source": "CON-0002",
-      "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:35.770Z"
-    },
-    {
-      "source": "WORK-0001",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:36.324Z"
-    },
-    {
-      "source": "SC-0004",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:36.324Z"
-    },
-    {
-      "source": "CON-0001",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:36.324Z"
-    },
-    {
-      "source": "CON-0002",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:36.324Z"
-    },
-    {
-      "source": "WORK-0001",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:36.876Z"
-    },
-    {
-      "source": "SC-0003",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:36.876Z"
-    },
-    {
-      "source": "CON-0001",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:36.876Z"
-    },
-    {
-      "source": "CON-0002",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:36.876Z"
-    },
-    {
-      "source": "CON-0008",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:36.876Z"
-    },
-    {
-      "source": "WORK-0002",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:37.404Z"
-    },
-    {
-      "source": "SC-0001",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:37.404Z"
-    },
-    {
-      "source": "SC-0002",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T03:51:37.404Z"
-    },
-    {
       "source": "EVD-0027",
       "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
       "relation": "verifies",
@@ -1634,11 +2145,167 @@
       "target": "FIND-0005",
       "relation": "blocked_by",
       "created_at": "2026-12-04T03:51:37.916Z"
+    },
+    {
+      "source": "EVD-0028",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:54:54.254Z"
+    },
+    {
+      "source": "EVD-0029",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0030",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0031",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0032",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0033",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0034",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0035",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0036",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0037",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0038",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0039",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0040",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0041",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0042",
+      "target": "CON-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0043",
+      "target": "CON-0011",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0044",
+      "target": "CON-0012",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0045",
+      "target": "CON-0013",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0046",
+      "target": "CON-0014",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0047",
+      "target": "CON-0015",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0048",
+      "target": "CON-0016",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0049",
+      "target": "CON-0017",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0050",
+      "target": "CON-0018",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0051",
+      "target": "CON-0019",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0052",
+      "target": "CON-0020",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
+    },
+    {
+      "source": "EVD-0053",
+      "target": "CON-0021",
+      "relation": "verifies",
+      "created_at": "2026-12-04T04:23:53.038Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 28,
+    "EVD": 54,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,
