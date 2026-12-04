@@ -593,6 +593,718 @@
       },
       "created_at": "2026-12-04T19:36:54.552Z",
       "updated_at": "2026-12-04T19:36:54.552Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-ro-batch-2a-debt-cleanup",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "501cec57-8b0e-408e-8aa5-0e83f78710ca",
+          "subject_id": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "SC-0005",
+            "SC-0006",
+            "CON-0001",
+            "CON-0002",
+            "O-18bdb603",
+            "O-1394d83e",
+            "O-e7df118d"
+          ],
+          "finding_ids": [],
+          "corrects": "sha256:ec41481e67003761f0d8ce732e4082337a21f752f553c521774e0a6869d31ca8",
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-ro-batch-2a-debt-cleanup/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "bbe8bea54b44b55ea2e2b9c0e5c7e22ab8b09fbd",
+        "contract_fingerprint": "91cb4793b951bc49329f4d142431eed6e5522e04a8ff23dae0de527dbf3cd2fa",
+        "code_fingerprint": "368c484859442b0fecef5665876cb58b83eda03ddc779bf9afc2df30de441800",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:2edd45845745ea0c472a939fefd254f1b2dd75a51e24e4196e4d6ad1bb7d323b",
+        "transcript_fingerprint": "sha256:65f72ace9503253c00bed07c8d7ef3e6c279b84c69bdb33494dd04676550114f",
+        "report_path": ".gdd/reviews/GOAL-2026-12-ro-batch-2a-debt-cleanup/501cec57-8b0e-408e-8aa5-0e83f78710ca.report.json",
+        "rung": {
+          "provider": "gemini",
+          "model": "gemini-4-neon-high",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "path_matches_pattern checks outer confinement, expands braces with limit 256, normalizes leading ./ per expanded branch via strip_leading_dot_slashes(branch.trim()).trim(), and returns false for the entire pattern whenever any expanded branch is empty or fails is_pattern_confined, matching validate_applies_to_pattern. Covered by 80 seeded randomized ./ brace trials and 10 unconfined/empty-branch regressions in brace_dot_slash_and_all_branch_confinement_property under passing controller gate EVD-0001.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:1147-1170",
+                "input_origin": "brief changed paths",
+                "expected": "path_matches_pattern strips leading ./ per expanded brace branch and rejects the entire pattern if any expanded branch is empty or unconfined, matching validate_applies_to_pattern (lines 1082-1106).",
+                "observed": "path_matches_pattern rejects empty/unconfined norm_pat, expands braces via expand_braces(norm_pat, 256), cleans each branch with strip_leading_dot_slashes(branch.trim()).trim(), returns false if any cleaned branch is empty or !is_pattern_confined(cleaned), and evaluates single_pattern_matches only if all branches pass."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs:111-172",
+                "input_origin": "brief changed paths",
+                "expected": "Deterministic offline property test covering ./ per-branch normalization and whole-pattern rejection of empty or unconfined branches.",
+                "observed": "brace_dot_slash_and_all_branch_confinement_property runs 80 seeded RNG trials with 0..=3 ./ prefixes inside and outside braces plus 10 unconfined/empty-branch patterns asserting validate_applies_to_pattern and path_matches_pattern agree."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate results",
+                "expected": "Controller test registry entry T-b7f1016d covering **/*.rs passes on clean HEAD code.",
+                "observed": "Gates at HEAD reports 1 required, 1 passed (T-b7f1016d group **/*.rs, 55 files, run_pass, EVD-0001, dirty=false on commit a8e675f4 with only .gdd/ metadata commits up to HEAD bbe8bea5)."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "with_detached_git_worktree trims only trailing CR/LF characters from git rev-parse --show-prefix via trim_end_matches(['\\r', '\\n']), preserving leading spaces in subdirectory prefixes before joining onto the detached worktree path. Verified end-to-end in a real ' sub' directory by batch_2a_debt_cleanup_leading_space_subdir_e2e under passing controller gate EVD-0001.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1985-2035",
+                "input_origin": "brief changed paths",
+                "expected": "with_detached_git_worktree preserves leading spaces from git rev-parse --show-prefix using trim_end_matches(['\\r', '\\n']).",
+                "observed": "Lines 1995-2002 use prefix_out.stdout.trim_end_matches(['\\r', '\\n']).to_string() and pass rel_prefix to wt_path.join(rel_prefix) at line 2033."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/tests/ro_cli_e2e.rs:6978-7079",
+                "input_origin": "brief changed paths",
+                "expected": "CLI E2E test executing ro close-check --head HEAD inside a leading-space subdirectory.",
+                "observed": "batch_2a_debt_cleanup_leading_space_subdir_e2e initializes a git repository with workspace in repo_root.join(\" sub\") and asserts ro close-check --goal GOAL-1 --head HEAD --json returns passed == true."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0001",
+                "input_origin": "controller gate results",
+                "expected": "Controller clean-HEAD test run includes crates/ro-cli/tests/ro_cli_e2e.rs and passes.",
+                "observed": "EVD-0001 (RUN-20261204T184854Z-a8e675f4) passed cargo test --offline across all 55 workspace .rs files including crates/ro-cli/tests/ro_cli_e2e.rs."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "stage_behaviors in migrate_from_gdd validates each raw applies_to pattern with validate_applies_to_pattern (mapping errors to CoreError::MigrationSourceInvalid) and persists pat.trim().to_string() on BehaviorRecord. Covered across 25 seeded randomized whitespace-padding trials and invalid-glob rejection in migrate_from_gdd_trims_persisted_applies_to_property under passing controller gate EVD-0001.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:712-736",
+                "input_origin": "brief changed paths",
+                "expected": "migrate_from_gdd validates raw applies_to entries returning MigrationSourceInvalid on invalid globs and persists trimmed strings.",
+                "observed": "stage_behaviors iterates raw_applies_to, calls validate_applies_to_pattern(pat) mapping errors to CoreError::MigrationSourceInvalid, and pushes pat.trim().to_string() into BehaviorRecord.applies_to."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs:175-281",
+                "input_origin": "brief changed paths",
+                "expected": "Property test verifying trimmed canonical and SQLite-indexed applies_to plus MigrationSourceInvalid rejection.",
+                "observed": "migrate_from_gdd_trims_persisted_applies_to_property runs 25 randomized whitespace-padded trials asserting trimmed BehaviorRecord and RoIndex entries, and asserts CoreError::MigrationSourceInvalid on \"  {src/a.rs,../escape.rs}  \"."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0001",
+                "input_origin": "controller gate results",
+                "expected": "Controller clean-HEAD test run executes batch_2a_debt_cleanup_properties.rs and passes.",
+                "observed": "EVD-0001 (RUN-20261204T184854Z-a8e675f4) passed cargo test --offline across all 55 workspace .rs files including crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "head_attestation_matches passes -c diff.relative=false alongside -c core.quotePath=false and --no-renames to git diff --name-only --no-renames -z, ensuring repo-root-relative diff paths match rel_prefix/.ro/ even when git config diff.relative=true while non-.ro/ changes fail closed. Covered by diff_relative_true_close_check_standing_property (in ' sub' and 'café/ sub') and batch_2a_debt_cleanup_leading_space_subdir_e2e under passing controller gate EVD-0001.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:4892-4948",
+                "input_origin": "brief changed paths",
+                "expected": "head_attestation_matches passes -c diff.relative=false to git diff so subdir .ro/-only standing passes under diff.relative=true and non-.ro/ edits fail closed.",
+                "observed": "Lines 4917-4929 pass -c core.quotePath=false -c diff.relative=false --no-optional-locks diff --name-only --no-renames -z and compare every emitted path against rel_prefix/.ro and rel_prefix/.ro/."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs:284-400",
+                "input_origin": "brief changed paths",
+                "expected": "Property test setting git config diff.relative=true in subdirectories and verifying .ro/-only pass and source-edit fail-closed.",
+                "observed": "diff_relative_true_close_check_standing_property configures diff.relative=true for both \" sub\" and \"café/ sub\", asserting .ro/-only commit standing passes and a subsequent src/a.rs edit fails closed."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0001",
+                "input_origin": "controller gate results",
+                "expected": "Controller clean-HEAD test run passes.",
+                "observed": "EVD-0001 passed cargo test --offline on clean commit a8e675f4."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0005",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "All three named sibling close-check test fixtures (batch_2a_slice_2_properties.rs, ro_cli_e2e.rs, adversarial_runner.rs) consistently ignore .ro/ro-index.sqlite*, .ro/*.lock, and .ro/**/*.lock (or repo-root **/ro-index.sqlite*, **/.ro/*.lock, **/.ro/**/*.lock for nested subdir repo), preventing .ro/.goals-create.lock or other locks from being tracked. Verified by git ls-files assertions in batch_2a_slice_2_properties.rs, batch_2a_debt_cleanup_properties.rs, and ro_cli_e2e.rs under passing controller gate EVD-0001.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_slice_2_properties.rs:547-572",
+                "input_origin": "brief changed paths",
+                "expected": "Ignores SQLite index and all .ro lock files including .goals-create.lock and verifies none are tracked.",
+                "observed": "Writes **/ro-index.sqlite*, **/.ro/*.lock, and **/.ro/**/*.lock to repo .gitignore and calls assert_no_tracked_sqlite_or_locks() after both commits."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/tests/ro_cli_e2e.rs:4530,5759,6117,6939,7057",
+                "input_origin": "brief changed paths",
+                "expected": "All close-check/hygiene E2E fixtures consistently ignore .ro/ro-index.sqlite*, .ro/*.lock, and .ro/**/*.lock.",
+                "observed": "All five .gitignore writes use \".ro/ro-index.sqlite*\\n.ro/*.lock\\n.ro/**/*.lock\\n\", and batch_2a_debt_cleanup_leading_space_subdir_e2e asserts git ls-files tracks zero sqlite or .lock files at lines 7070-7073."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/adversarial_runner.rs:966-968",
+                "input_origin": "brief changed paths",
+                "expected": "Adversarial runner git hygiene fixture ignores .ro/ro-index.sqlite*, .ro/*.lock, and .ro/**/*.lock.",
+                "observed": "Writes \".ro/ro-index.sqlite*\\n.ro/*.lock\\n.ro/**/*.lock\\n\" to ws.path().join(\".gitignore\")."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs:404-457",
+                "input_origin": "brief changed paths",
+                "expected": "Property test proving goal_create (.ro/.goals-create.lock) and store/goal locks are excluded by gitignore.",
+                "observed": "gitignore_excludes_all_ro_locks_property runs init, goal_create, evidence_record, git add -A, git commit, and asserts zero tracked sqlite or .ro/*.lock files via git ls-files."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0001",
+                "input_origin": "controller gate results",
+                "expected": "Controller clean-HEAD test run passes.",
+                "observed": "EVD-0001 passed cargo test --offline across all 55 workspace .rs files."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0006",
+            "result": "findings",
+            "finding_refs": [
+              "sc0006-unverified-ci-gate"
+            ],
+            "rationale": "Local deterministic offline property tests (batch_2a_debt_cleanup_properties.rs, batch_2a_slice_2_properties.rs), CLI E2E coverage (ro_cli_e2e.rs), and formal invariant proofs (docs/invariants/batch-2a-debt-cleanup.md) are present and verified via controller gate EVD-0001 / Gates at HEAD and code inspection. However, the 3-OS GitHub Actions CI clause (ubuntu-latest, macos-latest, windows-latest) has no controller-produced gate evidence: only producer-recorded claim EVD-0007 (actor: agent, events.jsonl:12) cites CI run 47401491093, and controller-recorded advisor review EVD-0010 explicitly confirms gh CI lookup was not performed. Reported as finding sc0006-unverified-ci-gate routed to gates:.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate results",
+                "expected": "Controller-produced gate results covering offline property tests, CLI E2E, and 3-OS GitHub Actions CI.",
+                "observed": "Gates at HEAD (EVD-0001, T-b7f1016d) verifies local cargo test --offline (55 .rs files, dirty=false) but includes no controller-produced 3-OS GitHub Actions CI gate result."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0007",
+                "input_origin": "producer claims",
+                "expected": "Controller-produced verification of 3-OS GitHub Actions CI.",
+                "observed": "EVD-0007 is an agent-recorded producer claim (events.jsonl:12) citing GitHub Actions CI run 47401491093 on commit a798aa0b25b70af29b90f9347e55d2243f49fc97; producer assertions are claims, not controller gate evidence."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0010",
+                "input_origin": "controller independent review record",
+                "expected": "Independent verification of all SC-0006 clauses including 3-OS CI.",
+                "observed": "EVD-0010 states that gh CI lookup was refused by session permissions and CI run 47401491093 remained producer-cited."
+              },
+              {
+                "kind": "code",
+                "reference": "docs/invariants/batch-2a-debt-cleanup.md:1-54",
+                "input_origin": "brief changed paths",
+                "expected": "Formal invariant proofs documented at docs/invariants/batch-2a-debt-cleanup.md.",
+                "observed": "Document exists at docs/invariants/batch-2a-debt-cleanup.md and formally states and proves invariants I1-I5."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Every one of the five fixes has a corresponding deterministic offline test that would fail on pre-fix code: brace_dot_slash_and_all_branch_confinement_property (SC-0001), batch_2a_debt_cleanup_leading_space_subdir_e2e (SC-0002), migrate_from_gdd_trims_persisted_applies_to_property (SC-0003), diff_relative_true_close_check_standing_property (SC-0004), and gitignore_excludes_all_ro_locks_property plus assert_no_tracked_sqlite_or_locks in batch_2a_slice_2_properties.rs (SC-0005). All pass offline under controller gate EVD-0001.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs:110-457",
+                "input_origin": "brief changed paths",
+                "expected": "Deterministic offline property tests covering the fixed bugs.",
+                "observed": "Contains 4 deterministic offline tests using fixed StdRng seeds and fixed clocks covering brace ./ & confinement, migration applies_to trimming, diff.relative=true subdir standing, and exhaustive .ro lock gitignore exclusion."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/tests/ro_cli_e2e.rs:6978-7079",
+                "input_origin": "brief changed paths",
+                "expected": "Deterministic offline test exercising with_detached_git_worktree in a leading-space subdirectory.",
+                "observed": "batch_2a_debt_cleanup_leading_space_subdir_e2e runs offline against a local temp git repository with subdir \" sub\" and diff.relative=true."
+              },
+              {
+                "kind": "record",
+                "reference": "EVD-0001",
+                "input_origin": "controller gate results",
+                "expected": "All deterministic offline tests pass under cargo test --offline.",
+                "observed": "EVD-0001 (RUN-20261204T184854Z-a8e675f4) passed cargo test --offline cleanly (dirty=false)."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "All five implicit invariants across the fixes (I1 brace normalization & all-branch confinement equivalence, I2 lossless leading-space preservation in detached worktree prefix, I3 migration applies_to trim equivalence, I4 diff.relative configuration independence, and I5 exhaustive disposable lock exclusion) are explicitly identified and soundly proved in docs/invariants/batch-2a-debt-cleanup.md against the actual code at HEAD, with no counterexamples found inside the operating envelope.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "docs/invariants/batch-2a-debt-cleanup.md:1-54",
+                "input_origin": "brief changed paths",
+                "expected": "All implicit invariants across the five fixes formally stated and proved.",
+                "observed": "States and proves I1-I5 with direct correspondence to traceability.rs, acp.rs, migrate.rs, engine.rs, and test .gitignore rules; manual counterexample hunting across edge cases (./{,b}/a.rs, ./{../a,b}, leading spaces, diff.relative=true, .goals-create.lock) confirmed all five proofs hold."
+              }
+            ]
+          },
+          {
+            "check_id": "O-18bdb603",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The fixes to with_detached_git_worktree (acp.rs:1995-2002) and head_attestation_matches (engine.rs:4919-4920) make read-only detached-HEAD close-check work accurately in leading-space subdirectories and under git config diff.relative=true while preserving fail-closed rejection of non-.ro/ edits, RAII cleanup, read-only zero-lock/zero-index guarantees, and durable .ro/close-attempts/ receipts (B-65bcbba4).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:1985-2039",
+                "input_origin": "brief changed paths",
+                "expected": "Detached-HEAD close-check preserves read-only RAII worktree isolation and resolves leading-space subdirs accurately.",
+                "observed": "Preserves leading spaces in rel_prefix via trim_end_matches(['\\r', '\\n']) while retaining dash-free rev validation and DetachedWorktreeGuard cleanup."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:4892-4948",
+                "input_origin": "brief changed paths",
+                "expected": "Commit standing check passes on .ro/-only commits and fails closed on non-.ro/ changes regardless of diff.relative.",
+                "observed": "Adds -c diff.relative=false to git diff --name-only --no-renames -z, preserving fail-closed checking against rel_prefix/.ro/."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate results",
+                "expected": "All close-check property and E2E tests pass.",
+                "observed": "T-b7f1016d (EVD-0001) passed all 55 workspace .rs files including batch_2a_slice_2_properties.rs, batch_2a_debt_cleanup_properties.rs, and ro_cli_e2e.rs."
+              }
+            ]
+          },
+          {
+            "check_id": "O-1394d83e",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The fix in traceability::path_matches_pattern (traceability.rs:1153-1170) preserves and strengthens brace-expanded workspace glob confinement so behavior lifecycle commands and audit matching agree with validate_applies_to_pattern on per-branch ./ normalization and reject any pattern containing an empty or unconfined brace branch (B-945b55cd).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:1082-1170",
+                "input_origin": "brief changed paths",
+                "expected": "Behavior glob validation and matching preserve workspace confinement and agree on brace-expanded ./ branches.",
+                "observed": "path_matches_pattern now normalizes leading ./ per expanded branch and fails closed on any empty or unconfined expanded branch, matching validate_applies_to_pattern."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate results",
+                "expected": "Behavior governance and traceability test suites pass.",
+                "observed": "T-b7f1016d (EVD-0001) passed all 55 workspace .rs files including batch_2a_slice_1_properties.rs, batch_2a_minor_findings_properties.rs, batch_2a_debt_cleanup_properties.rs, and ro_cli_e2e.rs."
+              }
+            ]
+          },
+          {
+            "check_id": "O-e7df118d",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The fix in migrate::stage_behaviors (migrate.rs:712-725) trims persisted applies_to patterns on imported BehaviorRecord values while preserving MigrationSourceInvalid rejection for invalid globs and leaving all other migration data preservation guarantees intact without silent data loss (B-74ab0d91).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:712-736",
+                "input_origin": "brief changed paths",
+                "expected": "migrate-from-gdd preserves migrated behavior state without silent data loss while canonicalizing trimmed applies_to globs and rejecting invalid globs.",
+                "observed": "Validates every raw applies_to pattern via validate_applies_to_pattern (returning MigrationSourceInvalid on failure) and persists pat.trim().to_string() on BehaviorRecord."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate results",
+                "expected": "Migration test suites pass.",
+                "observed": "T-b7f1016d (EVD-0001) passed all 55 workspace .rs files including batch_2a_slice_3_properties.rs, batch_2a_debt_cleanup_properties.rs, and ro_cli_e2e.rs."
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "sc0006-unverified-ci-gate": "FIND-0001"
+        }
+      },
+      "created_at": "2026-12-04T19:49:21.268Z",
+      "updated_at": "2026-12-04T19:49:21.268Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "SC-0006 requires 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) to pass cleanly, but no controller-produced gate evidence verifies CI run 47401491093: .gdd/goals/GOAL-2026-12-ro-batch-2a-debt-cleanup/registry.json:15-120 only records local cargo test --offline (T-b7f1016d / EVD-0001), .gdd/goals/GOAL-2026-12-ro-batch-2a-debt-cleanup/events.jsonl:12 shows EVD-0007 was recorded by actor \"agent\" (producer claim, not a controller gate), and EVD-0010 (.gdd/goals/GOAL-2026-12-ro-batch-2a-debt-cleanup/graph.json:586) confirms gh CI lookup was not performed. Reproducing command: `sed -n '12p' .gdd/goals/GOAL-2026-12-ro-batch-2a-debt-cleanup/events.jsonl` (shows `\"actor\":\"agent\"` for `EVD-0007` while `registry.json` has no CI gate). Effort to fix: Small — attach controller-verified gate evidence for CI run 47401491093 (`gh run view 47401491093 --json databaseId,workflowName,event,status,conclusion,headBranch,headSha,url,createdAt,updatedAt,jobs`) or adjudicate/amend the external CI clause of SC-0006.",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "SC-0006 requires 3-OS GitHub Actions CI (ubuntu-latest, macos-latest, windows-latest) to pass cleanly, but no controller-produced gate evidence verifies CI run 47401491093: .gdd/goals/GOAL-2026-12-ro-batch-2a-debt-cleanup/registry.json:15-120 only records local cargo test --offline (T-b7f1016d / EVD-0001), .gdd/goals/GOAL-2026-12-ro-batch-2a-debt-cleanup/events.jsonl:12 shows EVD-0007 was recorded by actor \"agent\" (producer claim, not a controller gate), and EVD-0010 (.gdd/goals/GOAL-2026-12-ro-batch-2a-debt-cleanup/graph.json:586) confirms gh CI lookup was not performed. Reproducing command: `sed -n '12p' .gdd/goals/GOAL-2026-12-ro-batch-2a-debt-cleanup/events.jsonl` (shows `\"actor\":\"agent\"` for `EVD-0007` while `registry.json` has no CI gate). Effort to fix: Small — attach controller-verified gate evidence for CI run 47401491093 (`gh run view 47401491093 --json databaseId,workflowName,event,status,conclusion,headBranch,headSha,url,createdAt,updatedAt,jobs`) or adjudicate/amend the external CI clause of SC-0006.",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
+        "review_id": "REV-0001",
+        "report_key": "sc0006-unverified-ci-gate",
+        "check_ids": [
+          "SC-0006"
+        ],
+        "impact": {
+          "target_id": null,
+          "explanation": null
+        },
+        "review_evidence": [
+          {
+            "kind": "record",
+            "reference": "Gates at HEAD",
+            "input_origin": "controller gate results",
+            "expected": "Controller-produced gate evidence covering the 3-OS GitHub Actions CI clause of SC-0006.",
+            "observed": "Gates at HEAD contains only T-b7f1016d (local cargo test --offline over **/*.rs, 55 files, run_pass) and no 3-OS GitHub Actions CI gate result."
+          },
+          {
+            "kind": "record",
+            "reference": ".gdd/goals/GOAL-2026-12-ro-batch-2a-debt-cleanup/registry.json",
+            "input_origin": "controller test registry",
+            "expected": "Registry or controller gate record attesting to 3-OS GitHub Actions CI.",
+            "observed": "registry.json lines 15-120 contain a single entry T-b7f1016d (local cargo test --offline on commit a8e675f4)."
+          },
+          {
+            "kind": "record",
+            "reference": "EVD-0007",
+            "input_origin": "producer claims",
+            "expected": "Controller-produced CI gate evidence rather than an agent-authored claim.",
+            "observed": "EVD-0007 is listed under Producer claims (actor: agent in .gdd/goals/GOAL-2026-12-ro-batch-2a-debt-cleanup/events.jsonl:12) citing CI run 47401491093."
+          },
+          {
+            "kind": "record",
+            "reference": "EVD-0010",
+            "input_origin": "controller independent review record",
+            "expected": "Independent verification of GitHub Actions CI run 47401491093.",
+            "observed": "EVD-0010 explicitly records that gh CI lookup was refused by session permissions and CI run 47401491093 remained producer-cited."
+          },
+          {
+            "kind": "command",
+            "reference": "sed -n '12p' .gdd/goals/GOAL-2026-12-ro-batch-2a-debt-cleanup/events.jsonl",
+            "input_origin": "canonical goal event log",
+            "expected": "Controller-authored gate event for 3-OS CI evidence EVD-0007.",
+            "observed": "Line 12 records EVT-000012 for EVD-0007 with \"actor\":\"agent\" rather than \"actor\":\"controller\"."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0006"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-04T19:49:21.268Z",
+          "by": "controller"
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Recorded controller-attributed verbatim gh run view 47401491093 JSON receipt in EVD-0011 proving ubuntu-latest (145280793568), windows-latest (145280794086), and macos-latest (145280794216) all concluded success on pushed commit a798aa0b25b70af29b90f9347e55d2243f49fc97, with empty diff outside .gdd through HEAD and clean-HEAD T-b7f1016d PASS (RUN-20261204T184854Z-a8e675f4).",
+          "evidence": [
+            "EVD-0011"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-04T19:50:43.610Z"
+        },
+        "resolution": "Recorded controller-attributed verbatim gh run view 47401491093 JSON receipt in EVD-0011 proving ubuntu-latest (145280793568), windows-latest (145280794086), and macos-latest (145280794216) all concluded success on pushed commit a798aa0b25b70af29b90f9347e55d2243f49fc97, with empty diff outside .gdd through HEAD and clean-HEAD T-b7f1016d PASS (RUN-20261204T184854Z-a8e675f4)."
+      },
+      "created_at": "2026-12-04T19:49:21.268Z",
+      "updated_at": "2026-12-04T19:50:43.610Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "Controller-captured 3-OS GitHub Actions CI run 47401491093 and clean-HEAD local gate RUN-20261204T184854Z-a8e675f4",
+      "status": "verified",
+      "attributes": {
+        "ci_command": "gh run view 47401491093 --json databaseId,workflowName,event,status,conclusion,headBranch,headSha,url,createdAt,updatedAt,jobs",
+        "ci_run": {
+          "conclusion": "success",
+          "createdAt": "2026-12-04T18:47:41Z",
+          "databaseId": 47401491093,
+          "event": "push",
+          "headBranch": "goal/goal-2026-12-ro-batch-2a-debt-cleanup",
+          "headSha": "a798aa0b25b70af29b90f9347e55d2243f49fc97",
+          "jobs": [
+            {
+              "completedAt": "2026-12-04T18:48:49Z",
+              "conclusion": "success",
+              "databaseId": 145280793568,
+              "name": "Test (ubuntu-latest)",
+              "startedAt": "2026-12-04T18:47:45Z",
+              "status": "completed",
+              "steps": [
+                {
+                  "completedAt": "2026-12-04T18:47:47Z",
+                  "conclusion": "success",
+                  "name": "Set up job",
+                  "number": 1,
+                  "startedAt": "2026-12-04T18:47:46Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:47:48Z",
+                  "conclusion": "success",
+                  "name": "Checkout repository",
+                  "number": 2,
+                  "startedAt": "2026-12-04T18:47:47Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:47:49Z",
+                  "conclusion": "success",
+                  "name": "Install Rust stable toolchain",
+                  "number": 3,
+                  "startedAt": "2026-12-04T18:47:49Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:48:46Z",
+                  "conclusion": "success",
+                  "name": "Run workspace test suite",
+                  "number": 4,
+                  "startedAt": "2026-12-04T18:47:49Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:48:46Z",
+                  "conclusion": "success",
+                  "name": "Run cross-platform filesystem integration suite",
+                  "number": 5,
+                  "startedAt": "2026-12-04T18:48:46Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:48:47Z",
+                  "conclusion": "success",
+                  "name": "Post Checkout repository",
+                  "number": 10,
+                  "startedAt": "2026-12-04T18:48:46Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:48:47Z",
+                  "conclusion": "success",
+                  "name": "Complete job",
+                  "number": 11,
+                  "startedAt": "2026-12-04T18:48:47Z",
+                  "status": "completed"
+                }
+              ],
+              "url": "https://github.com/rowillis/ro-core/actions/runs/47401491093/job/145280793568"
+            },
+            {
+              "completedAt": "2026-12-04T18:51:15Z",
+              "conclusion": "success",
+              "databaseId": 145280794086,
+              "name": "Test (windows-latest)",
+              "startedAt": "2026-12-04T18:47:45Z",
+              "status": "completed",
+              "steps": [
+                {
+                  "completedAt": "2026-12-04T18:47:47Z",
+                  "conclusion": "success",
+                  "name": "Set up job",
+                  "number": 1,
+                  "startedAt": "2026-12-04T18:47:46Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:47:54Z",
+                  "conclusion": "success",
+                  "name": "Checkout repository",
+                  "number": 2,
+                  "startedAt": "2026-12-04T18:47:47Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:48:01Z",
+                  "conclusion": "success",
+                  "name": "Install Rust stable toolchain",
+                  "number": 3,
+                  "startedAt": "2026-12-04T18:47:54Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:51:11Z",
+                  "conclusion": "success",
+                  "name": "Run workspace test suite",
+                  "number": 4,
+                  "startedAt": "2026-12-04T18:48:01Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:51:12Z",
+                  "conclusion": "success",
+                  "name": "Run cross-platform filesystem integration suite",
+                  "number": 5,
+                  "startedAt": "2026-12-04T18:51:11Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:51:14Z",
+                  "conclusion": "success",
+                  "name": "Post Checkout repository",
+                  "number": 10,
+                  "startedAt": "2026-12-04T18:51:12Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:51:14Z",
+                  "conclusion": "success",
+                  "name": "Complete job",
+                  "number": 11,
+                  "startedAt": "2026-12-04T18:51:14Z",
+                  "status": "completed"
+                }
+              ],
+              "url": "https://github.com/rowillis/ro-core/actions/runs/47401491093/job/145280794086"
+            },
+            {
+              "completedAt": "2026-12-04T18:49:42Z",
+              "conclusion": "success",
+              "databaseId": 145280794216,
+              "name": "Test (macos-latest)",
+              "startedAt": "2026-12-04T18:47:46Z",
+              "status": "completed",
+              "steps": [
+                {
+                  "completedAt": "2026-12-04T18:47:49Z",
+                  "conclusion": "success",
+                  "name": "Set up job",
+                  "number": 1,
+                  "startedAt": "2026-12-04T18:47:48Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:47:52Z",
+                  "conclusion": "success",
+                  "name": "Checkout repository",
+                  "number": 2,
+                  "startedAt": "2026-12-04T18:47:49Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:47:53Z",
+                  "conclusion": "success",
+                  "name": "Install Rust stable toolchain",
+                  "number": 3,
+                  "startedAt": "2026-12-04T18:47:52Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:49:36Z",
+                  "conclusion": "success",
+                  "name": "Run workspace test suite",
+                  "number": 4,
+                  "startedAt": "2026-12-04T18:47:53Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:49:37Z",
+                  "conclusion": "success",
+                  "name": "Run cross-platform filesystem integration suite",
+                  "number": 5,
+                  "startedAt": "2026-12-04T18:49:36Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:49:38Z",
+                  "conclusion": "success",
+                  "name": "Post Checkout repository",
+                  "number": 10,
+                  "startedAt": "2026-12-04T18:49:37Z",
+                  "status": "completed"
+                },
+                {
+                  "completedAt": "2026-12-04T18:49:39Z",
+                  "conclusion": "success",
+                  "name": "Complete job",
+                  "number": 11,
+                  "startedAt": "2026-12-04T18:49:38Z",
+                  "status": "completed"
+                }
+              ],
+              "url": "https://github.com/rowillis/ro-core/actions/runs/47401491093/job/145280794216"
+            }
+          ],
+          "status": "completed",
+          "updatedAt": "2026-12-04T18:51:16Z",
+          "url": "https://github.com/rowillis/ro-core/actions/runs/47401491093",
+          "workflowName": "CI"
+        },
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0006",
+        "fingerprint": "616b7b5d3a3509f99abe52e899292aef080793ad980e669ac7f0a9dd6fd6bc96",
+        "summary": "GitHub Actions CI run 47401491093 on pushed code commit a798aa0b25b70af29b90f9347e55d2243f49fc97 (git diff a798aa0..HEAD outside .gdd is empty) passed all 3 OS jobs: Test (ubuntu-latest) 145280793568, Test (windows-latest) 145280794086, Test (macos-latest) 145280794216, with full gh run view JSON attached in attributes.ci_run alongside clean-HEAD T-b7f1016d (RUN-20261204T184854Z-a8e675f4, 55/55 invocations).",
+        "references": [
+          "https://github.com/rowillis/ro-core/actions/runs/47401491093",
+          "https://github.com/rowillis/ro-core/actions/runs/47401491093/job/145280793568",
+          "https://github.com/rowillis/ro-core/actions/runs/47401491093/job/145280794086",
+          "https://github.com/rowillis/ro-core/actions/runs/47401491093/job/145280794216",
+          ".gdd/test-runs/RUN-20261204T184854Z-a8e675f4.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T19:50:43.126Z",
+      "updated_at": "2026-12-04T19:50:43.126Z"
     }
   ],
   "edges": [
@@ -745,12 +1457,24 @@
       "target": "GOAL-2026-12-ro-batch-2a-debt-cleanup",
       "relation": "verifies",
       "created_at": "2026-12-04T19:36:54.552Z"
+    },
+    {
+      "source": "FIND-0001",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-04T19:49:21.268Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "SC-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-04T19:50:43.126Z"
     }
   ],
   "next_sequences": {
     "WORK": 2,
-    "EVD": 11,
-    "FIND": 1,
+    "EVD": 12,
+    "FIND": 2,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
@@ -759,7 +1483,7 @@
     "SPEC": 1,
     "SRC": 2,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 7,
     "CON": 3
