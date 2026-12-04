@@ -24,14 +24,14 @@
     {
       "id": "Q-0001",
       "question": "Should effort_to_fix use a closed enum (trivial|small|medium|large) plus an optional scope note on FindingRecord, or a single free-form string?",
-      "status": "open",
-      "answer": null
+      "status": "answered",
+      "answer": "Use closed enum trivial|small|medium|large plus optional trimmed scope_note on findings, degrading gracefully when omitted on legacy records."
     },
     {
       "id": "Q-0002",
       "question": "Should ro-core adversarial advisor and certifier prompt contracts require effort_to_fix on every reported finding, including non-blocking minor findings?",
-      "status": "open",
-      "answer": null
+      "status": "answered",
+      "answer": "Yes: require effort_to_fix on every reported finding (blocking and advisory) in new ro-adversarial/1 reports, while tolerating omitted effort_to_fix on legacy findings."
     }
   ],
   "constraints": [],
@@ -52,5 +52,5 @@
     "PLAN": 1
   },
   "created_at": "2026-12-04T18:40:15.265Z",
-  "updated_at": "2026-12-04T18:40:15.265Z"
+  "updated_at": "2026-12-04T22:41:30.700Z"
 }

@@ -3,7 +3,7 @@
   "id": "O-69e18148",
   "statement": "ro migrate-from-gdd losslessly imports all legacy GDD state (registries, edges, test-paths, provenance, acknowledgements, work/finding/evidence metadata, directory plans, and migrated goals) and passes a full offline dogfood cutover dry-run of ro-core.",
   "area_id": "AREA-durable-storage",
-  "status": "proposed",
+  "status": "confirmed",
   "kind": "delivered",
   "source": {"goal_ids":[],"idea_ids":["IDEA-2026-12-ro-pre-cutover-parity-and-readiness"],"plans":[]},
   "proposed_by": {
@@ -12,14 +12,26 @@
     "at": "2026-12-04T22:05:30.656Z"
   },
   "amended_by": [],
-  "approvals": [],
+  "approvals": [
+    {
+      "action": "confirm",
+      "approved_by": "Rodney Willis",
+      "at": "2026-12-04T22:41:31.888Z"
+    }
+  ],
   "history": [
     {
       "at": "2026-12-04T22:05:30.656Z",
       "actor": "agent",
       "action": "propose"
+    },
+    {
+      "at": "2026-12-04T22:41:31.888Z",
+      "actor": "controller",
+      "action": "confirm",
+      "approved_by": "Rodney Willis"
     }
   ],
   "created_at": "2026-12-04T22:05:30.656Z",
-  "updated_at": "2026-12-04T22:05:30.656Z"
+  "updated_at": "2026-12-04T22:41:31.888Z"
 }

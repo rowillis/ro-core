@@ -3,7 +3,7 @@
   "id": "O-560e9004",
   "statement": "ro supports durable open-remainder ideas (refine, evaluate, rename, reopen, to-plan, to-goal) and the three-level markdown plan lifecycle (create, specify, slice, content-digest approve, ready/unready, emit, to-goal, drop, remainder-checked close).",
   "area_id": "AREA-delivery-engine",
-  "status": "proposed",
+  "status": "confirmed",
   "kind": "delivered",
   "source": {"goal_ids":[],"idea_ids":["IDEA-2026-12-ro-pre-cutover-parity-and-readiness"],"plans":[]},
   "proposed_by": {
@@ -12,14 +12,26 @@
     "at": "2026-12-04T22:05:29.719Z"
   },
   "amended_by": [],
-  "approvals": [],
+  "approvals": [
+    {
+      "action": "confirm",
+      "approved_by": "Rodney Willis",
+      "at": "2026-12-04T22:41:31.395Z"
+    }
+  ],
   "history": [
     {
       "at": "2026-12-04T22:05:29.719Z",
       "actor": "agent",
       "action": "propose"
+    },
+    {
+      "at": "2026-12-04T22:41:31.395Z",
+      "actor": "controller",
+      "action": "confirm",
+      "approved_by": "Rodney Willis"
     }
   ],
   "created_at": "2026-12-04T22:05:29.719Z",
-  "updated_at": "2026-12-04T22:05:29.719Z"
+  "updated_at": "2026-12-04T22:41:31.395Z"
 }

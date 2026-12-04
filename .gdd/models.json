@@ -20,13 +20,13 @@
     ],
     "coder": [
       {
-        "provider": "claude",
-        "model": "claude-sonnet-5-5",
+        "provider": "gemini",
+        "model": "claude-sonnet-5-5-high",
         "reasoning": "high"
       },
       {
-        "provider": "gemini",
-        "model": "gemini-4-neon-high",
+        "provider": "claude",
+        "model": "claude-sonnet-5-5",
         "reasoning": "high"
       },
       {
@@ -38,8 +38,8 @@
     "planner": [
       {
         "provider": "gemini",
-        "model": "gemini-4-neon-high",
-        "reasoning": "high"
+        "model": "claude-opus-5-5-medium",
+        "reasoning": "medium"
       },
       {
         "provider": "claude",
@@ -55,7 +55,7 @@
     "advisor": [
       {
         "provider": "gemini",
-        "model": "gemini-4-neon-high",
+        "model": "claude-opus-5-5-high",
         "reasoning": "high"
       },
       {
@@ -72,7 +72,7 @@
     "certifier": [
       {
         "provider": "gemini",
-        "model": "gemini-4-neon-high",
+        "model": "claude-opus-5-5-high",
         "reasoning": "high"
       },
       {
@@ -85,20 +85,6 @@
         "model": "grok-4.7",
         "reasoning": "high"
       }
-    ]
-  },
-  "rotate": {
-    "advisor": [
-      0,
-      1
-    ],
-    "certifier": [
-      0,
-      1
-    ],
-    "coder": [
-      0,
-      1
     ]
   }
 }
