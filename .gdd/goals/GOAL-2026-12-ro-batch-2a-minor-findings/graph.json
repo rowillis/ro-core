@@ -143,6 +143,46 @@
       },
       "created_at": "2026-12-04T11:34:08.965Z",
       "updated_at": "2026-12-04T11:34:08.965Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "Registry test run fail",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+        "fingerprint": "sha256:bfb05cb1fdd756dd855c1c75b24461a95b0738f46bd8193ed347aedcb0b16350",
+        "commit": "2747b38eadca7bac759ea8ae1751a8e1b29d721e",
+        "dirty": false,
+        "tests": 1,
+        "passed": 0,
+        "failed": 1,
+        "untraced_skipped": [],
+        "duration_ms": 1894237,
+        "run_id": "RUN-20261204T113421Z-2747b38e",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "42acd387a4b2e6e1806a6c9e8fc2bbd0b69114dc84daafd11f9cfcbbddba86b2",
+        "entries_pass": 0,
+        "entries_pending": 1,
+        "entries_fail": 0,
+        "exit_only_entries": 0,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T113421Z-2747b38e.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "267b7a2cbe30bec7eb784ab1cef658076625d9db934b15a9cad7e5a9371a01dc"
+      },
+      "created_at": "2026-12-04T11:34:21.937Z",
+      "updated_at": "2026-12-04T11:34:21.937Z"
     }
   ],
   "edges": [
@@ -235,11 +275,17 @@
       "target": "SRC-0001",
       "relation": "implements",
       "created_at": "2026-12-04T11:34:08.965Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "verifies",
+      "created_at": "2026-12-04T11:34:21.937Z"
     }
   ],
   "next_sequences": {
     "WORK": 2,
-    "EVD": 1,
+    "EVD": 2,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,

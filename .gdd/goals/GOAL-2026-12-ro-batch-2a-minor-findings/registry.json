@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
-  "revision": 1,
-  "digest": "cff5f2619baa18e598161a2cf463e53751ef569e6486f4fa71e6fc8cb7579b72",
+  "revision": 2,
+  "digest": "42acd387a4b2e6e1806a6c9e8fc2bbd0b69114dc84daafd11f9cfcbbddba86b2",
   "created_at": "2026-12-04T11:33:40.256Z",
-  "updated_at": "2026-12-04T11:33:40.256Z",
+  "updated_at": "2026-12-04T11:34:21.937Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-04T11:33:40.256Z",
@@ -91,6 +91,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-04T11:34:21.937Z",
+          "from": "PENDING",
+          "to": "PENDING",
+          "cause": "run_inputs_unstable",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261204T113421Z-2747b38e",
+            "evidence_id": "EVD-0001",
+            "invocation_id": "RUN-20261204T113421Z-2747b38e:inv-53",
+            "commit": "2747b38eadca7bac759ea8ae1751a8e1b29d721e",
+            "dirty": false,
+            "inputs_digest": "76e97c46438a703a3549db3da0ff8431f29ae31db9cfcd0bdd471805ecfdf373"
+          },
+          "detail": {
+            "reason": "the run's inputs changed while it ran, so it supplies no pass; the run result's unstable_inputs names them",
+            "behaviors": [],
+            "paths": [],
+            "attribution": "none"
           }
         }
       ]
