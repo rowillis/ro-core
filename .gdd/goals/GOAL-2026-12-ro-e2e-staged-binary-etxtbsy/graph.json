@@ -28,12 +28,12 @@
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "All staged binary Command::output and Command::spawn call sites in crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-mcp/tests/ro_mcp_con02.rs, and crates/ro-integration-tests/tests/adversarial_runner.rs retry transient ExecutableFileBusy (ETXTBSY / raw_os_error 26) with bounded backoff instead of panicking.",
-      "status": "failed",
+      "status": "verified",
       "attributes": {
         "statement": "All staged binary Command::output and Command::spawn call sites in crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-mcp/tests/ro_mcp_con02.rs, and crates/ro-integration-tests/tests/adversarial_runner.rs retry transient ExecutableFileBusy (ETXTBSY / raw_os_error 26) with bounded backoff instead of panicking."
       },
       "created_at": "2026-12-04T20:08:50.699Z",
-      "updated_at": "2026-12-04T21:44:47.551Z"
+      "updated_at": "2026-12-04T21:47:12.164Z"
     },
     {
       "id": "SC-0003",
@@ -759,7 +759,7 @@
       "id": "FIND-0003",
       "type": "finding",
       "title": "independent_review failure for SC-0002",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "At 5e670406: new test adversarial_runner_concurrent_staging_and_etxtbsy_retry_property in adversarial_runner.rs spawns staged bins().ro via bare .output() in 12 threads interleaved with git forks, bypassing retry_etxtbsy_with_delay/run_ro. SC-0002 requires all staged call sites to retry; on Linux this call can panic with ExecutableFileBusy. Fix: route through run_ro. Other staged call sites in ro_cli_e2e.rs/ro_mcp_con02.rs retry correctly.",
@@ -777,10 +777,11 @@
           "producer": null,
           "at": "2026-12-04T21:44:47.551Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Fixed in 2e99a86: routed concurrent staged ro spawn in adversarial_runner_concurrent_staging_and_etxtbsy_retry_property through run_ro (using retry_etxtbsy_with_delay), verified by clean-HEAD RUN-20261204T214620Z-2e99a860 (23082ms, 3/3 registry entries PASS)."
       },
       "created_at": "2026-12-04T21:44:47.551Z",
-      "updated_at": "2026-12-04T21:44:47.551Z"
+      "updated_at": "2026-12-04T21:47:16.603Z"
     },
     {
       "id": "EVD-0015",
@@ -849,6 +850,68 @@
       },
       "created_at": "2026-12-04T21:44:52.165Z",
       "updated_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+        "fingerprint": "sha256:226fb884c0e6ecc1bae1eb8ae0f03c44373b06307dbf4d7611f684285425034c",
+        "commit": "2e99a86008cacecfcb5015a2271b0b9064007902",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 23082,
+        "run_id": "RUN-20261204T214620Z-2e99a860",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 6,
+        "registry_digest": "6f5108ae1c29bd78c63e91892ac124845ca767f8cc20ba6a1785e2ec8c70f56c",
+        "entries_pass": 3,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 3,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T214620Z-2e99a860.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "2924adb4ec8f3dfb512fdd78fda5a6b217b1210ccd69d77425d869f2ddf03e5e"
+      },
+      "created_at": "2026-12-04T21:46:20.447Z",
+      "updated_at": "2026-12-04T21:46:20.447Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "e069c9d5b019d9af78bb2cd8f12e59730a07a2678d3aa35a8bd63e36fb360fa7",
+        "summary": "Fixed FIND-0003 in commit 2e99a86: routed the concurrent staged ro spawn inside adversarial_runner_concurrent_staging_and_etxtbsy_retry_property through run_ro (using retry_etxtbsy_with_delay), so every staged binary call site in ro_cli_e2e.rs, ro_mcp_con02.rs, and adversarial_runner.rs retries ETXTBSY; clean-HEAD gate RUN-20261204T214620Z-2e99a860 passed (23082ms, 3/3 registry entries PASS).",
+        "references": [
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          ".gdd/test-runs/RUN-20261204T214620Z-2e99a860.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T21:47:12.164Z",
+      "updated_at": "2026-12-04T21:47:12.164Z"
     }
   ],
   "edges": [
@@ -991,12 +1054,6 @@
       "created_at": "2026-12-04T21:44:47.551Z"
     },
     {
-      "source": "SC-0002",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T21:44:47.551Z"
-    },
-    {
       "source": "EVD-0015",
       "target": "SC-0001",
       "relation": "verifies",
@@ -1019,11 +1076,23 @@
       "target": "CON-0002",
       "relation": "verifies",
       "created_at": "2026-12-04T21:44:52.165Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:46:20.447Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T21:47:12.164Z"
     }
   ],
   "next_sequences": {
     "WORK": 2,
-    "EVD": 19,
+    "EVD": 21,
     "FIND": 4,
     "DEC": 1,
     "RISK": 1,

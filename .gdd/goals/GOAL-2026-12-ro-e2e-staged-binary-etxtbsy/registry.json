@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
-  "revision": 5,
-  "digest": "25517806a4bc9a87913b3c568f5dc27911cfe0f7e467b7f9b9c35326510332b5",
+  "revision": 6,
+  "digest": "6f5108ae1c29bd78c63e91892ac124845ca767f8cc20ba6a1785e2ec8c70f56c",
   "created_at": "2026-12-04T20:10:25.694Z",
-  "updated_at": "2026-12-04T21:41:30.266Z",
+  "updated_at": "2026-12-04T21:46:20.447Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-04T20:10:25.694Z",
@@ -129,7 +129,7 @@
       "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
-      "test_digest": "0d5dcbcfff7cf6350841ee8e5411bbb2f60c51542f597f52ec920f43c636c9b9",
+      "test_digest": "b7c09ce15bb075d0ec07a0bc9ac774128491755a416b409b35aad91776c20265",
       "history": [
         {
           "at": "2026-12-04T21:41:11.327Z",
@@ -158,6 +158,45 @@
             "commit": "76b4f893c9427e1c7801fbe5f69e0cf94a56825e",
             "dirty": false,
             "inputs_digest": "45b5e82b439752fcf48c2fa0622adc7ae5c35ea3fca38660795a9a9a97e507c9"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-04T21:46:20.447Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "test_changed",
+          "by": "controller",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [
+              "crates/ro-integration-tests/tests/adversarial_runner.rs",
+              "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+              "crates/ro-integration-tests/tests/windows_fs.rs"
+            ],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-04T21:46:20.447Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261204T214620Z-2e99a860",
+            "evidence_id": "EVD-0019",
+            "invocation_id": "RUN-20261204T214620Z-2e99a860:inv-3",
+            "commit": "2e99a86008cacecfcb5015a2271b0b9064007902",
+            "dirty": false,
+            "inputs_digest": "3d65e1d40caabab021be883fdace698040f250d4298f7e97633416720dbbad53"
           },
           "detail": {
             "reason": null,
