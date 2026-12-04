@@ -362,6 +362,28 @@
       },
       "created_at": "2026-12-04T12:39:15.875Z",
       "updated_at": "2026-12-04T12:39:15.875Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "independent_review pass for GOAL-2026-12-ro-batch-2a-minor-findings",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-batch-2a-minor-findings",
+        "fingerprint": "267b7a2cbe30bec7eb784ab1cef658076625d9db934b15a9cad7e5a9371a01dc",
+        "summary": "Independent advisor review at HEAD 7c9246d1 (code 2747b38e, tested cleanly at 3426389b via exit-only gate RUN-20261204T120700Z-3426389b): verified SC-0001..SC-0006, CON-0001, CON-0002, I1-I5 proofs, and failure-without-change coverage across all 5 fixes (git HEAD helper, applies_to trim/confinement, SkipRules::default, non-ASCII/--no-renames/-z close-check, 5-kind EvidenceKind category + Rule 17). gdd surfaces check and validate.mjs passed.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T120700Z-3426389b.json",
+          "docs/invariants/batch-2a-minor-findings.md",
+          "crates/ro-core/tests/batch_2a_minor_findings_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T12:43:47.833Z",
+      "updated_at": "2026-12-04T12:43:47.833Z"
     }
   ],
   "edges": [
@@ -514,11 +536,17 @@
       "target": "CON-0002",
       "relation": "verifies",
       "created_at": "2026-12-04T12:39:15.875Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "GOAL-2026-12-ro-batch-2a-minor-findings",
+      "relation": "verifies",
+      "created_at": "2026-12-04T12:43:47.833Z"
     }
   ],
   "next_sequences": {
     "WORK": 2,
-    "EVD": 11,
+    "EVD": 12,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
