@@ -12,7 +12,9 @@ use std::time::Duration;
 use ro_core::adversarial::{
     parse_and_validate_adversarial_report, AdversarialBrief, AdversarialRole, ReportParseOutcome,
 };
+pub use ro_core::detect_git_head_sha as detect_git_head_commit;
 use ro_core::engine::RoEngine;
+use ro_core::is_inside_git_work_tree;
 use ro_core::migrate::{
     substitute_tokens_one_pass, validate_model_name, validate_models_providers_map,
     validate_provider_protocol_compat, validate_provider_role_placement, ValidatedAcpProviderDesc,
@@ -1878,56 +1880,6 @@ pub fn extract_acp_notifications_text(notifications: &[Value]) -> String {
         }
     }
     out
-}
-
-fn is_inside_git_work_tree(workspace_root: &Path) -> bool {
-    if !workspace_root.exists() {
-        return false;
-    }
-    let Ok(scratch) = ScratchDir::new("ro-git-worktree") else {
-        return false;
-    };
-    let env = EnvAllowlist::new(scratch.path());
-    let spec = CommandSpec::new(
-        "git",
-        vec![
-            "--no-optional-locks".to_string(),
-            "rev-parse".to_string(),
-            "--is-inside-work-tree".to_string(),
-        ],
-    )
-    .with_cwd(workspace_root);
-    match ZeroShellRunner::run(&spec, &env) {
-        Ok(out) if out.success => out.stdout.trim() == "true",
-        _ => false,
-    }
-}
-
-/// Resolves current `HEAD` commit via zero-shell git when inside a repository, or `None`.
-pub fn detect_git_head_commit(workspace_root: &Path) -> Option<String> {
-    if !is_inside_git_work_tree(workspace_root) {
-        return None;
-    }
-    let scratch = ScratchDir::new("ro-git-head").ok()?;
-    let env = EnvAllowlist::new(scratch.path());
-    let spec = CommandSpec::new(
-        "git",
-        vec![
-            "--no-optional-locks".to_string(),
-            "rev-parse".to_string(),
-            "--verify".to_string(),
-            "HEAD".to_string(),
-        ],
-    )
-    .with_cwd(workspace_root);
-    let out = ZeroShellRunner::run(&spec, &env).ok()?;
-    if out.success {
-        let trimmed = out.stdout.trim();
-        if !trimmed.is_empty() {
-            return Some(trimmed.to_string());
-        }
-    }
-    None
 }
 
 /// Real git repository hygiene snapshot for test, review, certify, and preflight gates.

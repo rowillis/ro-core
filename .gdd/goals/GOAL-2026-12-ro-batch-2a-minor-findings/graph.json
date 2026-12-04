@@ -105,17 +105,44 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Fix all five Batch 2A minor findings with invariant proofs and property/E2E tests",
-      "status": "active",
+      "status": "done",
       "attributes": {
         "kind": "defect",
         "provenance": "engineering",
         "priority": 50,
         "capability": "implement",
         "retry_count": 0,
-        "retry_limit": 3
+        "retry_limit": 3,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Deduplicated git HEAD helpers into ro-core alongside all five Batch 2A minor-finding fixes, invariant proofs, property tests, and E2E coverage",
+          "scope": "in",
+          "at": "2026-12-04T11:34:08.965Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-04T11:27:44.668Z",
-      "updated_at": "2026-12-04T11:27:45.058Z"
+      "updated_at": "2026-12-04T11:34:08.965Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "7 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/lib.rs",
+          "crates/ro-core/src/traceability.rs",
+          "crates/ro-core/tests/batch_2a_minor_findings_properties.rs",
+          "docs/invariants/batch-2a-minor-findings.md"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-04T11:34:08.965Z",
+      "updated_at": "2026-12-04T11:34:08.965Z"
     }
   ],
   "edges": [
@@ -202,6 +229,12 @@
       "target": "SC-0006",
       "relation": "satisfies",
       "created_at": "2026-12-04T11:27:44.668Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-04T11:34:08.965Z"
     }
   ],
   "next_sequences": {
@@ -214,7 +247,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 2,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,

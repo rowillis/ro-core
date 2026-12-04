@@ -23,7 +23,7 @@ pub use acceptance::{
     AcceptanceTestsAndCert, BeforeYouAcceptReport, UnlinkedBehaviorRow,
 };
 pub use clock::{format_unix_secs_utc, now_iso8601, Clock, SystemClock};
-pub use engine::{CreateGoalInput, RoEngine};
+pub use engine::{detect_git_head_sha, is_inside_git_work_tree, CreateGoalInput, RoEngine};
 pub use error::{CoreError, CoreErrorCode};
 pub use types::{
     validate_optional_consequence, AreaRecord, AuditReport, CertificationRecord, CriterionRecord,
