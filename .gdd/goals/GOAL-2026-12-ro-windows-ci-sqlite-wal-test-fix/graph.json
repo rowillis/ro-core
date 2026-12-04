@@ -71,6 +71,46 @@
       },
       "created_at": "2026-12-04T12:57:08.640Z",
       "updated_at": "2026-12-04T12:57:08.640Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "Registry test run fail",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+        "fingerprint": "sha256:75a6a1f935fa0dadac3de40687217ffa585d6fc94de844968f4f0097d0c215d6",
+        "commit": "cd08c29b79cad626d7ca1822aa9650229c74cd12",
+        "dirty": false,
+        "tests": 1,
+        "passed": 0,
+        "failed": 1,
+        "untraced_skipped": [],
+        "duration_ms": 1602523,
+        "run_id": "RUN-20261204T125716Z-cd08c29b",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "e2d8afefa12c3851422914cfc6d7e9b26bf15734509b4949acac06a20abb8b69",
+        "entries_pass": 0,
+        "entries_pending": 0,
+        "entries_fail": 1,
+        "exit_only_entries": 0,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T125716Z-cd08c29b.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "74a5ce734e2606a9dfad0a4284dc45142c646958beb5c0d94bc05649fe8b76c4"
+      },
+      "created_at": "2026-12-04T12:57:16.803Z",
+      "updated_at": "2026-12-04T12:57:16.803Z"
     }
   ],
   "edges": [
@@ -103,11 +143,17 @@
       "target": "SRC-0001",
       "relation": "implements",
       "created_at": "2026-12-04T12:57:08.640Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
+      "relation": "verifies",
+      "created_at": "2026-12-04T12:57:16.803Z"
     }
   ],
   "next_sequences": {
     "WORK": 2,
-    "EVD": 1,
+    "EVD": 2,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
