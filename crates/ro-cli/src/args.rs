@@ -1,6 +1,6 @@
 //! Zero-dependency ergonomic CLI argument parser with `--json` anywhere and
 //! `CON-02` hard refusal of `--now` on compiled non-test `ro` binaries.
-// governs: B-29645faa, B-945b55cd
+// governs: B-29645faa, B-945b55cd, B-65bcbba4
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -52,6 +52,7 @@ const KNOWN_OPTIONS: &[&str] = &[
     "goal",
     "handoff",
     "harness",
+    "head",
     "human",
     "id",
     "idea",

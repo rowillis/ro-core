@@ -1,5 +1,5 @@
 //! Command handlers for all Stream 1 `ro` CLI commands with human-readable and `--json` parity.
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-c85c32f6, B-945b55cd
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-c85c32f6, B-945b55cd, B-65bcbba4
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -34,8 +34,8 @@ use suite_contracts::CONTRACT_SCHEMA_VERSION;
 use crate::acp::{
     detect_git_head_commit, detect_git_hygiene, execute_acp_run, execute_adversarial_ladder,
     load_and_validate_models_config, load_pinned_certification_config, load_pinned_command_config,
-    probe_endpoint, run_zero_shell, AcpRunParams, AdversarialRunParams, AgentHarness, AgentRole,
-    CertifyMode,
+    probe_endpoint, run_zero_shell, with_detached_git_worktree, AcpRunParams, AdversarialRunParams,
+    AgentHarness, AgentRole, CertifyMode,
 };
 use crate::args::ParsedArgs;
 use crate::{CliError, CommandOutput};
@@ -84,6 +84,8 @@ pub fn dispatch(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         "certify" => cmd_certify(args),
         "audit" => cmd_audit(args),
         "preflight" => cmd_preflight(args),
+        "close-check" => cmd_close_check(args),
+        "close-attempts" => cmd_close_attempts(args),
         "close" => cmd_close(args),
         "models" => cmd_models(args),
         "run" => cmd_run(args),
@@ -131,6 +133,8 @@ COMMANDS:
   certify            Assemble briefs, run rotated/command certification, or record results
   audit              Audit code -> behavior -> outcome traceability and anchors
   preflight          Run deterministic close-readiness preflight checks for a goal
+  close-check        Run strictly read-only close-gate check (optionally at --head REV)
+  close-attempts     List immutable close-attempt receipts chronologically
   close              Close an active goal (alias for `goal close`)
   models             List, check, and probe configured model endpoints (CON-04)
   run                Execute a zero-shell ACP/agent rung (CON-03/CON-04)
@@ -857,10 +861,17 @@ fn close_goal_impl(engine: &RoEngine<'_>, args: &ParsedArgs) -> Result<CommandOu
         .or_else(|| args.opt("id"))
         .ok_or_else(|| CliError::invalid_argument("missing required option --goal"))?;
     let actor = args.opt("actor").unwrap_or("cli");
-    let view = engine.goal_close(goal_id, actor)?;
+    let (view, attempt) = engine.goal_close_with_attempt(goal_id, actor)?;
     Ok(CommandOutput::new(
-        format!("Goal {} closed -> satisfied", view.goal.goal_id),
-        json!({ "command": "close", "goal": view.goal }),
+        format!(
+            "Goal {} closed -> satisfied (attempt={})",
+            view.goal.goal_id, attempt.attempt_id
+        ),
+        json!({
+            "command": "close",
+            "goal": view.goal,
+            "attempt_record": attempt,
+        }),
     ))
 }
 
@@ -2170,6 +2181,102 @@ fn cmd_preflight(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     } else {
         Ok(CommandOutput::with_failure(human, payload, 1))
     }
+}
+
+fn cmd_close_check(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("close-check", 1, &["goal", "head"], &[], false)?;
+    let ws = args.resolve_workspace()?;
+    let goal_id = args.req_opt("goal")?;
+
+    let report = if let Some(rev) = args.opt("head") {
+        with_detached_git_worktree(&ws, rev, |target_ws, resolved_sha| {
+            let wt_git = detect_git_hygiene(target_ws);
+            Ok(RoEngine::close_check_readonly(
+                target_ws,
+                goal_id,
+                wt_git.dirty,
+                Some(resolved_sha.to_string()),
+                Some(resolved_sha),
+            )?)
+        })?
+    } else {
+        let git = detect_git_hygiene(&ws);
+        RoEngine::close_check_readonly(&ws, goal_id, git.dirty, git.head_commit, None)?
+    };
+
+    let human = if report.passed {
+        format!(
+            "Close-check for {} pass (checked_paths={}, git_dirty={}, surfaces_ok={}, head={})",
+            report.goal_id,
+            report.audit.checked_paths.len(),
+            report.git_dirty,
+            report.surfaces_ok,
+            report.head_commit.as_deref().unwrap_or("<none>")
+        )
+    } else {
+        format!(
+            "Close-check for {} failed ({} issue(s)):\n{}",
+            report.goal_id,
+            report.issues.len(),
+            report
+                .structured_issues
+                .iter()
+                .map(|i| format!("  - [{}] {}", i.category, i.message))
+                .collect::<Vec<_>>()
+                .join("\n")
+        )
+    };
+    let payload = json!({
+        "command": "close-check",
+        "passed": report.passed,
+        "goal_id": report.goal_id,
+        "status": report.status,
+        "head": report.head_commit,
+        "git_dirty": report.git_dirty,
+        "issues": report.issues,
+        "structured_issues": report.structured_issues,
+        "report": report,
+    });
+    if report.passed {
+        Ok(CommandOutput::new(human, payload))
+    } else {
+        Ok(CommandOutput::with_failure(human, payload, 1))
+    }
+}
+
+fn cmd_close_attempts(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    args.validate("close-attempts", 1, &["goal"], &[], false)?;
+    let ws = args.resolve_workspace()?;
+    let goal_id = args.opt("goal");
+    let attempts = RoEngine::close_attempt_list_readonly(&ws, goal_id)?;
+    let human = if attempts.is_empty() {
+        "Close attempts: none".to_string()
+    } else {
+        attempts
+            .iter()
+            .map(|a| {
+                format!(
+                    "{} {} {} outcome={} code={} head={} reasons={}",
+                    a.attempt_id,
+                    a.attempted_at,
+                    a.goal_id,
+                    a.outcome.as_str(),
+                    a.error_code.as_deref().unwrap_or("-"),
+                    a.head_commit.as_deref().unwrap_or("-"),
+                    a.reasons.len()
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    Ok(CommandOutput::new(
+        human,
+        json!({
+            "command": "close-attempts",
+            "goal_id": goal_id,
+            "attempts": attempts,
+        }),
+    ))
 }
 
 fn cmd_models(args: &ParsedArgs) -> Result<CommandOutput, CliError> {

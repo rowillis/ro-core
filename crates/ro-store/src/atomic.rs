@@ -1,4 +1,5 @@
 //! Crash-safe `fsync`ed atomic file writers and JSONL event append/read helpers.
+// governs: B-65bcbba4
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
@@ -55,6 +56,34 @@ pub fn atomic_write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), Sto
     })?;
     bytes.push(b'\n');
     atomic_write_bytes(path, &bytes)
+}
+
+/// Atomically creates and writes `bytes` to `path` without overwriting an existing file.
+pub fn atomic_write_new_bytes(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent)?;
+
+    let mut tmp = NamedTempFile::new_in(parent)?;
+    tmp.write_all(bytes)?;
+    tmp.flush()?;
+    tmp.as_file().sync_all()?;
+
+    tmp.persist_noclobber(path)
+        .map_err(|err| StoreError::Io(err.error))?;
+    fsync_dir(parent)?;
+    Ok(())
+}
+
+/// Atomically creates and writes pretty JSON to `path`, refusing to overwrite an existing file.
+pub fn atomic_write_new_json<T: Serialize>(path: &Path, value: &T) -> Result<(), StoreError> {
+    let mut bytes = serde_json::to_vec_pretty(value).map_err(|err| StoreError::SchemaViolation {
+        detail: err.to_string(),
+    })?;
+    bytes.push(b'\n');
+    atomic_write_new_bytes(path, &bytes)
 }
 
 /// Reads and deserializes a canonical JSON file, failing closed on schema errors.

@@ -1,5 +1,5 @@
 //! Core `.ro/` offline delivery engine (`RoEngine`).
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -16,7 +16,7 @@ use ro_exec::config_pin::{
 use ro_exec::env::EnvAllowlist;
 use ro_exec::runner::{CommandSpec, ZeroShellRunner};
 use ro_exec::scratch::ScratchDir;
-use ro_store::atomic::{atomic_write_json, read_json};
+use ro_store::atomic::{atomic_write_json, atomic_write_new_json, read_json, read_jsonl_events};
 use ro_store::lock::{LockGuard, OsLockHandle, DEFAULT_LOCK_TIMEOUT};
 use ro_store::safe_fs::{
     normalize_relative_path, scan_workspace_files, ReparsePointPolicy, SkipRules,
@@ -48,11 +48,12 @@ use crate::traceability::{
 use crate::types::{
     validate_optional_consequence, validate_safe_id, AreaRecord, AuditReport,
     BehaviorConflictKind, BehaviorConflictRecord, BehaviorConflictStatus, CertificationRecord,
-    CriterionRecord, DecisionRecord, DecisionStatus, EvidenceKind, EvidenceRecord, EvidenceVerdict,
-    FindingRecord, FindingSeverity, FindingStatus, GoalDetail, GoalView, IdeaRecord, IdeaStatus,
-    LifecycleStatus, MigrationReport, NextAction, OutcomeDetailView, OutcomeRecord, PlanRecord,
-    PlanStatus, PreflightReport, RepoCapabilities, RepoConfig, StatusReport, TestRegistryEntry,
-    TestRunRecord, WorkItemRecord, WorkItemStatus,
+    CloseAttemptOutcome, CloseAttemptRecord, CloseCheckIssue, CloseCheckReport, CriterionRecord,
+    DecisionRecord, DecisionStatus, EvidenceKind, EvidenceRecord, EvidenceVerdict, FindingRecord,
+    FindingSeverity, FindingStatus, GoalDetail, GoalView, IdeaRecord, IdeaStatus, LifecycleStatus,
+    MigrationReport, NextAction, OutcomeDetailView, OutcomeRecord, PlanRecord, PlanStatus,
+    PreflightReport, RepoCapabilities, RepoConfig, StatusReport, TestRegistryEntry, TestRunRecord,
+    WorkItemRecord, WorkItemStatus,
 };
 
 /// Parameters for creating a new goal with `SDEC-08` provenance and optional `DEL-*@vN` Handoff.
@@ -412,7 +413,8 @@ impl<'a> RoEngine<'a> {
         }
 
         let events = self.store.read_events(&goal.goal_id)?;
-        let test_issues = latest_test_run_issues(&detail, &events);
+        let test_issues =
+            latest_test_run_issues(&self.workspace_root, &detail, &events, None);
         if !test_issues.is_empty() {
             return Ok(NextAction {
                 action: "run_tests".to_string(),
@@ -426,7 +428,7 @@ impl<'a> RoEngine<'a> {
             });
         }
 
-        let cert_issues = certification_issues(&detail, &events);
+        let cert_issues = certification_issues(&self.workspace_root, &detail, &events, None);
         if !cert_issues.is_empty() {
             return Ok(NextAction {
                 action: "certify_goal".to_string(),
@@ -2497,8 +2499,9 @@ impl<'a> RoEngine<'a> {
             self.goal_relevant_active_conflicts(&goal, &detail, &all_behaviors, &checked_paths)?;
         let audit = self.audit(goal_id)?;
         let events = self.store.read_events(goal_id)?;
-        let test_issues = latest_test_run_issues(&detail, &events);
-        let cert_issues = certification_issues(&detail, &events);
+        let test_issues =
+            latest_test_run_issues(&self.workspace_root, &detail, &events, None);
+        let cert_issues = certification_issues(&self.workspace_root, &detail, &events, None);
         Ok(build_before_you_accept_report(
             &goal,
             &detail,
@@ -2513,217 +2516,168 @@ impl<'a> RoEngine<'a> {
     }
 
     /// Audits `code -> behavior -> outcome` traceability, source anchors (`governs:`/`verifies:`),
-    /// Audits `code -> behavior -> outcome` traceability, source anchors (`governs:`/`verifies:`),
     /// open work items, blocking findings, evidence integrity, defect behaviors, and pending decisions for `goal_id`.
     pub fn audit(&self, goal_id: &str) -> Result<AuditReport, CoreError> {
-        let goal = self.store.read_goal(goal_id)?;
-        let detail = self.read_goal_detail(goal_id)?;
+        evaluate_audit_in(&self.workspace_root, self.store.ro_dir(), goal_id)
+    }
+
+    /// Evaluates every close gate in strictly read-only mode without opening `.store.lock`,
+    /// `.goal.lock`, or creating/modifying `ro-index.sqlite*`.
+    pub fn close_check_readonly(
+        workspace_root: impl AsRef<Path>,
+        goal_id: &str,
+        git_dirty: bool,
+        head_commit: Option<String>,
+        expected_head_sha: Option<&str>,
+    ) -> Result<CloseCheckReport, CoreError> {
+        let workspace_root = workspace_root.as_ref();
+        let ro_dir = workspace_root.join(".ro");
+        let repo_path = ro_dir.join("repo.json");
+        if !repo_path.is_file() {
+            return Err(CoreError::NotInitialized {
+                detail: format!("{} does not exist", repo_path.display()),
+            });
+        }
+        let cfg: RepoConfig = read_json(&repo_path)?;
+        cfg.validate()?;
+
+        let goal = read_goal_exact_in(&ro_dir, goal_id)?;
+        let detail = read_goal_detail_in(&ro_dir, goal_id)?;
+        let events = read_events_in(&ro_dir, goal_id)?;
+        let audit = evaluate_audit_in(workspace_root, &ro_dir, goal_id)?;
+        let test_issues =
+            latest_test_run_issues(workspace_root, &detail, &events, expected_head_sha);
+        let cert_issues =
+            certification_issues(workspace_root, &detail, &events, expected_head_sha);
+        let surfaces = SurfaceManager::new(workspace_root).check()?;
+
+        let mut structured_issues = Vec::new();
         let mut issues = Vec::new();
-
-        // 1. Outcome link & confirmed-status check
-        let outcomes: BTreeMap<String, OutcomeRecord> = self
-            .outcome_list()?
-            .into_iter()
-            .map(|o| (o.id.clone(), o))
-            .collect();
-        if goal.outcome_id.trim().is_empty() || !outcomes.contains_key(&goal.outcome_id) {
-            issues.push(format!(
-                "goal {goal_id} outcome_id {:?} does not link to a recorded outcome in .ro/outcomes/",
-                goal.outcome_id
-            ));
-        } else if outcomes[&goal.outcome_id].status != LifecycleStatus::Confirmed {
-            issues.push(format!(
-                "goal {goal_id} outcome {} has status {:?}; must be confirmed before close",
-                goal.outcome_id, outcomes[&goal.outcome_id].status
-            ));
+        if goal.status != GoalStatus::Active {
+            let msg = format!(
+                "goal {goal_id} status is {:?}; must be active for close-check",
+                goal.status
+            );
+            structured_issues.push(CloseCheckIssue {
+                category: "status".to_string(),
+                message: msg.clone(),
+            });
+            issues.push(msg);
+        }
+        for msg in &audit.issues {
+            structured_issues.push(CloseCheckIssue {
+                category: audit_issue_category(msg).to_string(),
+                message: msg.clone(),
+            });
+            issues.push(msg.clone());
+        }
+        for msg in &test_issues {
+            structured_issues.push(CloseCheckIssue {
+                category: "test".to_string(),
+                message: msg.clone(),
+            });
+            issues.push(msg.clone());
+        }
+        for msg in &cert_issues {
+            structured_issues.push(CloseCheckIssue {
+                category: "certification".to_string(),
+                message: msg.clone(),
+            });
+            issues.push(msg.clone());
         }
 
-        // 1b. Evidence subject validation and latest verdict check per (subject_id, kind)
-        let all_behaviors = self.behavior_list(None, None, None)?;
-        let mut known_subjects = BTreeSet::new();
-        known_subjects.insert(goal.goal_id.clone());
-        if !goal.outcome_id.trim().is_empty() {
-            known_subjects.insert(goal.outcome_id.clone());
-        }
-        for w in &detail.work_items {
-            known_subjects.insert(w.id.clone());
-        }
-        for c in &detail.criteria {
-            known_subjects.insert(c.id.clone());
-        }
-        for (cid, _) in required_constraint_check_ids(&detail.constraints) {
-            known_subjects.insert(cid);
-        }
-        for f in &detail.findings {
-            known_subjects.insert(f.id.clone());
-        }
-        for d in &detail.decisions {
-            known_subjects.insert(d.id.clone());
-        }
-        for b in &all_behaviors {
-            known_subjects.insert(b.behavior_id.clone());
-        }
-        let mut latest_evidence: BTreeMap<(&str, EvidenceKind), &EvidenceRecord> = BTreeMap::new();
-        for ev in &detail.evidence {
-            if ev.subject_id.trim().is_empty() || !known_subjects.contains(ev.subject_id.as_str()) {
-                issues.push(format!(
-                    "evidence {} references unknown subject {:?}",
-                    ev.id, ev.subject_id
-                ));
-            }
-            latest_evidence.insert((ev.subject_id.as_str(), ev.kind), ev);
-        }
-        for ((subject_id, kind), ev) in latest_evidence {
-            if ev.verdict == EvidenceVerdict::Fail {
-                issues.push(format!(
-                    "latest {:?} evidence {} for subject {} failed: {}",
-                    kind, ev.id, subject_id, ev.summary
-                ));
-            }
+        let (surfaces_ok, surfaces_issues) = summarize_surface_issues(&surfaces);
+        for msg in &surfaces_issues {
+            structured_issues.push(CloseCheckIssue {
+                category: "surfaces".to_string(),
+                message: msg.clone(),
+            });
+            issues.push(msg.clone());
         }
 
-        // 2. Unfinished work items
-        for w in &detail.work_items {
-            if !matches!(
-                w.status,
-                WorkItemStatus::Done | WorkItemStatus::Waived | WorkItemStatus::Superseded
-            ) {
-                issues.push(format!("work item {} is still {:?}", w.id, w.status));
-            }
+        if git_dirty {
+            let msg = "working tree has uncommitted or untracked changes".to_string();
+            structured_issues.push(CloseCheckIssue {
+                category: "git_hygiene".to_string(),
+                message: msg.clone(),
+            });
+            issues.push(msg);
         }
 
-        // 3. Open blocking findings
-        for f in &detail.findings {
-            if f.severity == FindingSeverity::Blocking && f.status == FindingStatus::Open {
-                issues.push(format!("open blocking finding {}: {}", f.id, f.title));
-            }
-        }
-
-        // 4. Pending decisions
-        for d in &detail.decisions {
-            if d.status == DecisionStatus::Pending {
-                issues.push(format!("pending decision {}: {}", d.id, d.question));
-            }
-        }
-
-        // 5. code -> behavior -> outcome, defect behavior & source anchor checks
-        let active_behaviors: Vec<&BehaviorRecord> = all_behaviors
-            .iter()
-            .filter(|b| b.status == BehaviorStatus::Active)
-            .collect();
-        let mut checked_paths = BTreeSet::new();
-        for w in &detail.work_items {
-            for rel_path in &w.changed_paths {
-                checked_paths.insert(rel_path.clone());
-            }
-        }
-
-        // Fail close gate if any relevant behavior is marked Defect.
-        for b in all_behaviors
-            .iter()
-            .filter(|b| b.status == BehaviorStatus::Defect)
-        {
-            let linked_outcome =
-                !goal.outcome_id.trim().is_empty() && b.supports_outcome(&goal.outcome_id);
-            let matches_changed = checked_paths
-                .iter()
-                .any(|rel| b.applies_to.iter().any(|p| path_matches_pattern(rel, p)));
-            if linked_outcome || matches_changed {
-                issues.push(format!(
-                    "behavior {} is marked defect: {}",
-                    b.behavior_id, b.statement
-                ));
-            }
-        }
-
-        // Fail close gate if any live active behavior conflict touches this goal's outcomes or changed paths.
-        for conflict in
-            self.goal_relevant_active_conflicts(&goal, &detail, &all_behaviors, &checked_paths)?
-        {
-            issues.push(format!(
-                "active behavior conflict {} ({}) between {} and {}: {}",
-                conflict.id,
-                conflict.kind.as_str(),
-                conflict.behavior_id,
-                conflict.against_behavior_id,
-                conflict.why
-            ));
-        }
-
-        let mut all_governs = BTreeSet::new();
-        let mut all_verifies = collect_workspace_test_verifies_anchors(
-            &self.workspace_root,
-            &detail.test_registry,
-        )?;
-        let mut governed_behaviors_required = BTreeSet::new();
-
-        for rel_path in &checked_paths {
-            let full_path = resolve_rel_path_within_workspace(&self.workspace_root, rel_path)?;
-            let anchors = match fs::symlink_metadata(&full_path) {
-                Ok(meta) if meta.is_file() => {
-                    scan_anchors_in_file(&self.workspace_root, rel_path)?
-                }
-                _ => Default::default(),
-            };
-            all_governs.extend(anchors.governs.iter().cloned());
-            all_verifies.extend(anchors.verifies.iter().cloned());
-
-            let matching: Vec<&BehaviorRecord> = active_behaviors
-                .iter()
-                .copied()
-                .filter(|b| b.applies_to.iter().any(|p| path_matches_pattern(rel_path, p)))
-                .collect();
-
-            for b in matching {
-                if governed_behaviors_required.insert(b.behavior_id.clone()) {
-                    let supported = b.supported_outcome_ids();
-                    if supported.is_empty() {
-                        issues.push(format!(
-                            "behavior {} lacks valid outcome link (outcome_id={:?})",
-                            b.behavior_id, b.outcome_id
-                        ));
-                    } else {
-                        for oid in supported {
-                            if oid.trim().is_empty() || !outcomes.contains_key(oid) {
-                                issues.push(format!(
-                                    "behavior {} lacks valid outcome link (outcome_id={:?})",
-                                    b.behavior_id, oid
-                                ));
-                            } else if outcomes[oid].status != LifecycleStatus::Confirmed {
-                                issues.push(format!(
-                                    "behavior {} links to unconfirmed outcome {} (status {:?})",
-                                    b.behavior_id, oid, outcomes[oid].status
-                                ));
-                            }
-                        }
-                    }
-                }
-                if !anchors.governs.contains(&b.behavior_id) {
-                    issues.push(format!(
-                        "changed file {rel_path} is missing `governs: {}` source anchor",
-                        b.behavior_id
-                    ));
-                }
-            }
-        }
-
-        // Every required governed behavior must be backed by a real `verifies: <B-id>` anchor on disk.
-        for b_id in &governed_behaviors_required {
-            if !all_verifies.contains(b_id) {
-                issues.push(format!(
-                    "governed behavior {b_id} is missing a `verifies: {b_id}` test anchor on disk"
-                ));
-            }
-        }
-
-        Ok(AuditReport {
+        Ok(CloseCheckReport {
             goal_id: goal_id.to_string(),
-            ok: issues.is_empty(),
+            passed: issues.is_empty(),
+            status: goal.status,
+            head_commit,
+            git_dirty,
+            audit,
+            test_issues,
+            certification_issues: cert_issues,
+            surfaces_ok,
+            surfaces_issues,
             issues,
-            checked_paths: checked_paths.into_iter().collect(),
-            governed_behaviors: all_governs.into_iter().collect(),
-            verified_behaviors: all_verifies.into_iter().collect(),
+            structured_issues,
         })
+    }
+
+    /// Runs strictly read-only close-gate verification on this workspace.
+    pub fn close_check(
+        &self,
+        goal_id: &str,
+        git_dirty: bool,
+        head_commit: Option<String>,
+        expected_head_sha: Option<&str>,
+    ) -> Result<CloseCheckReport, CoreError> {
+        Self::close_check_readonly(
+            &self.workspace_root,
+            goal_id,
+            git_dirty,
+            head_commit,
+            expected_head_sha,
+        )
+    }
+
+    /// Lists recorded close attempts under `.ro/close-attempts/` chronologically without
+    /// acquiring locks or creating/modifying `ro-index.sqlite*`.
+    pub fn close_attempt_list_readonly(
+        workspace_root: impl AsRef<Path>,
+        goal_id: Option<&str>,
+    ) -> Result<Vec<CloseAttemptRecord>, CoreError> {
+        let workspace_root = workspace_root.as_ref();
+        let ro_dir = workspace_root.join(".ro");
+        let repo_path = ro_dir.join("repo.json");
+        if !repo_path.is_file() {
+            return Err(CoreError::NotInitialized {
+                detail: format!("{} does not exist", repo_path.display()),
+            });
+        }
+        let cfg: RepoConfig = read_json(&repo_path)?;
+        cfg.validate()?;
+        if let Some(id) = goal_id {
+            validate_safe_id("goal_id", id)?;
+        }
+        let mut attempts: Vec<CloseAttemptRecord> = read_json_dir(&ro_dir.join("close-attempts"))?;
+        for rec in &attempts {
+            rec.validate()?;
+        }
+        if let Some(id) = goal_id {
+            attempts.retain(|r| r.goal_id == id);
+        }
+        attempts.sort_by(|a, b| {
+            a.attempted_at
+                .cmp(&b.attempted_at)
+                .then_with(|| a.sequence.cmp(&b.sequence))
+                .then_with(|| a.attempt_id.cmp(&b.attempt_id))
+        });
+        Ok(attempts)
+    }
+
+    /// Lists recorded close attempts for the open workspace chronologically.
+    pub fn close_attempt_list(
+        &self,
+        goal_id: Option<&str>,
+    ) -> Result<Vec<CloseAttemptRecord>, CoreError> {
+        Self::close_attempt_list_readonly(&self.workspace_root, goal_id)
     }
 
     /// Runs all deterministic close-readiness checks (`audit`, test run, certification, surfaces,
@@ -2738,8 +2692,9 @@ impl<'a> RoEngine<'a> {
         let detail = self.read_goal_detail(goal_id)?;
         let events = self.store.read_events(goal_id)?;
         let audit = self.audit(goal_id)?;
-        let test_issues = latest_test_run_issues(&detail, &events);
-        let cert_issues = certification_issues(&detail, &events);
+        let test_issues =
+            latest_test_run_issues(&self.workspace_root, &detail, &events, None);
+        let cert_issues = certification_issues(&self.workspace_root, &detail, &events, None);
         let surfaces = self.surfaces_check()?;
 
         let mut issues = Vec::new();
@@ -2753,21 +2708,7 @@ impl<'a> RoEngine<'a> {
         issues.extend(test_issues.iter().cloned());
         issues.extend(cert_issues.iter().cloned());
 
-        let mut surfaces_issues = Vec::new();
-        let surfaces_ok = if surfaces.manifest_present {
-            for rel in &surfaces.drift {
-                surfaces_issues.push(format!("client surface drifted: {}", rel.path));
-            }
-            for rel in &surfaces.missing {
-                surfaces_issues.push(format!("client surface missing: {rel}"));
-            }
-            for rel in &surfaces.unowned {
-                surfaces_issues.push(format!("client surface unowned: {rel}"));
-            }
-            surfaces.ok
-        } else {
-            true
-        };
+        let (surfaces_ok, surfaces_issues) = summarize_surface_issues(&surfaces);
         issues.extend(surfaces_issues.iter().cloned());
 
         if git_dirty {
@@ -2789,18 +2730,46 @@ impl<'a> RoEngine<'a> {
         })
     }
 
-    /// Closes a goal (`Active -> Satisfied`) after enforcing traceability, source anchors,
-    /// clean targeted test run, and clean non-stale certification gates.
+    /// Closes a goal (`Active -> Satisfied`) and writes an immutable `.ro/close-attempts/` receipt
+    /// for every pass or refusal on an existing goal.
     pub fn goal_close(&self, goal_id: &str, actor: &str) -> Result<GoalView, CoreError> {
-        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
-        let mut goal = self.store.read_goal(goal_id)?;
-        if goal.status != GoalStatus::Active {
-            return Err(CoreError::InvalidStateTransition {
-                detail: format!(
-                    "goal {goal_id} cannot be closed from status {:?}",
-                    goal.status
-                ),
+        let (view, _) = self.goal_close_with_attempt(goal_id, actor)?;
+        Ok(view)
+    }
+
+    /// Closes a goal (`Active -> Satisfied`) and returns both the updated view and the immutable
+    /// close-attempt receipt (or attaches `attempt_record` on refusal).
+    pub fn goal_close_with_attempt(
+        &self,
+        goal_id: &str,
+        actor: &str,
+    ) -> Result<(GoalView, CloseAttemptRecord), CoreError> {
+        if actor.trim().is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "goal close --actor must not be empty".to_string(),
             });
+        }
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let mut goal = read_goal_exact_in(self.store.ro_dir(), goal_id)?;
+        let now = now_iso8601(self.clock);
+        let head_commit = detect_git_head_sha(&self.workspace_root);
+
+        if goal.status != GoalStatus::Active {
+            let reason = format!(
+                "goal {goal_id} cannot be closed from status {:?}",
+                goal.status
+            );
+            let attempt = self.record_close_attempt(
+                goal_id,
+                actor,
+                &now,
+                CloseAttemptOutcome::Refused,
+                Some("invalid_state_transition"),
+                vec![reason.clone()],
+                head_commit,
+            )?;
+            return Err(CoreError::InvalidStateTransition { detail: reason }
+                .with_details(json!({ "attempt_record": attempt })));
         }
 
         let mut detail = self.read_goal_detail(goal_id)?;
@@ -2808,27 +2777,55 @@ impl<'a> RoEngine<'a> {
         let mut reasons = audit.issues;
 
         let events = self.store.read_events(goal_id)?;
-
-        // Clean non-stale targeted test gate (latest run must pass cleanly and not be stale)
-        reasons.extend(latest_test_run_issues(&detail, &events));
-
-        // Clean non-stale certification gate
-        reasons.extend(certification_issues(&detail, &events));
+        reasons.extend(latest_test_run_issues(
+            &self.workspace_root,
+            &detail,
+            &events,
+            None,
+        ));
+        reasons.extend(certification_issues(
+            &self.workspace_root,
+            &detail,
+            &events,
+            None,
+        ));
 
         if !reasons.is_empty() {
+            let detail_msg = format!(
+                "close gate refused for goal {goal_id}: {} issue(s)",
+                reasons.len()
+            );
+            let attempt = self.record_close_attempt(
+                goal_id,
+                actor,
+                &now,
+                CloseAttemptOutcome::Refused,
+                Some("close_gate_refused"),
+                reasons.clone(),
+                head_commit,
+            )?;
             return Err(CoreError::CloseGateRefused {
-                detail: format!("close gate refused for goal {goal_id}: {} issue(s)", reasons.len()),
+                detail: detail_msg,
                 reasons,
-            });
+            }
+            .with_details(json!({ "attempt_record": attempt })));
         }
 
-        let now = now_iso8601(self.clock);
         goal.status = GoalStatus::Satisfied;
-        goal.updated_at = now;
+        goal.updated_at = now.clone();
         self.store.write_goal(&goal)?;
         self.emit_event(&mut detail, "goal.closed", actor, json!({ "status": "satisfied" }))?;
         self.write_goal_detail(&detail)?;
-        Ok(GoalView { goal, detail })
+        let attempt = self.record_close_attempt(
+            goal_id,
+            actor,
+            &now,
+            CloseAttemptOutcome::Passed,
+            None,
+            Vec::new(),
+            head_commit,
+        )?;
+        Ok((GoalView { goal, detail }, attempt))
     }
 
     /// Accepts a satisfied goal (`Satisfied -> Accepted`) with mandatory `CON-01` proof
@@ -3229,6 +3226,45 @@ impl<'a> RoEngine<'a> {
         Ok(())
     }
 
+    fn record_close_attempt(
+        &self,
+        goal_id: &str,
+        actor: &str,
+        attempted_at: &str,
+        outcome: CloseAttemptOutcome,
+        error_code: Option<&str>,
+        reasons: Vec<String>,
+        head_commit: Option<String>,
+    ) -> Result<CloseAttemptRecord, CoreError> {
+        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        let dir = self.store.ro_dir().join("close-attempts");
+        let existing: Vec<CloseAttemptRecord> = read_json_dir(&dir)?;
+        let mut seq = existing.iter().map(|r| r.sequence).max().unwrap_or(0) + 1;
+        let (attempt_id, path) = loop {
+            let id = format!("CA-{seq:06}");
+            let candidate = dir.join(format!("{id}.json"));
+            if !candidate.exists() {
+                break (id, candidate);
+            }
+            seq += 1;
+        };
+        let record = CloseAttemptRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            attempt_id,
+            sequence: seq,
+            goal_id: goal_id.to_string(),
+            actor: actor.to_string(),
+            attempted_at: attempted_at.to_string(),
+            outcome,
+            error_code: error_code.map(str::to_string),
+            reasons,
+            head_commit,
+        };
+        record.validate()?;
+        atomic_write_new_json(&path, &record)?;
+        Ok(record)
+    }
+
     fn goal_relevant_active_conflicts(
         &self,
         goal: &GoalRecord,
@@ -3236,52 +3272,366 @@ impl<'a> RoEngine<'a> {
         all_behaviors: &[BehaviorRecord],
         checked_paths: &BTreeSet<String>,
     ) -> Result<Vec<BehaviorConflictRecord>, CoreError> {
-        let active_conflicts =
-            self.behavior_conflict_list(Some(BehaviorConflictStatus::Active))?;
-        if active_conflicts.is_empty() {
-            return Ok(Vec::new());
+        goal_relevant_active_conflicts_in(
+            self.store.ro_dir(),
+            goal,
+            detail,
+            all_behaviors,
+            checked_paths,
+        )
+    }
+}
+
+fn read_goal_exact_in(ro_dir: &Path, goal_id: &str) -> Result<GoalRecord, CoreError> {
+    validate_safe_id("goal_id", goal_id)?;
+    let path = ro_dir.join("goals").join(goal_id).join("goal.json");
+    let goal: GoalRecord =
+        read_json_record_exact(&path, "goal", goal_id, |g: &GoalRecord| g.goal_id.as_str())?;
+    goal.validate()?;
+    Ok(goal)
+}
+
+fn read_goal_detail_in(ro_dir: &Path, goal_id: &str) -> Result<GoalDetail, CoreError> {
+    validate_safe_id("goal_id", goal_id)?;
+    let path = ro_dir.join("goals").join(goal_id).join("detail.json");
+    if !path.is_file() {
+        return Ok(GoalDetail::new(goal_id));
+    }
+    Ok(read_json(&path)?)
+}
+
+fn read_events_in(ro_dir: &Path, goal_id: &str) -> Result<Vec<EventRecord>, CoreError> {
+    validate_safe_id("goal_id", goal_id)?;
+    let events_path = ro_dir.join("goals").join(goal_id).join("events.jsonl");
+    let events: Vec<EventRecord> = read_jsonl_events(&events_path)?;
+    for event in &events {
+        event.validate()?;
+        if event.goal_id != goal_id {
+            return Err(CoreError::Store(
+                ro_store::error::StoreError::SchemaViolation {
+                    detail: format!(
+                        "event goal_id mismatch: expected {goal_id:?}, found {:?}",
+                        event.goal_id
+                    ),
+                },
+            ));
         }
-        let behaviors_by_id: BTreeMap<&str, &BehaviorRecord> = all_behaviors
+    }
+    Ok(events)
+}
+
+fn goal_relevant_active_conflicts_in(
+    ro_dir: &Path,
+    goal: &GoalRecord,
+    detail: &GoalDetail,
+    all_behaviors: &[BehaviorRecord],
+    checked_paths: &BTreeSet<String>,
+) -> Result<Vec<BehaviorConflictRecord>, CoreError> {
+    let mut conflicts: Vec<BehaviorConflictRecord> =
+        read_json_dir(&ro_dir.join("behavior-conflicts"))?;
+    for rec in &conflicts {
+        rec.validate()?;
+    }
+    conflicts.retain(|c| c.status == BehaviorConflictStatus::Active);
+    conflicts.sort_by(|a, b| a.id.cmp(&b.id));
+    if conflicts.is_empty() {
+        return Ok(Vec::new());
+    }
+    let behaviors_by_id: BTreeMap<&str, &BehaviorRecord> = all_behaviors
+        .iter()
+        .map(|b| (b.behavior_id.as_str(), b))
+        .collect();
+    let mut goal_outcomes: BTreeSet<&str> = BTreeSet::new();
+    if !goal.outcome_id.trim().is_empty() {
+        goal_outcomes.insert(goal.outcome_id.as_str());
+    }
+    for oid in &detail.secondary_outcomes {
+        if !oid.trim().is_empty() {
+            goal_outcomes.insert(oid.as_str());
+        }
+    }
+    let touches_goal = |b: &BehaviorRecord| -> bool {
+        let outcome_match = b
+            .supported_outcome_ids()
+            .into_iter()
+            .any(|oid| goal_outcomes.contains(oid));
+        let path_match = checked_paths
             .iter()
-            .map(|b| (b.behavior_id.as_str(), b))
-            .collect();
-        let mut goal_outcomes: BTreeSet<&str> = BTreeSet::new();
-        if !goal.outcome_id.trim().is_empty() {
-            goal_outcomes.insert(goal.outcome_id.as_str());
-        }
-        for oid in &detail.secondary_outcomes {
-            if !oid.trim().is_empty() {
-                goal_outcomes.insert(oid.as_str());
-            }
-        }
-        let touches_goal = |b: &BehaviorRecord| -> bool {
-            let outcome_match = b
-                .supported_outcome_ids()
-                .into_iter()
-                .any(|oid| goal_outcomes.contains(oid));
-            let path_match = checked_paths
-                .iter()
-                .any(|rel| b.applies_to.iter().any(|p| path_matches_pattern(rel, p)));
-            outcome_match || path_match
+            .any(|rel| b.applies_to.iter().any(|p| path_matches_pattern(rel, p)));
+        outcome_match || path_match
+    };
+    let mut matched = Vec::new();
+    for conflict in conflicts {
+        let Some(primary) = behaviors_by_id.get(conflict.behavior_id.as_str()) else {
+            continue;
         };
-        let mut matched = Vec::new();
-        for conflict in active_conflicts {
-            let Some(primary) = behaviors_by_id.get(conflict.behavior_id.as_str()) else {
-                continue;
-            };
-            let Some(against) = behaviors_by_id.get(conflict.against_behavior_id.as_str()) else {
-                continue;
-            };
-            if primary.status == BehaviorStatus::Retired
-                || against.status == BehaviorStatus::Retired
-            {
-                continue;
+        let Some(against) = behaviors_by_id.get(conflict.against_behavior_id.as_str()) else {
+            continue;
+        };
+        if primary.status == BehaviorStatus::Retired
+            || against.status == BehaviorStatus::Retired
+        {
+            continue;
+        }
+        if touches_goal(primary) || touches_goal(against) {
+            matched.push(conflict);
+        }
+    }
+    Ok(matched)
+}
+
+fn evaluate_audit_in(
+    workspace_root: &Path,
+    ro_dir: &Path,
+    goal_id: &str,
+) -> Result<AuditReport, CoreError> {
+    let goal = read_goal_exact_in(ro_dir, goal_id)?;
+    let detail = read_goal_detail_in(ro_dir, goal_id)?;
+    let mut issues = Vec::new();
+
+    // 1. Outcome link & confirmed-status check
+    let outcome_list: Vec<OutcomeRecord> = read_json_dir(&ro_dir.join("outcomes"))?;
+    let outcomes: BTreeMap<String, OutcomeRecord> =
+        outcome_list.into_iter().map(|o| (o.id.clone(), o)).collect();
+    if goal.outcome_id.trim().is_empty() || !outcomes.contains_key(&goal.outcome_id) {
+        issues.push(format!(
+            "goal {goal_id} outcome_id {:?} does not link to a recorded outcome in .ro/outcomes/",
+            goal.outcome_id
+        ));
+    } else if outcomes[&goal.outcome_id].status != LifecycleStatus::Confirmed {
+        issues.push(format!(
+            "goal {goal_id} outcome {} has status {:?}; must be confirmed before close",
+            goal.outcome_id, outcomes[&goal.outcome_id].status
+        ));
+    }
+
+    // 1b. Evidence subject validation and latest verdict check per (subject_id, kind)
+    let mut all_behaviors: Vec<BehaviorRecord> = read_json_dir(&ro_dir.join("behaviors"))?;
+    for b in &all_behaviors {
+        b.validate()?;
+    }
+    all_behaviors.sort_by(|a, b| a.behavior_id.cmp(&b.behavior_id));
+
+    let mut known_subjects = BTreeSet::new();
+    known_subjects.insert(goal.goal_id.clone());
+    if !goal.outcome_id.trim().is_empty() {
+        known_subjects.insert(goal.outcome_id.clone());
+    }
+    for w in &detail.work_items {
+        known_subjects.insert(w.id.clone());
+    }
+    for c in &detail.criteria {
+        known_subjects.insert(c.id.clone());
+    }
+    for (cid, _) in required_constraint_check_ids(&detail.constraints) {
+        known_subjects.insert(cid);
+    }
+    for f in &detail.findings {
+        known_subjects.insert(f.id.clone());
+    }
+    for d in &detail.decisions {
+        known_subjects.insert(d.id.clone());
+    }
+    for b in &all_behaviors {
+        known_subjects.insert(b.behavior_id.clone());
+    }
+    let mut latest_evidence: BTreeMap<(&str, EvidenceKind), &EvidenceRecord> = BTreeMap::new();
+    for ev in &detail.evidence {
+        if ev.subject_id.trim().is_empty() || !known_subjects.contains(ev.subject_id.as_str()) {
+            issues.push(format!(
+                "evidence {} references unknown subject {:?}",
+                ev.id, ev.subject_id
+            ));
+        }
+        latest_evidence.insert((ev.subject_id.as_str(), ev.kind), ev);
+    }
+    for ((subject_id, kind), ev) in latest_evidence {
+        if ev.verdict == EvidenceVerdict::Fail {
+            issues.push(format!(
+                "latest {:?} evidence {} for subject {} failed: {}",
+                kind, ev.id, subject_id, ev.summary
+            ));
+        }
+    }
+
+    // 2. Unfinished work items
+    for w in &detail.work_items {
+        if !matches!(
+            w.status,
+            WorkItemStatus::Done | WorkItemStatus::Waived | WorkItemStatus::Superseded
+        ) {
+            issues.push(format!("work item {} is still {:?}", w.id, w.status));
+        }
+    }
+
+    // 3. Open blocking findings
+    for f in &detail.findings {
+        if f.severity == FindingSeverity::Blocking && f.status == FindingStatus::Open {
+            issues.push(format!("open blocking finding {}: {}", f.id, f.title));
+        }
+    }
+
+    // 4. Pending decisions
+    for d in &detail.decisions {
+        if d.status == DecisionStatus::Pending {
+            issues.push(format!("pending decision {}: {}", d.id, d.question));
+        }
+    }
+
+    // 5. code -> behavior -> outcome, defect behavior & source anchor checks
+    let active_behaviors: Vec<&BehaviorRecord> = all_behaviors
+        .iter()
+        .filter(|b| b.status == BehaviorStatus::Active)
+        .collect();
+    let mut checked_paths = BTreeSet::new();
+    for w in &detail.work_items {
+        for rel_path in &w.changed_paths {
+            checked_paths.insert(rel_path.clone());
+        }
+    }
+
+    // Fail close gate if any relevant behavior is marked Defect.
+    for b in all_behaviors
+        .iter()
+        .filter(|b| b.status == BehaviorStatus::Defect)
+    {
+        let linked_outcome =
+            !goal.outcome_id.trim().is_empty() && b.supports_outcome(&goal.outcome_id);
+        let matches_changed = checked_paths
+            .iter()
+            .any(|rel| b.applies_to.iter().any(|p| path_matches_pattern(rel, p)));
+        if linked_outcome || matches_changed {
+            issues.push(format!(
+                "behavior {} is marked defect: {}",
+                b.behavior_id, b.statement
+            ));
+        }
+    }
+
+    // Fail close gate if any live active behavior conflict touches this goal's outcomes or changed paths.
+    for conflict in
+        goal_relevant_active_conflicts_in(ro_dir, &goal, &detail, &all_behaviors, &checked_paths)?
+    {
+        issues.push(format!(
+            "active behavior conflict {} ({}) between {} and {}: {}",
+            conflict.id,
+            conflict.kind.as_str(),
+            conflict.behavior_id,
+            conflict.against_behavior_id,
+            conflict.why
+        ));
+    }
+
+    let mut all_governs = BTreeSet::new();
+    let mut all_verifies =
+        collect_workspace_test_verifies_anchors(workspace_root, &detail.test_registry)?;
+    let mut governed_behaviors_required = BTreeSet::new();
+
+    for rel_path in &checked_paths {
+        let full_path = resolve_rel_path_within_workspace(workspace_root, rel_path)?;
+        let anchors = match fs::symlink_metadata(&full_path) {
+            Ok(meta) if meta.is_file() => scan_anchors_in_file(workspace_root, rel_path)?,
+            _ => Default::default(),
+        };
+        all_governs.extend(anchors.governs.iter().cloned());
+        all_verifies.extend(anchors.verifies.iter().cloned());
+
+        let matching: Vec<&BehaviorRecord> = active_behaviors
+            .iter()
+            .copied()
+            .filter(|b| b.applies_to.iter().any(|p| path_matches_pattern(rel_path, p)))
+            .collect();
+
+        for b in matching {
+            if governed_behaviors_required.insert(b.behavior_id.clone()) {
+                let supported = b.supported_outcome_ids();
+                if supported.is_empty() {
+                    issues.push(format!(
+                        "behavior {} lacks valid outcome link (outcome_id={:?})",
+                        b.behavior_id, b.outcome_id
+                    ));
+                } else {
+                    for oid in supported {
+                        if oid.trim().is_empty() || !outcomes.contains_key(oid) {
+                            issues.push(format!(
+                                "behavior {} lacks valid outcome link (outcome_id={:?})",
+                                b.behavior_id, oid
+                            ));
+                        } else if outcomes[oid].status != LifecycleStatus::Confirmed {
+                            issues.push(format!(
+                                "behavior {} links to unconfirmed outcome {} (status {:?})",
+                                b.behavior_id, oid, outcomes[oid].status
+                            ));
+                        }
+                    }
+                }
             }
-            if touches_goal(primary) || touches_goal(against) {
-                matched.push(conflict);
+            if !anchors.governs.contains(&b.behavior_id) {
+                issues.push(format!(
+                    "changed file {rel_path} is missing `governs: {}` source anchor",
+                    b.behavior_id
+                ));
             }
         }
-        Ok(matched)
+    }
+
+    // Every required governed behavior must be backed by a real `verifies: <B-id>` anchor on disk.
+    for b_id in &governed_behaviors_required {
+        if !all_verifies.contains(b_id) {
+            issues.push(format!(
+                "governed behavior {b_id} is missing a `verifies: {b_id}` test anchor on disk"
+            ));
+        }
+    }
+
+    Ok(AuditReport {
+        goal_id: goal_id.to_string(),
+        ok: issues.is_empty(),
+        issues,
+        checked_paths: checked_paths.into_iter().collect(),
+        governed_behaviors: all_governs.into_iter().collect(),
+        verified_behaviors: all_verifies.into_iter().collect(),
+    })
+}
+
+fn summarize_surface_issues(surfaces: &CheckReport) -> (bool, Vec<String>) {
+    let mut surfaces_issues = Vec::new();
+    let surfaces_ok = if surfaces.manifest_present {
+        for rel in &surfaces.drift {
+            surfaces_issues.push(format!("client surface drifted: {}", rel.path));
+        }
+        for rel in &surfaces.missing {
+            surfaces_issues.push(format!("client surface missing: {rel}"));
+        }
+        for rel in &surfaces.unowned {
+            surfaces_issues.push(format!("client surface unowned: {rel}"));
+        }
+        surfaces.ok
+    } else {
+        true
+    };
+    (surfaces_ok, surfaces_issues)
+}
+
+fn audit_issue_category(msg: &str) -> &'static str {
+    if msg.starts_with("goal ") {
+        "outcome"
+    } else if msg.starts_with("evidence ") || msg.starts_with("latest ") {
+        "evidence"
+    } else if msg.starts_with("work item ") {
+        "work"
+    } else if msg.starts_with("open blocking finding ") {
+        "finding"
+    } else if msg.starts_with("pending decision ") {
+        "decision"
+    } else if msg.starts_with("behavior ") {
+        "behavior"
+    } else if msg.starts_with("active behavior conflict ") {
+        "conflict"
+    } else if msg.starts_with("changed file ") || msg.starts_with("governed behavior ") {
+        "anchor"
+    } else {
+        "audit"
     }
 }
 
@@ -3294,7 +3644,75 @@ fn latest_work_event_index(events: &[EventRecord]) -> Option<usize> {
     })
 }
 
-fn latest_test_run_issues(detail: &GoalDetail, events: &[EventRecord]) -> Vec<String> {
+fn head_attestation_matches(
+    workspace_root: &Path,
+    recorded_sha: Option<&str>,
+    expected_sha: &str,
+) -> bool {
+    let Some(recorded) = recorded_sha.map(str::trim).filter(|s| !s.is_empty()) else {
+        return false;
+    };
+    if recorded == expected_sha {
+        return true;
+    }
+    let Ok(scratch) = ScratchDir::new("ro-core-head-standing") else {
+        return false;
+    };
+    let env = EnvAllowlist::new(scratch.path());
+    let ancestor = CommandSpec::new(
+        "git",
+        vec![
+            "--no-optional-locks".to_string(),
+            "merge-base".to_string(),
+            "--is-ancestor".to_string(),
+            recorded.to_string(),
+            expected_sha.to_string(),
+        ],
+    )
+    .with_cwd(workspace_root);
+    let Ok(anc_out) = ZeroShellRunner::run(&ancestor, &env) else {
+        return false;
+    };
+    if !anc_out.success {
+        return false;
+    }
+    let diff = CommandSpec::new(
+        "git",
+        vec![
+            "--no-optional-locks".to_string(),
+            "diff".to_string(),
+            "--name-only".to_string(),
+            recorded.to_string(),
+            expected_sha.to_string(),
+        ],
+    )
+    .with_cwd(workspace_root);
+    let Ok(diff_out) = ZeroShellRunner::run(&diff, &env) else {
+        return false;
+    };
+    if !diff_out.success {
+        return false;
+    }
+    let mut saw_any = false;
+    for line in diff_out.stdout.lines() {
+        let p = line.trim().replace('\\', "/");
+        if p.is_empty() {
+            continue;
+        }
+        saw_any = true;
+        if !(p == ".ro" || p.starts_with(".ro/")) {
+            return false;
+        }
+    }
+    saw_any
+}
+
+fn latest_test_run_issues(
+    workspace_root: &Path,
+    detail: &GoalDetail,
+    events: &[EventRecord],
+    expected_head_sha: Option<&str>,
+) -> Vec<String> {
     let mut issues = Vec::new();
     let Some(latest) = detail.test_runs.last() else {
         issues.push(
@@ -3310,6 +3728,14 @@ fn latest_test_run_issues(detail: &GoalDetail, events: &[EventRecord]) -> Vec<St
             "latest test run {} was recorded on a dirty working tree (dirty=false required)",
             latest.run_id
         ));
+    }
+    if let Some(expected_sha) = expected_head_sha {
+        if !head_attestation_matches(workspace_root, latest.commit_sha.as_deref(), expected_sha) {
+            issues.push(format!(
+                "latest test run {} commit_sha ({:?}) does not match target head {expected_sha}",
+                latest.run_id, latest.commit_sha
+            ));
+        }
     }
     let stale_by_timestamp = detail
         .work_items
@@ -3333,7 +3759,12 @@ fn latest_test_run_issues(detail: &GoalDetail, events: &[EventRecord]) -> Vec<St
     issues
 }
 
-fn certification_issues(detail: &GoalDetail, events: &[EventRecord]) -> Vec<String> {
+fn certification_issues(
+    workspace_root: &Path,
+    detail: &GoalDetail,
+    events: &[EventRecord],
+    expected_head_sha: Option<&str>,
+) -> Vec<String> {
     let mut issues = Vec::new();
     let Some(cert) = &detail.certification else {
         issues.push("no certification recorded".to_string());
@@ -3347,6 +3778,14 @@ fn certification_issues(detail: &GoalDetail, events: &[EventRecord]) -> Vec<Stri
     }
     if cert.dirty {
         issues.push("certification was recorded on a dirty working tree".to_string());
+    }
+    if let Some(expected_sha) = expected_head_sha {
+        if !head_attestation_matches(workspace_root, cert.commit_sha.as_deref(), expected_sha) {
+            issues.push(format!(
+                "certification {} commit_sha ({:?}) does not match target head {expected_sha}",
+                cert.cert_id, cert.commit_sha
+            ));
+        }
     }
     let stale_by_timestamp = detail
         .work_items

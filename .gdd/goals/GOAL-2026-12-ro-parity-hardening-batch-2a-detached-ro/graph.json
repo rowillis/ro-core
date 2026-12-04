@@ -311,7 +311,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement strictly read-only detached close-check (--head), immutable .ro/close-attempts/ receipts, close-attempts reader, and implicit-invariant proof matrix (`docs/invariants/batch-2a-slice-2.md`)",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -330,16 +330,23 @@
           "crates/ro-cli/src/lib.rs",
           "docs/invariants/batch-2a-slice-2.md"
         ],
-        "plan_row": 157
+        "plan_row": 157,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented strictly read-only ro close-check [--head <REV>] with RAII detached worktree isolation, immutable .ro/close-attempts/ receipts across goal close and close, chronological ro close-attempts, and docs/invariants/batch-2a-slice-2.md.",
+          "scope": "in",
+          "at": "2026-12-04T00:50:17.235Z",
+          "by": "coder"
+        }
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T00:50:17.235Z"
     },
     {
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify Slice 2 read-only invariance, git worktree cleanup, close-attempts immutability, and invariant property tests",
-      "status": "ready",
+      "status": "done",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -351,10 +358,53 @@
           "crates/ro-core/tests/**",
           "crates/ro-cli/tests/**"
         ],
-        "plan_row": 158
+        "plan_row": 158,
+        "criterion_claim": {
+          "criterion": "SC-0004",
+          "claim": "Added deterministic offline property tests in crates/ro-core/tests/batch_2a_slice_2_properties.rs and compiled CLI E2E test in crates/ro-cli/tests/ro_cli_e2e.rs verifying read-only invariance, detached worktree cleanup, commit_sha/.ro/ standing, non-clobber receipts, and chronological close-attempts listing.",
+          "scope": "in",
+          "at": "2026-12-04T00:50:19.182Z",
+          "by": "tester"
+        }
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T00:50:19.182Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "8 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/error.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-store/src/atomic.rs",
+          "docs/invariants/batch-2a-slice-2.md"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-04T00:50:17.235Z",
+      "updated_at": "2026-12-04T00:50:17.235Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "2 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/tests/batch_2a_slice_2_properties.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-04T00:50:19.182Z",
+      "updated_at": "2026-12-04T00:50:19.182Z"
     }
   ],
   "edges": [
@@ -519,6 +569,30 @@
       "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
       "relation": "derived_from",
       "created_at": "2026-12-03T20:55:50.505Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T00:50:17.235Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-04T00:50:17.235Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-04T00:50:19.182Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-04T00:50:19.182Z"
     }
   ],
   "next_sequences": {
@@ -531,7 +605,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 3,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,
