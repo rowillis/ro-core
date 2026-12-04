@@ -38,13 +38,22 @@
     {
       "id": "SC-0003",
       "type": "success_criterion",
-      "title": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro close-check`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.",
+      "title": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.",
       "status": "verified",
       "attributes": {
-        "statement": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro close-check`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict."
+        "statement": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.",
+        "wording_corrections_applied": [
+          {
+            "from": "44a321712c0891767a7b36410f4b2559fd47a16942cc1a512698e43cce3bf4de",
+            "from_bare": "44a321712c0891767a7b36410f4b2559fd47a16942cc1a512698e43cce3bf4de",
+            "to": "926ccc1303f6848dafb63c4f0458bee16a99b74a9f9c96491d4df9a593dee6bd",
+            "from_round": "EVD-0039",
+            "decision": "DEC-0001"
+          }
+        ]
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T22:32:21.713Z"
+      "updated_at": "2026-12-04T00:35:50.483Z"
     },
     {
       "id": "SC-0004",
@@ -2067,7 +2076,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-03T22:46:33.709Z"
         },
-        "resolution": "Fixed is_pattern_confined and validate_applies_to_pattern in crates/ro-core/src/traceability.rs to strip repeated leading ./ prefixes before confinement checks and reject all ~-prefixed home paths (~, ~/..., ~user/...) across raw globs and every brace-expanded branch; added permanent seeded property test find0004_seeded_dot_slash_and_tilde_user_glob_escape_property, CLI E2E assertions across add/amend/relocate, and Row I4 documentation in docs/invariants/batch-2a-slice-1.md."
+        "resolution": "Fixed is_pattern_confined and validate_applies_to_pattern in crates/ro-core/src/traceability.rs to strip repeated leading ./ prefixes before confinement checks and reject all ~-prefixed home paths (~, ~/..., ~user/...) across raw globs and every brace-expanded branch; added permanent seeded property test find0004_seeded_dot_slash_and_tilde_user_glob_escape_property, CLI E2E assertions across add/amend/relocate, and Row I4 documentation in docs/invariants/batch-2a-slice-1.md.",
+        "independent_assessment": {
+          "finding_id": "FIND-0004",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "The original defect was triggered by realistic CLI invocations of ro behavior amend, relocate, and add supplying ./-prefixed paths (such as ./C:/Windows/win.ini or ./{/etc/passwd,src/a.rs}) or POSIX ~<user> home paths (~root/secret.rs), which are ordinary workspace/glob inputs inside the brief's stated input forms. The coder's rationale agrees with this failure mode and directly fixes it in the shared validation chokepoint.",
+            "evidence": [
+              {
+                "kind": "command",
+                "reference": "ro behavior relocate --id B-1 --to './{/etc/passwd,src/a.rs}' --json",
+                "input_origin": "in-scope CLI invocation of SC-0002 with ./-prefixed brace-expanded path",
+                "expected": "Refused with path_outside_workspace and zero canonical state mutation.",
+                "observed": "Prior to commit d49ce3e3, is_pattern_confined failed to strip leading ./ or reject ~<user>, permitting persistence; at HEAD, validate_applies_to_pattern strips repeated leading ./ prefixes and rejects all ~-prefixed paths across raw and expanded branches."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-1394d83e",
+            "rationale": "Allowing out-of-workspace globs (./C:/..., .//etc/passwd, ./{/etc/passwd,src/a.rs}, ~root/secret.rs) to persist in .ro/behaviors/*.json and ro-index.sqlite directly violated the workspace confinement guarantee promised by O-1394d83e, SC-0001, SC-0002, SC-0004, and CON-0002 (Row I4).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/traceability.rs:1042-1106",
+                "input_origin": "direct code review of shared glob confinement validator used by behavior_add, behavior_amend, behavior_relocate, and migrate",
+                "expected": "All escaping globs fail closed with CoreError::PathOutsideWorkspace before writing .ro/behaviors/*.json.",
+                "observed": "strip_leading_dot_slashes + is_pattern_confined (checking starts_with('/') || starts_with('~'), Windows drive prefix X:, and .. segments) + check_pattern_confined now enforce confinement across raw normalized patterns and every brace-expanded branch."
+              }
+            ]
+          },
+          "rationale": "Coder adjudication marked FIND-0004 fixed (citing EVD-0032). Independent code review at HEAD confirms the fix in crates/ro-core/src/traceability.rs:1042-1106 strips repeated leading ./ prefixes (with whitespace trimming and backslash normalization) and rejects all ~-prefixed paths across raw patterns and every brace-expanded branch, covering all callers (behavior_add, behavior_amend, behavior_relocate, and migrate::stage_behaviors). Independent test review confirms dedicated deterministic offline property tests (glob_confinement_counterexamples_and_property_test and find0004_seeded_dot_slash_and_tilde_user_glob_escape_property in batch_2a_slice_1_properties.rs), CLI E2E assertions in ro_cli_e2e.rs, and Row I4 documentation in docs/invariants/batch-2a-slice-1.md, all verified by clean-HEAD controller gate EVD-0033 (Gates at HEAD, registry revision 5).",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/traceability.rs:1042-1106",
+              "input_origin": "independent code verification of FIND-0004 repair at HEAD",
+              "expected": "strip_leading_dot_slashes normalizes leading ./ prefixes before checking /, ~ (including ~user), Windows drive letters, and .. across raw and brace-expanded globs.",
+              "observed": "strip_leading_dot_slashes loops strip_prefix(\"./\") + trim_start(); is_pattern_confined checks trimmed.starts_with('/') || trimmed.starts_with('~'), ASCII drive prefix X:, NUL, and .. segments; validate_applies_to_pattern calls check_pattern_confined on &norm and every branch of expand_braces(&norm, 256)."
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/tests/batch_2a_slice_1_properties.rs:1388-1437",
+              "input_origin": "independent verification of FIND-0004 property test and CLI E2E assertions (crates/ro-cli/tests/ro_cli_e2e.rs:5657-5674)",
+              "expected": "Deterministic offline property and CLI E2E tests assert path_outside_workspace and zero persistence across behavior_add, behavior_amend, and behavior_relocate for ./-prefixed and ~<user> escapes.",
+              "observed": "find0004_seeded_dot_slash_and_tilde_user_glob_escape_property runs 80 seeded combinations across all three mutators with snapshot equality checks, alongside explicit counterexamples at lines 230-264 and CLI E2E checks at ro_cli_e2e.rs:5657-5674."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0033",
+              "input_origin": "controller gate run RUN-20261203T224641Z-d49ce3e3 in registry.json (revision 5)",
+              "expected": "Workspace test gate passes cleanly on the commit containing the FIND-0004 fix and regression tests.",
+              "observed": "T-5e72f8b2 (**/*.rs, 51 files) passed on clean commit d49ce3e3a0775d954597e63400fa326eb04d6bba (dirty: false)."
+            }
+          ],
+          "transcript_fingerprint": "sha256:c6d0891852aa7922c22b27b6ff0c6132239a072828064397f8b8254fc8f4cf41"
+        }
       },
       "created_at": "2026-12-03T22:44:20.170Z",
       "updated_at": "2026-12-03T22:46:33.709Z"
@@ -2231,6 +2296,314 @@
       },
       "created_at": "2026-12-03T23:05:42.396Z",
       "updated_at": "2026-12-03T23:05:42.396Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-parity-hardening-batch-2a-behavior: Structural debt / helper duplication ([engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L3370-L3409) `detect_git_head_sha` duplicates [acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L1906-L1930) `detect_git_head_commit`): both run identical zero-shell `git --no-optional-locks rev-parse --is-inside-work-tree` and `rev-parse --verify HEAD` probes; `ro-cli` already depends on `ro-core`, so a single shared helper in `ro-core` (or `ro-exec`) would avoid maintaining two copies. Reproducing command: `grep -n \"detect_git_head\" crates/ro-core/src/engine.rs crates/ro-cli/src/acp.rs`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Structural debt / helper duplication ([engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L3370-L3409) `detect_git_head_sha` duplicates [acp.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-cli/src/acp.rs#L1906-L1930) `detect_git_head_commit`): both run identical zero-shell `git --no-optional-locks rev-parse --is-inside-work-tree` and `rev-parse --verify HEAD` probes; `ro-cli` already depends on `ro-core`, so a single shared helper in `ro-core` (or `ro-exec`) would avoid maintaining two copies. Reproducing command: `grep -n \"detect_git_head\" crates/ro-core/src/engine.rs crates/ro-cli/src/acp.rs`.",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+          "round": 1,
+          "transcript_fingerprint": "sha256:c6d0891852aa7922c22b27b6ff0c6132239a072828064397f8b8254fc8f4cf41"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T23:12:17.138Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-03T23:12:17.138Z",
+      "updated_at": "2026-12-03T23:12:17.138Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-parity-hardening-batch-2a-behavior: Untrimmed `--applies-to` persistence on `ro behavior amend` ([engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L1316-L1318), [traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L1070), [traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L1142)): `validate_applies_to_pattern` trims the pattern before validating, `behavior_amend` stores `patterns` untrimmed (unlike `statement`, which is trimmed), and `path_matches_pattern` does not trim `pattern`, so a space-padded glob persists and silently fails to match. Reproducing command: `ro behavior amend --id B-1 --applies-to \" src/a.rs \" --json`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Untrimmed `--applies-to` persistence on `ro behavior amend` ([engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L1316-L1318), [traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L1070), [traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L1142)): `validate_applies_to_pattern` trims the pattern before validating, `behavior_amend` stores `patterns` untrimmed (unlike `statement`, which is trimmed), and `path_matches_pattern` does not trim `pattern`, so a space-padded glob persists and silently fails to match. Reproducing command: `ro behavior amend --id B-1 --applies-to \" src/a.rs \" --json`.",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+          "round": 1,
+          "transcript_fingerprint": "sha256:c6d0891852aa7922c22b27b6ff0c6132239a072828064397f8b8254fc8f4cf41"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T23:12:17.138Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-03T23:12:17.138Z",
+      "updated_at": "2026-12-03T23:12:17.138Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-ro-parity-hardening-batch-2a-behavior: `behavior_relocate` workspace scan does not skip `target` or `node_modules` ([engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L1355-L1361)): constructing `SkipRules::new([\".git\", \".ro\", \".gdd\", \".ds_store\", \"thumbs.db\", \"desktop.ini\"])` instead of `SkipRules::default()` causes `scan_workspace_files` to traverse build/dependency trees and run `check_case_insensitive_collisions` across them. Reproducing command: `ro behavior relocate --id B-1 --to \"src/a.rs\" --json` (in a workspace containing case-colliding files inside `target/` or `node_modules/` on Linux).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`behavior_relocate` workspace scan does not skip `target` or `node_modules` ([engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L1355-L1361)): constructing `SkipRules::new([\".git\", \".ro\", \".gdd\", \".ds_store\", \"thumbs.db\", \"desktop.ini\"])` instead of `SkipRules::default()` causes `scan_workspace_files` to traverse build/dependency trees and run `check_case_insensitive_collisions` across them. Reproducing command: `ro behavior relocate --id B-1 --to \"src/a.rs\" --json` (in a workspace containing case-colliding files inside `target/` or `node_modules/` on Linux).",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+          "round": 1,
+          "transcript_fingerprint": "sha256:c6d0891852aa7922c22b27b6ff0c6132239a072828064397f8b8254fc8f4cf41"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-03T23:12:17.138Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-03T23:12:17.138Z",
+      "updated_at": "2026-12-03T23:12:17.138Z"
+    },
+    {
+      "id": "EVD-0039",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+        "fingerprint": "8b7c55eb622eff6a6b141cce8c3e0492d5d26e254ef629d4df14774253645a8e",
+        "summary": "Independent certifier PASS on 4e549c5 verifying Slice 1 behavior governance, FIND-0004 confinement repair, RUN-20261203T224641Z-d49ce3e3, and 27 governing behaviors.",
+        "references": [],
+        "admissible": true,
+        "producer": "claude-sonnet-5-5 / execution model",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:c6d0891852aa7922c22b27b6ff0c6132239a072828064397f8b8254fc8f4cf41",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:c6d0891852aa7922c22b27b6ff0c6132239a072828064397f8b8254fc8f4cf41",
+          "brief_fingerprint": "sha256:6031e27aae8a42a75a4f3bd7fe5ff54d9e88f2055a03c37ed86c8dc36f24a2a0",
+          "assessment_fingerprint": "62f83d13d8da496cc456d2e6dd8a8fe1a33c1a254e37fb5451e9ecc97ae6b4f3",
+          "result": "certified",
+          "code_fingerprint": "5fb6ffa087aacbf0e83082abe8e15d1cc66385177290fb41fdbecf443c23591d",
+          "contract_fingerprint": "a496fca48620f761c29a2d7fddd78d1e8a65f9a52210a40c5e9cdc9ec2c9c0e0",
+          "receipt_event_id": "EVT-000039",
+          "receipt_fingerprint": "5650a84f8b998332e0023ef23d5b6f637c01bd5ef67023309721843f7d1f50cc"
+        },
+        "notes": [
+          "[batch-2a-slice-1.md](file:///Users/rodneywillis/development/ro-core/docs/invariants/batch-2a-slice-1.md#L15) Row I7 writes that `ro audit`, `ro preflight`, and `ro goal close` refuse with `(CloseGateRefused)`, whereas `ro audit` returns `audit_failed` (`AuditFailed`) and `ro preflight` exits 1 with `ok: false` / `report.ok: false` (only `ro goal close` returns `close_gate_refused`); additionally, no Slice 1 test calls `preflight` directly during an active conflict, though `RoEngine::preflight` directly delegates to `RoEngine::audit` ([engine.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/engine.rs#L2740-L2752)).",
+          "[batch-2a-slice-1.md](file:///Users/rodneywillis/development/ro-core/docs/invariants/batch-2a-slice-1.md#L18) Row I10 refers to an \"exact 40-char commit SHA\", which assumes SHA-1 git repositories (SHA-256 git repositories produce 64-char SHAs; the implementation itself accepts any non-empty `HEAD` SHA).",
+          "[goal.json](file:///Users/rodneywillis/development/ro-core/.gdd/goals/GOAL-2026-12-ro-parity-hardening-batch-2a-behavior/goal.json#L215-L219) attaches sibling Batch 2A plan outcomes `O-18bdb603` (Slice 2: detached `ro close-check` and `.ro/close-attempts/`) and `O-fa6495fc` (Slice 3: evidence/finding/work lifecycle) alongside Slice 1's primary outcome `O-1394d83e` ([2026-12-ro-parity-hardening-batch-2a.md](file:///Users/rodneywillis/development/ro-core/.gdd/plans/2026-12-ro-parity-hardening-batch-2a.md#L10-L14)); both sibling outcomes have no supporting behaviors yet and are unaffected by this goal's changes.",
+          "`FIND-0004` is independently verified as fixed at `HEAD` (`4e549c575cc4e352f74e0359604f883a1e0e1388`), and its retained review gap (`gaps:28352ef804a3e7013cfcf7fed5dc3f7e3f951ddc9e47b6f088b362ffd6cc35fe`) is explicitly withdrawn via the structured `corrections` array; all other non-blocking retained auxiliary observations from `REV-0001` (wording correction for `SC-0003`, minor findings, and notes) carry forward unchanged.",
+          "`path_matches_pattern` in [traceability.rs](file:///Users/rodneywillis/development/ro-core/crates/ro-core/src/traceability.rs#L1147-L1166) strips leading `./` before brace expansion, so a `./` placed inside braces (e.g., `{./src/a.rs}`) passes confinement but fails to match `src/a.rs` in `single_pattern_matches` (failing closed as zero matches in `behavior relocate`); this is safe and does not allow workspace escape."
+        ],
+        "wording_corrections": [
+          {
+            "text": "SC-0003 changes meaning \"`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.\"",
+            "readable": true,
+            "subject_id": "SC-0003",
+            "mark": "changes meaning",
+            "proposed": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.",
+            "as_it_stands": "sha256:44a321712c0891767a7b36410f4b2559fd47a16942cc1a512698e43cce3bf4de",
+            "round": 1
+          }
+        ]
+      },
+      "created_at": "2026-12-03T23:12:45.002Z",
+      "updated_at": "2026-12-03T23:12:45.002Z"
+    },
+    {
+      "id": "DEC-0001",
+      "type": "decision",
+      "title": "The certifier listed a wording correction marked as changing meaning: \"SC-0003 changes meaning \"`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.\"\". Should the wording change?",
+      "status": "resolved",
+      "attributes": {
+        "question": "The certifier listed a wording correction marked as changing meaning: \"SC-0003 changes meaning \"`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.\"\". Should the wording change?",
+        "trigger": "material_intent_change",
+        "options": [
+          "Keep the wording as it stands",
+          "Change the wording as proposed",
+          "Change the wording another way"
+        ],
+        "recommendation": null,
+        "choice": "Change the wording as proposed",
+        "routing": "assessment",
+        "wording_correction": "SC-0003 changes meaning \"`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.\"",
+        "evidence_id": "EVD-0039",
+        "correction": {
+          "subject_id": "SC-0003",
+          "proposed": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.",
+          "as_it_stands": "sha256:44a321712c0891767a7b36410f4b2559fd47a16942cc1a512698e43cce3bf4de"
+        },
+        "rationale": "Option 1 approved by Rodney Willis: replace ro close-check with ro preflight in Slice 1 SC-0003 since ro close-check is delivered in Slice 2.",
+        "answered_by": "Rodney Willis",
+        "answered_at": "2026-12-04T00:35:50.483Z",
+        "by": "human",
+        "route": "person",
+        "outcome_touched": "unknown"
+      },
+      "created_at": "2026-12-03T23:12:45.002Z",
+      "updated_at": "2026-12-04T00:35:50.483Z"
+    },
+    {
+      "id": "PROP-0001",
+      "type": "specification",
+      "title": "Proposal for DEC-0001",
+      "status": "proposed",
+      "attributes": {
+        "protocol": "gdd-bound-proposal/1",
+        "decision_id": "DEC-0001",
+        "revision": 1,
+        "digest": "e37d0a993a76ebac11a182c6da589d6080c39cb53533d14d7853f893e97f969e",
+        "payload": {
+          "protocol": "gdd-decision-proposal/1",
+          "selected": "Change the wording as proposed",
+          "rejected": [
+            {
+              "option": "Keep the wording as it stands",
+              "reason": "SC-0003 currently references `ro close-check`, which is delivered in the next slice (GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro) rather than in Slice 1 (`O-1394d83e`). Keeping `ro close-check` leaves Slice 1 claiming a command that does not exist yet on this branch."
+            },
+            {
+              "option": "Change the wording another way",
+              "reason": "Replacing `ro close-check` with `ro preflight` already accurately states the three close/audit commands enforced in Slice 1 (`ro audit`, `ro preflight`, and `ro goal close`) without adding or dropping any behavior."
+            }
+          ],
+          "rationale": "Updating `ro close-check` to `ro preflight` in SC-0003 aligns the criterion with the actual commands implemented and verified on Slice 1 (`ro audit`, `ro preflight`, `ro goal close`) while preserving full conflict close-gating for `O-1394d83e`; `ro close-check` is scheduled in dependent Slice 2 (`GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro`).",
+          "outcome_ids": [
+            "O-1394d83e"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012",
+            "CON-0013",
+            "CON-0014",
+            "CON-0015",
+            "CON-0016",
+            "CON-0017",
+            "CON-0018",
+            "CON-0019",
+            "CON-0020",
+            "CON-0021",
+            "CON-0022"
+          ],
+          "evidence_refs": [
+            "EVD-0027",
+            "EVD-0033",
+            "EVD-0039"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "Active behavior conflicts displayed in behavior list/acceptance-report and enforced as close/audit blockers until resolved by amend --resolves-conflict or retire.",
+            "remaining_checks": [
+              "ro audit conflict refusal",
+              "ro preflight conflict refusal",
+              "ro goal close conflict refusal",
+              "ro close-check conflict refusal (Slice 2 command)"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Baseline statement before wording alignment."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Active behavior conflicts displayed in behavior list/acceptance-report and enforced as close/audit blockers across ro audit, ro preflight, and ro goal close until resolved by amend --resolves-conflict or retire.",
+            "remaining_checks": [
+              "ro audit conflict refusal",
+              "ro preflight conflict refusal",
+              "ro goal close conflict refusal"
+            ],
+            "removed_checks": [
+              "ro close-check conflict refusal (Slice 2 command)"
+            ],
+            "removal_reason": "`ro close-check` belongs to dependent Slice 2 (`O-18bdb603`), not Slice 1 (`O-1394d83e`). All Slice 1 close/audit entrypoints remain checked via `ro audit`, `ro preflight`, and `ro goal close`."
+          },
+          "effects": {
+            "outcome_scope": {
+              "verdict": "absent",
+              "rationale": "O-1394d83e covers behavior lifecycle commands and audit conflict gating; `ro close-check` is in Slice 2 (O-18bdb603). Naming `ro preflight` keeps Slice 1 strictly within O-1394d83e.",
+              "evidence_refs": [
+                "EVD-0027",
+                "EVD-0039"
+              ]
+            },
+            "destructive_irreversible": {
+              "verdict": "absent",
+              "rationale": "Criterion wording update only; no data deletion or irreversible state change.",
+              "evidence_refs": [
+                "EVD-0039"
+              ]
+            },
+            "trust_regulated_data": {
+              "verdict": "absent",
+              "rationale": "No authentication, trust-boundary, or regulated-data behavior is changed.",
+              "evidence_refs": [
+                "EVD-0039"
+              ]
+            },
+            "breaking": {
+              "verdict": "absent",
+              "rationale": "Preserves existing conflict close-gating across ro audit, ro preflight, and ro goal close.",
+              "evidence_refs": [
+                "EVD-0033",
+                "EVD-0039"
+              ]
+            },
+            "planned_break_authorization": null
+          },
+          "amendment": [
+            {
+              "operation": "amend_success",
+              "target": "SC-0003",
+              "before": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro close-check`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict.",
+              "after": "`ro behavior report-conflict --id <B-ID> --against <B-ID2> --kind contradiction|duplicate --why <REASON>` writes `.ro/behavior-conflicts/<CONF-ID>.json` (refusing self-conflict, missing/retired behaviors, or empty rationale), displays active conflicts in `ro behavior list --json` and `ro goal acceptance-report`, and causes `ro audit`, `ro preflight`, and `ro goal close` to refuse any goal whose changed paths match either conflicting behavior's `applies_to` or whose outcomes intersect either behavior's supported outcomes until `ro behavior amend --id <B-ID> --resolves-conflict <CONF-ID>` or retirement clears the conflict."
+            }
+          ]
+        },
+        "producer": {
+          "run_id": "EVT-000041",
+          "role": "planner",
+          "rung": {
+            "provider": "gemini",
+            "model": "gemini-4-neon-high",
+            "reasoning": "high"
+          }
+        },
+        "reviewed_fingerprint": "3acca5b03f8cc8ada803c6a71b8a8e9506dfc5de5dcf19fa7ba7aa5b39e012d1"
+      },
+      "created_at": "2026-12-03T23:20:15.881Z",
+      "updated_at": "2026-12-03T23:20:15.881Z"
     }
   ],
   "edges": [
@@ -2659,13 +3032,19 @@
       "target": "CON-0015",
       "relation": "verifies",
       "created_at": "2026-12-03T23:05:42.396Z"
+    },
+    {
+      "source": "EVD-0039",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-behavior",
+      "relation": "verifies",
+      "created_at": "2026-12-03T23:12:45.002Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 39,
-    "FIND": 5,
-    "DEC": 1,
+    "EVD": 40,
+    "FIND": 8,
+    "DEC": 2,
     "RISK": 1,
     "HYP": 1,
     "REQ": 1,
@@ -2676,6 +3055,7 @@
     "REV": 2,
     "PAU": 1,
     "SC": 5,
-    "CON": 23
+    "CON": 23,
+    "PROP": 2
   }
 }
