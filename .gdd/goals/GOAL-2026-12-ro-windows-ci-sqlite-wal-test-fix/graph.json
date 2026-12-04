@@ -1135,7 +1135,7 @@
       "id": "FIND-0008",
       "type": "finding",
       "title": "Certification gap for GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "certification_failure",
         "summary": "SC-0002 (EVD-0011, GitHub Actions run 47352971188): obtain independent review/verification with approved GitHub access (or against captured verifiable CI evidence) confirming 3-OS CI run `47352971188` passed across `ubuntu-latest`, `macos-latest`, and `windows-latest`, rather than resting `SC-0002`'s CI requirement solely on producer claim `EVD-0009`.\nTime matters here: do not spend time that can be avoided, and the earlier a correct result is obtained, the better.",
@@ -1158,10 +1158,11 @@
           "producer": null,
           "at": "2026-12-04T15:16:35.242Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Captured complete verbatim gh run view 47352971188 JSON in EVD-0013 (ubuntu-latest 145109976387, windows-latest 145109976809, macos-latest 145109977039, all conclusion: success on commit cfbb0f4bb552310fe775b5bb6cae469f5f81f7cf), and independent advisor claude-opus-5-5 verified EVD-0013 against .github/workflows/ci.yml, origin/goal branch, and git diff cfbb0f4..HEAD outside .gdd in EVD-0014."
       },
       "created_at": "2026-12-04T15:16:35.242Z",
-      "updated_at": "2026-12-04T15:16:35.242Z"
+      "updated_at": "2026-12-04T15:19:52.345Z"
     },
     {
       "id": "EVD-0013",
@@ -1401,6 +1402,23 @@
       },
       "created_at": "2026-12-04T15:16:44.602Z",
       "updated_at": "2026-12-04T15:16:44.602Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "test pass for FIND-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0008",
+        "fingerprint": "e4b0fb2c4cf0e41285cec43bc0b2d7b0b76c60a75abb4d1a73388cbc279ead36",
+        "summary": "HEAD 84b9929: captured CI JSON in EVD-0013 (gh re-fetch not approved) shows run 47352971188 (CI, push, success) on cfbb0f4 with ubuntu/windows/macos jobs all success. Job/step names match .github/workflows/ci.yml matrix; cfbb0f4 is on origin goal branch; git diff cfbb0f4..HEAD outside .gdd is empty; target test is in the workspace suite. SC-0002 CI no longer rests only on EVD-0009.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T15:18:35.846Z",
+      "updated_at": "2026-12-04T15:18:35.846Z"
     }
   ],
   "edges": [
@@ -1537,21 +1555,21 @@
       "created_at": "2026-12-04T15:16:35.242Z"
     },
     {
-      "source": "GOAL-2026-12-ro-windows-ci-sqlite-wal-test-fix",
-      "target": "FIND-0008",
-      "relation": "blocked_by",
-      "created_at": "2026-12-04T15:16:35.242Z"
-    },
-    {
       "source": "EVD-0013",
       "target": "SC-0002",
       "relation": "verifies",
       "created_at": "2026-12-04T15:16:44.602Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "FIND-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-04T15:18:35.846Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 14,
+    "EVD": 15,
     "FIND": 9,
     "DEC": 1,
     "RISK": 1,
