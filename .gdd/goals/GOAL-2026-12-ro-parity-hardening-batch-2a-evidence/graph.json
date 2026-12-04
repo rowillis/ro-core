@@ -17,295 +17,295 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "`ro evidence inadmissible --goal <G-ID> --id <EVD-ID> --why <REASON>` marks an existing `EVD-*` record `admissible: false` with trimmed non-empty reason (without deleting the evidence record), and causes `ro audit`, `ro close-check`, and `ro goal close` to refuse that `(subject_id, kind)` until a newer admissible `pass` `EVD-*` record is recorded for the same `(subject_id, kind)` (while subjects with zero evidence remain unaffected).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro evidence inadmissible --goal <G-ID> --id <EVD-ID> --why <REASON>` marks an existing `EVD-*` record `admissible: false` with trimmed non-empty reason (without deleting the evidence record), and causes `ro audit`, `ro close-check`, and `ro goal close` to refuse that `(subject_id, kind)` until a newer admissible `pass` `EVD-*` record is recorded for the same `(subject_id, kind)` (while subjects with zero evidence remain unaffected)."
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "`ro finding waive --goal <G-ID> --id <FIND-ID> --decision <DEC-ID> --why <REASON> [--approver <WHO> --proof ...]` transitions an `Open` finding to `Waived` only when `<DEC-ID>` is `Resolved`, human-approved, and explicitly references `<FIND-ID>` in `question` or `rationale` (plus enforcing live `CON-01` human proof whenever severity is `Blocking`); `ro finding carry --goal <G-ID> --id <FIND-ID> (--to <G2-ID> | --to-behavior <B-ID> --report <TEXT>) --why <REASON>` moves an `Open` `Advisory` finding (refusing `Blocking` with `invalid_argument`, self-carry `G2 == G1` with `invalid_argument`, and non-`Open` with `invalid_state_transition`) to an `Active` target goal or marks a non-`Retired` behavior defective; `ro finding uncarry --goal <G-ID> --id <FIND-ID> --why <REASON>` reverses the carry cleanly when the carried target remains unworked/non-retired.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro finding waive --goal <G-ID> --id <FIND-ID> --decision <DEC-ID> --why <REASON> [--approver <WHO> --proof ...]` transitions an `Open` finding to `Waived` only when `<DEC-ID>` is `Resolved`, human-approved, and explicitly references `<FIND-ID>` in `question` or `rationale` (plus enforcing live `CON-01` human proof whenever severity is `Blocking`); `ro finding carry --goal <G-ID> --id <FIND-ID> (--to <G2-ID> | --to-behavior <B-ID> --report <TEXT>) --why <REASON>` moves an `Open` `Advisory` finding (refusing `Blocking` with `invalid_argument`, self-carry `G2 == G1` with `invalid_argument`, and non-`Open` with `invalid_state_transition`) to an `Active` target goal or marks a non-`Retired` behavior defective; `ro finding uncarry --goal <G-ID> --id <FIND-ID> --why <REASON>` reverses the carry cleanly when the carried target remains unworked/non-retired."
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "`ro work block --why`, `ro work unblock`, `ro work fail --why`, `ro work retry` (honoring finite retry limits configured via `work add --retry-limit N`, default `3`), and `ro work supersede [--by <W2-ID>]` enforce valid closed transitions across `Ready`, `Active`, `Blocked`, `Failed`, `Done`, `Waived`, and `Superseded`, refuse transitions from terminal `Done`/`Waived`/`Superseded` or on non-`Active` goals with `invalid_state_transition`, and preserve `work start` rejection of `Active`/`Blocked` plus cumulative `work done` `changed_paths`.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro work block --why`, `ro work unblock`, `ro work fail --why`, `ro work retry` (honoring finite retry limits configured via `work add --retry-limit N`, default `3`), and `ro work supersede [--by <W2-ID>]` enforce valid closed transitions across `Ready`, `Active`, `Blocked`, `Failed`, `Done`, `Waived`, and `Superseded`, refuse transitions from terminal `Done`/`Waived`/`Superseded` or on non-`Active` goals with `invalid_state_transition`, and preserve `work start` rejection of `Active`/`Blocked` plus cumulative `work done` `changed_paths`."
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "Deterministic offline property tests (Slice 3) verify across arbitrary seeded action sequences over work items, finding waive/carry/uncarry, and evidence inadmissibility that illegal transitions never mutate canonical JSON files, carried/uncarried goals never corrupt each other, and Slice 3's documented implicit-invariant table holds with zero counterexamples.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Deterministic offline property tests (Slice 3) verify across arbitrary seeded action sequences over work items, finding waive/carry/uncarry, and evidence inadmissibility that illegal transitions never mutate canonical JSON files, carried/uncarried goals never corrupt each other, and Slice 3's documented implicit-invariant table holds with zero counterexamples."
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0001",
       "type": "constraint",
       "title": "Turn every bug fixed into a deterministic offline property test",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Turn every bug fixed into a deterministic offline property test"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "Find all implicit invariants and formally prove them or produce and eliminate counterexamples",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Find all implicit invariants and formally prove them or produce and eliminate counterexamples"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "RoStore::open auto-rebuilds missing ro-index.sqlite from canonical JSON; ro test/review/certify/preflight probe real git status and HEAD inside git repos; ro finding ignore enforces CON-01 human approval on blocking findings and rejects empty notes, non-Open state, and terminal goals; traceability scans comments only, handles connectors cleanly, and expands dir/**.ext globs; audit/goal_close/preflight verify confirmed outcomes, latest evidence subjects/verdicts, disk test verifies anchors, and defect behaviors (with ro behavior list --status defect); ro goal accept verifies --reviewed digests bound to BeforeYouAcceptReport; ro certify run --mode ladder verifies pinned certification.json when present; and ro surfaces check exits 1 on drift.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoStore::open auto-rebuilds missing ro-index.sqlite from canonical JSON; ro test/review/certify/preflight probe real git status and HEAD inside git repos; ro finding ignore enforces CON-01 human approval on blocking findings and rejects empty notes, non-Open state, and terminal goals; traceability scans comments only, handles connectors cleanly, and expands dir/**.ext globs; audit/goal_close/preflight verify confirmed outcomes, latest evidence subjects/verdicts, disk test verifies anchors, and defect behaviors (with ro behavior list --status defect); ro goal accept verifies --reviewed digests bound to BeforeYouAcceptReport; ro certify run --mode ladder verifies pinned certification.json when present; and ro surfaces check exits 1 on drift.",
         "behavior_id": "B-29645faa"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0004",
       "type": "constraint",
       "title": "ro enforces duplicate ID rejection (area_add, outcome_add, idea_capture, plan_create, behavior_add, decide_request_with_id), closed state transitions (area_confirm, outcome_confirm, plan_approve, plan_close, idea_set_status, behavior_retire, work_start, work_done), cumulative deduplicated work_done changed_paths, goal filter validation and terminal/blocking next() surfacing, ro outcome show, load_effective_policy() in ro authority status, and exclusive store locking around config_pin and store mutations.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro enforces duplicate ID rejection (area_add, outcome_add, idea_capture, plan_create, behavior_add, decide_request_with_id), closed state transitions (area_confirm, outcome_confirm, plan_approve, plan_close, idea_set_status, behavior_retire, work_start, work_done), cumulative deduplicated work_done changed_paths, goal filter validation and terminal/blocking next() surfacing, ro outcome show, load_effective_policy() in ro authority status, and exclusive store locking around config_pin and store mutations.",
         "behavior_id": "B-7e012129"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0005",
       "type": "constraint",
       "title": "ro migrate-from-gdd deterministically converts .gdd/models.json (including custom described cli and acp providers), .gdd/tests.json, and .gdd/certification.json into valid .ro/ schemas, imports findings, decisions, evidence, reviews, certifications, goal authority, secondary outcomes, multi-outcome behavior supports (indexed and audited across BehaviorRecord and RoIndex), and superseded work items, promotes behavior defect metadata into BehaviorStatus::Defect with .ro/behavior-defects/<id>.json, and validates/accounts for checkpoints.json, ledger.json, autonomy.json, and authority.json without silent data loss.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro migrate-from-gdd deterministically converts .gdd/models.json (including custom described cli and acp providers), .gdd/tests.json, and .gdd/certification.json into valid .ro/ schemas, imports findings, decisions, evidence, reviews, certifications, goal authority, secondary outcomes, multi-outcome behavior supports (indexed and audited across BehaviorRecord and RoIndex), and superseded work items, promotes behavior defect metadata into BehaviorStatus::Defect with .ro/behavior-defects/<id>.json, and validates/accounts for checkpoints.json, ledger.json, autonomy.json, and authority.json without silent data loss.",
         "behavior_id": "B-74ab0d91"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0006",
       "type": "constraint",
       "title": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
         "behavior_id": "B-c022dbe9"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0007",
       "type": "constraint",
       "title": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
         "behavior_id": "B-21d2e70d"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0008",
       "type": "constraint",
       "title": "RoEngine manages canonical .ro/ delivery state offline with SystemClock (FixedClock strictly #[cfg(test)]-gated), serializes goal mutators via .ro/.goals-create.lock -> .goal.lock with pre/post-lock precondition checks emitting human_action.stale_state_refused on stale races and rejecting duplicate goal_create with goal_already_exists, matches **/*.rs globs across behavior_list and audit, enforces SDEC-08 goal provenance (planned | tracked-unplanned | emergency-hotfix with emergency_hotfix.break_glass event | unlinked) and DEL-*@vN Handoff capability validation (handoff_capability_mismatch), delegates workspace path confinement and anchor reading to ro_store::safe_fs, scans all changed files for governs:/verifies: anchors without cross-marker bleeding, enforces CON-01 approvals (and PlatformTtyReader Solo TTY confirmation) on area/outcome/plan/decide/config/accept/certify_record_verified, requires the latest non-stale clean test run and certification at goal_close, exposes RoEngine::before_you_accept across all goal statuses, and validates optional FindingRecord.consequence via finding_add_with_consequence.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine manages canonical .ro/ delivery state offline with SystemClock (FixedClock strictly #[cfg(test)]-gated), serializes goal mutators via .ro/.goals-create.lock -> .goal.lock with pre/post-lock precondition checks emitting human_action.stale_state_refused on stale races and rejecting duplicate goal_create with goal_already_exists, matches **/*.rs globs across behavior_list and audit, enforces SDEC-08 goal provenance (planned | tracked-unplanned | emergency-hotfix with emergency_hotfix.break_glass event | unlinked) and DEL-*@vN Handoff capability validation (handoff_capability_mismatch), delegates workspace path confinement and anchor reading to ro_store::safe_fs, scans all changed files for governs:/verifies: anchors without cross-marker bleeding, enforces CON-01 approvals (and PlatformTtyReader Solo TTY confirmation) on area/outcome/plan/decide/config/accept/certify_record_verified, requires the latest non-stale clean test run and certification at goal_close, exposes RoEngine::before_you_accept across all goal statuses, and validates optional FindingRecord.consequence via finding_add_with_consequence.",
         "behavior_id": "B-21f4df25"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0009",
       "type": "constraint",
       "title": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
         "behavior_id": "B-821ddea9"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0010",
       "type": "constraint",
       "title": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
         "behavior_id": "B-8c960fe6"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0011",
       "type": "constraint",
       "title": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "The standalone compiled ro binary enforces closed per-command flag/positional validation and --<bool>=true|false parsing across all 26 Stream 1 commands (including ro mcp manifest|serve with silent --json EOF stdout) with human and --json parity, preserves area add casing, refuses --now/--now=... with test_clock_unavailable_in_release_build and --certification-config with unpinned_config_path_forbidden, rejects unpinned -- passthrough/API-key/endpoint overrides with config_unapproved across ro test run, ro certify run, and ro run, exits 1 with stdout ok=false when test or certify runs fail, requires strict explicit --harness matching (validating omitted rung harness before ReadOnlyGate), requires CON-01 proof on area confirm/outcome confirm/plan approve/certify record with Solo TTY prompting, verifies SHA-256 config pins and HTTPS/loopback endpoints, validates closed RungProtocol (exec|acp-v1) over ZeroShellRunner/env_clear, executes ACP v1 stdio sessions (initialize, session/new, session/prompt, and ReadOnlyGate-backed session/request_permission plan/reject-all) with isolated ScratchDir HOME, exposes ro goal acceptance-report --goal <ID> [--output <PATH>], supports ro finding add --consequence <text>, and embeds before_you_accept on ro status --goal <ID> --json.",
         "behavior_id": "B-0bf8e637"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0012",
       "type": "constraint",
       "title": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
         "behavior_id": "B-b36e6199"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0013",
       "type": "constraint",
       "title": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
         "behavior_id": "B-76792827"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0014",
       "type": "constraint",
       "title": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing canonical JSONL tails or rewriting SQLite index state.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing canonical JSONL tails or rewriting SQLite index state.",
         "behavior_id": "B-637ecd5f"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0015",
       "type": "constraint",
       "title": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
         "behavior_id": "B-362d9391"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0016",
       "type": "constraint",
       "title": "parse_and_validate_adversarial_report enforces single-frame ro-adversarial/1 syntax and identity, overrides dishonest proposed_verdict pass on any blocker or not_met check, and persists findings with consequences and notes.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "parse_and_validate_adversarial_report enforces single-frame ro-adversarial/1 syntax and identity, overrides dishonest proposed_verdict pass on any blocker or not_met check, and persists findings with consequences and notes.",
         "behavior_id": "B-a0f76f7c"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0017",
       "type": "constraint",
       "title": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro assemble_adversarial_brief and ro review/certify brief generate deterministic briefs with unambiguous first-line headers, bound request_id, brief_sha256, and required check IDs.",
         "behavior_id": "B-bc9951a2"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0018",
       "type": "constraint",
       "title": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
         "behavior_id": "B-0d3e225c"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0019",
       "type": "constraint",
       "title": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
         "behavior_id": "B-4c6f9b78"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0020",
       "type": "constraint",
       "title": "ro mcp serve ignores JSON-RPC notifications without error frames, fails closed instead of deadlocking on Solo interactive TTY confirm when no TTY reader is present, and includes MCP content arrays and structuredContent in tools/call results; ro run synthesizes and delivers non-empty briefs via Exec and ACP v1, propagates non-zero child exit with ok=false, sends session/set_config_option for configured model and reasoning, and parses standard toolCall/options permission payloads accurately.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro mcp serve ignores JSON-RPC notifications without error frames, fails closed instead of deadlocking on Solo interactive TTY confirm when no TTY reader is present, and includes MCP content arrays and structuredContent in tools/call results; ro run synthesizes and delivers non-empty briefs via Exec and ACP v1, propagates non-zero child exit with ok=false, sends session/set_config_option for configured model and reasoning, and parses standard toolCall/options permission payloads accurately.",
         "behavior_id": "B-c85c32f6"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "CON-0021",
       "type": "constraint",
       "title": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
         "behavior_id": "B-c9e94d51"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T03:43:58.253Z"
     },
     {
       "id": "WORK-0001",
@@ -405,6 +405,615 @@
       },
       "created_at": "2026-12-04T03:14:34.107Z",
       "updated_at": "2026-12-04T03:14:34.107Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+        "fingerprint": "sha256:e392c78a8d500b46d7f63c3dccbd93f04dbb8d8a872ea3a890ffb994966f3122",
+        "commit": "45e59bcd6966dfd4d54ec107bfa9eb74ca5aa18a",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 1679743,
+        "run_id": "RUN-20261204T031507Z-45e59bcd",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "c0918afedbbefe312ca39d505908d8e1862b4327fe2b48956c532792fb114528",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T031507Z-45e59bcd.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "dbc542b8724b6d759ab75d098ab3e1366dc5836e63b595e4effcafbb4d5bb90c"
+      },
+      "created_at": "2026-12-04T03:15:07.187Z",
+      "updated_at": "2026-12-04T03:15:07.187Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "bd3bf0b2047b30e19cd05903ff288dea7badabaf3bf8ff9998bf1fef7067631b",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "32c7461c966cf98f765452fc35fc77ab826f1c21873965ed1ec6ff0a59b7d9ac",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "132e392264de9c977f58e3e30b2eb52f17f712f17baac0f07bd04195d9b23c5c",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "test pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "1ad87f2c331412b0f5983b205f917acddd1ea14049d1ab76950758c66cff65d1",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "5a05772b69a8e7eee9bea0c201a2e4c0a190e37a462a94ba6c8dc68597f78e9e",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "2fc6fb6c170b5e3335d7d4eadfa62201944414183bd8bac16fbe5808f19729ec",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "test pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "4baa5b5182c1e6b6c670d5c2eb9feb3508990659b4345b00c065df89659f4652",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e6fb2c491605900a2fd0929e8a541976ab524ea35b622ed3d586885929310c00"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "d05d96ec22a73c4841e1a4494172398ae3408e2bdad6cc9d89152e1b96f34504",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:0afd5767495a5f6d75e7453b03569cf6915e4392546992ea0faa0c17c2e31593"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "test pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "51c3aaeb51cfc816af3babcc900fefef77ff67ed245b27481ea01afc4ad867b9",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:163d3191c904b1a7f1cc21a94aee609275530401b86f8c6aacf6b2dfb8fde5ac"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "9c21f7ec1acc393f419b019d31558d9e7d8d924cb04f2d6834484bd82ea604ba",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:9692075179129d5d82f6cdcc73d240f4d4f9f2128ecaa180a37572411983b86b"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "1dc640b5c17b0fb68b4756135e5be49a57e1930df320367b76f8a54fe7acc05c",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:3a76d003e033c651247032c349b38db6c21e13131ce5656af96e9a3ea5029fdb"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "aa9c113edb3caed59617dedeedf46f4669ed28338e18dbcaf18c093b55bcfbd4",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:08a097f236d7f3fb38af69b99979d59122a7e2fa2777fa6be067fef74de24663"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "cceecbbeec06016b283282bc85df821c40fc17b667e61e68bce9f6c3bc6f0494",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e765ca978ea235824f7f2aacc162c3f459aba63ef5a340b35edb0c78ceaf5bf9"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "test pass for CON-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0010",
+        "fingerprint": "b854e67626a98d25e5a47ad9cff0d4943c390fbc83894a4d9bc75b77218c0449",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:8cdad2a817ccd3f4929542ecbb6513f77e4b392da8132759e90c2caf43ef69ba"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "test pass for CON-0011",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0011",
+        "fingerprint": "6727c294aa319ef7a3e5252f87d6c723c03fad3f934a1243066eef91fd77c21a",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:7a4b7e97712a91a241528a5fa6691f8068c321ad47ad1e1a82c05da7ed1e482f"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "test pass for CON-0012",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0012",
+        "fingerprint": "b4067b33112a989513d0a7055a066d2a7b180b278874bf1701ae9aab612e6578",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f27a88a6dccf253f92c9049fa498b2bf0fc589c92e1ac503993e754be4b71e1d"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "test pass for CON-0013",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0013",
+        "fingerprint": "61b78a83456d11521855e9d3ca31b44c80e79a5293da67747a8a41239d4f90a3",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:07d3b63193d0068d5f0924c24d97d66a39ce5fb90e19e1189fd83541a73566c4"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "test pass for CON-0014",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0014",
+        "fingerprint": "c70a3d5fb99f8883ac90b92d75e4639fd11492f04339e45f0786a16d4c38ab10",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e616921dc96e167a532ae1798a6ba0512d23e18c7020eff5753cf1708f65d8ab"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "test pass for CON-0015",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0015",
+        "fingerprint": "0b1a50741683e047337c7b774aa45400714905295e26829b2ccf3049c7dcaac0",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f8ec3d81d9fe8618738fe7397b1866eac23b3077eb3bb2881f280ac85eed0e6d"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "test pass for CON-0016",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0016",
+        "fingerprint": "38ce2f039cf6b2e4245c2158a9187216d5c9e7ca7a9b9eb492e6e55f165ac558",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:186a534fc84c9ec1d0f13e387ea67a55de1166e68632e0c0d0e777d058a77bb1"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0022",
+      "type": "evidence",
+      "title": "test pass for CON-0017",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0017",
+        "fingerprint": "7f6ad18b491fe864f9e2ecbc2a02c56cdc04e4a7abb47a1b8d7c3508267770f7",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:8429242b0b4227a5173ef0364419acc7159ad498ae49f24f3b7751a1362be989"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0023",
+      "type": "evidence",
+      "title": "test pass for CON-0018",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0018",
+        "fingerprint": "ff13124d1b66c20a1999d9dfaf222cd90c0c1cc670772df880f9664b8b1d95a6",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f27a88a6dccf253f92c9049fa498b2bf0fc589c92e1ac503993e754be4b71e1d"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0024",
+      "type": "evidence",
+      "title": "test pass for CON-0019",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0019",
+        "fingerprint": "c61b90553f35e60995dc1cae86e385b293bd54c0e4f01b70071cceccff03cd65",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:4515a74d728efeb8b76367fd3993b3fa44b0cbd8f4aabac52798a450f163567e"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0025",
+      "type": "evidence",
+      "title": "test pass for CON-0020",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0020",
+        "fingerprint": "3ea69b68fa7f0ee81d9311819e199748683444cda7d388faec632b82c6b44046",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:7390606e8a069593a96983a40b1f63772f331b51615cd17a0e5ff6899bf04d47"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "id": "EVD-0026",
+      "type": "evidence",
+      "title": "test pass for CON-0021",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0021",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "Verified Slice 3 evidence inadmissibility, CON-01 finding waive/carry/uncarry, bounded work lifecycle transitions, acceptance report waived/carried views, property tests, CLI E2E, docs/invariants/batch-2a-slice-3.md, clean-HEAD GDD test run RUN-20261204T031507Z-45e59bcd (53 invocations passed), and 3-OS CI.",
+        "references": [
+          "RUN-20261204T031507Z-45e59bcd",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "docs/invariants/batch-2a-slice-3.md"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f622dcb8a26f551ec586f1ee8a5585449745f1a47ac3061720883af4416a6286"
+      },
+      "created_at": "2026-12-04T03:43:58.253Z",
+      "updated_at": "2026-12-04T03:43:58.253Z"
     }
   ],
   "edges": [
@@ -593,11 +1202,167 @@
       "target": "SRC-0002",
       "relation": "implements",
       "created_at": "2026-12-04T03:14:34.107Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-evidence",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:15:07.187Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "CON-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "CON-0011",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "CON-0012",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "CON-0013",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "CON-0014",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "CON-0015",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "CON-0016",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0022",
+      "target": "CON-0017",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0023",
+      "target": "CON-0018",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0024",
+      "target": "CON-0019",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0025",
+      "target": "CON-0020",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
+    },
+    {
+      "source": "EVD-0026",
+      "target": "CON-0021",
+      "relation": "verifies",
+      "created_at": "2026-12-04T03:43:58.253Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 1,
+    "EVD": 27,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
