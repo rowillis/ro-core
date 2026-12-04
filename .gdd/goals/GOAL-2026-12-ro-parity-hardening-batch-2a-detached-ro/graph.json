@@ -1686,7 +1686,7 @@
       "id": "FIND-0002",
       "type": "finding",
       "title": "head_attestation_matches falsely rejects attested --head commits in nested git-subdirectory workspaces (sub/.ro/) because git diff --name-only returns repo-root-relative paths while line 3703 checks only repo-root '.ro/' prefixes",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1738,16 +1738,26 @@
           "producer": null,
           "at": "2026-12-04T01:29:07.459Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Updated head_attestation_matches in crates/ro-core/src/engine.rs to account for git rev-parse --show-prefix relative paths on nested subdirectory workspaces (sub/.ro/). Added property test find0002_find0003_subdir_empty_commit_and_short_sha_standing_property and updated docs/invariants/batch-2a-slice-2.md I3.",
+          "evidence": [
+            "EVD-0038"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-04T01:52:26.997Z"
+        },
+        "resolution": "Updated head_attestation_matches in crates/ro-core/src/engine.rs to account for git rev-parse --show-prefix relative paths on nested subdirectory workspaces (sub/.ro/). Added property test find0002_find0003_subdir_empty_commit_and_short_sha_standing_property and updated docs/invariants/batch-2a-slice-2.md I3."
       },
       "created_at": "2026-12-04T01:29:07.459Z",
-      "updated_at": "2026-12-04T01:29:07.459Z"
+      "updated_at": "2026-12-04T01:52:26.997Z"
     },
     {
       "id": "FIND-0003",
       "type": "finding",
       "title": "head_attestation_matches falsely rejects zero-diff ancestor commits (e.g. git commit --allow-empty or reverted .ro/ metadata) and abbreviated recorded commit SHAs because saw_any returns false when git diff --name-only succeeds with empty output",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1799,10 +1809,335 @@
           "producer": null,
           "at": "2026-12-04T01:29:07.459Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Updated head_attestation_matches in crates/ro-core/src/engine.rs to resolve <recorded>^{commit} for abbreviated SHAs and allow empty diff after merge-base --is-ancestor. Added property regression coverage in find0002_find0003_subdir_empty_commit_and_short_sha_standing_property.",
+          "evidence": [
+            "EVD-0039"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-04T01:52:27.563Z"
+        },
+        "resolution": "Updated head_attestation_matches in crates/ro-core/src/engine.rs to resolve <recorded>^{commit} for abbreviated SHAs and allow empty diff after merge-base --is-ancestor. Added property regression coverage in find0002_find0003_subdir_empty_commit_and_short_sha_standing_property."
       },
       "created_at": "2026-12-04T01:29:07.459Z",
-      "updated_at": "2026-12-04T01:29:07.459Z"
+      "updated_at": "2026-12-04T01:52:27.563Z"
+    },
+    {
+      "id": "EVD-0028",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+        "fingerprint": "sha256:8eff593c5f4ea01ab4eaf65ffdda59b0123fed443fb5cc5b0b98195be7fe803b",
+        "commit": "22bf07df6ef40752ce177ce89dd4139f3eee674e",
+        "dirty": false,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 1289317,
+        "run_id": "RUN-20261204T013017Z-22bf07df",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 3,
+        "registry_digest": "69632259fe315ae1545ee25e667054722ef46b98380eeb468a94c2b3818b9ede",
+        "entries_pass": 1,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 1,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T013017Z-22bf07df.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "a6fa5703615fa25d5b772502dbd1bcb19d6c4f1a25d3ffb175b75924e434ba8e"
+      },
+      "created_at": "2026-12-04T01:30:17.224Z",
+      "updated_at": "2026-12-04T01:30:17.224Z"
+    },
+    {
+      "id": "EVD-0029",
+      "type": "evidence",
+      "title": "test pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "4baa5b5182c1e6b6c670d5c2eb9feb3508990659b4345b00c065df89659f4652",
+        "summary": "Preservation refreshed after FIND-0002/FIND-0003 fixes on clean commit 22bf07df (RUN-20261204T013017Z-22bf07df, T-5e72f8b2 PASS, inputs_unstable: []).",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T013017Z-22bf07df.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:15520e211a1da65df98bda79cfe2464971096a81b5648e4d8d3e26f9bdaf47b6"
+      },
+      "created_at": "2026-12-04T01:52:24.842Z",
+      "updated_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "id": "EVD-0030",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "d05d96ec22a73c4841e1a4494172398ae3408e2bdad6cc9d89152e1b96f34504",
+        "summary": "Preservation refreshed after FIND-0002/FIND-0003 fixes on clean commit 22bf07df (RUN-20261204T013017Z-22bf07df, T-5e72f8b2 PASS, inputs_unstable: []).",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T013017Z-22bf07df.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:64afa28e9dd22992d31e5c56ac609b99a825a6e0794ce004315b75ca8ea36da0"
+      },
+      "created_at": "2026-12-04T01:52:24.842Z",
+      "updated_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "id": "EVD-0031",
+      "type": "evidence",
+      "title": "test pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "51c3aaeb51cfc816af3babcc900fefef77ff67ed245b27481ea01afc4ad867b9",
+        "summary": "Preservation refreshed after FIND-0002/FIND-0003 fixes on clean commit 22bf07df (RUN-20261204T013017Z-22bf07df, T-5e72f8b2 PASS, inputs_unstable: []).",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T013017Z-22bf07df.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:d7e929ebe3c358788a3a3e2be7a4daa4c79139842d4ea30c99ec5cdcf96cbd3d"
+      },
+      "created_at": "2026-12-04T01:52:24.842Z",
+      "updated_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "id": "EVD-0032",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "9c21f7ec1acc393f419b019d31558d9e7d8d924cb04f2d6834484bd82ea604ba",
+        "summary": "Preservation refreshed after FIND-0002/FIND-0003 fixes on clean commit 22bf07df (RUN-20261204T013017Z-22bf07df, T-5e72f8b2 PASS, inputs_unstable: []).",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T013017Z-22bf07df.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e227811ca03dcb86ea3c75fddfbbb9fe59eceef1a598027af477b87ac111d4a3"
+      },
+      "created_at": "2026-12-04T01:52:24.842Z",
+      "updated_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "id": "EVD-0033",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "1dc640b5c17b0fb68b4756135e5be49a57e1930df320367b76f8a54fe7acc05c",
+        "summary": "Preservation refreshed after FIND-0002/FIND-0003 fixes on clean commit 22bf07df (RUN-20261204T013017Z-22bf07df, T-5e72f8b2 PASS, inputs_unstable: []).",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T013017Z-22bf07df.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:2e8deb5bdf1a904e628d4cd3c504866932fb5d5c51f74932ddc825f6691410ca"
+      },
+      "created_at": "2026-12-04T01:52:24.842Z",
+      "updated_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "id": "EVD-0034",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "aa9c113edb3caed59617dedeedf46f4669ed28338e18dbcaf18c093b55bcfbd4",
+        "summary": "Preservation refreshed after FIND-0002/FIND-0003 fixes on clean commit 22bf07df (RUN-20261204T013017Z-22bf07df, T-5e72f8b2 PASS, inputs_unstable: []).",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T013017Z-22bf07df.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f371d970590435fa0e68c7784c09c9c4b9c79008d24c04c42c6a6bcae0f88647"
+      },
+      "created_at": "2026-12-04T01:52:24.842Z",
+      "updated_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "id": "EVD-0035",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "cceecbbeec06016b283282bc85df821c40fc17b667e61e68bce9f6c3bc6f0494",
+        "summary": "Preservation refreshed after FIND-0002/FIND-0003 fixes on clean commit 22bf07df (RUN-20261204T013017Z-22bf07df, T-5e72f8b2 PASS, inputs_unstable: []).",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T013017Z-22bf07df.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e8c96dc649f6fbb8bd4276a907dd44fe96069c29db1b1b3a6e68df963b53f3d5"
+      },
+      "created_at": "2026-12-04T01:52:24.842Z",
+      "updated_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "id": "EVD-0036",
+      "type": "evidence",
+      "title": "test pass for CON-0016",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0016",
+        "fingerprint": "38ce2f039cf6b2e4245c2158a9187216d5c9e7ca7a9b9eb492e6e55f165ac558",
+        "summary": "Preservation refreshed after FIND-0002/FIND-0003 fixes on clean commit 22bf07df (RUN-20261204T013017Z-22bf07df, T-5e72f8b2 PASS, inputs_unstable: []).",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T013017Z-22bf07df.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:52847b20639ac367979c2355a60e3ea9ce366f6e2e2d6f66b23abd4aa650d885"
+      },
+      "created_at": "2026-12-04T01:52:24.842Z",
+      "updated_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "id": "EVD-0037",
+      "type": "evidence",
+      "title": "test pass for CON-0017",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0017",
+        "fingerprint": "7f6ad18b491fe864f9e2ecbc2a02c56cdc04e4a7abb47a1b8d7c3508267770f7",
+        "summary": "Preservation refreshed after FIND-0002/FIND-0003 fixes on clean commit 22bf07df (RUN-20261204T013017Z-22bf07df, T-5e72f8b2 PASS, inputs_unstable: []).",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T013017Z-22bf07df.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:12de43b8b3f34e24e863e17dccdefb84cf89a0149605cbe8bff086cbd60095a7"
+      },
+      "created_at": "2026-12-04T01:52:24.842Z",
+      "updated_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "id": "EVD-0038",
+      "type": "evidence",
+      "title": "test pass for FIND-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0002",
+        "fingerprint": "c8622c8fd997aa912247a198d87950aaa6835337a7307e07672453398053ade9",
+        "summary": "Verified FIND-0002 fix with find0002_find0003_subdir_empty_commit_and_short_sha_standing_property across clean RUN-20261204T013017Z-22bf07df.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T013017Z-22bf07df.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T01:52:25.820Z",
+      "updated_at": "2026-12-04T01:52:25.820Z"
+    },
+    {
+      "id": "EVD-0039",
+      "type": "evidence",
+      "title": "test pass for FIND-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0003",
+        "fingerprint": "e5b3e15b78387fa0c4cedbafe6dcdf0ee7ec41dfe77f9be02ae7a49533af2763",
+        "summary": "Verified FIND-0003 fix for empty commits and short SHAs in find0002_find0003_subdir_empty_commit_and_short_sha_standing_property across clean RUN-20261204T013017Z-22bf07df.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T013017Z-22bf07df.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T01:52:26.417Z",
+      "updated_at": "2026-12-04T01:52:26.417Z"
+    },
+    {
+      "id": "EVD-0040",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "d3060f58a67a26c25fef12ef82007639c75bb0f667bf1117521acd35d4aa97ff",
+        "summary": "Re-verified SC-0002 on clean RUN-20261204T013017Z-22bf07df after FIND-0002/0003 fixes.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T013017Z-22bf07df.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T01:52:28.148Z",
+      "updated_at": "2026-12-04T01:52:28.148Z"
+    },
+    {
+      "id": "EVD-0041",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "5a05772b69a8e7eee9bea0c201a2e4c0a190e37a462a94ba6c8dc68597f78e9e",
+        "summary": "Re-verified CON-0001 with new property regression test find0002_find0003_subdir_empty_commit_and_short_sha_standing_property.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T013017Z-22bf07df.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T01:52:28.736Z",
+      "updated_at": "2026-12-04T01:52:28.736Z"
+    },
+    {
+      "id": "EVD-0042",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "2fc6fb6c170b5e3335d7d4eadfa62201944414183bd8bac16fbe5808f19729ec",
+        "summary": "Re-verified CON-0002 with updated I3 proof/counterexamples in docs/invariants/batch-2a-slice-2.md.",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T013017Z-22bf07df.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T01:52:29.331Z",
+      "updated_at": "2026-12-04T01:52:29.331Z"
     }
   ],
   "edges": [
@@ -2165,11 +2500,101 @@
       "target": "REV-0001",
       "relation": "derived_from",
       "created_at": "2026-12-04T01:29:07.459Z"
+    },
+    {
+      "source": "EVD-0028",
+      "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:30:17.224Z"
+    },
+    {
+      "source": "EVD-0029",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "source": "EVD-0030",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "source": "EVD-0031",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "source": "EVD-0032",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "source": "EVD-0033",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "source": "EVD-0034",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "source": "EVD-0035",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "source": "EVD-0036",
+      "target": "CON-0016",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "source": "EVD-0037",
+      "target": "CON-0017",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:52:24.842Z"
+    },
+    {
+      "source": "EVD-0038",
+      "target": "FIND-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:52:25.820Z"
+    },
+    {
+      "source": "EVD-0039",
+      "target": "FIND-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:52:26.417Z"
+    },
+    {
+      "source": "EVD-0040",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:52:28.148Z"
+    },
+    {
+      "source": "EVD-0041",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:52:28.736Z"
+    },
+    {
+      "source": "EVD-0042",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T01:52:29.331Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 28,
+    "EVD": 43,
     "FIND": 4,
     "DEC": 1,
     "RISK": 1,
