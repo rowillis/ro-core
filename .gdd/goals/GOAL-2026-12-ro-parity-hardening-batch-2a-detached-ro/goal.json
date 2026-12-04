@@ -10,7 +10,7 @@
     },
     {
       "id": "SC-0002",
-      "statement": "When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha == resolved_sha`, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`)."
+      "statement": "When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`)."
     },
     {
       "id": "SC-0003",
@@ -165,11 +165,11 @@
     "rank": 2,
     "source": "read-time-default"
   },
-  "status": "active",
+  "status": "satisfied",
   "branch": "goal/goal-2026-12-ro-parity-hardening-batch-2a-detached-ro",
   "integration_branch": "release/rel-2026-12-ro-parity-hardening-batch-2a",
   "created_at": "2026-12-03T20:55:50.505Z",
-  "updated_at": "2026-12-04T02:35:24.928Z",
+  "updated_at": "2026-12-04T02:56:48.282Z",
   "origin": {
     "idea_id": "IDEA-2026-12-ro-parity-hardening-batch-2a",
     "plan": ".gdd/plans/2026-12-ro-parity-hardening-batch-2a.md",

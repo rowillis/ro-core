@@ -11,7 +11,7 @@
         "outcome": "O-18bdb603"
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-03T20:55:50.505Z"
+      "updated_at": "2026-12-04T02:56:23.189Z"
     },
     {
       "id": "SC-0001",
@@ -27,13 +27,13 @@
     {
       "id": "SC-0002",
       "type": "success_criterion",
-      "title": "When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha == resolved_sha`, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`).",
+      "title": "When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`).",
       "status": "verified",
       "attributes": {
-        "statement": "When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha == resolved_sha`, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`)."
+        "statement": "When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`)."
       },
       "created_at": "2026-12-03T20:55:50.505Z",
-      "updated_at": "2026-12-04T01:13:00.701Z"
+      "updated_at": "2026-12-04T02:56:23.189Z"
     },
     {
       "id": "SC-0003",
@@ -3795,7 +3795,7 @@
       "id": "DEC-0001",
       "type": "decision",
       "title": "The certifier listed a scope gap: \"The `ro close-check` input form covers `--goal`/`--head` only. It does not cover caller repository state that ordinary users have, such as stale or locked linked worktrees and non-ASCII workspace subdirectories. These come from the usage the outcome O-18bdb603 describes (adopter git repositories).\". Does the scope the goal's Input forms state stand?",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "question": "The certifier listed a scope gap: \"The `ro close-check` input form covers `--goal`/`--head` only. It does not cover caller repository state that ordinary users have, such as stale or locked linked worktrees and non-ASCII workspace subdirectories. These come from the usage the outcome O-18bdb603 describes (adopter git repositories).\". Does the scope the goal's Input forms state stand?",
         "trigger": "material_intent_change",
@@ -3805,19 +3805,110 @@
           "File it for later"
         ],
         "recommendation": null,
-        "choice": null,
+        "choice": "The scope stands as stated",
         "routing": "assessment",
         "scope_gap": "The `ro close-check` input form covers `--goal`/`--head` only. It does not cover caller repository state that ordinary users have, such as stale or locked linked worktrees and non-ASCII workspace subdirectories. These come from the usage the outcome O-18bdb603 describes (adopter git repositories).",
-        "evidence_id": "EVD-0055"
+        "evidence_id": "EVD-0055",
+        "agent_resolution": {
+          "by": "agent",
+          "actor": "controller",
+          "proposal_id": "PROP-0001",
+          "revision": 1,
+          "digest": "81eaa3a6e1ace7d62dc245368a8700ad044d4a46a55f7490db82e37904c0f653",
+          "selected": "The scope stands as stated",
+          "rejected": [
+            {
+              "option": "Widen the scope",
+              "reason": "Widening the goal's Input forms to add caller repository environment contracts (such as a locked-worktree matrix or non-ASCII core.quotePath=false git diff support) expands scope beyond the human-approved Batch 2A plan (.gdd/plans/2026-12-ro-parity-hardening-batch-2a.md, sha256:b2065cb70733b7a9fa848602d1e70d11340a32117200528ca46229963b872d33), O-18bdb603, and SC-0001..SC-0004. Doing so would trigger a retained scope-change stop (scope_change: human), mutate contract_fingerprint, and invalidate clean-HEAD test evidence (EVD-0043) and passing certification (EVD-0055), even though pre-existing stale/locked linked worktree non-interference is already delivered via the FIND-0004 fix (DetachedWorktreeGuard::drop in crates/ro-cli/src/acp.rs:1961-1989 removes only its own temporary worktree with zero global git worktree prune, verified by EVD-0051 and EVD-0052) and non-ASCII subdirectory core.quotePath quoting fails closed safely and is already recorded as non-blocking minor finding FIND-0005."
+            },
+            {
+              "option": "File it for later",
+              "reason": "Selecting File it for later in decide resolve records only the decision choice without creating a durable backlog item, and conflates an already-remediated item (stale and locked linked worktree preservation after FIND-0004, verified in crates/ro-cli/src/acp.rs:1961-1989 and crates/ro-cli/tests/ro_cli_e2e.rs:6332-6361 under EVD-0043/EVD-0051/EVD-0052) with an already-recorded non-blocking minor finding (FIND-0005 for non-ASCII subdirectory core.quotePath quoting in crates/ro-core/src/engine.rs:3725-3750, which fails closed safely and remains visible on this goal for any future hardening goal)."
+            }
+          ],
+          "rationale": "The stated Slice 2 scope and Input forms in goal.json and the approved Batch 2A plan (.gdd/plans/2026-12-ro-parity-hardening-batch-2a.md) stand unchanged without dropping, weakening, or deferring any promised delivery obligation of O-18bdb603, SC-0001..SC-0004, or CON-0001..CON-0021. First, the stale/locked linked worktree concern originally noted in REV-0002 was already resolved by the FIND-0004 fix before EVD-0055: DetachedWorktreeGuard::drop (crates/ro-cli/src/acp.rs:1961-1989) invokes git --no-optional-locks worktree remove --force solely on its own temporary ScratchDir worktree and never runs global git worktree prune, leaving pre-existing stale and locked linked worktrees untouched (verified by EVD-0043, EVD-0051, EVD-0052, and batch_2a_slice_2_detached_close_check_and_attempts_e2e in crates/ro-cli/tests/ro_cli_e2e.rs:6332-6361). Second, non-ASCII workspace subdirectory quoting under git's default core.quotePath=true in head_attestation_matches (crates/ro-core/src/engine.rs:3725-3750) fails closed safely rather than bypassing any close gate and is already recorded as non-blocking minor finding FIND-0005 from the answered PASS certification round (EVD-0055), while standard repo-root and ASCII subdirectory workspaces are verified (EVD-0038, EVD-0039, EVD-0043). All criteria SC-0001..SC-0004, constraints CON-0001..CON-0021, behavior B-65bcbba4, and outcome O-18bdb603 are verified on clean HEAD (EVD-0043) and independently certified PASS (EVD-0055). No goal amendment or code change is needed.",
+          "assessment": "EVD-0056",
+          "nonce": "84532712f8c67b8b6547a4868e7eab65",
+          "reviewed_fingerprint": "24824cc64837e1e8a1ab1c7df1b38a1724f03ae5d5cb16f9c3debd97161abbb0",
+          "outcome_ids": [
+            "O-18bdb603",
+            "O-1394d83e",
+            "O-fa6495fc"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012",
+            "CON-0013",
+            "CON-0014",
+            "CON-0015",
+            "CON-0016",
+            "CON-0017",
+            "CON-0018",
+            "CON-0019",
+            "CON-0020",
+            "CON-0021"
+          ],
+          "evidence_refs": [
+            "EVD-0002",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0038",
+            "EVD-0039",
+            "EVD-0043",
+            "EVD-0051",
+            "EVD-0052",
+            "EVD-0053",
+            "EVD-0054",
+            "EVD-0055"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only without creating locks or SQLite index files, checks committed <REV> via an isolated RAII detached worktree whose drop removes only its own temporary worktree (preserving caller git status and git worktree list including pre-existing stale/locked worktrees), enforces commit_sha/.ro/-only standing on repo-root and ASCII subdirectory workspaces (failing closed on non-ASCII core.quotePath mismatches tracked as minor FIND-0005), and ro goal close / ro close write immutable non-clobbering .ro/close-attempts/ receipts listed chronologically by ro close-attempts (B-65bcbba4).",
+            "remaining_checks": [
+              "SC-0001 strictly read-only close-check evaluation and .ro/ invariance (EVD-0002, EVD-0043, EVD-0055)",
+              "SC-0002 --head <REV> detached snapshot check, invalid/- refusal, and caller git status/worktree list invariance including pre-existing stale worktrees (EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052, EVD-0055)",
+              "SC-0003 immutable .ro/close-attempts/ receipts on pass/refusal and chronological ro close-attempts (EVD-0004, EVD-0043, EVD-0055)",
+              "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+              "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Baseline coverage before resolving DEC-0001; no checks removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Identical to coverage_before: ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only without creating locks or SQLite index files, checks committed <REV> via an isolated RAII detached worktree whose drop removes only its own temporary worktree (preserving caller git status and git worktree list including pre-existing stale/locked worktrees), enforces commit_sha/.ro/-only standing on repo-root and ASCII subdirectory workspaces (failing closed on non-ASCII core.quotePath mismatches tracked as minor FIND-0005), and ro goal close / ro close write immutable non-clobbering .ro/close-attempts/ receipts listed chronologically by ro close-attempts (B-65bcbba4).",
+            "remaining_checks": [
+              "SC-0001 strictly read-only close-check evaluation and .ro/ invariance (EVD-0002, EVD-0043, EVD-0055)",
+              "SC-0002 --head <REV> detached snapshot check, invalid/- refusal, and caller git status/worktree list invariance including pre-existing stale worktrees (EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052, EVD-0055)",
+              "SC-0003 immutable .ro/close-attempts/ receipts on pass/refusal and chronological ro close-attempts (EVD-0004, EVD-0043, EVD-0055)",
+              "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+              "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Selecting 'The scope stands as stated' keeps all Input forms, SC-0001..SC-0004, CON-0001..CON-0021, and O-18bdb603 checks intact; zero checks or delivery obligations are removed."
+          },
+          "amendment_digest": null,
+          "at": "2026-12-04T02:43:18.711Z"
+        },
+        "route": "agent",
+        "outcome_touched": "false"
       },
       "created_at": "2026-12-04T02:35:24.928Z",
-      "updated_at": "2026-12-04T02:35:24.928Z"
+      "updated_at": "2026-12-04T02:43:18.711Z"
     },
     {
       "id": "DEC-0002",
       "type": "decision",
       "title": "The certifier listed a scope gap: \"The `ro close-check` input form covers only `--goal` and `--head`. It leaves out caller repository state that ordinary users have, such as stale or locked linked worktrees and non-ASCII workspace subdirectories. This input comes from the usage outcome O-18bdb603 describes: adopter git repositories.\". Does the scope the goal's Input forms state stand?",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "question": "The certifier listed a scope gap: \"The `ro close-check` input form covers only `--goal` and `--head`. It leaves out caller repository state that ordinary users have, such as stale or locked linked worktrees and non-ASCII workspace subdirectories. This input comes from the usage outcome O-18bdb603 describes: adopter git repositories.\". Does the scope the goal's Input forms state stand?",
         "trigger": "material_intent_change",
@@ -3827,19 +3918,111 @@
           "File it for later"
         ],
         "recommendation": null,
-        "choice": null,
+        "choice": "The scope stands as stated",
         "routing": "assessment",
         "scope_gap": "The `ro close-check` input form covers only `--goal` and `--head`. It leaves out caller repository state that ordinary users have, such as stale or locked linked worktrees and non-ASCII workspace subdirectories. This input comes from the usage outcome O-18bdb603 describes: adopter git repositories.",
-        "evidence_id": "EVD-0055"
+        "evidence_id": "EVD-0055",
+        "agent_resolution": {
+          "by": "agent",
+          "actor": "controller",
+          "proposal_id": "PROP-0002",
+          "revision": 1,
+          "digest": "238bef7221984a813bffbfaad7e782770d87e585cdd5d8c8096b370a3e922a0c",
+          "selected": "The scope stands as stated",
+          "rejected": [
+            {
+              "option": "Widen the scope",
+              "reason": "Widening the goal Input forms to add caller repository environment contracts (such as a locked-worktree matrix or non-ASCII core.quotePath=false git diff handling) expands scope beyond the human-approved Batch 2A plan (.gdd/plans/2026-12-ro-parity-hardening-batch-2a.md, sha256:b2065cb70733b7a9fa848602d1e70d11340a32117200528ca46229963b872d33), O-18bdb603, and SC-0001..SC-0004. Doing so would trigger a retained scope-change stop (scope_change: human), mutate contract_fingerprint, and invalidate clean-HEAD test evidence (EVD-0043) and passing certification (EVD-0055), even though stale/locked linked worktree non-interference is already delivered via FIND-0004 (DetachedWorktreeGuard::drop in crates/ro-cli/src/acp.rs:1961-1989 removes only its own temporary worktree with zero global git worktree prune, verified by EVD-0051 and EVD-0052) and non-ASCII subdirectory core.quotePath quoting fails closed safely and is already recorded as non-blocking minor finding FIND-0005."
+            },
+            {
+              "option": "File it for later",
+              "reason": "Selecting File it for later in decide resolve records only the decision choice without creating a durable backlog item, and conflates an already-remediated item (stale and locked linked worktree preservation after FIND-0004, verified in crates/ro-cli/src/acp.rs:1961-1989 and crates/ro-cli/tests/ro_cli_e2e.rs:6332-6361 under EVD-0043/EVD-0051/EVD-0052) with an already-recorded non-blocking minor finding (FIND-0005 for non-ASCII subdirectory core.quotePath quoting in crates/ro-core/src/engine.rs:3725-3750, which fails closed safely and remains visible on this goal for future hardening). Keeping the scope as stated also stays consistent with the independently assessed resolution of duplicate scope-gap decision DEC-0001 (EVD-0056)."
+            }
+          ],
+          "rationale": "DEC-0002 is a rephrased duplicate of the same certifier scope gap from EVD-0055 that was already independently assessed and resolved as 'The scope stands as stated' in DEC-0001 (EVD-0056). The stated Slice 2 scope and Input forms in goal.json and the approved Batch 2A plan (.gdd/plans/2026-12-ro-parity-hardening-batch-2a.md) stand unchanged without dropping, weakening, or deferring any promised delivery obligation of O-18bdb603, SC-0001..SC-0004, or CON-0001..CON-0021. First, stale and locked linked worktree preservation is already delivered after the FIND-0004 fix: DetachedWorktreeGuard::drop (crates/ro-cli/src/acp.rs:1961-1989) runs git --no-optional-locks worktree remove --force solely on its own temporary ScratchDir worktree and never invokes global git worktree prune, leaving pre-existing stale and locked linked worktrees untouched (verified by EVD-0043, EVD-0051, EVD-0052, and batch_2a_slice_2_detached_close_check_and_attempts_e2e in crates/ro-cli/tests/ro_cli_e2e.rs:6332-6361). Second, non-ASCII workspace subdirectory path quoting under git default core.quotePath=true in head_attestation_matches (crates/ro-core/src/engine.rs:3725-3750) fails closed toward refusal rather than bypassing any close gate and is already recorded as non-blocking minor finding FIND-0005 from the answered PASS certification round (EVD-0055), while repo-root and ASCII subdirectory workspaces are verified (EVD-0038, EVD-0039, EVD-0043). All criteria SC-0001..SC-0004, constraints CON-0001..CON-0021, behavior B-65bcbba4, and outcome O-18bdb603 are verified on clean HEAD (EVD-0043) and independently certified PASS (EVD-0055). No goal amendment or code change is needed.",
+          "assessment": "EVD-0057",
+          "nonce": "4f544a5f79bc3f6fb9fe8b0906564dfb",
+          "reviewed_fingerprint": "bf996577fa78b59d0c67b679382476803dc67f65abd997c9a4c8802f4a036358",
+          "outcome_ids": [
+            "O-18bdb603",
+            "O-1394d83e",
+            "O-fa6495fc"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012",
+            "CON-0013",
+            "CON-0014",
+            "CON-0015",
+            "CON-0016",
+            "CON-0017",
+            "CON-0018",
+            "CON-0019",
+            "CON-0020",
+            "CON-0021"
+          ],
+          "evidence_refs": [
+            "EVD-0002",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0038",
+            "EVD-0039",
+            "EVD-0043",
+            "EVD-0051",
+            "EVD-0052",
+            "EVD-0053",
+            "EVD-0054",
+            "EVD-0055",
+            "EVD-0056"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only without creating locks or SQLite index files, checks committed <REV> via an isolated RAII detached worktree whose drop removes only its own temporary worktree (preserving caller git status and git worktree list including pre-existing stale/locked worktrees), enforces commit_sha/.ro/-only standing on repo-root and ASCII subdirectory workspaces (failing closed on non-ASCII core.quotePath mismatches tracked as minor FIND-0005), and ro goal close / ro close write immutable non-clobbering .ro/close-attempts/ receipts listed chronologically by ro close-attempts (B-65bcbba4).",
+            "remaining_checks": [
+              "SC-0001 strictly read-only close-check evaluation and .ro/ invariance (EVD-0002, EVD-0043, EVD-0055)",
+              "SC-0002 --head <REV> detached snapshot check, invalid/- refusal, and caller git status/worktree list invariance including pre-existing stale worktrees (EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052, EVD-0055)",
+              "SC-0003 immutable .ro/close-attempts/ receipts on pass/refusal and chronological ro close-attempts (EVD-0004, EVD-0043, EVD-0055)",
+              "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+              "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Baseline coverage before resolving DEC-0002; no checks removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Identical to coverage_before: ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only without creating locks or SQLite index files, checks committed <REV> via an isolated RAII detached worktree whose drop removes only its own temporary worktree (preserving caller git status and git worktree list including pre-existing stale/locked worktrees), enforces commit_sha/.ro/-only standing on repo-root and ASCII subdirectory workspaces (failing closed on non-ASCII core.quotePath mismatches tracked as minor FIND-0005), and ro goal close / ro close write immutable non-clobbering .ro/close-attempts/ receipts listed chronologically by ro close-attempts (B-65bcbba4).",
+            "remaining_checks": [
+              "SC-0001 strictly read-only close-check evaluation and .ro/ invariance (EVD-0002, EVD-0043, EVD-0055)",
+              "SC-0002 --head <REV> detached snapshot check, invalid/- refusal, and caller git status/worktree list invariance including pre-existing stale worktrees (EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052, EVD-0055)",
+              "SC-0003 immutable .ro/close-attempts/ receipts on pass/refusal and chronological ro close-attempts (EVD-0004, EVD-0043, EVD-0055)",
+              "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+              "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Selecting 'The scope stands as stated' keeps all Input forms, SC-0001..SC-0004, CON-0001..CON-0021, and O-18bdb603 checks intact; zero checks or delivery obligations are removed."
+          },
+          "amendment_digest": null,
+          "at": "2026-12-04T02:48:04.625Z"
+        },
+        "route": "agent",
+        "outcome_touched": "false"
       },
       "created_at": "2026-12-04T02:35:24.928Z",
-      "updated_at": "2026-12-04T02:35:24.928Z"
+      "updated_at": "2026-12-04T02:48:04.625Z"
     },
     {
       "id": "DEC-0003",
       "type": "decision",
       "title": "The certifier listed a wording correction marked as changing meaning: \"SC-0002 changes meaning \"When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`).\"\". Should the wording change?",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "question": "The certifier listed a wording correction marked as changing meaning: \"SC-0002 changes meaning \"When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`).\"\". Should the wording change?",
         "trigger": "material_intent_change",
@@ -3849,7 +4032,7 @@
           "Change the wording another way"
         ],
         "recommendation": null,
-        "choice": null,
+        "choice": "Change the wording as proposed",
         "routing": "assessment",
         "wording_correction": "SC-0002 changes meaning \"When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`).\"",
         "evidence_id": "EVD-0055",
@@ -3857,10 +4040,908 @@
           "subject_id": "SC-0002",
           "proposed": "When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`).",
           "as_it_stands": "sha256:d3060f58a67a26c25fef12ef82007639c75bb0f667bf1117521acd35d4aa97ff"
+        },
+        "agent_resolution": {
+          "by": "agent",
+          "actor": "controller",
+          "proposal_id": "PROP-0003",
+          "revision": 1,
+          "digest": "0dd40c2db83d40d8aaae1c0b0185eb41cd9dc6147c9a02e68c2111b952e28b0c",
+          "selected": "Change the wording as proposed",
+          "rejected": [
+            {
+              "option": "Keep the wording as it stands",
+              "reason": "The current SC-0002 wording literally requires test/cert `commit_sha == resolved_sha` inside `<REV>`'s committed `.ro/` records, which is cryptographically impossible in real Git repositories because a commit cannot contain its own SHA inside tracked `.ro/` files committed in that commit (documented as counterexample (1) in docs/invariants/batch-2a-slice-2.md I3). Keeping that literal wording leaves SC-0002 misaligned with the delivered `head_attestation_matches` implementation (crates/ro-core/src/engine.rs:3647-3753), active behavior B-65bcbba4, invariant proof I3, and passing property/E2E tests (EVD-0038, EVD-0039, EVD-0043, EVD-0052, EVD-0055)."
+            },
+            {
+              "option": "Change the wording another way",
+              "reason": "The certifier's proposed wording recorded on DEC-0003 and EVD-0055 (`test/cert commit_sha matching <REV> or an ancestor commit whose diff to <REV> touches only .ro/ metadata`) is already concise, accurate, and faithful to O-18bdb603, B-65bcbba4, docs/invariants/batch-2a-slice-2.md I3, and head_attestation_matches (crates/ro-core/src/engine.rs:3647-3753), where abbreviated SHAs resolve to `<REV>` or an ancestor, empty ancestor commits vacuously touch zero non-`.ro/` files, and nested `<rel_prefix>.ro/` directories are workspace `.ro/` metadata. Inventing different prose would add unreviewed wording without improving precision."
+            }
+          ],
+          "rationale": "Amending SC-0002 to the certifier's proposed wording aligns the criterion with the mathematically necessary `.ro/`-only ancestor standing semantics required for real Git repositories without removing, weakening, or expanding any outcome obligation of O-18bdb603 or any constraint CON-0001..CON-0021. Because a Git commit hash covers its tree, committed `.ro/` test/certification records inside `<REV>` cannot hold `<REV>`'s own commit SHA; after clean code commit C1 is tested/certified and `.ro/` metadata is committed in C2 (`<REV>`), `C2`'s `.ro/` records necessarily reference ancestor `C1` whose diff to `C2` touches only `.ro/` metadata. The delivered implementation in `head_attestation_matches` (crates/ro-core/src/engine.rs:3647-3753), called by `latest_test_run_issues` (lines 3755-3805) and `certification_issues` (lines 3807-3852), resolves `<recorded>^{commit}` (rejecting empty, `-`-prefixed, or NUL inputs), accepts exact matches to `<REV>` or ancestor commits (`git merge-base --is-ancestor`) whose `git diff --name-only` against `<REV>` changes zero non-`<rel_prefix>.ro/` files (including empty commits), and fails closed on any non-`.ro/` diff or non-ancestor commit. This exact contract is proved in docs/invariants/batch-2a-slice-2.md I3, captured in behavior B-65bcbba4, and verified by `close_check_head_sha_gate_property` (crates/ro-core/tests/batch_2a_slice_2_properties.rs:338), `find0002_find0003_subdir_empty_commit_and_short_sha_standing_property` (line 519), and `batch_2a_slice_2_detached_close_check_and_attempts_e2e` (crates/ro-cli/tests/ro_cli_e2e.rs:5908) under clean-HEAD gate run EVD-0043 and certification EVD-0055. Applying this amendment via `goal amend --decision DEC-0003 --proposal <PROP-id>` updates SC-0002's statement and triggers standard dependent evidence/certification refresh against the accurate wording with zero source-code changes.",
+          "assessment": "EVD-0058",
+          "nonce": "e510bed11334c09aaa21e89ccbac41b9",
+          "reviewed_fingerprint": "d57b56a10c59240e0fe2258d1c4883c45d5901c3d9f58ba91becc3fe1602142f",
+          "outcome_ids": [
+            "O-18bdb603",
+            "O-1394d83e",
+            "O-fa6495fc"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012",
+            "CON-0013",
+            "CON-0014",
+            "CON-0015",
+            "CON-0016",
+            "CON-0017",
+            "CON-0018",
+            "CON-0019",
+            "CON-0020",
+            "CON-0021"
+          ],
+          "evidence_refs": [
+            "EVD-0002",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0038",
+            "EVD-0039",
+            "EVD-0043",
+            "EVD-0051",
+            "EVD-0052",
+            "EVD-0053",
+            "EVD-0054",
+            "EVD-0055"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only without creating locks or SQLite index files, checks committed `<REV>` via an isolated RAII detached worktree (`with_detached_git_worktree`, crates/ro-cli/src/acp.rs:1941-2084) that removes only its own temporary worktree (leaving caller `git status --porcelain=v1` and `git worktree list` identical), enforces test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `<rel_prefix>.ro/` (`head_attestation_matches`, crates/ro-core/src/engine.rs:3647-3753, failing closed on any non-`.ro/` change, non-ancestor commit, or invalid/`-`-prefixed revision), and ro goal close / ro close persist immutable non-clobbering `.ro/close-attempts/` receipts listed chronologically by `ro close-attempts` (B-65bcbba4).",
+            "remaining_checks": [
+              "SC-0001 strictly read-only close-check evaluation and `.ro/`/working-tree invariance (EVD-0002, EVD-0043, EVD-0055)",
+              "SC-0002 (current literal wording) `--head <REV>` committed `.ro/` and source/test checks with literal `commit_sha == resolved_sha`, caller git status/worktree list invariance, and fail-closed invalid/`-`-prefixed revision refusal (EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052, EVD-0055)",
+              "SC-0003 immutable `.ro/close-attempts/` receipts on pass/refusal and chronological `ro close-attempts` (EVD-0004, EVD-0043, EVD-0055)",
+              "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+              "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Baseline coverage before applying the SC-0002 wording amendment under DEC-0003; no checks removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Identical delivered product behavior (zero source or test code changes): ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only, checks committed `<REV>` in an isolated RAII detached worktree leaving caller `git status --porcelain=v1` and `git worktree list` identical, verifies anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata (failing closed on any non-`.ro/` change, non-ancestor commit, or invalid/`-`-prefixed revision), and conflict/defect gates, while ro goal close / ro close write immutable `.ro/close-attempts/` receipts listed chronologically by `ro close-attempts` (B-65bcbba4).",
+            "remaining_checks": [
+              "SC-0001 strictly read-only close-check evaluation and `.ro/`/working-tree invariance (EVD-0002, EVD-0043, EVD-0055)",
+              "SC-0002 (amended wording) `--head <REV>` committed `.ro/` and source/test checks verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata (failing closed on any non-`.ro/` diff or non-ancestor commit), conflict/defect gates, caller `git status --porcelain=v1` and `git worktree list` invariance even on error, and fail-closed invalid/`-`-prefixed revision refusal (verified by EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052; subject to post-amendment evidence/certification refresh)",
+              "SC-0003 immutable `.ro/close-attempts/` receipts on pass/refusal and chronological `ro close-attempts` (EVD-0004, EVD-0043, EVD-0055)",
+              "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+              "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+            ],
+            "removed_checks": [
+              "Literal exact-equality-only `commit_sha == resolved_sha` predicate on committed `.ro/` records at `<REV>`"
+            ],
+            "removal_reason": "Literal `commit_sha == resolved_sha` on committed `.ro/` records at `<REV>` is cryptographically impossible in Git because a commit cannot embed its own SHA inside tracked `.ro/` files committed in that commit (docs/invariants/batch-2a-slice-2.md I3 counterexample (1)). Replacing that impossible literal predicate with `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata removes no outcome obligation of O-18bdb603: every source, test, and non-`.ro/` file at `<REV>` remains byte-for-byte identical to the attested clean commit, and any non-`.ro/` diff, non-ancestor commit, or invalid/`-`-prefixed revision still fails closed (crates/ro-core/src/engine.rs:3647-3753; EVD-0038, EVD-0039, EVD-0043, EVD-0052, EVD-0055)."
+          },
+          "amendment_digest": "a69e63c639ce5ec37dcee27b3bdc8615224c2d2b59775fd33fb8cf8c36aeb572",
+          "at": "2026-12-04T02:56:22.380Z"
+        },
+        "route": "agent",
+        "outcome_touched": "false",
+        "proposal_application": {
+          "decision_id": "DEC-0003",
+          "proposal_id": "PROP-0003",
+          "proposal_digest": "0dd40c2db83d40d8aaae1c0b0185eb41cd9dc6147c9a02e68c2111b952e28b0c",
+          "amendment_digest": "a69e63c639ce5ec37dcee27b3bdc8615224c2d2b59775fd33fb8cf8c36aeb572",
+          "resolution": {
+            "by": "agent",
+            "actor": "controller",
+            "proposal_id": "PROP-0003",
+            "revision": 1,
+            "digest": "0dd40c2db83d40d8aaae1c0b0185eb41cd9dc6147c9a02e68c2111b952e28b0c",
+            "selected": "Change the wording as proposed",
+            "rejected": [
+              {
+                "option": "Keep the wording as it stands",
+                "reason": "The current SC-0002 wording literally requires test/cert `commit_sha == resolved_sha` inside `<REV>`'s committed `.ro/` records, which is cryptographically impossible in real Git repositories because a commit cannot contain its own SHA inside tracked `.ro/` files committed in that commit (documented as counterexample (1) in docs/invariants/batch-2a-slice-2.md I3). Keeping that literal wording leaves SC-0002 misaligned with the delivered `head_attestation_matches` implementation (crates/ro-core/src/engine.rs:3647-3753), active behavior B-65bcbba4, invariant proof I3, and passing property/E2E tests (EVD-0038, EVD-0039, EVD-0043, EVD-0052, EVD-0055)."
+              },
+              {
+                "option": "Change the wording another way",
+                "reason": "The certifier's proposed wording recorded on DEC-0003 and EVD-0055 (`test/cert commit_sha matching <REV> or an ancestor commit whose diff to <REV> touches only .ro/ metadata`) is already concise, accurate, and faithful to O-18bdb603, B-65bcbba4, docs/invariants/batch-2a-slice-2.md I3, and head_attestation_matches (crates/ro-core/src/engine.rs:3647-3753), where abbreviated SHAs resolve to `<REV>` or an ancestor, empty ancestor commits vacuously touch zero non-`.ro/` files, and nested `<rel_prefix>.ro/` directories are workspace `.ro/` metadata. Inventing different prose would add unreviewed wording without improving precision."
+              }
+            ],
+            "rationale": "Amending SC-0002 to the certifier's proposed wording aligns the criterion with the mathematically necessary `.ro/`-only ancestor standing semantics required for real Git repositories without removing, weakening, or expanding any outcome obligation of O-18bdb603 or any constraint CON-0001..CON-0021. Because a Git commit hash covers its tree, committed `.ro/` test/certification records inside `<REV>` cannot hold `<REV>`'s own commit SHA; after clean code commit C1 is tested/certified and `.ro/` metadata is committed in C2 (`<REV>`), `C2`'s `.ro/` records necessarily reference ancestor `C1` whose diff to `C2` touches only `.ro/` metadata. The delivered implementation in `head_attestation_matches` (crates/ro-core/src/engine.rs:3647-3753), called by `latest_test_run_issues` (lines 3755-3805) and `certification_issues` (lines 3807-3852), resolves `<recorded>^{commit}` (rejecting empty, `-`-prefixed, or NUL inputs), accepts exact matches to `<REV>` or ancestor commits (`git merge-base --is-ancestor`) whose `git diff --name-only` against `<REV>` changes zero non-`<rel_prefix>.ro/` files (including empty commits), and fails closed on any non-`.ro/` diff or non-ancestor commit. This exact contract is proved in docs/invariants/batch-2a-slice-2.md I3, captured in behavior B-65bcbba4, and verified by `close_check_head_sha_gate_property` (crates/ro-core/tests/batch_2a_slice_2_properties.rs:338), `find0002_find0003_subdir_empty_commit_and_short_sha_standing_property` (line 519), and `batch_2a_slice_2_detached_close_check_and_attempts_e2e` (crates/ro-cli/tests/ro_cli_e2e.rs:5908) under clean-HEAD gate run EVD-0043 and certification EVD-0055. Applying this amendment via `goal amend --decision DEC-0003 --proposal <PROP-id>` updates SC-0002's statement and triggers standard dependent evidence/certification refresh against the accurate wording with zero source-code changes.",
+            "assessment": "EVD-0058",
+            "nonce": "e510bed11334c09aaa21e89ccbac41b9",
+            "reviewed_fingerprint": "d57b56a10c59240e0fe2258d1c4883c45d5901c3d9f58ba91becc3fe1602142f",
+            "outcome_ids": [
+              "O-18bdb603",
+              "O-1394d83e",
+              "O-fa6495fc"
+            ],
+            "constraint_ids": [
+              "CON-0001",
+              "CON-0002",
+              "CON-0003",
+              "CON-0004",
+              "CON-0005",
+              "CON-0006",
+              "CON-0007",
+              "CON-0008",
+              "CON-0009",
+              "CON-0010",
+              "CON-0011",
+              "CON-0012",
+              "CON-0013",
+              "CON-0014",
+              "CON-0015",
+              "CON-0016",
+              "CON-0017",
+              "CON-0018",
+              "CON-0019",
+              "CON-0020",
+              "CON-0021"
+            ],
+            "evidence_refs": [
+              "EVD-0002",
+              "EVD-0004",
+              "EVD-0005",
+              "EVD-0038",
+              "EVD-0039",
+              "EVD-0043",
+              "EVD-0051",
+              "EVD-0052",
+              "EVD-0053",
+              "EVD-0054",
+              "EVD-0055"
+            ],
+            "coverage_before": {
+              "delivered_behavior": "ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only without creating locks or SQLite index files, checks committed `<REV>` via an isolated RAII detached worktree (`with_detached_git_worktree`, crates/ro-cli/src/acp.rs:1941-2084) that removes only its own temporary worktree (leaving caller `git status --porcelain=v1` and `git worktree list` identical), enforces test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `<rel_prefix>.ro/` (`head_attestation_matches`, crates/ro-core/src/engine.rs:3647-3753, failing closed on any non-`.ro/` change, non-ancestor commit, or invalid/`-`-prefixed revision), and ro goal close / ro close persist immutable non-clobbering `.ro/close-attempts/` receipts listed chronologically by `ro close-attempts` (B-65bcbba4).",
+              "remaining_checks": [
+                "SC-0001 strictly read-only close-check evaluation and `.ro/`/working-tree invariance (EVD-0002, EVD-0043, EVD-0055)",
+                "SC-0002 (current literal wording) `--head <REV>` committed `.ro/` and source/test checks with literal `commit_sha == resolved_sha`, caller git status/worktree list invariance, and fail-closed invalid/`-`-prefixed revision refusal (EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052, EVD-0055)",
+                "SC-0003 immutable `.ro/close-attempts/` receipts on pass/refusal and chronological `ro close-attempts` (EVD-0004, EVD-0043, EVD-0055)",
+                "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+                "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+              ],
+              "removed_checks": [],
+              "removal_reason": "Baseline coverage before applying the SC-0002 wording amendment under DEC-0003; no checks removed."
+            },
+            "coverage_after": {
+              "delivered_behavior": "Identical delivered product behavior (zero source or test code changes): ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only, checks committed `<REV>` in an isolated RAII detached worktree leaving caller `git status --porcelain=v1` and `git worktree list` identical, verifies anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata (failing closed on any non-`.ro/` change, non-ancestor commit, or invalid/`-`-prefixed revision), and conflict/defect gates, while ro goal close / ro close write immutable `.ro/close-attempts/` receipts listed chronologically by `ro close-attempts` (B-65bcbba4).",
+              "remaining_checks": [
+                "SC-0001 strictly read-only close-check evaluation and `.ro/`/working-tree invariance (EVD-0002, EVD-0043, EVD-0055)",
+                "SC-0002 (amended wording) `--head <REV>` committed `.ro/` and source/test checks verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata (failing closed on any non-`.ro/` diff or non-ancestor commit), conflict/defect gates, caller `git status --porcelain=v1` and `git worktree list` invariance even on error, and fail-closed invalid/`-`-prefixed revision refusal (verified by EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052; subject to post-amendment evidence/certification refresh)",
+                "SC-0003 immutable `.ro/close-attempts/` receipts on pass/refusal and chronological `ro close-attempts` (EVD-0004, EVD-0043, EVD-0055)",
+                "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+                "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+              ],
+              "removed_checks": [
+                "Literal exact-equality-only `commit_sha == resolved_sha` predicate on committed `.ro/` records at `<REV>`"
+              ],
+              "removal_reason": "Literal `commit_sha == resolved_sha` on committed `.ro/` records at `<REV>` is cryptographically impossible in Git because a commit cannot embed its own SHA inside tracked `.ro/` files committed in that commit (docs/invariants/batch-2a-slice-2.md I3 counterexample (1)). Replacing that impossible literal predicate with `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata removes no outcome obligation of O-18bdb603: every source, test, and non-`.ro/` file at `<REV>` remains byte-for-byte identical to the attested clean commit, and any non-`.ro/` diff, non-ancestor commit, or invalid/`-`-prefixed revision still fails closed (crates/ro-core/src/engine.rs:3647-3753; EVD-0038, EVD-0039, EVD-0043, EVD-0052, EVD-0055)."
+            },
+            "amendment_digest": "a69e63c639ce5ec37dcee27b3bdc8615224c2d2b59775fd33fb8cf8c36aeb572",
+            "at": "2026-12-04T02:56:22.380Z"
+          },
+          "assessment": "EVD-0058",
+          "reviewed_fingerprint": "d57b56a10c59240e0fe2258d1c4883c45d5901c3d9f58ba91becc3fe1602142f",
+          "mappings": {},
+          "coverage_before": {
+            "delivered_behavior": "ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only without creating locks or SQLite index files, checks committed `<REV>` via an isolated RAII detached worktree (`with_detached_git_worktree`, crates/ro-cli/src/acp.rs:1941-2084) that removes only its own temporary worktree (leaving caller `git status --porcelain=v1` and `git worktree list` identical), enforces test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `<rel_prefix>.ro/` (`head_attestation_matches`, crates/ro-core/src/engine.rs:3647-3753, failing closed on any non-`.ro/` change, non-ancestor commit, or invalid/`-`-prefixed revision), and ro goal close / ro close persist immutable non-clobbering `.ro/close-attempts/` receipts listed chronologically by `ro close-attempts` (B-65bcbba4).",
+            "remaining_checks": [
+              "SC-0001 strictly read-only close-check evaluation and `.ro/`/working-tree invariance (EVD-0002, EVD-0043, EVD-0055)",
+              "SC-0002 (current literal wording) `--head <REV>` committed `.ro/` and source/test checks with literal `commit_sha == resolved_sha`, caller git status/worktree list invariance, and fail-closed invalid/`-`-prefixed revision refusal (EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052, EVD-0055)",
+              "SC-0003 immutable `.ro/close-attempts/` receipts on pass/refusal and chronological `ro close-attempts` (EVD-0004, EVD-0043, EVD-0055)",
+              "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+              "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Baseline coverage before applying the SC-0002 wording amendment under DEC-0003; no checks removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Identical delivered product behavior (zero source or test code changes): ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only, checks committed `<REV>` in an isolated RAII detached worktree leaving caller `git status --porcelain=v1` and `git worktree list` identical, verifies anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata (failing closed on any non-`.ro/` change, non-ancestor commit, or invalid/`-`-prefixed revision), and conflict/defect gates, while ro goal close / ro close write immutable `.ro/close-attempts/` receipts listed chronologically by `ro close-attempts` (B-65bcbba4).",
+            "remaining_checks": [
+              "SC-0001 strictly read-only close-check evaluation and `.ro/`/working-tree invariance (EVD-0002, EVD-0043, EVD-0055)",
+              "SC-0002 (amended wording) `--head <REV>` committed `.ro/` and source/test checks verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata (failing closed on any non-`.ro/` diff or non-ancestor commit), conflict/defect gates, caller `git status --porcelain=v1` and `git worktree list` invariance even on error, and fail-closed invalid/`-`-prefixed revision refusal (verified by EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052; subject to post-amendment evidence/certification refresh)",
+              "SC-0003 immutable `.ro/close-attempts/` receipts on pass/refusal and chronological `ro close-attempts` (EVD-0004, EVD-0043, EVD-0055)",
+              "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+              "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+            ],
+            "removed_checks": [
+              "Literal exact-equality-only `commit_sha == resolved_sha` predicate on committed `.ro/` records at `<REV>`"
+            ],
+            "removal_reason": "Literal `commit_sha == resolved_sha` on committed `.ro/` records at `<REV>` is cryptographically impossible in Git because a commit cannot embed its own SHA inside tracked `.ro/` files committed in that commit (docs/invariants/batch-2a-slice-2.md I3 counterexample (1)). Replacing that impossible literal predicate with `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata removes no outcome obligation of O-18bdb603: every source, test, and non-`.ro/` file at `<REV>` remains byte-for-byte identical to the attested clean commit, and any non-`.ro/` diff, non-ancestor commit, or invalid/`-`-prefixed revision still fails closed (crates/ro-core/src/engine.rs:3647-3753; EVD-0038, EVD-0039, EVD-0043, EVD-0052, EVD-0055)."
+          },
+          "operation_id": "op-5dacaa86c222533276c4be4c",
+          "at": "2026-12-04T02:56:23.189Z"
         }
       },
       "created_at": "2026-12-04T02:35:24.928Z",
-      "updated_at": "2026-12-04T02:35:24.928Z"
+      "updated_at": "2026-12-04T02:56:22.380Z"
+    },
+    {
+      "id": "PROP-0001",
+      "type": "specification",
+      "title": "Proposal for DEC-0001",
+      "status": "proposed",
+      "attributes": {
+        "protocol": "gdd-bound-proposal/1",
+        "decision_id": "DEC-0001",
+        "revision": 1,
+        "digest": "81eaa3a6e1ace7d62dc245368a8700ad044d4a46a55f7490db82e37904c0f653",
+        "payload": {
+          "protocol": "gdd-decision-proposal/1",
+          "selected": "The scope stands as stated",
+          "rejected": [
+            {
+              "option": "Widen the scope",
+              "reason": "Widening the goal's Input forms to add caller repository environment contracts (such as a locked-worktree matrix or non-ASCII core.quotePath=false git diff support) expands scope beyond the human-approved Batch 2A plan (.gdd/plans/2026-12-ro-parity-hardening-batch-2a.md, sha256:b2065cb70733b7a9fa848602d1e70d11340a32117200528ca46229963b872d33), O-18bdb603, and SC-0001..SC-0004. Doing so would trigger a retained scope-change stop (scope_change: human), mutate contract_fingerprint, and invalidate clean-HEAD test evidence (EVD-0043) and passing certification (EVD-0055), even though pre-existing stale/locked linked worktree non-interference is already delivered via the FIND-0004 fix (DetachedWorktreeGuard::drop in crates/ro-cli/src/acp.rs:1961-1989 removes only its own temporary worktree with zero global git worktree prune, verified by EVD-0051 and EVD-0052) and non-ASCII subdirectory core.quotePath quoting fails closed safely and is already recorded as non-blocking minor finding FIND-0005."
+            },
+            {
+              "option": "File it for later",
+              "reason": "Selecting File it for later in decide resolve records only the decision choice without creating a durable backlog item, and conflates an already-remediated item (stale and locked linked worktree preservation after FIND-0004, verified in crates/ro-cli/src/acp.rs:1961-1989 and crates/ro-cli/tests/ro_cli_e2e.rs:6332-6361 under EVD-0043/EVD-0051/EVD-0052) with an already-recorded non-blocking minor finding (FIND-0005 for non-ASCII subdirectory core.quotePath quoting in crates/ro-core/src/engine.rs:3725-3750, which fails closed safely and remains visible on this goal for any future hardening goal)."
+            }
+          ],
+          "rationale": "The stated Slice 2 scope and Input forms in goal.json and the approved Batch 2A plan (.gdd/plans/2026-12-ro-parity-hardening-batch-2a.md) stand unchanged without dropping, weakening, or deferring any promised delivery obligation of O-18bdb603, SC-0001..SC-0004, or CON-0001..CON-0021. First, the stale/locked linked worktree concern originally noted in REV-0002 was already resolved by the FIND-0004 fix before EVD-0055: DetachedWorktreeGuard::drop (crates/ro-cli/src/acp.rs:1961-1989) invokes git --no-optional-locks worktree remove --force solely on its own temporary ScratchDir worktree and never runs global git worktree prune, leaving pre-existing stale and locked linked worktrees untouched (verified by EVD-0043, EVD-0051, EVD-0052, and batch_2a_slice_2_detached_close_check_and_attempts_e2e in crates/ro-cli/tests/ro_cli_e2e.rs:6332-6361). Second, non-ASCII workspace subdirectory quoting under git's default core.quotePath=true in head_attestation_matches (crates/ro-core/src/engine.rs:3725-3750) fails closed safely rather than bypassing any close gate and is already recorded as non-blocking minor finding FIND-0005 from the answered PASS certification round (EVD-0055), while standard repo-root and ASCII subdirectory workspaces are verified (EVD-0038, EVD-0039, EVD-0043). All criteria SC-0001..SC-0004, constraints CON-0001..CON-0021, behavior B-65bcbba4, and outcome O-18bdb603 are verified on clean HEAD (EVD-0043) and independently certified PASS (EVD-0055). No goal amendment or code change is needed.",
+          "outcome_ids": [
+            "O-18bdb603",
+            "O-1394d83e",
+            "O-fa6495fc"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012",
+            "CON-0013",
+            "CON-0014",
+            "CON-0015",
+            "CON-0016",
+            "CON-0017",
+            "CON-0018",
+            "CON-0019",
+            "CON-0020",
+            "CON-0021"
+          ],
+          "evidence_refs": [
+            "EVD-0002",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0038",
+            "EVD-0039",
+            "EVD-0043",
+            "EVD-0051",
+            "EVD-0052",
+            "EVD-0053",
+            "EVD-0054",
+            "EVD-0055"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only without creating locks or SQLite index files, checks committed <REV> via an isolated RAII detached worktree whose drop removes only its own temporary worktree (preserving caller git status and git worktree list including pre-existing stale/locked worktrees), enforces commit_sha/.ro/-only standing on repo-root and ASCII subdirectory workspaces (failing closed on non-ASCII core.quotePath mismatches tracked as minor FIND-0005), and ro goal close / ro close write immutable non-clobbering .ro/close-attempts/ receipts listed chronologically by ro close-attempts (B-65bcbba4).",
+            "remaining_checks": [
+              "SC-0001 strictly read-only close-check evaluation and .ro/ invariance (EVD-0002, EVD-0043, EVD-0055)",
+              "SC-0002 --head <REV> detached snapshot check, invalid/- refusal, and caller git status/worktree list invariance including pre-existing stale worktrees (EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052, EVD-0055)",
+              "SC-0003 immutable .ro/close-attempts/ receipts on pass/refusal and chronological ro close-attempts (EVD-0004, EVD-0043, EVD-0055)",
+              "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+              "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Baseline coverage before resolving DEC-0001; no checks removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Identical to coverage_before: ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only without creating locks or SQLite index files, checks committed <REV> via an isolated RAII detached worktree whose drop removes only its own temporary worktree (preserving caller git status and git worktree list including pre-existing stale/locked worktrees), enforces commit_sha/.ro/-only standing on repo-root and ASCII subdirectory workspaces (failing closed on non-ASCII core.quotePath mismatches tracked as minor FIND-0005), and ro goal close / ro close write immutable non-clobbering .ro/close-attempts/ receipts listed chronologically by ro close-attempts (B-65bcbba4).",
+            "remaining_checks": [
+              "SC-0001 strictly read-only close-check evaluation and .ro/ invariance (EVD-0002, EVD-0043, EVD-0055)",
+              "SC-0002 --head <REV> detached snapshot check, invalid/- refusal, and caller git status/worktree list invariance including pre-existing stale worktrees (EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052, EVD-0055)",
+              "SC-0003 immutable .ro/close-attempts/ receipts on pass/refusal and chronological ro close-attempts (EVD-0004, EVD-0043, EVD-0055)",
+              "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+              "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Selecting 'The scope stands as stated' keeps all Input forms, SC-0001..SC-0004, CON-0001..CON-0021, and O-18bdb603 checks intact; zero checks or delivery obligations are removed."
+          },
+          "effects": {
+            "outcome_scope": {
+              "verdict": "absent",
+              "rationale": "Keeping the goal's stated Input forms changes no outcome statement, adds no unapproved scope, and drops no delivery obligation of O-18bdb603, O-1394d83e, or O-fa6495fc; stale/locked worktree non-interference is already delivered via FIND-0004 (EVD-0051, EVD-0052) and non-ASCII core.quotePath quoting fails closed safely as non-blocking minor finding FIND-0005 under passing certification EVD-0055.",
+              "evidence_refs": [
+                "EVD-0043",
+                "EVD-0051",
+                "EVD-0052",
+                "EVD-0055"
+              ]
+            },
+            "destructive_irreversible": {
+              "verdict": "absent",
+              "rationale": "Confirming the existing stated scope performs no file deletion, schema mutation, or irreversible action; delivered ro close-check is strictly read-only and never runs global git worktree prune (EVD-0043, EVD-0051, EVD-0055).",
+              "evidence_refs": [
+                "EVD-0043",
+                "EVD-0051",
+                "EVD-0055"
+              ]
+            },
+            "trust_regulated_data": {
+              "verdict": "absent",
+              "rationale": "No trust boundary, authentication/approval gate, or regulated-data handling is modified or weakened; all CON-01 and fail-closed revision/standing checks remain intact and certified (EVD-0043, EVD-0055).",
+              "evidence_refs": [
+                "EVD-0043",
+                "EVD-0055"
+              ]
+            },
+            "breaking": {
+              "verdict": "absent",
+              "rationale": "No CLI flags, JSON schemas, error codes, or existing preserved behaviors (CON-0003..CON-0021) change; the certified implementation at HEAD (EVD-0043, EVD-0055) remains unchanged.",
+              "evidence_refs": [
+                "EVD-0043",
+                "EVD-0051",
+                "EVD-0052",
+                "EVD-0055"
+              ]
+            },
+            "planned_break_authorization": null
+          }
+        },
+        "producer": {
+          "run_id": "EVT-000052",
+          "role": "planner",
+          "rung": {
+            "provider": "gemini",
+            "model": "gemini-4-neon-high",
+            "reasoning": "high"
+          }
+        },
+        "reviewed_fingerprint": "24824cc64837e1e8a1ab1c7df1b38a1724f03ae5d5cb16f9c3debd97161abbb0"
+      },
+      "created_at": "2026-12-04T02:40:27.929Z",
+      "updated_at": "2026-12-04T02:40:27.929Z"
+    },
+    {
+      "id": "EVD-0056",
+      "type": "evidence",
+      "title": "Independent proposal support for PROP-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "proposal_assessment",
+        "subject_id": "DEC-0001",
+        "proposal_id": "PROP-0001",
+        "proposal_digest": "81eaa3a6e1ace7d62dc245368a8700ad044d4a46a55f7490db82e37904c0f653",
+        "reviewed_fingerprint": "24824cc64837e1e8a1ab1c7df1b38a1724f03ae5d5cb16f9c3debd97161abbb0",
+        "provenance": {
+          "producer": {
+            "run_id": "EVT-000052",
+            "role": "planner",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "reviewer": {
+            "run_id": "RUN-f2380975-948c-4974-8025-78ae8bbedd4a",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            },
+            "role": "advisor"
+          },
+          "diversity": "different_family_or_vendor",
+          "tried": [
+            {
+              "rung": {
+                "provider": "gemini",
+                "model": "gemini-4-neon-high",
+                "reasoning": "high"
+              },
+              "outcome": "unreachable: producer family; a diverse advisor is reachable"
+            },
+            {
+              "rung": {
+                "provider": "claude",
+                "model": "claude-opus-5-5",
+                "reasoning": "high"
+              },
+              "outcome": "exited 0"
+            }
+          ],
+          "rotation": {
+            "round": null,
+            "rotate": [
+              0,
+              1
+            ],
+            "start_index": 0,
+            "order": [
+              0,
+              1,
+              2
+            ]
+          }
+        },
+        "request_id": "REQ-e6fac192-bddc-4d72-926d-72634eb3853a",
+        "report_fingerprint": "0fb5a48b4c44bd00523248635b98094d107014c89de4c29815f03eb42ce87fd0",
+        "stdout_fingerprint": "cfc85bd12c313736687f8e0e0b8d827d4511518df07bd0b02a37bfdd8faf6427",
+        "admissible": true
+      },
+      "created_at": "2026-12-04T02:42:01.740Z",
+      "updated_at": "2026-12-04T02:42:01.740Z"
+    },
+    {
+      "id": "PROP-0002",
+      "type": "specification",
+      "title": "Proposal for DEC-0002",
+      "status": "proposed",
+      "attributes": {
+        "protocol": "gdd-bound-proposal/1",
+        "decision_id": "DEC-0002",
+        "revision": 1,
+        "digest": "238bef7221984a813bffbfaad7e782770d87e585cdd5d8c8096b370a3e922a0c",
+        "payload": {
+          "protocol": "gdd-decision-proposal/1",
+          "selected": "The scope stands as stated",
+          "rejected": [
+            {
+              "option": "Widen the scope",
+              "reason": "Widening the goal Input forms to add caller repository environment contracts (such as a locked-worktree matrix or non-ASCII core.quotePath=false git diff handling) expands scope beyond the human-approved Batch 2A plan (.gdd/plans/2026-12-ro-parity-hardening-batch-2a.md, sha256:b2065cb70733b7a9fa848602d1e70d11340a32117200528ca46229963b872d33), O-18bdb603, and SC-0001..SC-0004. Doing so would trigger a retained scope-change stop (scope_change: human), mutate contract_fingerprint, and invalidate clean-HEAD test evidence (EVD-0043) and passing certification (EVD-0055), even though stale/locked linked worktree non-interference is already delivered via FIND-0004 (DetachedWorktreeGuard::drop in crates/ro-cli/src/acp.rs:1961-1989 removes only its own temporary worktree with zero global git worktree prune, verified by EVD-0051 and EVD-0052) and non-ASCII subdirectory core.quotePath quoting fails closed safely and is already recorded as non-blocking minor finding FIND-0005."
+            },
+            {
+              "option": "File it for later",
+              "reason": "Selecting File it for later in decide resolve records only the decision choice without creating a durable backlog item, and conflates an already-remediated item (stale and locked linked worktree preservation after FIND-0004, verified in crates/ro-cli/src/acp.rs:1961-1989 and crates/ro-cli/tests/ro_cli_e2e.rs:6332-6361 under EVD-0043/EVD-0051/EVD-0052) with an already-recorded non-blocking minor finding (FIND-0005 for non-ASCII subdirectory core.quotePath quoting in crates/ro-core/src/engine.rs:3725-3750, which fails closed safely and remains visible on this goal for future hardening). Keeping the scope as stated also stays consistent with the independently assessed resolution of duplicate scope-gap decision DEC-0001 (EVD-0056)."
+            }
+          ],
+          "rationale": "DEC-0002 is a rephrased duplicate of the same certifier scope gap from EVD-0055 that was already independently assessed and resolved as 'The scope stands as stated' in DEC-0001 (EVD-0056). The stated Slice 2 scope and Input forms in goal.json and the approved Batch 2A plan (.gdd/plans/2026-12-ro-parity-hardening-batch-2a.md) stand unchanged without dropping, weakening, or deferring any promised delivery obligation of O-18bdb603, SC-0001..SC-0004, or CON-0001..CON-0021. First, stale and locked linked worktree preservation is already delivered after the FIND-0004 fix: DetachedWorktreeGuard::drop (crates/ro-cli/src/acp.rs:1961-1989) runs git --no-optional-locks worktree remove --force solely on its own temporary ScratchDir worktree and never invokes global git worktree prune, leaving pre-existing stale and locked linked worktrees untouched (verified by EVD-0043, EVD-0051, EVD-0052, and batch_2a_slice_2_detached_close_check_and_attempts_e2e in crates/ro-cli/tests/ro_cli_e2e.rs:6332-6361). Second, non-ASCII workspace subdirectory path quoting under git default core.quotePath=true in head_attestation_matches (crates/ro-core/src/engine.rs:3725-3750) fails closed toward refusal rather than bypassing any close gate and is already recorded as non-blocking minor finding FIND-0005 from the answered PASS certification round (EVD-0055), while repo-root and ASCII subdirectory workspaces are verified (EVD-0038, EVD-0039, EVD-0043). All criteria SC-0001..SC-0004, constraints CON-0001..CON-0021, behavior B-65bcbba4, and outcome O-18bdb603 are verified on clean HEAD (EVD-0043) and independently certified PASS (EVD-0055). No goal amendment or code change is needed.",
+          "outcome_ids": [
+            "O-18bdb603",
+            "O-1394d83e",
+            "O-fa6495fc"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012",
+            "CON-0013",
+            "CON-0014",
+            "CON-0015",
+            "CON-0016",
+            "CON-0017",
+            "CON-0018",
+            "CON-0019",
+            "CON-0020",
+            "CON-0021"
+          ],
+          "evidence_refs": [
+            "EVD-0002",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0038",
+            "EVD-0039",
+            "EVD-0043",
+            "EVD-0051",
+            "EVD-0052",
+            "EVD-0053",
+            "EVD-0054",
+            "EVD-0055",
+            "EVD-0056"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only without creating locks or SQLite index files, checks committed <REV> via an isolated RAII detached worktree whose drop removes only its own temporary worktree (preserving caller git status and git worktree list including pre-existing stale/locked worktrees), enforces commit_sha/.ro/-only standing on repo-root and ASCII subdirectory workspaces (failing closed on non-ASCII core.quotePath mismatches tracked as minor FIND-0005), and ro goal close / ro close write immutable non-clobbering .ro/close-attempts/ receipts listed chronologically by ro close-attempts (B-65bcbba4).",
+            "remaining_checks": [
+              "SC-0001 strictly read-only close-check evaluation and .ro/ invariance (EVD-0002, EVD-0043, EVD-0055)",
+              "SC-0002 --head <REV> detached snapshot check, invalid/- refusal, and caller git status/worktree list invariance including pre-existing stale worktrees (EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052, EVD-0055)",
+              "SC-0003 immutable .ro/close-attempts/ receipts on pass/refusal and chronological ro close-attempts (EVD-0004, EVD-0043, EVD-0055)",
+              "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+              "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Baseline coverage before resolving DEC-0002; no checks removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Identical to coverage_before: ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only without creating locks or SQLite index files, checks committed <REV> via an isolated RAII detached worktree whose drop removes only its own temporary worktree (preserving caller git status and git worktree list including pre-existing stale/locked worktrees), enforces commit_sha/.ro/-only standing on repo-root and ASCII subdirectory workspaces (failing closed on non-ASCII core.quotePath mismatches tracked as minor FIND-0005), and ro goal close / ro close write immutable non-clobbering .ro/close-attempts/ receipts listed chronologically by ro close-attempts (B-65bcbba4).",
+            "remaining_checks": [
+              "SC-0001 strictly read-only close-check evaluation and .ro/ invariance (EVD-0002, EVD-0043, EVD-0055)",
+              "SC-0002 --head <REV> detached snapshot check, invalid/- refusal, and caller git status/worktree list invariance including pre-existing stale worktrees (EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052, EVD-0055)",
+              "SC-0003 immutable .ro/close-attempts/ receipts on pass/refusal and chronological ro close-attempts (EVD-0004, EVD-0043, EVD-0055)",
+              "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+              "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Selecting 'The scope stands as stated' keeps all Input forms, SC-0001..SC-0004, CON-0001..CON-0021, and O-18bdb603 checks intact; zero checks or delivery obligations are removed."
+          },
+          "effects": {
+            "outcome_scope": {
+              "verdict": "absent",
+              "rationale": "Keeping the goal stated Input forms changes no outcome statement, adds no unapproved scope, and drops no delivery obligation of O-18bdb603, O-1394d83e, or O-fa6495fc; stale/locked worktree non-interference is already delivered via FIND-0004 (EVD-0051, EVD-0052), non-ASCII core.quotePath quoting fails closed safely as non-blocking minor finding FIND-0005 under passing certification EVD-0055, and duplicate scope-gap decision DEC-0001 was already assessed absent (EVD-0056).",
+              "evidence_refs": [
+                "EVD-0043",
+                "EVD-0051",
+                "EVD-0052",
+                "EVD-0055",
+                "EVD-0056"
+              ]
+            },
+            "destructive_irreversible": {
+              "verdict": "absent",
+              "rationale": "Confirming the existing stated scope performs no file deletion, schema mutation, or irreversible action; delivered ro close-check is strictly read-only and removes only its own temporary worktree without running global git worktree prune (EVD-0043, EVD-0051, EVD-0055).",
+              "evidence_refs": [
+                "EVD-0043",
+                "EVD-0051",
+                "EVD-0055"
+              ]
+            },
+            "trust_regulated_data": {
+              "verdict": "absent",
+              "rationale": "No trust boundary, authentication/approval gate, or regulated-data handling is modified or weakened; all CON-01 and fail-closed revision/standing checks remain intact and certified (EVD-0043, EVD-0055).",
+              "evidence_refs": [
+                "EVD-0043",
+                "EVD-0055"
+              ]
+            },
+            "breaking": {
+              "verdict": "absent",
+              "rationale": "No CLI flags, JSON schemas, error codes, or existing preserved behaviors (CON-0003..CON-0021) change; the certified implementation at HEAD (EVD-0043, EVD-0055) remains unchanged.",
+              "evidence_refs": [
+                "EVD-0043",
+                "EVD-0051",
+                "EVD-0052",
+                "EVD-0055"
+              ]
+            },
+            "planned_break_authorization": null
+          }
+        },
+        "producer": {
+          "run_id": "EVT-000060",
+          "role": "planner",
+          "rung": {
+            "provider": "gemini",
+            "model": "gemini-4-neon-high",
+            "reasoning": "high"
+          }
+        },
+        "reviewed_fingerprint": "bf996577fa78b59d0c67b679382476803dc67f65abd997c9a4c8802f4a036358"
+      },
+      "created_at": "2026-12-04T02:46:37.077Z",
+      "updated_at": "2026-12-04T02:46:37.077Z"
+    },
+    {
+      "id": "EVD-0057",
+      "type": "evidence",
+      "title": "Independent proposal support for PROP-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "proposal_assessment",
+        "subject_id": "DEC-0002",
+        "proposal_id": "PROP-0002",
+        "proposal_digest": "238bef7221984a813bffbfaad7e782770d87e585cdd5d8c8096b370a3e922a0c",
+        "reviewed_fingerprint": "bf996577fa78b59d0c67b679382476803dc67f65abd997c9a4c8802f4a036358",
+        "provenance": {
+          "producer": {
+            "run_id": "EVT-000060",
+            "role": "planner",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "reviewer": {
+            "run_id": "RUN-e831cfac-0380-4027-adad-835a27768cb5",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            },
+            "role": "advisor"
+          },
+          "diversity": "different_family_or_vendor",
+          "tried": [
+            {
+              "rung": {
+                "provider": "gemini",
+                "model": "gemini-4-neon-high",
+                "reasoning": "high"
+              },
+              "outcome": "unreachable: producer family; a diverse advisor is reachable"
+            },
+            {
+              "rung": {
+                "provider": "claude",
+                "model": "claude-opus-5-5",
+                "reasoning": "high"
+              },
+              "outcome": "exited 0"
+            }
+          ],
+          "rotation": {
+            "round": null,
+            "rotate": [
+              0,
+              1
+            ],
+            "start_index": 0,
+            "order": [
+              0,
+              1,
+              2
+            ]
+          }
+        },
+        "request_id": "REQ-88c350c6-5188-40aa-926e-7a68e51c3173",
+        "report_fingerprint": "270db889eccc487f3c3672f6a3e484a58a2022701b3c37fea031ec7a77fb0b2f",
+        "stdout_fingerprint": "402b614be20c61f5491f0a08979f17cc262284a4fcfaf260a42668d73183998f",
+        "admissible": true
+      },
+      "created_at": "2026-12-04T02:46:59.283Z",
+      "updated_at": "2026-12-04T02:46:59.283Z"
+    },
+    {
+      "id": "PROP-0003",
+      "type": "specification",
+      "title": "Proposal for DEC-0003",
+      "status": "proposed",
+      "attributes": {
+        "protocol": "gdd-bound-proposal/1",
+        "decision_id": "DEC-0003",
+        "revision": 1,
+        "digest": "0dd40c2db83d40d8aaae1c0b0185eb41cd9dc6147c9a02e68c2111b952e28b0c",
+        "payload": {
+          "protocol": "gdd-decision-proposal/1",
+          "selected": "Change the wording as proposed",
+          "rejected": [
+            {
+              "option": "Keep the wording as it stands",
+              "reason": "The current SC-0002 wording literally requires test/cert `commit_sha == resolved_sha` inside `<REV>`'s committed `.ro/` records, which is cryptographically impossible in real Git repositories because a commit cannot contain its own SHA inside tracked `.ro/` files committed in that commit (documented as counterexample (1) in docs/invariants/batch-2a-slice-2.md I3). Keeping that literal wording leaves SC-0002 misaligned with the delivered `head_attestation_matches` implementation (crates/ro-core/src/engine.rs:3647-3753), active behavior B-65bcbba4, invariant proof I3, and passing property/E2E tests (EVD-0038, EVD-0039, EVD-0043, EVD-0052, EVD-0055)."
+            },
+            {
+              "option": "Change the wording another way",
+              "reason": "The certifier's proposed wording recorded on DEC-0003 and EVD-0055 (`test/cert commit_sha matching <REV> or an ancestor commit whose diff to <REV> touches only .ro/ metadata`) is already concise, accurate, and faithful to O-18bdb603, B-65bcbba4, docs/invariants/batch-2a-slice-2.md I3, and head_attestation_matches (crates/ro-core/src/engine.rs:3647-3753), where abbreviated SHAs resolve to `<REV>` or an ancestor, empty ancestor commits vacuously touch zero non-`.ro/` files, and nested `<rel_prefix>.ro/` directories are workspace `.ro/` metadata. Inventing different prose would add unreviewed wording without improving precision."
+            }
+          ],
+          "rationale": "Amending SC-0002 to the certifier's proposed wording aligns the criterion with the mathematically necessary `.ro/`-only ancestor standing semantics required for real Git repositories without removing, weakening, or expanding any outcome obligation of O-18bdb603 or any constraint CON-0001..CON-0021. Because a Git commit hash covers its tree, committed `.ro/` test/certification records inside `<REV>` cannot hold `<REV>`'s own commit SHA; after clean code commit C1 is tested/certified and `.ro/` metadata is committed in C2 (`<REV>`), `C2`'s `.ro/` records necessarily reference ancestor `C1` whose diff to `C2` touches only `.ro/` metadata. The delivered implementation in `head_attestation_matches` (crates/ro-core/src/engine.rs:3647-3753), called by `latest_test_run_issues` (lines 3755-3805) and `certification_issues` (lines 3807-3852), resolves `<recorded>^{commit}` (rejecting empty, `-`-prefixed, or NUL inputs), accepts exact matches to `<REV>` or ancestor commits (`git merge-base --is-ancestor`) whose `git diff --name-only` against `<REV>` changes zero non-`<rel_prefix>.ro/` files (including empty commits), and fails closed on any non-`.ro/` diff or non-ancestor commit. This exact contract is proved in docs/invariants/batch-2a-slice-2.md I3, captured in behavior B-65bcbba4, and verified by `close_check_head_sha_gate_property` (crates/ro-core/tests/batch_2a_slice_2_properties.rs:338), `find0002_find0003_subdir_empty_commit_and_short_sha_standing_property` (line 519), and `batch_2a_slice_2_detached_close_check_and_attempts_e2e` (crates/ro-cli/tests/ro_cli_e2e.rs:5908) under clean-HEAD gate run EVD-0043 and certification EVD-0055. Applying this amendment via `goal amend --decision DEC-0003 --proposal <PROP-id>` updates SC-0002's statement and triggers standard dependent evidence/certification refresh against the accurate wording with zero source-code changes.",
+          "outcome_ids": [
+            "O-18bdb603",
+            "O-1394d83e",
+            "O-fa6495fc"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012",
+            "CON-0013",
+            "CON-0014",
+            "CON-0015",
+            "CON-0016",
+            "CON-0017",
+            "CON-0018",
+            "CON-0019",
+            "CON-0020",
+            "CON-0021"
+          ],
+          "evidence_refs": [
+            "EVD-0002",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0038",
+            "EVD-0039",
+            "EVD-0043",
+            "EVD-0051",
+            "EVD-0052",
+            "EVD-0053",
+            "EVD-0054",
+            "EVD-0055"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only without creating locks or SQLite index files, checks committed `<REV>` via an isolated RAII detached worktree (`with_detached_git_worktree`, crates/ro-cli/src/acp.rs:1941-2084) that removes only its own temporary worktree (leaving caller `git status --porcelain=v1` and `git worktree list` identical), enforces test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `<rel_prefix>.ro/` (`head_attestation_matches`, crates/ro-core/src/engine.rs:3647-3753, failing closed on any non-`.ro/` change, non-ancestor commit, or invalid/`-`-prefixed revision), and ro goal close / ro close persist immutable non-clobbering `.ro/close-attempts/` receipts listed chronologically by `ro close-attempts` (B-65bcbba4).",
+            "remaining_checks": [
+              "SC-0001 strictly read-only close-check evaluation and `.ro/`/working-tree invariance (EVD-0002, EVD-0043, EVD-0055)",
+              "SC-0002 (current literal wording) `--head <REV>` committed `.ro/` and source/test checks with literal `commit_sha == resolved_sha`, caller git status/worktree list invariance, and fail-closed invalid/`-`-prefixed revision refusal (EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052, EVD-0055)",
+              "SC-0003 immutable `.ro/close-attempts/` receipts on pass/refusal and chronological `ro close-attempts` (EVD-0004, EVD-0043, EVD-0055)",
+              "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+              "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+            ],
+            "removed_checks": [],
+            "removal_reason": "Baseline coverage before applying the SC-0002 wording amendment under DEC-0003; no checks removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Identical delivered product behavior (zero source or test code changes): ro close-check --goal <G-ID> [--head <REV>] [--json] evaluates all goal-close gates strictly read-only, checks committed `<REV>` in an isolated RAII detached worktree leaving caller `git status --porcelain=v1` and `git worktree list` identical, verifies anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata (failing closed on any non-`.ro/` change, non-ancestor commit, or invalid/`-`-prefixed revision), and conflict/defect gates, while ro goal close / ro close write immutable `.ro/close-attempts/` receipts listed chronologically by `ro close-attempts` (B-65bcbba4).",
+            "remaining_checks": [
+              "SC-0001 strictly read-only close-check evaluation and `.ro/`/working-tree invariance (EVD-0002, EVD-0043, EVD-0055)",
+              "SC-0002 (amended wording) `--head <REV>` committed `.ro/` and source/test checks verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata (failing closed on any non-`.ro/` diff or non-ancestor commit), conflict/defect gates, caller `git status --porcelain=v1` and `git worktree list` invariance even on error, and fail-closed invalid/`-`-prefixed revision refusal (verified by EVD-0038, EVD-0039, EVD-0043, EVD-0051, EVD-0052; subject to post-amendment evidence/certification refresh)",
+              "SC-0003 immutable `.ro/close-attempts/` receipts on pass/refusal and chronological `ro close-attempts` (EVD-0004, EVD-0043, EVD-0055)",
+              "SC-0004 deterministic offline property tests for read-only invariance and +1 immutable receipt monotonicity (EVD-0005, EVD-0043, EVD-0055)",
+              "CON-0001..CON-0021 bug-to-property regressions, docs/invariants/batch-2a-slice-2.md I1..I7 proofs, and catalog preservation (EVD-0043, EVD-0053, EVD-0054, EVD-0055)"
+            ],
+            "removed_checks": [
+              "Literal exact-equality-only `commit_sha == resolved_sha` predicate on committed `.ro/` records at `<REV>`"
+            ],
+            "removal_reason": "Literal `commit_sha == resolved_sha` on committed `.ro/` records at `<REV>` is cryptographically impossible in Git because a commit cannot embed its own SHA inside tracked `.ro/` files committed in that commit (docs/invariants/batch-2a-slice-2.md I3 counterexample (1)). Replacing that impossible literal predicate with `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata removes no outcome obligation of O-18bdb603: every source, test, and non-`.ro/` file at `<REV>` remains byte-for-byte identical to the attested clean commit, and any non-`.ro/` diff, non-ancestor commit, or invalid/`-`-prefixed revision still fails closed (crates/ro-core/src/engine.rs:3647-3753; EVD-0038, EVD-0039, EVD-0043, EVD-0052, EVD-0055)."
+          },
+          "effects": {
+            "outcome_scope": {
+              "verdict": "absent",
+              "rationale": "Outcome O-18bdb603 (and sibling outcomes O-1394d83e and O-fa6495fc) is completely unchanged; no new scope is added and no real delivery obligation is dropped. Because a Git commit cannot contain its own SHA in tracked `.ro/` files, accepting `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata is the only mathematically realizable standing check for detached-HEAD close-check verification and matches the already-delivered implementation (`head_attestation_matches`), behavior B-65bcbba4, invariant proof I3, and passing tests (EVD-0038, EVD-0039, EVD-0043, EVD-0052, EVD-0055).",
+              "evidence_refs": [
+                "EVD-0038",
+                "EVD-0039",
+                "EVD-0043",
+                "EVD-0052",
+                "EVD-0055"
+              ]
+            },
+            "destructive_irreversible": {
+              "verdict": "absent",
+              "rationale": "Amending SC-0002's statement in goal metadata via controller `goal amend` is a reversible canonical record update that deletes no code, data, or history and performs no irreversible external action.",
+              "evidence_refs": [
+                "EVD-0043",
+                "EVD-0055"
+              ]
+            },
+            "trust_regulated_data": {
+              "verdict": "absent",
+              "rationale": "No trust boundary, CON-01 approval path, or regulated-data boundary is weakened. `head_attestation_matches` still fails closed on any non-`.ro/` diff between the attested commit and `<REV>`, any non-ancestor commit, or any invalid/`-`-prefixed revision (crates/ro-core/src/engine.rs:3647-3753; crates/ro-cli/src/acp.rs:1941-2084; EVD-0038, EVD-0039, EVD-0043, EVD-0055).",
+              "evidence_refs": [
+                "EVD-0038",
+                "EVD-0039",
+                "EVD-0043",
+                "EVD-0055"
+              ]
+            },
+            "breaking": {
+              "verdict": "absent",
+              "rationale": "Zero source code, CLI flags, JSON schemas, error codes, or preserved behaviors (CON-0003..CON-0021) change; only SC-0002's prose is updated to match the already-implemented and tested standing rule.",
+              "evidence_refs": [
+                "EVD-0043",
+                "EVD-0052",
+                "EVD-0055"
+              ]
+            },
+            "planned_break_authorization": null
+          },
+          "amendment": [
+            {
+              "operation": "amend_success",
+              "target": "SC-0002",
+              "before": "When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha == resolved_sha`, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`).",
+              "after": "When `--head <REV>` is passed, `ro close-check` checks `<REV>`'s committed `.ro/` records and committed source/test files (verifying anchors, outcomes, admissible evidence, test/cert `commit_sha` matching `<REV>` or an ancestor commit whose diff to `<REV>` touches only `.ro/` metadata, and conflict/defect gates) while leaving caller `git status --porcelain=v1` and `git worktree list` identical after completion (even on error); invalid or `-`-prefixed revisions fail closed (`invalid_argument`)."
+            }
+          ]
+        },
+        "producer": {
+          "run_id": "EVT-000068",
+          "role": "planner",
+          "rung": {
+            "provider": "gemini",
+            "model": "gemini-4-neon-high",
+            "reasoning": "high"
+          }
+        },
+        "reviewed_fingerprint": "d57b56a10c59240e0fe2258d1c4883c45d5901c3d9f58ba91becc3fe1602142f"
+      },
+      "created_at": "2026-12-04T02:54:27.874Z",
+      "updated_at": "2026-12-04T02:54:27.874Z"
+    },
+    {
+      "id": "EVD-0058",
+      "type": "evidence",
+      "title": "Independent proposal support for PROP-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "proposal_assessment",
+        "subject_id": "DEC-0003",
+        "proposal_id": "PROP-0003",
+        "proposal_digest": "0dd40c2db83d40d8aaae1c0b0185eb41cd9dc6147c9a02e68c2111b952e28b0c",
+        "reviewed_fingerprint": "d57b56a10c59240e0fe2258d1c4883c45d5901c3d9f58ba91becc3fe1602142f",
+        "provenance": {
+          "producer": {
+            "run_id": "EVT-000068",
+            "role": "planner",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "reviewer": {
+            "run_id": "RUN-ac853c8c-5dff-4eb2-a270-102ec34bf52c",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            },
+            "role": "advisor"
+          },
+          "diversity": "different_family_or_vendor",
+          "tried": [
+            {
+              "rung": {
+                "provider": "gemini",
+                "model": "gemini-4-neon-high",
+                "reasoning": "high"
+              },
+              "outcome": "unreachable: producer family; a diverse advisor is reachable"
+            },
+            {
+              "rung": {
+                "provider": "claude",
+                "model": "claude-opus-5-5",
+                "reasoning": "high"
+              },
+              "outcome": "exited 0"
+            }
+          ],
+          "rotation": {
+            "round": null,
+            "rotate": [
+              0,
+              1
+            ],
+            "start_index": 0,
+            "order": [
+              0,
+              1,
+              2
+            ]
+          }
+        },
+        "request_id": "REQ-f7f309e5-4f7b-4ec5-8de5-733705e78231",
+        "report_fingerprint": "8ad45296fa5c5664c64df38b08d32a4ce0c9f9658a9ec17f4f3ddbd75d662ef6",
+        "stdout_fingerprint": "99388ac1550aa7351a138e88386aed733dcbc2bbbf4b0533087d526110277377",
+        "admissible": true
+      },
+      "created_at": "2026-12-04T02:54:56.547Z",
+      "updated_at": "2026-12-04T02:54:56.547Z"
+    },
+    {
+      "id": "EVD-0059",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "899644af717d98e78ce914db9743519ff421406d979fae5ce84d6f9ca4c56549",
+        "summary": "Verified amended SC-0002 cleanly via RUN-20261204T020226Z-601a509b (find0002_find0003_subdir_empty_commit_and_short_sha_standing_property and batch_2a_slice_2_detached_close_check_and_attempts_e2e).",
+        "references": [
+          ".gdd/test-runs/RUN-20261204T020226Z-601a509b.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-04T02:56:30.924Z",
+      "updated_at": "2026-12-04T02:56:30.924Z"
     }
   ],
   "edges": [
@@ -4397,11 +5478,17 @@
       "target": "GOAL-2026-12-ro-parity-hardening-batch-2a-detached-ro",
       "relation": "verifies",
       "created_at": "2026-12-04T02:35:24.928Z"
+    },
+    {
+      "source": "EVD-0059",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-04T02:56:30.924Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 56,
+    "EVD": 60,
     "FIND": 11,
     "DEC": 4,
     "RISK": 1,
@@ -4414,6 +5501,7 @@
     "REV": 3,
     "PAU": 1,
     "SC": 5,
-    "CON": 22
+    "CON": 22,
+    "PROP": 4
   }
 }
