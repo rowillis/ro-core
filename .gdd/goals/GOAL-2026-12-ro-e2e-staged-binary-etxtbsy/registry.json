@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-ro-e2e-staged-binary-etxtbsy",
-  "revision": 2,
-  "digest": "4bedb175ff0dfb07b5c238aea8b6b974be8cad41c4dc44aafa3386724c34feca",
+  "revision": 4,
+  "digest": "aee073a7063affbf8f1bdc4e06963eda4462a0c0602584c9f3f6d1d30854a217",
   "created_at": "2026-12-04T20:10:25.694Z",
-  "updated_at": "2026-12-04T20:10:33.224Z",
+  "updated_at": "2026-12-04T21:41:11.327Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-04T20:10:25.694Z",
@@ -13,6 +13,100 @@
     "kind": "agent"
   },
   "entries": [
+    {
+      "entry_id": "T-12d562c8",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs"
+        ],
+        "entry_pattern": "crates/ro-cli/tests/*.rs"
+      },
+      "status": "PENDING",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "cb3f80a95ac063a0c0a031736a968823b24c7d4f737860401920d2b9509e4d09",
+      "history": [
+        {
+          "at": "2026-12-04T21:41:11.327Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "agent_added",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-b13d67b5",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-mcp/tests/ro_mcp_con02.rs"
+        ],
+        "entry_pattern": "crates/ro-mcp/tests/*.rs"
+      },
+      "status": "PENDING",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "03abb798e5d8ba1c8573b3438a446e2f8de54eee1ce3900d875e80ee7c6392d2",
+      "history": [
+        {
+          "at": "2026-12-04T21:41:11.327Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "agent_added",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-4d461794",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+          "crates/ro-integration-tests/tests/windows_fs.rs"
+        ],
+        "entry_pattern": "crates/ro-integration-tests/tests/*.rs"
+      },
+      "status": "PENDING",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "0d5dcbcfff7cf6350841ee8e5411bbb2f60c51542f597f52ec920f43c636c9b9",
+      "history": [
+        {
+          "at": "2026-12-04T21:41:11.327Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "agent_added",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
+    }
+  ],
+  "removed": [
     {
       "entry_id": "T-b7f1016d",
       "identity": {
@@ -76,7 +170,7 @@
         ],
         "entry_pattern": "**/*.rs"
       },
-      "status": "PASS",
+      "status": "REMOVED",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "6b108e96f669834ae122a1c61af8598a83bcb135015526dcccdac23dd3ddca40",
@@ -115,9 +209,22 @@
             "paths": [],
             "attribution": "group_exit"
           }
+        },
+        {
+          "at": "2026-12-04T21:41:10.814Z",
+          "from": "PASS",
+          "to": "REMOVED",
+          "cause": "removed",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Replaced catch-all **/*.rs pattern with per-crate targeted test entries in .gdd/tests.json",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
         }
       ]
     }
-  ],
-  "removed": []
+  ]
 }
