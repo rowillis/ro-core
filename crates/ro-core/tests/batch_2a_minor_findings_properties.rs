@@ -296,15 +296,19 @@ fn non_ascii_subdir_and_no_renames_close_check_standing() {
     fs::create_dir_all(ws.join("tests")).unwrap();
     fs::write(ws.join("tests/a_test.rs"), "// verifies: B-1\n#[test] fn t() {}\n").unwrap();
     fs::write(
-        repo_root.join(".gitignore"),
-        "**/ro-index.sqlite*\n**/.store.lock\n**/.goal.lock\n",
-    )
-    .unwrap();
-    fs::write(
         ws.join(".gitignore"),
-        ".ro/ro-index.sqlite*\n.ro/**/.store.lock\n.ro/.store.lock\n.ro/**/.goal.lock\n",
+        ".ro/ro-index.sqlite*\n.ro/*.lock\n.ro/**/*.lock\n",
     )
     .unwrap();
+    let assert_no_tracked_sqlite_or_locks = || {
+        let tracked = run_git(repo_root, &["-c", "core.quotePath=false", "ls-files"]);
+        for line in tracked.lines() {
+            assert!(
+                !line.contains("ro-index.sqlite") && !line.ends_with(".lock"),
+                "disposable SQLite/lock file must not be tracked by git: {line:?}\ntracked:\n{tracked}"
+            );
+        }
+    };
 
     {
         let engine = RoEngine::init(
@@ -355,6 +359,7 @@ fn non_ascii_subdir_and_no_renames_close_check_standing() {
 
     run_git(repo_root, &["add", "."]);
     run_git(repo_root, &["commit", "-m", "code and initial .ro commit"]);
+    assert_no_tracked_sqlite_or_locks();
     let code_sha = detect_git_head_sha(&ws).expect("code SHA");
 
     {
@@ -375,6 +380,7 @@ fn non_ascii_subdir_and_no_renames_close_check_standing() {
     }
     run_git(repo_root, &["add", "."]);
     run_git(repo_root, &["commit", "-m", "ro metadata commit"]);
+    assert_no_tracked_sqlite_or_locks();
     let ro_only_head = detect_git_head_sha(&ws).expect("ro metadata head");
 
     let rep_ok = RoEngine::close_check_readonly(&ws, "GOAL-1", false, Some(ro_only_head.clone()), Some(&ro_only_head))
@@ -387,6 +393,7 @@ fn non_ascii_subdir_and_no_renames_close_check_standing() {
     fs::write(ws.join("src/a.rs"), "// governs: B-1\npub fn a() { /* changed */ }\n").unwrap();
     run_git(repo_root, &["add", "."]);
     run_git(repo_root, &["commit", "-m", "source edit after cert"]);
+    assert_no_tracked_sqlite_or_locks();
     let edited_head = detect_git_head_sha(&ws).expect("edited head");
     let rep_bad = RoEngine::close_check_readonly(&ws, "GOAL-1", false, Some(edited_head.clone()), Some(&edited_head))
         .expect("close_check_readonly edited");
@@ -397,6 +404,7 @@ fn non_ascii_subdir_and_no_renames_close_check_standing() {
     fs::write(ws.join("src/rename_me.txt"), &rename_payload).unwrap();
     run_git(repo_root, &["add", "."]);
     run_git(repo_root, &["commit", "-m", "before rename"]);
+    assert_no_tracked_sqlite_or_locks();
     let before_rename = detect_git_head_sha(&ws).unwrap();
     {
         let engine = RoEngine::open(&ws, &SystemClock).unwrap();
@@ -425,6 +433,7 @@ fn non_ascii_subdir_and_no_renames_close_check_standing() {
     fs::write(ws.join(".ro/renamed_in.txt"), &rename_payload).unwrap();
     run_git(repo_root, &["add", "-A"]);
     run_git(repo_root, &["commit", "-m", "rename source file into .ro/"]);
+    assert_no_tracked_sqlite_or_locks();
     let after_rename = detect_git_head_sha(&ws).unwrap();
     let rep_rename = RoEngine::close_check_readonly(&ws, "GOAL-1", false, Some(after_rename.clone()), Some(&after_rename))
         .expect("close_check_readonly rename");
