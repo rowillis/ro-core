@@ -2,24 +2,111 @@
   "schema_version": "1.0",
   "entries": [
     {
-      "pattern": "crates/ro-store/**/*.rs",
+      "pattern": "crates/ro-store/tests/*.rs",
       "results": "exit",
-      "command": "set -- {files}; cargo test --offline -p ro-store && SURF=$(./gdd surfaces check --json) && printf \"%s\\n\" \"$SURF\" && printf \"%s\" \"$SURF\" | tr -d \" \\n\" | grep -q \"\\\"drift\\\":\\[\\],\\\"orphans\\\":\\[\\],\\\"nested\\\":\\[\\]\""
+      "command": "set -- {files}; for f in \"$@\"; do cargo test --offline -p ro-store --test \"$(basename \"$f\" .rs)\" || exit $?; done",
+      "coarse_command": "cargo test --offline"
     },
     {
-      "pattern": "crates/ro-authority/**/*.rs",
+      "pattern": "crates/ro-authority/tests/*.rs",
       "results": "exit",
-      "command": "set -- {files}; cargo test --offline -p ro-authority"
+      "command": "set -- {files}; for f in \"$@\"; do cargo test --offline -p ro-authority --test \"$(basename \"$f\" .rs)\" || exit $?; done",
+      "coarse_command": "cargo test --offline"
     },
     {
-      "pattern": "**/*.rs",
+      "pattern": "crates/ro-exec/tests/*.rs",
       "results": "exit",
-      "command": "set -- {files}; cargo test --offline"
+      "command": "set -- {files}; for f in \"$@\"; do cargo test --offline -p ro-exec --test \"$(basename \"$f\" .rs)\" || exit $?; done",
+      "coarse_command": "cargo test --offline"
+    },
+    {
+      "pattern": "crates/ro-surfaces/tests/*.rs",
+      "results": "exit",
+      "command": "set -- {files}; for f in \"$@\"; do cargo test --offline -p ro-surfaces --test \"$(basename \"$f\" .rs)\" || exit $?; done",
+      "coarse_command": "cargo test --offline"
+    },
+    {
+      "pattern": "crates/ro-core/tests/*.rs",
+      "results": "exit",
+      "command": "set -- {files}; for f in \"$@\"; do cargo test --offline -p ro-core --test \"$(basename \"$f\" .rs)\" || exit $?; done",
+      "coarse_command": "cargo test --offline"
+    },
+    {
+      "pattern": "crates/ro-mcp/tests/*.rs",
+      "results": "exit",
+      "command": "set -- {files}; for f in \"$@\"; do cargo test --offline -p ro-mcp --test \"$(basename \"$f\" .rs)\" || exit $?; done",
+      "coarse_command": "cargo test --offline"
+    },
+    {
+      "pattern": "crates/ro-cli/tests/*.rs",
+      "results": "exit",
+      "command": "set -- {files}; for f in \"$@\"; do cargo test --offline -p ro-cli --test \"$(basename \"$f\" .rs)\" || exit $?; done",
+      "coarse_command": "cargo test --offline"
+    },
+    {
+      "pattern": "crates/ro-integration-tests/tests/*.rs",
+      "results": "exit",
+      "command": "set -- {files}; for f in \"$@\"; do cargo test --offline -p ro-integration-tests --test \"$(basename \"$f\" .rs)\" || exit $?; done",
+      "coarse_command": "cargo test --offline"
+    },
+    {
+      "pattern": "crates/ro-cli/src/acp.rs",
+      "results": "exit",
+      "command": "set -- {files}; cargo test --offline -p ro-cli --lib acp::",
+      "coarse_command": "cargo test --offline"
+    },
+    {
+      "pattern": "crates/ro-cli/src/args.rs",
+      "results": "exit",
+      "command": "set -- {files}; cargo test --offline -p ro-cli --lib args::",
+      "coarse_command": "cargo test --offline"
+    },
+    {
+      "pattern": "crates/ro-core/src/engine.rs",
+      "results": "exit",
+      "command": "set -- {files}; cargo test --offline -p ro-core --lib engine::",
+      "coarse_command": "cargo test --offline"
+    },
+    {
+      "pattern": "crates/ro-core/src/traceability.rs",
+      "results": "exit",
+      "command": "set -- {files}; cargo test --offline -p ro-core --lib traceability::",
+      "coarse_command": "cargo test --offline"
+    },
+    {
+      "pattern": "crates/ro-core/src/adversarial.rs",
+      "results": "exit",
+      "command": "set -- {files}; cargo test --offline -p ro-core --lib adversarial::",
+      "coarse_command": "cargo test --offline"
+    },
+    {
+      "pattern": "crates/ro-core/src/clock.rs",
+      "results": "exit",
+      "command": "set -- {files}; cargo test --offline -p ro-core --lib clock::",
+      "coarse_command": "cargo test --offline"
+    },
+    {
+      "pattern": "crates/ro-exec/src/workspace_guard.rs",
+      "results": "exit",
+      "command": "set -- {files}; cargo test --offline -p ro-exec --lib workspace_guard::",
+      "coarse_command": "cargo test --offline"
+    },
+    {
+      "pattern": "crates/ro-store/src/lib.rs",
+      "results": "exit",
+      "command": "set -- {files}; cargo test --offline -p ro-store --lib",
+      "coarse_command": "cargo test --offline"
     },
     {
       "pattern": "crates/ro-integration-tests/fixtures/**",
       "results": "exit",
-      "command": "set -- {files}; cargo test --offline -p ro-integration-tests --test parity_32_1_3"
+      "coarse_command": "cargo test --offline"
+    }
+  ],
+  "pre_verify": [
+    {
+      "name": "surfaces-check",
+      "command": "SURF=$(./gdd surfaces check --json) && printf \"%s\\n\" \"$SURF\" && printf \"%s\" \"$SURF\" | tr -d \" \\n\" | grep -q \"\\\"drift\\\":\\[\\],\\\"orphans\\\":\\[\\],\\\"nested\\\":\\[\\]\""
     }
   ]
 }
