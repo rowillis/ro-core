@@ -4527,7 +4527,7 @@ fn slice1_git_hygiene_preflight_behavior_defect_ladder_pin_and_surfaces_exit_cod
     assert_eq!(dirty_cert_rec["certification"]["commit_sha"], head);
 
     // Commit everything cleanly (ignore runtime sqlite files so tree stays clean)
-    fs::write(ws.join(".gitignore"), ".ro/ro-index.sqlite*\n.ro/**/.store.lock\n.ro/.store.lock\n.ro/**/.goal.lock\n").unwrap();
+    fs::write(ws.join(".gitignore"), ".ro/ro-index.sqlite*\n.ro/*.lock\n.ro/**/*.lock\n").unwrap();
     git(&["add", "-A"]);
     git(&["commit", "-m", "clean state"]);
     let clean_head = git(&["rev-parse", "HEAD"]);
@@ -5756,7 +5756,7 @@ fn batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e() {
     );
     fs::write(
         ws.join(".gitignore"),
-        ".ro/ro-index.sqlite*\n.ro/**/.store.lock\n.ro/.store.lock\n.ro/**/.goal.lock\n",
+        ".ro/ro-index.sqlite*\n.ro/*.lock\n.ro/**/*.lock\n",
     )
     .unwrap();
     run_git(&["add", "-A"]);
@@ -6114,7 +6114,7 @@ fn batch_2a_slice_2_detached_close_check_and_attempts_e2e() {
     );
     fs::write(
         ws.join(".gitignore"),
-        ".ro/ro-index.sqlite*\n.ro/**/.store.lock\n.ro/.store.lock\n.ro/**/.goal.lock\n",
+        ".ro/ro-index.sqlite*\n.ro/*.lock\n.ro/**/*.lock\n",
     )
     .unwrap();
 
@@ -6936,7 +6936,7 @@ fn batch_2a_minor_findings_e2e() {
 
     fs::write(
         ws.join(".gitignore"),
-        ".ro/ro-index.sqlite*\n.ro/**/.store.lock\n.ro/.store.lock\n.ro/**/.goal.lock\n",
+        ".ro/ro-index.sqlite*\n.ro/*.lock\n.ro/**/*.lock\n",
     )
     .unwrap();
     run_git(repo_root, &["add", "."]);
@@ -6971,6 +6971,110 @@ fn batch_2a_minor_findings_e2e() {
         .find(|item| item["message"].as_str().unwrap_or("").contains("was marked inadmissible"))
         .expect("inadmissible issue present");
     assert_eq!(ev_issue["category"].as_str(), Some("evidence"));
+}
+
+// verifies: B-65bcbba4
+#[test]
+fn batch_2a_debt_cleanup_leading_space_subdir_e2e() {
+    let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let repo_root = dir.path();
+    let h = home.path();
+    let run_git = |cwd: &Path, args: &[&str]| -> String {
+        let out = std::process::Command::new("git")
+            .args(args)
+            .current_dir(cwd)
+            .output()
+            .expect("spawn git");
+        assert!(
+            out.status.success(),
+            "git {:?} failed: {}",
+            args,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).to_string()
+    };
+    run_git(repo_root, &["init"]);
+    run_git(repo_root, &["config", "user.email", "tester@example.com"]);
+    run_git(repo_root, &["config", "user.name", "Leading Space E2E"]);
+    run_git(repo_root, &["config", "diff.relative", "true"]);
+
+    // Leading-space subdirectory (` sub`), valid on Linux, macOS, and Windows NTFS.
+    let ws = repo_root.join(" sub");
+    fs::create_dir_all(ws.join("src")).unwrap();
+    fs::write(ws.join("src/a.rs"), "// governs: B-1\npub fn a() {}\n").unwrap();
+    fs::create_dir_all(ws.join("tests")).unwrap();
+    fs::write(ws.join("tests/a_test.rs"), "// verifies: B-1\n#[test] fn t() {}\n").unwrap();
+
+    assert_ok_json(&run_ro(&ws, h, &["init", "--name", "leading-space-e2e", "--json"]), "init");
+    assert_ok_json(
+        &run_ro_with_env(
+            &ws,
+            h,
+            &["authority", "keygen", "--key-id", "rodney", "--passphrase-env", "RO_TEST_PASS", "--json"],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "keygen",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            &ws,
+            h,
+            &["authority", "enable-regulated", "--approver-id", "rodney", "--role", "lead", "--key-id", "rodney", "--passphrase-env", "RO_TEST_PASS", "--json"],
+            &[("RO_TEST_PASS", "test-pass-123")],
+        ),
+        "enable-regulated",
+    );
+    let sign_con01 = |action: &str, subject: &str, payload: &str| -> String {
+        let sig = assert_ok_json(
+            &run_ro_with_env(
+                &ws,
+                h,
+                &["authority", "sign-action", "--action", action, "--subject", subject, "--payload", payload, "--key-id", "rodney", "--approver", "rodney", "--role", "lead", "--passphrase-env", "RO_TEST_PASS", "--json"],
+                &[("RO_TEST_PASS", "test-pass-123")],
+            ),
+            &format!("sign {action} {subject}"),
+        );
+        serde_json::to_string(&sig["proof"]).unwrap()
+    };
+    assert_ok_json(&run_ro(&ws, h, &["area", "add", "--id", "AREA-1", "--name", "Core", "--json"]), "area add");
+    let area_proof = sign_con01("area.confirm", "AREA-1", "AREA-1");
+    assert_ok_json(&run_ro(&ws, h, &["area", "confirm", "--id", "AREA-1", "--actor", "agent", "--proof-json", &area_proof, "--json"]), "area confirm");
+    assert_ok_json(&run_ro(&ws, h, &["outcome", "add", "--id", "O-1", "--area", "AREA-1", "--statement", "Core outcome", "--json"]), "outcome add");
+    let out_proof = sign_con01("outcome.confirm", "O-1", "O-1");
+    assert_ok_json(&run_ro(&ws, h, &["outcome", "confirm", "--id", "O-1", "--actor", "agent", "--proof-json", &out_proof, "--json"]), "outcome confirm");
+    assert_ok_json(&run_ro(&ws, h, &["behavior", "add", "--id", "B-1", "--outcome", "O-1", "--statement", "B1", "--applies-to", "{./src/a.rs,src/*.rs}", "--json"]), "behavior add");
+    assert_ok_json(
+        &run_ro(&ws, h, &["goal", "create", "--id", "GOAL-1", "--outcome", "O-1", "--title", "Leading space E2E", "--criterion", "SC1", "--provenance", "unlinked", "--owner", "rodney", "--break-glass-reason", "e2e", "--json"]),
+        "goal create",
+    );
+    let ro_cmd_exe = staged_ro_bin(h).to_string_lossy().to_string();
+    write_json(&ws.join(".ro/tests.json"), &json!({ "schema_version": "1.0", "command": [ro_cmd_exe, "version"] }));
+    let dig = assert_ok_json(&run_ro(&ws, h, &["config", "digest", "--kind", "tests", "--path", ".ro/tests.json", "--json"]), "digest");
+    let pin_proof = sign_con01("config.pin", "tests", dig["sha256"].as_str().unwrap());
+    assert_ok_json(&run_ro(&ws, h, &["config", "pin", "--kind", "tests", "--path", ".ro/tests.json", "--actor", "agent", "--proof-json", &pin_proof, "--json"]), "pin");
+
+    fs::write(ws.join(".gitignore"), ".ro/ro-index.sqlite*\n.ro/*.lock\n.ro/**/*.lock\n").unwrap();
+    run_git(repo_root, &["add", "."]);
+    run_git(repo_root, &["commit", "-m", "clean base in leading-space subdir"]);
+    assert_ok_json(&run_ro(&ws, h, &["test", "run", "--goal", "GOAL-1", "--json"]), "test run");
+    run_git(repo_root, &["add", "."]);
+    run_git(repo_root, &["commit", "-m", "commit test run"]);
+    let cert_proof = sign_con01("certify.record", "GOAL-1", "Pass:clean");
+    assert_ok_json(&run_ro(&ws, h, &["certify", "record", "--goal", "GOAL-1", "--verdict", "pass", "--summary", "clean", "--actor", "certifier", "--proof-json", &cert_proof, "--json"]), "certify record");
+    assert_ok_json(&run_ro(&ws, h, &["evidence", "record", "--goal", "GOAL-1", "--subject", "SC-0001", "--kind", "review", "--verdict", "pass", "--summary", "ok", "--json"]), "evidence record");
+    run_git(repo_root, &["add", "."]);
+    run_git(repo_root, &["commit", "-m", "ro-only commit in leading-space subdir"]);
+
+    // Verify no tracked sqlite or lock files leaked into git.
+    let tracked = run_git(repo_root, &["-c", "core.quotePath=false", "ls-files"]);
+    for line in tracked.lines() {
+        assert!(!line.contains("ro-index.sqlite") && !line.ends_with(".lock"), "unexpected tracked disposable file: {line}");
+    }
+
+    // Detached close-check MUST preserve leading space in `" sub"` and pass under `diff.relative=true`.
+    let cc_ok = assert_ok_json(&run_ro(&ws, h, &["close-check", "--goal", "GOAL-1", "--head", "HEAD", "--json"]), "close-check --head HEAD in leading-space subdir");
+    assert_eq!(cc_ok["passed"], true);
 }
 
 

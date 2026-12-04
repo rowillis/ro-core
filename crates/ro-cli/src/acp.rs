@@ -1993,7 +1993,10 @@ pub fn with_detached_git_worktree<T>(
     .with_cwd(workspace_root);
     let prefix_out = ZeroShellRunner::run(&prefix_spec, &env)?;
     let rel_prefix = if prefix_out.success {
-        prefix_out.stdout.trim().to_string()
+        prefix_out
+            .stdout
+            .trim_end_matches(['\r', '\n'])
+            .to_string()
     } else {
         String::new()
     };

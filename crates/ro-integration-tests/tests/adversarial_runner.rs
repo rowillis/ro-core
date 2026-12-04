@@ -964,7 +964,7 @@ fn slice1_review_run_and_ladder_certify_probe_real_git_hygiene() {
     git(&["config", "user.email", "test@example.com"]);
     fs::write(
         ws.path().join(".gitignore"),
-        ".ro/ro-index.sqlite*\n.ro/**/.store.lock\n.ro/.store.lock\n.ro/**/.goal.lock\n",
+        ".ro/ro-index.sqlite*\n.ro/*.lock\n.ro/**/*.lock\n",
     )
     .unwrap();
 

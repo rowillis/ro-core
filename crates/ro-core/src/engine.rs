@@ -4916,6 +4916,8 @@ fn head_attestation_matches(
         vec![
             "-c".to_string(),
             "core.quotePath=false".to_string(),
+            "-c".to_string(),
+            "diff.relative=false".to_string(),
             "--no-optional-locks".to_string(),
             "diff".to_string(),
             "--name-only".to_string(),

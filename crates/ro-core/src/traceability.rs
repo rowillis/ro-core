@@ -1150,18 +1150,22 @@ pub fn path_matches_pattern(rel_path: &str, pattern: &str) -> bool {
     let norm_pat = pattern.trim().replace('\\', "/");
     let norm_pat = strip_leading_dot_slashes(&norm_pat).trim();
 
-    if norm_path.is_empty()
-        || norm_pat.is_empty()
-        || norm_pat.split('/').any(|seg| seg == "..")
-    {
+    if norm_path.is_empty() || norm_pat.is_empty() || !is_pattern_confined(norm_pat) {
         return false;
     }
     let Some(expanded_patterns) = expand_braces(norm_pat, 256) else {
         return false;
     };
-    expanded_patterns
+    let mut normalized_branches = Vec::with_capacity(expanded_patterns.len());
+    for branch in &expanded_patterns {
+        let cleaned = strip_leading_dot_slashes(branch.trim()).trim();
+        if cleaned.is_empty() || !is_pattern_confined(cleaned) {
+            return false;
+        }
+        normalized_branches.push(cleaned);
+    }
+    normalized_branches
         .iter()
-        .filter(|pat| is_pattern_confined(pat))
         .any(|pat| single_pattern_matches(norm_path, pat))
 }
 

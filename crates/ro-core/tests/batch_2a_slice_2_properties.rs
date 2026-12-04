@@ -546,11 +546,21 @@ fn find0002_find0003_subdir_empty_commit_and_short_sha_standing_property() {
     init_confirmed_workspace(&sub, home.path(), &clock);
     fs::write(
         repo.join(".gitignore"),
-        "**/ro-index.sqlite*\n**/.store.lock\n**/.goal.lock\n",
+        "**/ro-index.sqlite*\n**/.ro/*.lock\n**/.ro/**/*.lock\n",
     )
     .unwrap();
+    let assert_no_tracked_sqlite_or_locks = || {
+        let tracked = run_git(repo, &["-c", "core.quotePath=false", "ls-files"]);
+        for line in tracked.lines() {
+            assert!(
+                !line.contains("ro-index.sqlite") && !(line.contains("/.ro/") && line.ends_with(".lock")) && !(line.starts_with(".ro/") && line.ends_with(".lock")),
+                "disposable SQLite or lock file must never be tracked by git: {line}"
+            );
+        }
+    };
     run_git(repo, &["add", "-A"]);
     run_git(repo, &["commit", "-m", "initial subdir commit"]);
+    assert_no_tracked_sqlite_or_locks();
 
     let rev_base = run_git(repo, &["rev-parse", "--verify", "HEAD"]);
     let short_base = run_git(repo, &["rev-parse", "--short=7", "HEAD"]);
@@ -558,6 +568,7 @@ fn find0002_find0003_subdir_empty_commit_and_short_sha_standing_property() {
     create_closeable_goal(&sub, &clock, "GOAL-SUB", Some(&short_base));
     run_git(repo, &["add", "-A"]);
     run_git(repo, &["commit", "-m", "commit sub/.ro/ metadata"]);
+    assert_no_tracked_sqlite_or_locks();
     let rev_ro_committed = run_git(repo, &["rev-parse", "--verify", "HEAD"]);
 
     // 1. Subdirectory .ro/-only commit stands cleanly against attested base commit!

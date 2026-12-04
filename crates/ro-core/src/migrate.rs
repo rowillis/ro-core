@@ -709,8 +709,9 @@ fn stage_behaviors(dir: &Path, now: &str, staged: &mut StagedMigration) -> Resul
         if status == BehaviorStatus::Defect {
             staged.defect_behaviors_imported += 1;
         }
-        let applies_to = str_vec(&obj, "applies_to");
-        for pat in &applies_to {
+        let raw_applies_to = str_vec(&obj, "applies_to");
+        let mut applies_to = Vec::with_capacity(raw_applies_to.len());
+        for pat in &raw_applies_to {
             crate::traceability::validate_applies_to_pattern(pat).map_err(|err| {
                 CoreError::MigrationSourceInvalid {
                     detail: format!(
@@ -719,6 +720,7 @@ fn stage_behaviors(dir: &Path, now: &str, staged: &mut StagedMigration) -> Resul
                     ),
                 }
             })?;
+            applies_to.push(pat.trim().to_string());
         }
         let rec = BehaviorRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
