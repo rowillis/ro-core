@@ -245,13 +245,13 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify Slice 2 referential & closed-goal guards, `effort_to_fix` property tests (CLI, MCP `invalid_params` vs `invalid_finding_effort`, adversarial, updated `adversarial_stub` / `adversarial_runner`), area conservation, `bug report|resolve` defect linking, dual-route single-use + rationale-bound `behavior retire` & `work/finding waive`, singular `--history` filters (updating live `ro goal list` tests explicitly), and implicit-invariant proof matrix",
-      "status": "failed",
+      "status": "ready",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
         "priority": 50,
         "capability": "verify",
-        "retry_count": 0,
+        "retry_count": 1,
         "retry_limit": 3,
         "paths": [
           "crates/ro-core/tests/ro_core_engine.rs",
@@ -263,7 +263,7 @@
         "plan_row": 267
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T14:00:36.386Z"
+      "updated_at": "2026-12-05T14:25:30.895Z"
     },
     {
       "id": "FIND-0001",
