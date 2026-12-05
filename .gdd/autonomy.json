@@ -52,6 +52,26 @@
       "at": "2026-12-02T12:11:34.985Z",
       "land_commit": null,
       "status": "active"
+    },
+    {
+      "schema_version": "1.0",
+      "id": "SMG-0004",
+      "scope_kind": "batch",
+      "target_id": "REL-2026-12-ro-pre-cutover-batch-2b",
+      "tier": "integration_only",
+      "integration_branch": "release/rel-2026-12-ro-pre-cutover-batch-2b",
+      "target_branch": "release/rel-2026-12-ro-pre-cutover-batch-2b",
+      "remote": null,
+      "force_push": false,
+      "requires_passing_gates": [
+        "close-check",
+        "release verify"
+      ],
+      "approved_by": "Rodney Willis",
+      "actor": "controller",
+      "at": "2026-12-05T03:18:58.349Z",
+      "land_commit": null,
+      "status": "active"
     }
   ],
   "scoped_merge_history": [
