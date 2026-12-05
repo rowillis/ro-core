@@ -240,7 +240,7 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify Slice 3 `v1` digest staleness (`planApprovalDigest` `/\\r?\\n/`->`\\n` trimmed + missing `\"\"` + `withoutWorkRowOwners` on specifications + NFC + `\\r\\n`->`\\n`), in-tree NFC (including blocked-composition and composition-exclusion vectors) vs committed `gdd 32.1.3` Unicode-stable expected SHA-256 fixtures, slice emission idempotency & unapproved/unready `--all` refusals, per-slice `Constraint:` mapping, `ro next` Rows 20–22 / populated `plan_slices_pending`, `goal cancel` slice reopen, idea evaluate/park/reopen/to-goal open-remainder properties, and implicit-invariant proof matrix",
-      "status": "active",
+      "status": "failed",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -258,7 +258,7 @@
         "plan_row": 270
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T17:23:43.811Z"
+      "updated_at": "2026-12-05T17:30:09.185Z"
     },
     {
       "id": "SRC-0001",
@@ -594,6 +594,118 @@
       },
       "created_at": "2026-12-05T17:19:24.504Z",
       "updated_at": "2026-12-05T17:19:24.504Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test fail for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0002",
+        "fingerprint": "67021fd9ace58c8fce87c68afafda68cbf00bf2e162c7fffa5f32329f72ce37e",
+        "summary": "Re-review at 45fb3c3: registry 7/7 pass (exit-only); FIND-0002..0005 repairs in 1523bc6 rechecked by reading code + new tests: correct and covered. Fails: collect_plan_slices_pending silently skips missing/unparseable plan markdown, ignores acceptance problems, omits ledger-only Unemitted slices, so ro next can report idle while plan close refuses; no rule-17 test. gdd reference digest not re-run (node needs approval here).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T17:30:09.185Z",
+      "updated_at": "2026-12-05T17:30:09.185Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "test failure for WORK-0002",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Re-review at 45fb3c3: registry 7/7 pass (exit-only); FIND-0002..0005 repairs in 1523bc6 rechecked by reading code + new tests: correct and covered. Fails: collect_plan_slices_pending silently skips missing/unparseable plan markdown, ignores acceptance problems, omits ledger-only Unemitted slices, so ro next can report idle while plan close refuses; no rule-17 test. gdd reference digest not re-run (node needs approval here).",
+        "subject_id": "WORK-0002",
+        "evidence_id": "EVD-0006",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T17:30:09.185Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T17:30:09.185Z",
+      "updated_at": "2026-12-05T17:30:09.185Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "ro next / plan_slices_pending fail open: collect_plan_slices_pending skips a plan whose paired markdown is missing or fails parse_plan_markdown, never checks acceptance.problems (a typoed slice heading drops that slice, or the whole plan if none remain), and lists only slices present in markdown, so a ledger Unemitted slice (e.g. reopened by goal cancel, then removed from markdown) is invisible. ro next then returns idle while ro plan close refuses invalid_argument/invalid_state_transition. Effort to fix: Small (~20 min; surface unreadable plans as a refusal or an explicit pending entry, union ledger Unemitted slices, add rule-17 tests feeding corrupted md, acceptance typo, and ledger-only slice to ro next).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "ro next / plan_slices_pending fail open: collect_plan_slices_pending skips a plan whose paired markdown is missing or fails parse_plan_markdown, never checks acceptance.problems (a typoed slice heading drops that slice, or the whole plan if none remain), and lists only slices present in markdown, so a ledger Unemitted slice (e.g. reopened by goal cancel, then removed from markdown) is invisible. ro next then returns idle while ro plan close refuses invalid_argument/invalid_state_transition. Effort to fix: Small (~20 min; surface unreadable plans as a refusal or an explicit pending entry, union ledger Unemitted slices, add rule-17 tests feeding corrupted md, acceptance typo, and ledger-only slice to ro next).",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0003 requires ro next Rows 20-22 and plan_slices_pending to reflect plan slices accurately, and code-quality rule 17 requires unrecognized input to be refused or handled safely with a test; silently reporting idle hides pending human-gated work, the same fail-open class FIND-0003 fixed for plan close.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000043",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T17:30:14.692Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T17:30:14.692Z",
+      "updated_at": "2026-12-05T17:30:14.692Z"
+    },
+    {
+      "id": "FIND-0008",
+      "type": "finding",
+      "title": "plan emit is not atomic across its two phases: the store lock is released after all-or-nothing validation and is not re-taken to revalidate approval/ready digests before goal creation (plan unready or a markdown edit in between is not seen), and if goal creation fails partway through --all, already-created goals are never written to the slice ledger, so a retry emits duplicate goals for those slices. Effort to fix: Small (~20 min; revalidate live/ready digests under the lock before each create, and record each emitted slice in the ledger as it is created, with a test injecting a mid-loop failure).",
+      "status": "pending",
+      "attributes": {
+        "classification": "risk",
+        "blocking": false,
+        "summary": "plan emit is not atomic across its two phases: the store lock is released after all-or-nothing validation and is not re-taken to revalidate approval/ready digests before goal creation (plan unready or a markdown edit in between is not seen), and if goal creation fails partway through --all, already-created goals are never written to the slice ledger, so a retry emits duplicate goals for those slices. Effort to fix: Small (~20 min; revalidate live/ready digests under the lock before each create, and record each emitted slice in the ledger as it is created, with a test injecting a mid-loop failure).",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Non-blocking: needs a concurrent writer or an I/O failure during emission, and the goals-create lock already serialises competing emits; still worth fixing because SC-0003 promises idempotent emission and zero goals on refusal.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000043",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T17:30:19.547Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T17:30:19.547Z",
+      "updated_at": "2026-12-05T17:30:19.547Z"
     }
   ],
   "edges": [
@@ -746,12 +858,36 @@
       "target": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
       "relation": "verifies",
       "created_at": "2026-12-05T17:19:24.504Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:30:09.185Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0006",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T17:30:09.185Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0007",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T17:30:14.692Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0007",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T17:30:14.692Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 6,
-    "FIND": 6,
+    "EVD": 7,
+    "FIND": 9,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
