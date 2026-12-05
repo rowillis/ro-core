@@ -1,0 +1,191 @@
+{
+  "schema_version": "1.0",
+  "id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+  "title": "Batch 2B Slice 4: Test Registry, Rotated Run, Hooks & ETXTBSY",
+  "outcome": "ro executes targeted per-goal test registries, multi-pattern test suites, test-paths/test-inputs, rotated workspace-guarded ro run ladders, git close-check hooks, ergonomic model/envelope configuration, and ETXTBSY-resilient parity_32_1_3 test spawns. (O-de55f027)",
+  "success": [
+    {
+      "id": "SC-0001",
+      "statement": "`.ro/tests.json` (`CON-04` pinned) accepts BOTH the closed multi-suite shell-free schema `{schema_version: \"1.0\", suites: [{id, command: string[], path_globs: string[], fallback_coarse: bool, api_key_env: string|null}], test_paths: string[], test_inputs_exclude: string[]}` AND the backwards-compatible shell-free single-command schema `{schema_version?: \"1.0\", command: string[], api_key_env?: string|null}` (normalizing legacy single-command `.ro/tests.json` internally into a single coarse default suite matching all workspace paths so `Keep` `B-06ae8a8c`, `parity_32_1_3.rs`, and `ro_cli_e2e.rs` remain unbroken while still rejecting unknown keys, mixing `command` + `suites`, empty commands, or shell-wrapped commands with `invalid_argument`); `ro test registry show|configure`, `ro test configure`, `ro test all [--goal <G>] [--rerun-failed] [--json]` (running all configured suites or only failed suites from the newest whole-suite run under `--rerun-failed` offline via shell-free argv execution, writing a commit-bound run receipt, updating `<G>`'s registry entries when `--goal <G>` is passed, and exiting `0` iff all executed suites pass else `1`), `ro test prune [--goal <G>] [--dry-run] [--json]` (deleting superseded older test-run receipt files while retaining each goal's newest run receipt and any standing close-gate receipt, writing nothing under `--dry-run`), `ro test run`, `ro test-paths`, and `ro test-inputs [set --add <GLOB>... | --remove <GLOB>...] [--json]` (listing built-in + repository excluded cache-folder globs `test_inputs_exclude`, with `set` updating them under `CON-01` + `CON-04` pinning) resolve changed workspace files via targeted multi-pattern suite mappings (with coarse-only fallback triggers cleanly distinguished from per-crate targets and legacy shell-form `.gdd/tests.json` entries preserved separately during migration without converting `.ro/` to shell execution), execute targeted tests offline via shell-free command specs with per-goal commit-bound pass/fail receipts, and fail closed with non-zero exit when any suite fails or unrecognized suite options are passed."
+    },
+    {
+      "id": "SC-0002",
+      "statement": "`ro run --role <ROLE> [--step <N>] [--plan <P>] [--goal <G>] [--head <REV>] [--max-steps <N>]` dispatches single-shot or bounded multi-step role runs over the role's rotated pinned model ladder: `--step <N>` is a 0-based rotation round index wrapped modulo the role's rotation/ladder length, `--max-steps <N>` caps dispatched steps (exiting `0` on wait state — where `ro next` returns `human_authorization_required == true` or `paused`/`blocked` — terminal state, or reaching the cap), and any tracked or untracked workspace file mutation during a read-only role fails closed with error code `readonly_harness_violation` and non-zero exit."
+    },
+    {
+      "id": "SC-0003",
+      "statement": "`ro hooks install [--force] [--json]` installs `pre-merge-commit`, `pre-commit`, and `pre-push` (marking each installed hook with `# ro-managed-hook`) into git's active hooks directory (honoring `core.hooksPath`), overwriting `# ro-managed-hook`-marked hooks cleanly while treating any existing hook lacking `# ro-managed-hook` (including legacy `# gdd-managed-hook` hooks) as non-`ro` — chaining a non-`ro` `pre-push` hook (such as `git lfs`) to `pre-push.chained` and running it first, and refusing `surface_unowned_conflict` (writing nothing) when `pre-merge-commit`/`pre-commit` holds a non-`ro` hook or `pre-push` holds a non-`ro` hook alongside an existing differing `pre-push.chained` unless `--force` backs up overwritten hooks to `.ro/hook-backups/<timestamp>/`; `ro hooks run --hook pre-merge-commit|pre-commit|pre-push [--remote <R>] [--json]` refuses unknown `--hook` values with `invalid_argument`, checks `pre-merge-commit` only on `main` (default branch) for carried `goal/*` branches and checks `pre-commit` only on `main` when a merge is in progress — collecting merge heads from `GITHEAD_<sha>` environment variables plus any commit SHAs in `MERGE_HEAD` (matching `gdd` `mergeHeads`, since git exports `GITHEAD_<sha>` before writing `MERGE_HEAD` when `pre-merge-commit` runs) and treating local `refs/heads/goal/*` or remote-tracking `refs/remotes/<remote>/goal/*` branches whose tip is newly reachable from those merge heads and not already reachable from `HEAD` on `main` as carried `goal/*` branches — and on `pre-push` checks ONLY pushes targeting `main` (or the remote's default branch) for newly carried local (`refs/heads/goal/*`) or remote-tracking (`refs/remotes/<remote>/goal/*`) goal branches via commit reachability OR squash-merge detection matching the branch's net diff or changed-path file contents using `ro close-check --source hook --head <REV> --branch goal/<id>`, exiting `0` cleanly (`skipped: no_inflight_goal`) when pushing unfinished WIP `goal/*` feature branches or when no newly carried eligible goal fails; model/config management commands preserve existing `ro models check` and `ro models probe` alongside `ro models list|show|resolve`, `ro models set --role <ROLE> --provider <PROV> --model <MODEL> [--rung <INDEX>] [--protocol exec|acp-v1] [--reasoning <LEVEL>] --approver <WHO> --proof <PROOF>` (selecting 0-based index `--rung <INDEX>` defaulting to `0` across that role's filtered rungs in `rungs` — not `rotate[role]` — mapping built-in harnesses `claude|codex|gemini|grok|acp` to `harness = <PROV>, provider = None` and any custom `<PROV>` to `provider = Some(<PROV>)` validated against `providers`, refusing out-of-range index, undeclared provider, or unknown role/protocol with `invalid_argument`, writing `.ro/models.json`, and atomically updating its `CON-04` pin under `CON-01` proof without altering other roles or rungs), `ro config show [--json]`, and `ro config set --key <default_retry_limit|max_run_steps|require_certification|require_test_registry> --value <VAL> --approver <WHO> --proof <PROOF>` (preserving existing `ro config digest|pin|verify|list`, storing repo-level defaults in `.ro/repo.json` under live `CON-01` human proof without adding a new `ConfigKind` per `Keep` `B-69609a91`, with per-goal settings taking precedence over repo-level defaults when present and refusing unrecognized keys or values without weakening digest/loopback constraints); and staged multi-process test spawns retry transient `ExecutableFileBusy` (`ETXTBSY`, `GOAL-2026-12-ro-e2e-staged-binary-etxtbsy/FIND-0004`) errors up to an explicit bounded cap (max 5 retries / 6 total attempts with bounded exponential backoff, recovering when transient `ETXTBSY` clears within the cap and returning the error cleanly upon cap exhaustion)."
+    },
+    {
+      "id": "SC-0004",
+      "statement": "Across arbitrary seeded test-registry, `ro run`, `hooks install|run` (chained `pre-push`, `# ro-managed-hook` vs `# gdd-managed-hook` conflict handling, `GITHEAD_<sha>`/`MERGE_HEAD` merge detection, WIP feature-branch skip, squash-merge detection on `pre-push` to `main`), `ro models`/`ro config` pinning, and transient `ExecutableFileBusy` (`ETXTBSY`) retry sequences, path-to-suite resolution stays deterministic without shell execution, read-only runs always abort with `readonly_harness_violation` on any workspace write, hook evaluations exit `0` only on valid pass/skip states, and transient `ExecutableFileBusy` retries recover within the bounded attempt cap (`<= 6`) and terminate cleanly when exhausted."
+    }
+  ],
+  "constraints": [
+    {
+      "statement": "Offline parity suite (`parity_32_1_3`) with compiled `acp_stub_agent` and vendored `gdd-v2` `32.1.3` snapshot validates deterministic `.gdd -> .ro` migration (including `migration_source_invalid`), enumerated `status`/`next`/`audit`/anchor/overlap/test/certify/`CON-01` close and accept gates, real `ro run` ACP v1 stdio lifecycle (`initialize` -> `session/new` -> `session/prompt` + `session/request_permission` plan/reject-all via `ReadOnlyGate`), brief caps (`run_brief_too_long`), release clock refusal + `FixedClock` `#[cfg(test)]` isolation, and native `CON-01`–`CON-04` invariants inside isolated tempdirs with Node absent from PATH.",
+      "behavior_id": "B-06ae8a8c",
+      "id": "CON-0001"
+    },
+    {
+      "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
+      "behavior_id": "B-0d3e225c",
+      "id": "CON-0002"
+    },
+    {
+      "statement": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
+      "behavior_id": "B-21d2e70d",
+      "id": "CON-0003"
+    },
+    {
+      "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
+      "behavior_id": "B-362d9391",
+      "id": "CON-0004"
+    },
+    {
+      "statement": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
+      "behavior_id": "B-4c6f9b78",
+      "id": "CON-0005"
+    },
+    {
+      "statement": "ZeroShellRunner supports piped stdin via CommandSpec::with_stdin without shells, and WorkspaceSnapshot fails closed with readonly_harness_violation on any read-only rung workspace mutation.",
+      "behavior_id": "B-6e2d990a",
+      "id": "CON-0006"
+    },
+    {
+      "statement": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
+      "behavior_id": "B-821ddea9",
+      "id": "CON-0007"
+    },
+    {
+      "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
+      "behavior_id": "B-8c960fe6",
+      "id": "CON-0008"
+    },
+    {
+      "statement": "ro-exec spawns processes strictly via Command::new(exe).args(argv) refusing shell wrappers and env bypasses (shell_invocation_forbidden), enforces 6 KiB soft / 64 KiB hard brief bounds, rejects relative Windows PATH entries, and resolves .cmd/.bat shims without cmd.exe.",
+      "behavior_id": "B-8f569804",
+      "id": "CON-0009"
+    },
+    {
+      "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+      "behavior_id": "B-b36e6199",
+      "id": "CON-0010"
+    },
+    {
+      "statement": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
+      "behavior_id": "B-c022dbe9",
+      "id": "CON-0011"
+    },
+    {
+      "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+      "behavior_id": "B-c9e94d51",
+      "id": "CON-0012"
+    }
+  ],
+  "scope": {
+    "in": [],
+    "out": []
+  },
+  "risk": {
+    "level": "lightweight",
+    "triggers": [
+      "authority_expansion_or_external_commitment"
+    ]
+  },
+  "authority": {
+    "autonomous_repairs": true,
+    "scope_change": "human",
+    "preauthorized_actions": [],
+    "autonomous": {
+      "id": "AUT-0001",
+      "granted_by": null,
+      "repository_grant": "RAG-0001",
+      "plan": ".gdd/plans/2026-12-ro-pre-cutover-parity-and-readiness.md",
+      "plan_approved_by": "Rodney Willis",
+      "plan_digest": "sha256:c2f9cc7ae077ab25de3bfb6c24c0bdbe03307aec1b18e300197277e35dda27bf",
+      "covers": [
+        "behavior amend",
+        "behavior remove",
+        "behavior report-defect",
+        "behavior capture --defect",
+        "work add --kind defect",
+        "finding waive",
+        "goal amend (criteria, constraints, promises)"
+      ],
+      "at": "2026-12-05T02:54:19.669Z"
+    }
+  },
+  "base_commit": "81f2c7edca800eac3ec2728e3fb31eddf75d4df0",
+  "priority": {
+    "band": "next",
+    "rank": 2,
+    "source": "read-time-default"
+  },
+  "status": "active",
+  "branch": "goal/goal-2026-12-batch-2b-slice-4-test-registry-rotated",
+  "integration_branch": "release/rel-2026-12-ro-pre-cutover-batch-2b",
+  "created_at": "2026-12-05T02:54:19.669Z",
+  "updated_at": "2026-12-05T02:54:19.669Z",
+  "origin": {
+    "idea_id": "IDEA-2026-12-ro-pre-cutover-parity-and-readiness",
+    "plan": ".gdd/plans/2026-12-ro-pre-cutover-parity-and-readiness.md",
+    "plan_digest": "sha256:c2f9cc7ae077ab25de3bfb6c24c0bdbe03307aec1b18e300197277e35dda27bf"
+  },
+  "certification_required": true,
+  "test_registry_required": true,
+  "input_forms": [
+    {
+      "input": "Decision, proposal, escalation & audit flags (`--goal`, `--all`, `--history`, `--decision`, `--id`, `--question`, `--option`, `--options`, `--trigger`, `--human`, `--no-human`, `--requires-human`, `--recommend`, `--action`, `--subject`, `--new-outcome`, `--new-criterion`, `--choice`, `--rationale`, `--actor`, `--proposal`, `--assessment`, `--brief-only`, `--mode`, `--report`, `--force`, `--outcome`, `--criterion`, `--criteria`)",
+      "usage": "CLI arguments, `ro-proposal-assessment/1` payload (`RO_PROPOSAL_ASSESSMENT_BEGIN` / `RO_PROPOSAL_ASSESSMENT_END`) & canonical IDs",
+      "accepts": "at least two distinct non-empty options on `decide request` (refusing `< 2` distinct options, empty options, or duplicate options with `invalid_argument`, and treating `--choice` on `decide request` as an unrecognized flag) and non-empty criteria (repeatable flags without comma splitting), non-conflicting human/option flag combinations (refusing `--requires-human` with `--no-human`/`--human false`, `--human true` with `--no-human`, or mixed `--option`+`--options` on `decide request` or mixed `--option`+`--choice` on `decide resolve`/`answer` with `invalid_argument`), `gdd 32.1.3`'s exact 7 closed `--trigger` values (`destructive_or_irreversible_effect`, `trust_boundary_or_regulated_data_change`, `breaking_contract_or_high_blast_radius_migration`, `authority_expansion_or_external_commitment` reserved person-tier; `material_intent_change`, `risk_acceptance_or_control_waiver`, `high_consequence_unresolved_ambiguity` assessment-tier; omitted `--trigger` honoring `--no-human`/`--human false` vs default `requires_human = true`), optional canonical escalation flags (`escalation: {action, subject, payload}` with `--action goal_amend|behavior_retire|work_waive|finding_waive`, `--subject`, `--new-outcome`, repeatable `--new-criterion`, and trimmed NFC `payload.rationale` matching any `--why` on `behavior_retire`/`work_waive`/`finding_waive`), `PROP-NNNN` / `PASS-NNNN` / `FAIL-NNNN` / `DEC-NNNN` / `GOAL-*` / `O-*` IDs, trimmed non-empty rationales, `--goal` OR `--all [--history]` (never `--goal` with `--all`, and never `--history` without `--all` or alongside `--goal`; omitting both `--goal` and `--all` audits non-terminal goals), singular `--history` list subcommands (`ro goal|idea|plan|outcome|behavior list [--history]`, `ro finding list --goal <G> [--history]`; no plural top-level aliases), `--brief-only`, `--mode ladder` (dispatched via `.ro/models.json` `advisor` ladder), or `--report <PATH>` echoing exact unconsumed `request_id`, matching `brief_sha256` and `context_digest`, and `assessor_actor != proposal.actor`, plus either live `CON-01` human proof or a resolved non-reserved `--decision --proposal` pair whose `PASS-*` receipt was consumed by that decision resolution and whose bound `proposal.authorization_consumed == false` (with matching trimmed NFC `payload.rationale` when `--why` is supplied) on `goal amend`, `behavior retire` (with required `--goal <G>`), `work waive`, and `finding waive`",
+      "because": "`< 2` options, conflicting flags, unknown triggers, altered rationales, unbound or reusable decision proofs, self-assessed/failed reports, stale criteria digests, or bypassed escalation gates compromise `CON-01` and outcome preservation",
+      "otherwise": "`invalid_argument`, `invalid_state_transition`, `human_approval_required`, `approval_stale`, `approval_self_forbidden`, `not_found`, or `approval_*`."
+    },
+    {
+      "input": "Close-check & git discovery (`--goal`, `--head`, `--branch`, `--source`, `HEAD` branch / `Ro-Goal` trailer)",
+      "usage": "CLI arguments & git metadata",
+      "accepts": "explicit existing goal ID (`Blocked`/`AwaitingHuman` -> `close_gate_refused`; `Accepted`/`Cancelled` -> `no_goal` in `--source hook|ci` or `invalid_state_transition` in `--source cli`; `Paused` judged on `close-check` vs `invalid_state_transition` on `goal close`), `--branch goal/<GOAL-ID>`, or zero/one unambiguous goal ID extracted from `^goal/(GOAL-[A-Za-z0-9._-]+)$` or `Ro-Goal: <GOAL-ID>` trailer, non-`-`-prefixed `--head` commit revision, closed `--source cli|hook|ci`",
+      "because": "malformed branch filters, unknown source modes, or ambiguous/flag-injected refs break read-only audit and merge-gate integrity",
+      "otherwise": "`invalid_argument`, `invalid_state_transition`, `not_found`, or `close_gate_refused`."
+    },
+    {
+      "input": "`effort_to_fix`, goal `--preserves`, bug, work aliases & maintenance view flags (`--preserves`, `--effort`, `--scope-note`, `--effort-note`, `--changed`, `--changed-paths`, `--claim`, `--why`, `--outcome`, `--reason`, `--title`, `--description`, `--behavior`, `--severity`, `--repro`, `--resolution`, `--from`, `--to`, `--into`, `--history`, `--stranded`)",
+      "usage": "CLI options & `ro-adversarial/1` / MCP JSON fields (`additionalProperties: false`)",
+      "accepts": "closed enum `trivial|small|medium|large`, optional trimmed non-empty `scope_note` (`{\"effort\": ..., \"scope_note\": ...}`, recorded via `idea refine --answer` on `IDEA-2026-12-effort-to-fix-finding-reviews`), active non-retired `B-*` IDs on `--preserves`, non-empty `--title`/`--description`/`--resolution` and closed `--severity blocking|advisory` on `bug report|resolve`, trimmed non-empty `--reason` on `ro outcome reject` against `Proposed` outcomes only with `CON-01` proof, unique safe area/entity IDs",
+      "because": "unbounded effort strings, unknown MCP JSON keys (`invalid_params` `-32602`), invalid bug fields, retired preserved links, rejecting non-proposed outcomes, or colliding renames corrupt prioritization and area/outcome/behavior links",
+      "otherwise": "`invalid_finding_effort`, MCP `invalid_params` (`-32602`), `invalid_argument`, `invalid_state_transition`, or `not_found`."
+    },
+    {
+      "input": "Idea & plan lifecycle inputs (`--id`, `--plan`, `--slice`, `--action`, `--preserves`, `--retires`, `--reviewed`, `--why`, `--focus`, `--dimension`, `--recommendation`, `--summary`, `--slug`, `--from-defect`)",
+      "usage": "CLI options & `.ro/plans/<plan-id>.md` + `.ro/plans/<plan-id>.json` (`**Slice N:**`, `Outcome:`, `Constraint:`)",
+      "accepts": "non-empty evaluation `--focus`/`--recommendation`/`--summary` and closed `supported|uncertain|contradicted` `--dimension` assessments on `idea evaluate`, existing defect ID on `--from-defect` + confirmed `--outcome` on `idea to-goal`/`promote`, non-overlapping `--preserves` and `--retires` behavior sets, recorded non-stale `planApprovalDigest`-matching `v1` plan approval (required by `plan ready`, `plan to-goal`, and `plan emit` alongside current non-stale per-slice ready grants on `plan emit`, validated all-or-nothing under `--all`) over UTF-8 trimmed `/\\r?\\n/`->`\\n` sections (missing -> `\"\"`), `withoutWorkRowOwners` on `specifications` only, and NFC + `\\r\\n`->`\\n` `[\"concept\", \"workflows\", \"specifications\"]`, closed slice actions `defer|drop|undrop`",
+      "because": "overlapping behavior promises, invalid evaluation inputs, unapproved/unready emissions, or stale plan edits invalidate emitted goal scope",
+      "otherwise": "`invalid_argument`, `human_approval_required`, `approval_stale`, `invalid_state_transition`, or `not_found`."
+    },
+    {
+      "input": "Slice 4 execution, test registry, hooks, models & config (`--role`, `--step`, `--max-steps`, `--plan`, `--goal`, `--head`, `--rerun-failed`, `--dry-run`, `--add`, `--remove`, `--hook`, `--remote`, `--force`, `--provider`, `--model`, `--rung`, `--protocol`, `--reasoning`, `--key`, `--value`, `--approver`, `--proof`)",
+      "usage": "CLI arguments & pinned config inputs",
+      "accepts": "closed role set `coder` (workspace-write) and `tasker|planner|advisor|certifier` (read-only, failing closed with `readonly_harness_violation`, with `--plan` allowed only for `advisor|planner`), shell-free argv test suites (`.ro/tests.json` accepting both multi-suite `suites` and legacy single-command `command` forms while rejecting mixed/empty/shell-wrapped/unknown keys, `ro test run|all|prune|configure`, `ro test-paths`, `ro test-inputs`), closed hook names `pre-merge-commit|pre-commit|pre-push` (`# ro-managed-hook` marker on installed hooks; non-`ro` hooks including legacy `# gdd-managed-hook` require `--force` + backup to `.ro/hook-backups/<timestamp>/` to overwrite `pre-merge-commit`/`pre-commit` or conflicting `pre-push` alongside an existing differing `pre-push.chained`, else `surface_unowned_conflict`; merge heads resolved via `GITHEAD_<sha>` + `MERGE_HEAD`, with squash detection on `pre-push`), full `ro models list|show|check|probe|resolve|set` (0-based `--rung` over that role's filtered rungs in `rungs` defaulting to `0`, closed `--protocol exec|acp-v1`, built-in harnesses `claude|codex|gemini|grok|acp` mapping to `harness` with `provider: None` vs declared `providers` keys mapping to `provider: Some(...)`), closed `ro config set` keys (`default_retry_limit|max_run_steps|require_certification|require_test_registry`, persisted as repo defaults in `.ro/repo.json` alongside existing `ro config digest|pin|verify|list`), and live `CON-01` human proof whenever `ro models set`, `ro config set`, `ro test configure`, or `ro test-inputs set` modifies pinned configs (`CON-04`) or repo defaults",
+      "because": "unapproved pin/config mutations, out-of-range rung indices, undeclared providers, read-only workspace writes, or unrecognized hooks bypass `CON-01`/`CON-03`/`CON-04`",
+      "otherwise": "`invalid_argument`, `readonly_harness_violation`, `surface_unowned_conflict`, or `approval_*`."
+    },
+    {
+      "input": "Surface sync, managed blocks & legacy marker inputs (`--replace-gdd-surfaces`, managed headers, `--dry-run`)",
+      "usage": "filesystem markers, `.ro/surfaces-manifest.json` & CLI flags",
+      "accepts": "exact legacy GDD headers (`<!-- Process designer: Rodney Willis -->`, `<!-- constitution: sha256:[0-9a-f]{64} -->`, or line-1 YAML `# Process designer: Rodney Willis`) when `--replace-gdd-surfaces` is passed (backing up verbatim to `.ro/surface-backups/<timestamp>/`, otherwise refusing `surface_unowned_conflict` without writing and naming `--replace-gdd-surfaces`), and paired `<!-- ro-managed:start -->` / `<!-- ro-managed:end -->` delimiters in `AGENTS.md`/`CLAUDE.md`",
+      "because": "silent overwrites of legacy-marked, unmanaged, or customized user files or corrupted block delimiters risk losing user edits or modifying live GDD surfaces",
+      "otherwise": "`surface_unowned_conflict` or `invalid_argument`."
+    }
+  ],
+  "outcomes": [
+    "O-a58c4099",
+    "O-8f089489",
+    "O-bab8093f",
+    "O-c69e92fb",
+    "O-560e9004",
+    "O-de55f027",
+    "O-cc11664f",
+    "O-69e18148"
+  ]
+}

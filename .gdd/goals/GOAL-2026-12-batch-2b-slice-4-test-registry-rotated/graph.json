@@ -1,0 +1,384 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+  "nodes": [
+    {
+      "id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "type": "goal",
+      "title": "Batch 2B Slice 4: Test Registry, Rotated Run, Hooks & ETXTBSY",
+      "status": "active",
+      "attributes": {
+        "outcome": "ro executes targeted per-goal test registries, multi-pattern test suites, test-paths/test-inputs, rotated workspace-guarded ro run ladders, git close-check hooks, ergonomic model/envelope configuration, and ETXTBSY-resilient parity_32_1_3 test spawns. (O-de55f027)"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "`.ro/tests.json` (`CON-04` pinned) accepts BOTH the closed multi-suite shell-free schema `{schema_version: \"1.0\", suites: [{id, command: string[], path_globs: string[], fallback_coarse: bool, api_key_env: string|null}], test_paths: string[], test_inputs_exclude: string[]}` AND the backwards-compatible shell-free single-command schema `{schema_version?: \"1.0\", command: string[], api_key_env?: string|null}` (normalizing legacy single-command `.ro/tests.json` internally into a single coarse default suite matching all workspace paths so `Keep` `B-06ae8a8c`, `parity_32_1_3.rs`, and `ro_cli_e2e.rs` remain unbroken while still rejecting unknown keys, mixing `command` + `suites`, empty commands, or shell-wrapped commands with `invalid_argument`); `ro test registry show|configure`, `ro test configure`, `ro test all [--goal <G>] [--rerun-failed] [--json]` (running all configured suites or only failed suites from the newest whole-suite run under `--rerun-failed` offline via shell-free argv execution, writing a commit-bound run receipt, updating `<G>`'s registry entries when `--goal <G>` is passed, and exiting `0` iff all executed suites pass else `1`), `ro test prune [--goal <G>] [--dry-run] [--json]` (deleting superseded older test-run receipt files while retaining each goal's newest run receipt and any standing close-gate receipt, writing nothing under `--dry-run`), `ro test run`, `ro test-paths`, and `ro test-inputs [set --add <GLOB>... | --remove <GLOB>...] [--json]` (listing built-in + repository excluded cache-folder globs `test_inputs_exclude`, with `set` updating them under `CON-01` + `CON-04` pinning) resolve changed workspace files via targeted multi-pattern suite mappings (with coarse-only fallback triggers cleanly distinguished from per-crate targets and legacy shell-form `.gdd/tests.json` entries preserved separately during migration without converting `.ro/` to shell execution), execute targeted tests offline via shell-free command specs with per-goal commit-bound pass/fail receipts, and fail closed with non-zero exit when any suite fails or unrecognized suite options are passed.",
+      "status": "pending",
+      "attributes": {
+        "statement": "`.ro/tests.json` (`CON-04` pinned) accepts BOTH the closed multi-suite shell-free schema `{schema_version: \"1.0\", suites: [{id, command: string[], path_globs: string[], fallback_coarse: bool, api_key_env: string|null}], test_paths: string[], test_inputs_exclude: string[]}` AND the backwards-compatible shell-free single-command schema `{schema_version?: \"1.0\", command: string[], api_key_env?: string|null}` (normalizing legacy single-command `.ro/tests.json` internally into a single coarse default suite matching all workspace paths so `Keep` `B-06ae8a8c`, `parity_32_1_3.rs`, and `ro_cli_e2e.rs` remain unbroken while still rejecting unknown keys, mixing `command` + `suites`, empty commands, or shell-wrapped commands with `invalid_argument`); `ro test registry show|configure`, `ro test configure`, `ro test all [--goal <G>] [--rerun-failed] [--json]` (running all configured suites or only failed suites from the newest whole-suite run under `--rerun-failed` offline via shell-free argv execution, writing a commit-bound run receipt, updating `<G>`'s registry entries when `--goal <G>` is passed, and exiting `0` iff all executed suites pass else `1`), `ro test prune [--goal <G>] [--dry-run] [--json]` (deleting superseded older test-run receipt files while retaining each goal's newest run receipt and any standing close-gate receipt, writing nothing under `--dry-run`), `ro test run`, `ro test-paths`, and `ro test-inputs [set --add <GLOB>... | --remove <GLOB>...] [--json]` (listing built-in + repository excluded cache-folder globs `test_inputs_exclude`, with `set` updating them under `CON-01` + `CON-04` pinning) resolve changed workspace files via targeted multi-pattern suite mappings (with coarse-only fallback triggers cleanly distinguished from per-crate targets and legacy shell-form `.gdd/tests.json` entries preserved separately during migration without converting `.ro/` to shell execution), execute targeted tests offline via shell-free command specs with per-goal commit-bound pass/fail receipts, and fail closed with non-zero exit when any suite fails or unrecognized suite options are passed."
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "SC-0002",
+      "type": "success_criterion",
+      "title": "`ro run --role <ROLE> [--step <N>] [--plan <P>] [--goal <G>] [--head <REV>] [--max-steps <N>]` dispatches single-shot or bounded multi-step role runs over the role's rotated pinned model ladder: `--step <N>` is a 0-based rotation round index wrapped modulo the role's rotation/ladder length, `--max-steps <N>` caps dispatched steps (exiting `0` on wait state — where `ro next` returns `human_authorization_required == true` or `paused`/`blocked` — terminal state, or reaching the cap), and any tracked or untracked workspace file mutation during a read-only role fails closed with error code `readonly_harness_violation` and non-zero exit.",
+      "status": "pending",
+      "attributes": {
+        "statement": "`ro run --role <ROLE> [--step <N>] [--plan <P>] [--goal <G>] [--head <REV>] [--max-steps <N>]` dispatches single-shot or bounded multi-step role runs over the role's rotated pinned model ladder: `--step <N>` is a 0-based rotation round index wrapped modulo the role's rotation/ladder length, `--max-steps <N>` caps dispatched steps (exiting `0` on wait state — where `ro next` returns `human_authorization_required == true` or `paused`/`blocked` — terminal state, or reaching the cap), and any tracked or untracked workspace file mutation during a read-only role fails closed with error code `readonly_harness_violation` and non-zero exit."
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "SC-0003",
+      "type": "success_criterion",
+      "title": "`ro hooks install [--force] [--json]` installs `pre-merge-commit`, `pre-commit`, and `pre-push` (marking each installed hook with `# ro-managed-hook`) into git's active hooks directory (honoring `core.hooksPath`), overwriting `# ro-managed-hook`-marked hooks cleanly while treating any existing hook lacking `# ro-managed-hook` (including legacy `# gdd-managed-hook` hooks) as non-`ro` — chaining a non-`ro` `pre-push` hook (such as `git lfs`) to `pre-push.chained` and running it first, and refusing `surface_unowned_conflict` (writing nothing) when `pre-merge-commit`/`pre-commit` holds a non-`ro` hook or `pre-push` holds a non-`ro` hook alongside an existing differing `pre-push.chained` unless `--force` backs up overwritten hooks to `.ro/hook-backups/<timestamp>/`; `ro hooks run --hook pre-merge-commit|pre-commit|pre-push [--remote <R>] [--json]` refuses unknown `--hook` values with `invalid_argument`, checks `pre-merge-commit` only on `main` (default branch) for carried `goal/*` branches and checks `pre-commit` only on `main` when a merge is in progress — collecting merge heads from `GITHEAD_<sha>` environment variables plus any commit SHAs in `MERGE_HEAD` (matching `gdd` `mergeHeads`, since git exports `GITHEAD_<sha>` before writing `MERGE_HEAD` when `pre-merge-commit` runs) and treating local `refs/heads/goal/*` or remote-tracking `refs/remotes/<remote>/goal/*` branches whose tip is newly reachable from those merge heads and not already reachable from `HEAD` on `main` as carried `goal/*` branches — and on `pre-push` checks ONLY pushes targeting `main` (or the remote's default branch) for newly carried local (`refs/heads/goal/*`) or remote-tracking (`refs/remotes/<remote>/goal/*`) goal branches via commit reachability OR squash-merge detection matching the branch's net diff or changed-path file contents using `ro close-check --source hook --head <REV> --branch goal/<id>`, exiting `0` cleanly (`skipped: no_inflight_goal`) when pushing unfinished WIP `goal/*` feature branches or when no newly carried eligible goal fails; model/config management commands preserve existing `ro models check` and `ro models probe` alongside `ro models list|show|resolve`, `ro models set --role <ROLE> --provider <PROV> --model <MODEL> [--rung <INDEX>] [--protocol exec|acp-v1] [--reasoning <LEVEL>] --approver <WHO> --proof <PROOF>` (selecting 0-based index `--rung <INDEX>` defaulting to `0` across that role's filtered rungs in `rungs` — not `rotate[role]` — mapping built-in harnesses `claude|codex|gemini|grok|acp` to `harness = <PROV>, provider = None` and any custom `<PROV>` to `provider = Some(<PROV>)` validated against `providers`, refusing out-of-range index, undeclared provider, or unknown role/protocol with `invalid_argument`, writing `.ro/models.json`, and atomically updating its `CON-04` pin under `CON-01` proof without altering other roles or rungs), `ro config show [--json]`, and `ro config set --key <default_retry_limit|max_run_steps|require_certification|require_test_registry> --value <VAL> --approver <WHO> --proof <PROOF>` (preserving existing `ro config digest|pin|verify|list`, storing repo-level defaults in `.ro/repo.json` under live `CON-01` human proof without adding a new `ConfigKind` per `Keep` `B-69609a91`, with per-goal settings taking precedence over repo-level defaults when present and refusing unrecognized keys or values without weakening digest/loopback constraints); and staged multi-process test spawns retry transient `ExecutableFileBusy` (`ETXTBSY`, `GOAL-2026-12-ro-e2e-staged-binary-etxtbsy/FIND-0004`) errors up to an explicit bounded cap (max 5 retries / 6 total attempts with bounded exponential backoff, recovering when transient `ETXTBSY` clears within the cap and returning the error cleanly upon cap exhaustion).",
+      "status": "pending",
+      "attributes": {
+        "statement": "`ro hooks install [--force] [--json]` installs `pre-merge-commit`, `pre-commit`, and `pre-push` (marking each installed hook with `# ro-managed-hook`) into git's active hooks directory (honoring `core.hooksPath`), overwriting `# ro-managed-hook`-marked hooks cleanly while treating any existing hook lacking `# ro-managed-hook` (including legacy `# gdd-managed-hook` hooks) as non-`ro` — chaining a non-`ro` `pre-push` hook (such as `git lfs`) to `pre-push.chained` and running it first, and refusing `surface_unowned_conflict` (writing nothing) when `pre-merge-commit`/`pre-commit` holds a non-`ro` hook or `pre-push` holds a non-`ro` hook alongside an existing differing `pre-push.chained` unless `--force` backs up overwritten hooks to `.ro/hook-backups/<timestamp>/`; `ro hooks run --hook pre-merge-commit|pre-commit|pre-push [--remote <R>] [--json]` refuses unknown `--hook` values with `invalid_argument`, checks `pre-merge-commit` only on `main` (default branch) for carried `goal/*` branches and checks `pre-commit` only on `main` when a merge is in progress — collecting merge heads from `GITHEAD_<sha>` environment variables plus any commit SHAs in `MERGE_HEAD` (matching `gdd` `mergeHeads`, since git exports `GITHEAD_<sha>` before writing `MERGE_HEAD` when `pre-merge-commit` runs) and treating local `refs/heads/goal/*` or remote-tracking `refs/remotes/<remote>/goal/*` branches whose tip is newly reachable from those merge heads and not already reachable from `HEAD` on `main` as carried `goal/*` branches — and on `pre-push` checks ONLY pushes targeting `main` (or the remote's default branch) for newly carried local (`refs/heads/goal/*`) or remote-tracking (`refs/remotes/<remote>/goal/*`) goal branches via commit reachability OR squash-merge detection matching the branch's net diff or changed-path file contents using `ro close-check --source hook --head <REV> --branch goal/<id>`, exiting `0` cleanly (`skipped: no_inflight_goal`) when pushing unfinished WIP `goal/*` feature branches or when no newly carried eligible goal fails; model/config management commands preserve existing `ro models check` and `ro models probe` alongside `ro models list|show|resolve`, `ro models set --role <ROLE> --provider <PROV> --model <MODEL> [--rung <INDEX>] [--protocol exec|acp-v1] [--reasoning <LEVEL>] --approver <WHO> --proof <PROOF>` (selecting 0-based index `--rung <INDEX>` defaulting to `0` across that role's filtered rungs in `rungs` — not `rotate[role]` — mapping built-in harnesses `claude|codex|gemini|grok|acp` to `harness = <PROV>, provider = None` and any custom `<PROV>` to `provider = Some(<PROV>)` validated against `providers`, refusing out-of-range index, undeclared provider, or unknown role/protocol with `invalid_argument`, writing `.ro/models.json`, and atomically updating its `CON-04` pin under `CON-01` proof without altering other roles or rungs), `ro config show [--json]`, and `ro config set --key <default_retry_limit|max_run_steps|require_certification|require_test_registry> --value <VAL> --approver <WHO> --proof <PROOF>` (preserving existing `ro config digest|pin|verify|list`, storing repo-level defaults in `.ro/repo.json` under live `CON-01` human proof without adding a new `ConfigKind` per `Keep` `B-69609a91`, with per-goal settings taking precedence over repo-level defaults when present and refusing unrecognized keys or values without weakening digest/loopback constraints); and staged multi-process test spawns retry transient `ExecutableFileBusy` (`ETXTBSY`, `GOAL-2026-12-ro-e2e-staged-binary-etxtbsy/FIND-0004`) errors up to an explicit bounded cap (max 5 retries / 6 total attempts with bounded exponential backoff, recovering when transient `ETXTBSY` clears within the cap and returning the error cleanly upon cap exhaustion)."
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "SC-0004",
+      "type": "success_criterion",
+      "title": "Across arbitrary seeded test-registry, `ro run`, `hooks install|run` (chained `pre-push`, `# ro-managed-hook` vs `# gdd-managed-hook` conflict handling, `GITHEAD_<sha>`/`MERGE_HEAD` merge detection, WIP feature-branch skip, squash-merge detection on `pre-push` to `main`), `ro models`/`ro config` pinning, and transient `ExecutableFileBusy` (`ETXTBSY`) retry sequences, path-to-suite resolution stays deterministic without shell execution, read-only runs always abort with `readonly_harness_violation` on any workspace write, hook evaluations exit `0` only on valid pass/skip states, and transient `ExecutableFileBusy` retries recover within the bounded attempt cap (`<= 6`) and terminate cleanly when exhausted.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Across arbitrary seeded test-registry, `ro run`, `hooks install|run` (chained `pre-push`, `# ro-managed-hook` vs `# gdd-managed-hook` conflict handling, `GITHEAD_<sha>`/`MERGE_HEAD` merge detection, WIP feature-branch skip, squash-merge detection on `pre-push` to `main`), `ro models`/`ro config` pinning, and transient `ExecutableFileBusy` (`ETXTBSY`) retry sequences, path-to-suite resolution stays deterministic without shell execution, read-only runs always abort with `readonly_harness_violation` on any workspace write, hook evaluations exit `0` only on valid pass/skip states, and transient `ExecutableFileBusy` retries recover within the bounded attempt cap (`<= 6`) and terminate cleanly when exhausted."
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "Offline parity suite (`parity_32_1_3`) with compiled `acp_stub_agent` and vendored `gdd-v2` `32.1.3` snapshot validates deterministic `.gdd -> .ro` migration (including `migration_source_invalid`), enumerated `status`/`next`/`audit`/anchor/overlap/test/certify/`CON-01` close and accept gates, real `ro run` ACP v1 stdio lifecycle (`initialize` -> `session/new` -> `session/prompt` + `session/request_permission` plan/reject-all via `ReadOnlyGate`), brief caps (`run_brief_too_long`), release clock refusal + `FixedClock` `#[cfg(test)]` isolation, and native `CON-01`–`CON-04` invariants inside isolated tempdirs with Node absent from PATH.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Offline parity suite (`parity_32_1_3`) with compiled `acp_stub_agent` and vendored `gdd-v2` `32.1.3` snapshot validates deterministic `.gdd -> .ro` migration (including `migration_source_invalid`), enumerated `status`/`next`/`audit`/anchor/overlap/test/certify/`CON-01` close and accept gates, real `ro run` ACP v1 stdio lifecycle (`initialize` -> `session/new` -> `session/prompt` + `session/request_permission` plan/reject-all via `ReadOnlyGate`), brief caps (`run_brief_too_long`), release clock refusal + `FixedClock` `#[cfg(test)]` isolation, and native `CON-01`–`CON-04` invariants inside isolated tempdirs with Node absent from PATH.",
+        "behavior_id": "B-06ae8a8c"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0002",
+      "type": "constraint",
+      "title": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
+        "behavior_id": "B-0d3e225c"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0003",
+      "type": "constraint",
+      "title": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
+      "status": "pending",
+      "attributes": {
+        "statement": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
+        "behavior_id": "B-21d2e70d"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0004",
+      "type": "constraint",
+      "title": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
+        "behavior_id": "B-362d9391"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0005",
+      "type": "constraint",
+      "title": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
+        "behavior_id": "B-4c6f9b78"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0006",
+      "type": "constraint",
+      "title": "ZeroShellRunner supports piped stdin via CommandSpec::with_stdin without shells, and WorkspaceSnapshot fails closed with readonly_harness_violation on any read-only rung workspace mutation.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ZeroShellRunner supports piped stdin via CommandSpec::with_stdin without shells, and WorkspaceSnapshot fails closed with readonly_harness_violation on any read-only rung workspace mutation.",
+        "behavior_id": "B-6e2d990a"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0007",
+      "type": "constraint",
+      "title": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
+      "status": "pending",
+      "attributes": {
+        "statement": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
+        "behavior_id": "B-821ddea9"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0008",
+      "type": "constraint",
+      "title": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
+      "status": "pending",
+      "attributes": {
+        "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
+        "behavior_id": "B-8c960fe6"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0009",
+      "type": "constraint",
+      "title": "ro-exec spawns processes strictly via Command::new(exe).args(argv) refusing shell wrappers and env bypasses (shell_invocation_forbidden), enforces 6 KiB soft / 64 KiB hard brief bounds, rejects relative Windows PATH entries, and resolves .cmd/.bat shims without cmd.exe.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro-exec spawns processes strictly via Command::new(exe).args(argv) refusing shell wrappers and env bypasses (shell_invocation_forbidden), enforces 6 KiB soft / 64 KiB hard brief bounds, rejects relative Windows PATH entries, and resolves .cmd/.bat shims without cmd.exe.",
+        "behavior_id": "B-8f569804"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0010",
+      "type": "constraint",
+      "title": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+        "behavior_id": "B-b36e6199"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0011",
+      "type": "constraint",
+      "title": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
+      "status": "pending",
+      "attributes": {
+        "statement": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
+        "behavior_id": "B-c022dbe9"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0012",
+      "type": "constraint",
+      "title": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+        "behavior_id": "B-c9e94d51"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "WORK-0001",
+      "type": "work_item",
+      "title": "Implement Slice 4 `.ro/tests.json` multi-suite + backwards-compatible legacy single-command schema & targeted test registry/configure/all/prune/run, `test-paths`/`test-inputs`, `ro run` extending `acp.rs` ladder & propagating `ro_exec::ExecError::ReadonlyHarnessViolation` through `CoreError::Exec`, merge-gate `ro hooks install|run --hook pre-merge-commit|pre-commit|pre-push` (`# ro-managed-hook`, `GITHEAD_<sha>`+`MERGE_HEAD`, `pre-push` squash detection), `ro models list|show|check|probe|resolve|set` (0-based `--rung` over role rungs, `--protocol exec|acp-v1`, built-in harnesses vs `providers`) & `ro config show|set` (`.ro/repo.json` defaults preserving `config digest|pin|verify|list`), and `GOAL-2026-12-ro-e2e-staged-binary-etxtbsy/FIND-0004` bounded `ExecutableFileBusy` (`ETXTBSY`) retry with injectable fault seam (`parity_32_1_3`), then capture Slice 4 behaviors via `./gdd behavior`",
+      "status": "ready",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "crates/ro-exec/src/runner.rs",
+          "crates/ro-exec/src/workspace_guard.rs",
+          "crates/ro-core/src/error.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+          "docs/invariants/batch-2b-slice-4.md"
+        ],
+        "plan_row": 272
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "WORK-0002",
+      "type": "work_item",
+      "title": "Verify Slice 4 `.ro/tests.json` & targeted registry/`test all`/`test prune`/`test-inputs` dispatch, read-only rung write confinement (`ReadonlyHarnessViolation`), merge-gate `hooks install|run` (chained `pre-push`, `# ro-managed-hook` vs `# gdd-managed-hook`, `GITHEAD_<sha>`/`MERGE_HEAD`, WIP push skip, squash merge on `pre-push` to `main`), `ro models list|check|probe|resolve|set` (`--rung`) & `ro config` pinning, fault-injected `ExecutableFileBusy` (`ETXTBSY`) backoff (`<= 6` attempts + cap exhaustion), and implicit-invariant proof matrix",
+      "status": "ready",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "verify",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "crates/ro-exec/tests/con03_exec.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+          "crates/ro-core/tests/batch_2b_slice_4_properties.rs"
+        ],
+        "plan_row": 273
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0004",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0005",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0006",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0007",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0008",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0009",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0010",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0011",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0012",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 3,
+    "EVD": 1,
+    "FIND": 1,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 1,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 5,
+    "CON": 13
+  }
+}

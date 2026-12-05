@@ -1,0 +1,389 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+  "nodes": [
+    {
+      "id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "type": "goal",
+      "title": "Batch 2B Slice 2: Write Guards, Effort Estimates, Behavior Retire & Views",
+      "status": "active",
+      "attributes": {
+        "outcome": "ro enforces write-time referential and terminal-goal guards, CON-01 behavior retirement and standalone defect reporting/resolution, justified work done/waive, Effort to fix estimates in findings and acceptance reports, and area/outcome/bugs maintenance views. (O-c69e92fb)"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "`ro outcome add`, `ro goal create`, `ro goal start` (both `goal create` and `goal start` accepting repeatable `--preserves <B-ID>` validated against active non-retired behaviors, setting `migrated_from_gdd: false`), `ro evidence record`, `ro finding add`, and `ro behavior add` validate referenced areas, confirmed outcomes, closed-goal guards (refusing `Satisfied`/`Accepted`/`Cancelled` goals with `invalid_state_transition`), workspace-relative globs, and non-empty rationales fail-closed before mutating canonical state (`not_found`, `invalid_state_transition`, `path_outside_workspace`, `invalid_argument`); adversarial review/certification brief generation includes `effort_to_fix` instructions and JSON schema example (`\"effort_to_fix\": {\"effort\": \"small\", \"scope_note\": \"1-2 files + unit test (~15 min)\"}`), strict adversarial report parsing validates `effort_to_fix` on all reported findings per `Q-0001` and `Q-0002` (`trivial|small|medium|large` enum plus optional trimmed scope note; refusing missing/invalid values on new reports with `invalid_finding_effort` diagnostic and error code), `ro finding add|list|show` accepts optional legacy omissions while supporting `--effort` and `--scope-note` (`--effort-note` alias), MCP read-only `ro_goal_get` (`detail.findings`) exposes finding `effort_to_fix` estimates cleanly while preserving the static 15-tool `AllowlistedTool` allowlist and unchanged `ro_status` shape, unknown extra properties on MCP `ro_finding_add` return MCP `invalid_params` (`-32602`) while adding optional `effort` and `scope_note` validation rejects invalid effort values or empty scope notes with `invalid_finding_effort`, and `ro goal acceptance-report` renders `Effort to fix` alongside each finding's description and consequence without disturbing digests when omitted on legacy records.",
+      "status": "pending",
+      "attributes": {
+        "statement": "`ro outcome add`, `ro goal create`, `ro goal start` (both `goal create` and `goal start` accepting repeatable `--preserves <B-ID>` validated against active non-retired behaviors, setting `migrated_from_gdd: false`), `ro evidence record`, `ro finding add`, and `ro behavior add` validate referenced areas, confirmed outcomes, closed-goal guards (refusing `Satisfied`/`Accepted`/`Cancelled` goals with `invalid_state_transition`), workspace-relative globs, and non-empty rationales fail-closed before mutating canonical state (`not_found`, `invalid_state_transition`, `path_outside_workspace`, `invalid_argument`); adversarial review/certification brief generation includes `effort_to_fix` instructions and JSON schema example (`\"effort_to_fix\": {\"effort\": \"small\", \"scope_note\": \"1-2 files + unit test (~15 min)\"}`), strict adversarial report parsing validates `effort_to_fix` on all reported findings per `Q-0001` and `Q-0002` (`trivial|small|medium|large` enum plus optional trimmed scope note; refusing missing/invalid values on new reports with `invalid_finding_effort` diagnostic and error code), `ro finding add|list|show` accepts optional legacy omissions while supporting `--effort` and `--scope-note` (`--effort-note` alias), MCP read-only `ro_goal_get` (`detail.findings`) exposes finding `effort_to_fix` estimates cleanly while preserving the static 15-tool `AllowlistedTool` allowlist and unchanged `ro_status` shape, unknown extra properties on MCP `ro_finding_add` return MCP `invalid_params` (`-32602`) while adding optional `effort` and `scope_note` validation rejects invalid effort values or empty scope notes with `invalid_finding_effort`, and `ro goal acceptance-report` renders `Effort to fix` alongside each finding's description and consequence without disturbing digests when omitted on legacy records."
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "SC-0002",
+      "type": "success_criterion",
+      "title": "`ro behavior retire --id <B-ID> [--why <TEXT>] [--approver ... --proof ... | --goal <G> --decision <DEC-ID> --proposal <PROP-NNNN>]` accepts either live `CON-01` human proof (requiring non-empty `--why`) OR a resolved non-reserved outcome-preserving decision (where `<DEC-ID>` under required `--goal <G>` is `Resolved` via `<PROP-NNNN>`, `<PROP-NNNN>`'s `PASS-NNNN` receipt was consumed by that decision resolution and is non-stale, `<PROP-NNNN>`'s `escalation` binds `{action: behavior_retire, subject: <B-ID>}` with matching trimmed NFC `escalation.payload.rationale` when `--why` is supplied or applying `payload.rationale` when `--why` is omitted, refusing rationale mismatch with `human_approval_required`, and `<PROP-NNNN>.authorization_consumed == false`, atomically marking `authorization_consumed = true` and refusing reuse with `approval_stale` and mismatch/unresolved state with `human_approval_required`), clears any active conflicts involving `<B-ID>` cleanly, refuses (`invalid_state_transition`) whenever any in-flight goal (`Active`/`Paused`/`Blocked`/`AwaitingHuman`) lists `<B-ID>` in its recorded preserved-behaviors set (populated from `goal create|start --preserves`, Slice 3 `plan emit`/`to-goal` from plan headers, and Slice 6 migration from linked legacy plan headers), and preserves historical references; standalone `ro bug report --title <TEXT> --description <TEXT> [--behavior <B-ID> | --goal <G>] [--severity blocking|advisory] [--repro <TEXT>] [--json]` creates durable `BUG-NNNN` in `.ro/bugs/` with status `open`, marks any linked active `--behavior <B-ID>` as `Defect`, outputs `{id, status: \"open\", title, behavior_id, goal_id}`, and refuses empty `--title`/`--description`, unknown `--behavior`/`--goal`, or unrecognized `--severity` (`invalid_argument`/`not_found`); and `ro bug resolve --id <BUG-NNNN> --resolution <TEXT> [--goal <G>] [--json]` transitions `open -> resolved` with non-empty `--resolution`, clears a linked behavior's `Defect` status back to `Active` when no other open bugs or defect carries remain on it, and refuses missing bugs (`not_found`), already-resolved bugs (`invalid_state_transition`), or empty `--resolution` (`invalid_argument`).",
+      "status": "pending",
+      "attributes": {
+        "statement": "`ro behavior retire --id <B-ID> [--why <TEXT>] [--approver ... --proof ... | --goal <G> --decision <DEC-ID> --proposal <PROP-NNNN>]` accepts either live `CON-01` human proof (requiring non-empty `--why`) OR a resolved non-reserved outcome-preserving decision (where `<DEC-ID>` under required `--goal <G>` is `Resolved` via `<PROP-NNNN>`, `<PROP-NNNN>`'s `PASS-NNNN` receipt was consumed by that decision resolution and is non-stale, `<PROP-NNNN>`'s `escalation` binds `{action: behavior_retire, subject: <B-ID>}` with matching trimmed NFC `escalation.payload.rationale` when `--why` is supplied or applying `payload.rationale` when `--why` is omitted, refusing rationale mismatch with `human_approval_required`, and `<PROP-NNNN>.authorization_consumed == false`, atomically marking `authorization_consumed = true` and refusing reuse with `approval_stale` and mismatch/unresolved state with `human_approval_required`), clears any active conflicts involving `<B-ID>` cleanly, refuses (`invalid_state_transition`) whenever any in-flight goal (`Active`/`Paused`/`Blocked`/`AwaitingHuman`) lists `<B-ID>` in its recorded preserved-behaviors set (populated from `goal create|start --preserves`, Slice 3 `plan emit`/`to-goal` from plan headers, and Slice 6 migration from linked legacy plan headers), and preserves historical references; standalone `ro bug report --title <TEXT> --description <TEXT> [--behavior <B-ID> | --goal <G>] [--severity blocking|advisory] [--repro <TEXT>] [--json]` creates durable `BUG-NNNN` in `.ro/bugs/` with status `open`, marks any linked active `--behavior <B-ID>` as `Defect`, outputs `{id, status: \"open\", title, behavior_id, goal_id}`, and refuses empty `--title`/`--description`, unknown `--behavior`/`--goal`, or unrecognized `--severity` (`invalid_argument`/`not_found`); and `ro bug resolve --id <BUG-NNNN> --resolution <TEXT> [--goal <G>] [--json]` transitions `open -> resolved` with non-empty `--resolution`, clears a linked behavior's `Defect` status back to `Active` when no other open bugs or defect carries remain on it, and refuses missing bugs (`not_found`), already-resolved bugs (`invalid_state_transition`), or empty `--resolution` (`invalid_argument`)."
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "SC-0003",
+      "type": "success_criterion",
+      "title": "`ro work done --goal <G> --node <W-ID> [--changed|--changed-paths ...] [--claim|--why <TEXT>]` preserves existing `--changed`/`--claim` aliases alongside `--changed-paths`/`--why`, requires non-empty work summary or recorded workspace changes, merges changed file paths cumulatively across repeated calls without duplicate entries, and refuses completed/closed-goal or missing work items (`invalid_state_transition`, `not_found`); both `ro work waive --goal <G> --node <W-ID> [--why <TEXT>]` and `ro finding waive --goal <G> --id <FIND-ID> [--why <TEXT>]` enforce valid in-flight source state and accept either live `CON-01` human proof (`--approver` + `--proof` with non-empty `--why`) OR a resolved non-reserved outcome-preserving decision (`--decision` + `--proposal`) where `<DEC-ID>` under `--goal <G>` is `Resolved` via `<PROP-NNNN>`, `<PROP-NNNN>`'s `PASS-NNNN` receipt was consumed by that decision resolution and is non-stale, `<PROP-NNNN>`'s `escalation` binds `{action: work_waive|finding_waive, subject: <W-ID|FIND-ID>}` with matching trimmed NFC `escalation.payload.rationale` when `--why` is supplied or applying `payload.rationale` when `--why` is omitted (refusing rationale mismatch with `human_approval_required`), and `<PROP-NNNN>.authorization_consumed == false` (atomically marking `authorization_consumed = true`, refusing reuse with `approval_stale` and mismatch/unresolved state with `human_approval_required`).",
+      "status": "pending",
+      "attributes": {
+        "statement": "`ro work done --goal <G> --node <W-ID> [--changed|--changed-paths ...] [--claim|--why <TEXT>]` preserves existing `--changed`/`--claim` aliases alongside `--changed-paths`/`--why`, requires non-empty work summary or recorded workspace changes, merges changed file paths cumulatively across repeated calls without duplicate entries, and refuses completed/closed-goal or missing work items (`invalid_state_transition`, `not_found`); both `ro work waive --goal <G> --node <W-ID> [--why <TEXT>]` and `ro finding waive --goal <G> --id <FIND-ID> [--why <TEXT>]` enforce valid in-flight source state and accept either live `CON-01` human proof (`--approver` + `--proof` with non-empty `--why`) OR a resolved non-reserved outcome-preserving decision (`--decision` + `--proposal`) where `<DEC-ID>` under `--goal <G>` is `Resolved` via `<PROP-NNNN>`, `<PROP-NNNN>`'s `PASS-NNNN` receipt was consumed by that decision resolution and is non-stale, `<PROP-NNNN>`'s `escalation` binds `{action: work_waive|finding_waive, subject: <W-ID|FIND-ID>}` with matching trimmed NFC `escalation.payload.rationale` when `--why` is supplied or applying `payload.rationale` when `--why` is omitted (refusing rationale mismatch with `human_approval_required`), and `<PROP-NNNN>.authorization_consumed == false` (atomically marking `authorization_consumed = true`, refusing reuse with `approval_stale` and mismatch/unresolved state with `human_approval_required`)."
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "SC-0004",
+      "type": "success_criterion",
+      "title": "`ro area add|list|rename|merge` supports deterministic listing, atomic cross-entity area renaming (`--from <A1> --to <A2>`, failing on missing source or existing target), and area merging (`--from <A1> --into <A2>`, moving outcomes cleanly and refusing self-merge); `ro outcome amend|reject|retire` handles outcome lifecycle transitions (`ro outcome amend` and `ro outcome retire` require `CON-01` human proof on confirmed outcomes, and `ro outcome retire` refuses retirements with non-terminal dependent goals; `ro outcome reject --outcome <O-ID> --reason <TEXT> --approver <WHO> --proof <PROOF>` applies only to `Proposed` outcomes — refusing `Confirmed`, `Retired`, or `Rejected` outcomes with `invalid_state_transition` — requires live `CON-01` human proof and a non-empty `--reason`, transitions `<O-ID>` to `Rejected` status, and unlinks any behaviors referencing `<O-ID>`); the existing singular list subcommands (`ro goal list`, `ro idea list`, `ro plan list`, `ro outcome list`, `ro behavior list`, and `ro finding list --goal <G>`, with no top-level plural aliases added) accept `--history` so `ro goal list` omits `Accepted`/`Cancelled` by default, `ro idea list` omits `Discarded`/`Promoted` by default, `ro plan list` omits `Closed` by default, `ro outcome list` omits `Retired` and `Rejected` by default, and `ro behavior list` omits `Retired` by default (each including those terminal/archived statuses deterministically when `--history` is passed), and `ro finding list --goal <G>` preserves existing callers by returning all statuses (`Open`, `Resolved`, `Ignored`, `Waived`, `Carried`) by default while accepting `--history` idempotently; `ro bugs [--stranded]` lists defect behaviors and defect-rooted goals (`--stranded` filtering to open unlinked defects with no active remediation goal).",
+      "status": "pending",
+      "attributes": {
+        "statement": "`ro area add|list|rename|merge` supports deterministic listing, atomic cross-entity area renaming (`--from <A1> --to <A2>`, failing on missing source or existing target), and area merging (`--from <A1> --into <A2>`, moving outcomes cleanly and refusing self-merge); `ro outcome amend|reject|retire` handles outcome lifecycle transitions (`ro outcome amend` and `ro outcome retire` require `CON-01` human proof on confirmed outcomes, and `ro outcome retire` refuses retirements with non-terminal dependent goals; `ro outcome reject --outcome <O-ID> --reason <TEXT> --approver <WHO> --proof <PROOF>` applies only to `Proposed` outcomes — refusing `Confirmed`, `Retired`, or `Rejected` outcomes with `invalid_state_transition` — requires live `CON-01` human proof and a non-empty `--reason`, transitions `<O-ID>` to `Rejected` status, and unlinks any behaviors referencing `<O-ID>`); the existing singular list subcommands (`ro goal list`, `ro idea list`, `ro plan list`, `ro outcome list`, `ro behavior list`, and `ro finding list --goal <G>`, with no top-level plural aliases added) accept `--history` so `ro goal list` omits `Accepted`/`Cancelled` by default, `ro idea list` omits `Discarded`/`Promoted` by default, `ro plan list` omits `Closed` by default, `ro outcome list` omits `Retired` and `Rejected` by default, and `ro behavior list` omits `Retired` by default (each including those terminal/archived statuses deterministically when `--history` is passed), and `ro finding list --goal <G>` preserves existing callers by returning all statuses (`Open`, `Resolved`, `Ignored`, `Waived`, `Carried`) by default while accepting `--history` idempotently; `ro bugs [--stranded]` lists defect behaviors and defect-rooted goals (`--stranded` filtering to open unlinked defects with no active remediation goal)."
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "SC-0005",
+      "type": "success_criterion",
+      "title": "Across arbitrary seeded write-guard, `effort_to_fix` (CLI/MCP/adversarial), area rename/merge, behavior-retire, single-use waive binding, singular `--history`, and work-path sequences, zero orphan outcomes, dangling area links, reused waiver/retirement approvals, or negative/invalid effort entries ever persist.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Across arbitrary seeded write-guard, `effort_to_fix` (CLI/MCP/adversarial), area rename/merge, behavior-retire, single-use waive binding, singular `--history`, and work-path sequences, zero orphan outcomes, dangling area links, reused waiver/retirement approvals, or negative/invalid effort entries ever persist."
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
+        "behavior_id": "B-0d3e225c"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0002",
+      "type": "constraint",
+      "title": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
+      "status": "pending",
+      "attributes": {
+        "statement": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
+        "behavior_id": "B-21d2e70d"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0003",
+      "type": "constraint",
+      "title": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
+        "behavior_id": "B-362d9391"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0004",
+      "type": "constraint",
+      "title": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
+        "behavior_id": "B-4c6f9b78"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0005",
+      "type": "constraint",
+      "title": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing canonical JSONL tails or rewriting SQLite index state.",
+      "status": "pending",
+      "attributes": {
+        "statement": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing canonical JSONL tails or rewriting SQLite index state.",
+        "behavior_id": "B-637ecd5f"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0006",
+      "type": "constraint",
+      "title": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
+        "behavior_id": "B-76792827"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0007",
+      "type": "constraint",
+      "title": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
+      "status": "pending",
+      "attributes": {
+        "statement": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
+        "behavior_id": "B-821ddea9"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0008",
+      "type": "constraint",
+      "title": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
+      "status": "pending",
+      "attributes": {
+        "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
+        "behavior_id": "B-8c960fe6"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0009",
+      "type": "constraint",
+      "title": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+        "behavior_id": "B-b36e6199"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0010",
+      "type": "constraint",
+      "title": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
+      "status": "pending",
+      "attributes": {
+        "statement": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
+        "behavior_id": "B-c022dbe9"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0011",
+      "type": "constraint",
+      "title": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+        "behavior_id": "B-c9e94d51"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "WORK-0001",
+      "type": "work_item",
+      "title": "Implement Slice 2 write-time referential & closed-goal guards (`migrated_from_gdd: false`), `effort_to_fix` schema/prompt (`adversarial.rs`)/CLI (`--scope-note`/`--effort-note`)/rendering/stub fixtures (`adversarial_stub.rs`, `acp.rs`), MCP `ro_finding_add` (preserving existing `additionalProperties: false` / `reject_unknown_keys` -> `invalid_params` `-32602` while adding optional `effort`/`scope_note`) and `ro_goal_get` (`detail.findings`) read-only view parity (keeping the static 15-tool `AllowlistedTool` allowlist and unchanged `ro_status` shape), dual-route single-use (`CON-01` or bound `--decision --proposal` verifying trimmed NFC `escalation.payload.rationale` == `--why`) `behavior retire` (with `--goal` when using `--decision`, in-flight `preserved_behaviors` guard + conflict clearing), `work waive`, and `finding waive`, standalone `bug report|resolve` (`.ro/bugs/`), justified `work done` with aliases, `area rename`/`merge`, `outcome amend`/`reject`/`retire`, singular `--history` list subcommands, and `bugs --stranded`, then capture Slice 2 behaviors via `./gdd behavior`",
+      "status": "ready",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "crates/ro-core/src/types.rs",
+          "crates/ro-core/src/error.rs",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-store/src/store.rs",
+          "crates/ro-store/src/index.rs",
+          "crates/ro-mcp/src/registry.rs",
+          "crates/ro-mcp/src/staging.rs",
+          "crates/ro-mcp/src/server.rs",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-integration-tests/src/bin/adversarial_stub.rs",
+          "docs/invariants/batch-2b-slice-2.md"
+        ],
+        "plan_row": 266
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "WORK-0002",
+      "type": "work_item",
+      "title": "Verify Slice 2 referential & closed-goal guards, `effort_to_fix` property tests (CLI, MCP `invalid_params` vs `invalid_finding_effort`, adversarial, updated `adversarial_stub` / `adversarial_runner`), area conservation, `bug report|resolve` defect linking, dual-route single-use + rationale-bound `behavior retire` & `work/finding waive`, singular `--history` filters (updating live `ro goal list` tests explicitly), and implicit-invariant proof matrix",
+      "status": "ready",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "verify",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          "crates/ro-core/tests/batch_2b_slice_2_properties.rs"
+        ],
+        "plan_row": 267
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "SC-0005",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0004",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0005",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0006",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0007",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0008",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0009",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0010",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0011",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 3,
+    "EVD": 1,
+    "FIND": 1,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 1,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 6,
+    "CON": 12
+  }
+}

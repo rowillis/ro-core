@@ -1,0 +1,330 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+  "nodes": [
+    {
+      "id": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "type": "goal",
+      "title": "Batch 2B Slice 5: Agent Surfaces, Standing Rules & Clean-Room CI",
+      "status": "active",
+      "attributes": {
+        "outcome": "ro surfaces sync and fail-closed surfaces check package all seven multi-agent skills, AGENTS.md/CLAUDE.md, agents list/eject, standing verification rules (O-a58c4099), and clean-room adopter CI self-containment (O-8f089489). (O-cc11664f)"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "SC-0001",
+      "type": "success_criterion",
+      "title": "`ro surfaces sync [--replace-gdd-surfaces] [--json]` and `ro surfaces build` install and maintain all seven packaged multi-agent workflow skills (`ro`, `ro-idea`, `ro-plan`, `ro-prototype` — explicitly scoped to standalone HTML/React browser prototyping with Stream 2 note for `ro plan prototype` and zero broken links — `ro-goal`, `ro-run`, `ro-bug`), root `AGENTS.md`/`CLAUDE.md` managed instruction blocks bounded by `<!-- ro-managed:start -->` and `<!-- ro-managed:end -->` (preserving user-authored content outside those markers and verifying the managed-block SHA-256 digest while hashing skill/command template files whole-file and refusing duplicate/unclosed markers), and `ro agents list|eject`; all rendered adopter surface files (`AGENTS.md`, `CLAUDE.md`, skill templates) AND the standing-rule text block embedded inside `ro review brief --goal <G>` / `ro certify brief --goal <G>` emit both standing verification rules (every bug fix adds a deterministic offline property test, and every implementation ships an implicit-invariants proof/counterexample matrix) with zero `ro-core`-specific outcome/goal/idea identifiers (`O-*`/`GOAL-*`/`IDEA-*`), while the target goal's own `GOAL-*` identifier remains present in the first-line brief header (`Certification brief: {goal_id}` / `Advisor review brief: {goal_id}`) and binding metadata per `B-bc9951a2`; when `--replace-gdd-surfaces` is passed (exercised strictly inside isolated test tempdirs and Slice 6 dogfood snapshots during Batch 2B, leaving live `main` `.gdd*`/surface files untouched until the post-Batch-2B cutover PR), files carrying exact legacy GDD markers (`<!-- Process designer: Rodney Willis -->`, `<!-- constitution: sha256:... -->`, or line-1 YAML `# Process designer: Rodney Willis`) are copied verbatim to `.ro/surface-backups/<timestamp>/` prior to replacement and listed in command output; without `--replace-gdd-surfaces`, target files carrying legacy GDD markers (as well as unmanaged files lacking either `ro` or legacy markers) fail closed with `surface_unowned_conflict`, write nothing, and name `--replace-gdd-surfaces` when a legacy marker was detected (leaving live repository surfaces untouched).",
+      "status": "pending",
+      "attributes": {
+        "statement": "`ro surfaces sync [--replace-gdd-surfaces] [--json]` and `ro surfaces build` install and maintain all seven packaged multi-agent workflow skills (`ro`, `ro-idea`, `ro-plan`, `ro-prototype` — explicitly scoped to standalone HTML/React browser prototyping with Stream 2 note for `ro plan prototype` and zero broken links — `ro-goal`, `ro-run`, `ro-bug`), root `AGENTS.md`/`CLAUDE.md` managed instruction blocks bounded by `<!-- ro-managed:start -->` and `<!-- ro-managed:end -->` (preserving user-authored content outside those markers and verifying the managed-block SHA-256 digest while hashing skill/command template files whole-file and refusing duplicate/unclosed markers), and `ro agents list|eject`; all rendered adopter surface files (`AGENTS.md`, `CLAUDE.md`, skill templates) AND the standing-rule text block embedded inside `ro review brief --goal <G>` / `ro certify brief --goal <G>` emit both standing verification rules (every bug fix adds a deterministic offline property test, and every implementation ships an implicit-invariants proof/counterexample matrix) with zero `ro-core`-specific outcome/goal/idea identifiers (`O-*`/`GOAL-*`/`IDEA-*`), while the target goal's own `GOAL-*` identifier remains present in the first-line brief header (`Certification brief: {goal_id}` / `Advisor review brief: {goal_id}`) and binding metadata per `B-bc9951a2`; when `--replace-gdd-surfaces` is passed (exercised strictly inside isolated test tempdirs and Slice 6 dogfood snapshots during Batch 2B, leaving live `main` `.gdd*`/surface files untouched until the post-Batch-2B cutover PR), files carrying exact legacy GDD markers (`<!-- Process designer: Rodney Willis -->`, `<!-- constitution: sha256:... -->`, or line-1 YAML `# Process designer: Rodney Willis`) are copied verbatim to `.ro/surface-backups/<timestamp>/` prior to replacement and listed in command output; without `--replace-gdd-surfaces`, target files carrying legacy GDD markers (as well as unmanaged files lacking either `ro` or legacy markers) fail closed with `surface_unowned_conflict`, write nothing, and name `--replace-gdd-surfaces` when a legacy marker was detected (leaving live repository surfaces untouched)."
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "SC-0002",
+      "type": "success_criterion",
+      "title": "`ro surfaces check [--json]` verifies manifest presence (`.ro/surfaces-manifest.json` required), SHA-256 content hashes (whole-file for skill/command templates; bounded managed block for `AGENTS.md`/`CLAUDE.md`), zero unmanaged drift, zero orphaned surface directories, zero nested/corrupted managed markers, and zero unowned legacy GDD-marked surface files lacking `ro`-managed blocks across all configured agent harnesses, exiting non-zero with exact drift/unowned-conflict path diagnostics (naming `--replace-gdd-surfaces` on legacy-marked targets) on any mismatch.",
+      "status": "pending",
+      "attributes": {
+        "statement": "`ro surfaces check [--json]` verifies manifest presence (`.ro/surfaces-manifest.json` required), SHA-256 content hashes (whole-file for skill/command templates; bounded managed block for `AGENTS.md`/`CLAUDE.md`), zero unmanaged drift, zero orphaned surface directories, zero nested/corrupted managed markers, and zero unowned legacy GDD-marked surface files lacking `ro`-managed blocks across all configured agent harnesses, exiting non-zero with exact drift/unowned-conflict path diagnostics (naming `--replace-gdd-surfaces` on legacy-marked targets) on any mismatch."
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "SC-0003",
+      "type": "success_criterion",
+      "title": "Clean-room adopter CI verification (`O-8f089489`) verifies BOTH isolated cases completely offline across Ubuntu, macOS, and Windows: (a) a synthetic single-commit adopter repository (zero `.gdd*` anywhere in the repo) initializing `ro`, syncing surfaces, running a sample goal lifecycle, checking surfaces, and running `ro audit --all` with exit `0` unconditionally without invoking Cargo; and (b) a stripped export of the production crates (containing zero `.gdd*` directories and zero historical fixtures) building and passing offline crate tests (crate tests that depend on historical `gdd` fixtures skip with the diagnostic `skipped: historical gdd fixture absent in clean-room export` when those fixtures are missing and run unconditionally in the full repository) with zero network downloads and zero ad-hoc test-name exclusions across Ubuntu, macOS, and Windows while leaving the root repository's `Cargo.toml` and `Cargo.lock` untouched (failing closed under `CI=true` if the offline dependency cache is absent, skipping with an explicit diagnostic only in cold non-`CI` developer shells), with zero references to `ro-core`-only git history or repository IDs in synced adopter files.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Clean-room adopter CI verification (`O-8f089489`) verifies BOTH isolated cases completely offline across Ubuntu, macOS, and Windows: (a) a synthetic single-commit adopter repository (zero `.gdd*` anywhere in the repo) initializing `ro`, syncing surfaces, running a sample goal lifecycle, checking surfaces, and running `ro audit --all` with exit `0` unconditionally without invoking Cargo; and (b) a stripped export of the production crates (containing zero `.gdd*` directories and zero historical fixtures) building and passing offline crate tests (crate tests that depend on historical `gdd` fixtures skip with the diagnostic `skipped: historical gdd fixture absent in clean-room export` when those fixtures are missing and run unconditionally in the full repository) with zero network downloads and zero ad-hoc test-name exclusions across Ubuntu, macOS, and Windows while leaving the root repository's `Cargo.toml` and `Cargo.lock` untouched (failing closed under `CI=true` if the offline dependency cache is absent, skipping with an explicit diagnostic only in cold non-`CI` developer shells), with zero references to `ro-core`-only git history or repository IDs in synced adopter files."
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "SC-0004",
+      "type": "success_criterion",
+      "title": "Across arbitrary seeded file trees, legacy headers, managed delimiters, brief outputs, and surface manifests, `surfaces sync` / `surfaces check` never overwrites user text outside managed delimiters or files lacking `ro`/legacy markers and restores identical pre-sync bytes from `.ro/surface-backups/`.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Across arbitrary seeded file trees, legacy headers, managed delimiters, brief outputs, and surface manifests, `surfaces sync` / `surfaces check` never overwrites user text outside managed delimiters or files lacking `ro`/legacy markers and restores identical pre-sync bytes from `.ro/surface-backups/`."
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0001",
+      "type": "constraint",
+      "title": "Offline parity suite (`parity_32_1_3`) with compiled `acp_stub_agent` and vendored `gdd-v2` `32.1.3` snapshot validates deterministic `.gdd -> .ro` migration (including `migration_source_invalid`), enumerated `status`/`next`/`audit`/anchor/overlap/test/certify/`CON-01` close and accept gates, real `ro run` ACP v1 stdio lifecycle (`initialize` -> `session/new` -> `session/prompt` + `session/request_permission` plan/reject-all via `ReadOnlyGate`), brief caps (`run_brief_too_long`), release clock refusal + `FixedClock` `#[cfg(test)]` isolation, and native `CON-01`–`CON-04` invariants inside isolated tempdirs with Node absent from PATH.",
+      "status": "pending",
+      "attributes": {
+        "statement": "Offline parity suite (`parity_32_1_3`) with compiled `acp_stub_agent` and vendored `gdd-v2` `32.1.3` snapshot validates deterministic `.gdd -> .ro` migration (including `migration_source_invalid`), enumerated `status`/`next`/`audit`/anchor/overlap/test/certify/`CON-01` close and accept gates, real `ro run` ACP v1 stdio lifecycle (`initialize` -> `session/new` -> `session/prompt` + `session/request_permission` plan/reject-all via `ReadOnlyGate`), brief caps (`run_brief_too_long`), release clock refusal + `FixedClock` `#[cfg(test)]` isolation, and native `CON-01`–`CON-04` invariants inside isolated tempdirs with Node absent from PATH.",
+        "behavior_id": "B-06ae8a8c"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0002",
+      "type": "constraint",
+      "title": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
+        "behavior_id": "B-0d3e225c"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0003",
+      "type": "constraint",
+      "title": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
+        "behavior_id": "B-362d9391"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0004",
+      "type": "constraint",
+      "title": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
+        "behavior_id": "B-4c6f9b78"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0005",
+      "type": "constraint",
+      "title": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
+      "status": "pending",
+      "attributes": {
+        "statement": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
+        "behavior_id": "B-821ddea9"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0006",
+      "type": "constraint",
+      "title": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
+      "status": "pending",
+      "attributes": {
+        "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
+        "behavior_id": "B-8c960fe6"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0007",
+      "type": "constraint",
+      "title": "SurfaceManager validates non-empty generator_version and template identifiers before creating directories or writing files.",
+      "status": "pending",
+      "attributes": {
+        "statement": "SurfaceManager validates non-empty generator_version and template identifiers before creating directories or writing files.",
+        "behavior_id": "B-8f4e16b5"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0008",
+      "type": "constraint",
+      "title": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
+        "behavior_id": "B-b36e6199"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "CON-0009",
+      "type": "constraint",
+      "title": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+      "status": "pending",
+      "attributes": {
+        "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
+        "behavior_id": "B-c9e94d51"
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "WORK-0001",
+      "type": "work_item",
+      "title": "Implement Slice 5 complete 7-skill template packaging (including scoped `ro-prototype`), standing rules guidance in templates and `ro review brief`/`ro certify brief`, `AGENTS.md`/`CLAUDE.md`/`agents list|eject`, legacy marker backup & replacement (`--replace-gdd-surfaces`, tempdir/snapshot-only during Batch 2B), and fail-closed `surfaces check`, then capture Slice 5 behaviors via `./gdd behavior`",
+      "status": "ready",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "crates/ro-surfaces/src/templates.rs",
+          "crates/ro-surfaces/src/manifest.rs",
+          "crates/ro-surfaces/src/manager.rs",
+          "crates/ro-surfaces/src/error.rs",
+          "crates/ro-surfaces/templates/**",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "docs/invariants/batch-2b-slice-5.md"
+        ],
+        "plan_row": 275
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "WORK-0002",
+      "type": "work_item",
+      "title": "Verify Slice 5 clean-room adopter CI self-containment (`O-8f089489`) in `clean_room_adopter_ci.rs` covering both cross-platform synthetic single-commit adopter repos and stripped 7-crate offline exports (generated workspace `Cargo.toml` + pruned temp `Cargo.lock` copy + isolated `CARGO_TARGET_DIR` + single test profile + warmed `$CARGO_HOME` + explicit missing-fixture skip diagnostic in `crates/ro-core/tests/ro_core_engine.rs` when `../ro-integration-tests/fixtures/` is absent), static source scan, brief rule-text checks, and legacy backup/marker property tests (`batch_2b_slice_5_properties.rs`)",
+      "status": "ready",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "plan",
+        "priority": 50,
+        "capability": "verify",
+        "retry_count": 0,
+        "retry_limit": 3,
+        "paths": [
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-surfaces/tests/surface_manager.rs",
+          "crates/ro-surfaces/tests/batch_2b_slice_5_properties.rs",
+          "crates/ro-integration-tests/tests/clean_room_adopter_ci.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs"
+        ],
+        "plan_row": 276
+      },
+      "created_at": "2026-12-05T02:54:19.669Z",
+      "updated_at": "2026-12-05T02:54:19.669Z"
+    }
+  ],
+  "edges": [
+    {
+      "source": "SC-0001",
+      "target": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0001",
+      "target": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0002",
+      "target": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0003",
+      "target": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0004",
+      "target": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0005",
+      "target": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0006",
+      "target": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0007",
+      "target": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0008",
+      "target": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "CON-0009",
+      "target": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "GOAL-2026-12-batch-2b-slice-5-agent-surfaces-standing",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T02:54:19.669Z"
+    }
+  ],
+  "next_sequences": {
+    "WORK": 3,
+    "EVD": 1,
+    "FIND": 1,
+    "DEC": 1,
+    "RISK": 1,
+    "HYP": 1,
+    "REQ": 1,
+    "ARCH": 1,
+    "SPEC": 1,
+    "SRC": 1,
+    "TEST": 1,
+    "REV": 1,
+    "PAU": 1,
+    "SC": 5,
+    "CON": 10
+  }
+}
