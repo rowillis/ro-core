@@ -785,7 +785,7 @@
       "id": "FIND-0004",
       "type": "finding",
       "title": "ro next Rows 2 (accept_goal), 6 (awaiting_human), 10 (resolve_finding), 15 (failed after retries exhausted) and 17 (record_evidence) have no test, and no test checks row precedence when several rows match",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -811,10 +811,11 @@
           },
           "at": "2026-12-05T04:06:28.857Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Added tests in crates/ro-core/tests/batch_2b_slice_1_properties.rs for ro next Rows 2, 6, 10, 15 and 17 and a precedence test walking Rows 2-19 in order. No engine change was needed; the engine already matched the table."
       },
       "created_at": "2026-12-05T04:06:28.857Z",
-      "updated_at": "2026-12-05T04:06:28.857Z"
+      "updated_at": "2026-12-05T04:10:30.905Z"
     },
     {
       "id": "FIND-0005",
@@ -919,6 +920,23 @@
       },
       "created_at": "2026-12-05T04:06:38.120Z",
       "updated_at": "2026-12-05T04:06:38.120Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "test pass for FIND-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0004",
+        "fingerprint": "2bf0418a72bb7e18d064f040ac5b54423584a61b3a2b2c3a0a5641e201f23497",
+        "summary": "cargo test --offline -p ro-core --test batch_2b_slice_1_properties next_row: 6/6 passed. New tests cover Rows 2, 6, 10, 15, 17 individually and a precedence test that peels Rows 2/3/4 > 5 > 6 > 7-9 > 10 > 11 > 12 > 13 > 14 > 15 > 16 > 17 > 18 > 19 in order. Tests only; engine.rs unchanged because ro next already behaved per the table, so these tests pass without a code change (coverage gap, not a defect).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:10:27.383Z",
+      "updated_at": "2026-12-05T04:10:27.383Z"
     }
   ],
   "edges": [
@@ -1146,24 +1164,6 @@
     },
     {
       "source": "WORK-0002",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T04:06:28.857Z"
-    },
-    {
-      "source": "SC-0005",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T04:06:28.857Z"
-    },
-    {
-      "source": "SC-0007",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T04:06:28.857Z"
-    },
-    {
-      "source": "WORK-0002",
       "target": "FIND-0005",
       "relation": "blocked_by",
       "created_at": "2026-12-05T04:06:36.975Z"
@@ -1197,11 +1197,17 @@
       "target": "FIND-0006",
       "relation": "blocked_by",
       "created_at": "2026-12-05T04:06:37.540Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "FIND-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:10:27.383Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 10,
+    "EVD": 11,
     "FIND": 8,
     "DEC": 1,
     "RISK": 1,

@@ -13,7 +13,10 @@ use ro_core::engine::{
     normalize_bound_text, validate_decision_options, CreateGoalInput, DecideRequestInput,
     ProposeInput, RoEngine,
 };
-use ro_core::types::{DecisionStatus, ProposalStatus, RepoCapabilities};
+use ro_core::types::{
+    DecisionStatus, EvidenceKind, EvidenceVerdict, FindingSeverity, FindingStatus, ProposalStatus,
+    RepoCapabilities, WorkItemStatus,
+};
 use ro_core::unicode_nfc::to_nfc;
 use ro_store::store::GoalStatus;
 use suite_contracts::approval::ApprovalProof;
@@ -407,4 +410,259 @@ fn seeded_lifecycle_walk_refuses_illegal_transitions_and_close_needs_active() {
             }
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// FIND-0004: `ro next` Rows 2, 6, 10, 15, 17 and row precedence.
+// ---------------------------------------------------------------------------
+
+fn set_goal_status(eng: &RoEngine<'_>, goal: &str, status: GoalStatus) {
+    let mut rec = eng.store().read_goal(goal).unwrap();
+    rec.status = status;
+    eng.store().write_goal(&rec).unwrap();
+}
+
+fn mutate_detail(
+    eng: &RoEngine<'_>,
+    goal: &str,
+    f: impl FnOnce(&mut ro_core::types::GoalDetail),
+) {
+    let mut detail = eng.goal_get(goal).unwrap().detail;
+    f(&mut detail);
+    ro_store::atomic::atomic_write_json(
+        &eng.store().ro_dir().join(format!("goals/{goal}/detail.json")),
+        &detail,
+    )
+    .unwrap();
+}
+
+fn set_work(eng: &RoEngine<'_>, goal: &str, id: &str, status: WorkItemStatus) {
+    mutate_detail(eng, goal, |d| {
+        d.work_items.iter_mut().find(|w| w.id == id).unwrap().status = status;
+    });
+}
+
+fn next_of(eng: &RoEngine<'_>) -> ro_core::types::NextAction {
+    eng.next(Some("GOAL-1")).unwrap()
+}
+
+#[test]
+fn next_row_2_satisfied_goal_asks_for_human_acceptance() {
+    let (_d, _h, eng) = setup(&["GOAL-1"]);
+    set_goal_status(&eng, "GOAL-1", GoalStatus::Satisfied);
+    let n = next_of(&eng);
+    assert_eq!(n.action, "accept_goal");
+    assert!(n.human_authorization_required);
+    assert_eq!(n.subject_id.as_deref(), Some("GOAL-1"));
+    let digest = eng.before_you_accept("GOAL-1").unwrap().digest;
+    let cmd = n.command.expect("accept command");
+    assert!(cmd.starts_with("ro goal accept --goal GOAL-1 --reviewed "), "{cmd}");
+    assert!(cmd.contains(&digest), "{cmd}");
+}
+
+#[test]
+fn next_row_6_awaiting_human_without_pending_human_decision_asks_for_resume() {
+    let (_d, _h, eng) = setup(&["GOAL-1"]);
+    set_goal_status(&eng, "GOAL-1", GoalStatus::AwaitingHuman);
+    let n = next_of(&eng);
+    assert_eq!(n.action, "awaiting_human");
+    assert!(n.human_authorization_required);
+    assert_eq!(n.subject_id.as_deref(), Some("GOAL-1"));
+    assert_eq!(n.command.as_deref(), Some("ro goal resume --goal GOAL-1"));
+}
+
+#[test]
+fn next_row_10_open_blocking_finding_asks_for_resolution_and_advisory_does_not() {
+    let (_d, _h, eng) = setup(&["GOAL-1"]);
+    eng.finding_add("GOAL-1", "advisory only", FindingSeverity::Advisory, "minor", "agent")
+        .unwrap();
+    assert_ne!(next_of(&eng).action, "resolve_finding", "advisory findings never block");
+    let f = eng
+        .finding_add("GOAL-1", "blocker", FindingSeverity::Blocking, "blocks", "agent")
+        .unwrap();
+    let n = next_of(&eng);
+    assert_eq!(n.action, "resolve_finding");
+    assert!(!n.human_authorization_required);
+    assert_eq!(n.subject_id.as_deref(), Some(f.id.as_str()));
+    assert_eq!(
+        n.command.unwrap(),
+        format!("ro finding resolve --goal GOAL-1 --id {} --resolution <TEXT>", f.id)
+    );
+}
+
+#[test]
+fn next_row_15_failed_work_with_retries_exhausted_asks_for_supersede() {
+    let (_d, _h, eng) = setup(&["GOAL-1"]);
+    let w = eng
+        .work_add_with_retry_limit("GOAL-1", "flaky", "implement", "core", vec![], Some(1), "planner")
+        .unwrap();
+    eng.work_start("GOAL-1", &w.id, "coder").unwrap();
+    eng.work_fail("GOAL-1", &w.id, "first failure", "coder").unwrap();
+    let n = next_of(&eng);
+    assert_eq!(n.action, "retry_work", "retries remain, so Row 13 applies");
+    eng.work_retry("GOAL-1", &w.id, "coder").unwrap();
+    eng.work_start("GOAL-1", &w.id, "coder").unwrap();
+    eng.work_fail("GOAL-1", &w.id, "second failure", "coder").unwrap();
+    let n = next_of(&eng);
+    assert_eq!(n.action, "failed");
+    assert!(!n.human_authorization_required);
+    assert_eq!(n.subject_id.as_deref(), Some(w.id.as_str()));
+    assert_eq!(
+        n.command.unwrap(),
+        format!("ro work supersede --goal GOAL-1 --node {}", w.id)
+    );
+}
+
+#[test]
+fn next_row_17_criterion_without_passing_evidence_asks_for_evidence() {
+    let (_d, _h, eng) = setup(&["GOAL-1"]);
+    eng.test_record_run("GOAL-1", true, false, None, "clean pass", "coder").unwrap();
+    let criterion = eng.goal_get("GOAL-1").unwrap().detail.criteria[0].id.clone();
+    let n = next_of(&eng);
+    assert_eq!(n.action, "record_evidence");
+    assert!(!n.human_authorization_required);
+    assert_eq!(n.subject_id.as_deref(), Some(criterion.as_str()));
+    assert!(n.command.unwrap().starts_with(&format!(
+        "ro evidence record --goal GOAL-1 --subject {criterion} --kind <KIND> --verdict pass"
+    )));
+    // A failing latest evidence is still Row 17; passing evidence moves past it.
+    eng.evidence_record(
+        "GOAL-1",
+        criterion.clone(),
+        EvidenceKind::Test,
+        EvidenceVerdict::Fail,
+        "red",
+        "coder",
+        None,
+        false,
+    )
+    .unwrap();
+    assert_eq!(next_of(&eng).action, "record_evidence");
+    eng.evidence_record(
+        "GOAL-1",
+        criterion,
+        EvidenceKind::Test,
+        EvidenceVerdict::Pass,
+        "green",
+        "coder",
+        None,
+        false,
+    )
+    .unwrap();
+    assert_eq!(next_of(&eng).action, "certify_goal");
+}
+
+#[test]
+fn next_row_precedence_peels_one_row_at_a_time_in_documented_order() {
+    let (_d, _h, eng) = setup(&["GOAL-1"]);
+    let criterion = eng.goal_get("GOAL-1").unwrap().detail.criteria[0].id.clone();
+
+    // Every row's trigger is present at once.
+    let human = request(&eng, "GOAL-1", vec!["a".into(), "b".into()], Some(true)).unwrap();
+    let machine = request(&eng, "GOAL-1", vec!["a".into(), "b".into()], Some(false)).unwrap();
+    let finding = eng
+        .finding_add("GOAL-1", "blocker", FindingSeverity::Blocking, "blocks", "agent")
+        .unwrap();
+    let mut work = Vec::new();
+    for n in 0..5 {
+        work.push(
+            eng.work_add("GOAL-1", format!("w{n}"), "implement", "core", vec![], "planner")
+                .unwrap()
+                .id,
+        );
+    }
+    mutate_detail(&eng, "GOAL-1", |d| {
+        let by = |d: &mut ro_core::types::GoalDetail, id: &str| {
+            d.work_items.iter().position(|w| w.id == id).unwrap()
+        };
+        let (a, b, c, e, f) = (
+            by(d, &work[0]),
+            by(d, &work[1]),
+            by(d, &work[2]),
+            by(d, &work[3]),
+            by(d, &work[4]),
+        );
+        d.work_items[a].status = WorkItemStatus::Active;
+        d.work_items[b].status = WorkItemStatus::Ready;
+        d.work_items[c].status = WorkItemStatus::Failed;
+        d.work_items[c].retry_count = 0;
+        d.work_items[c].retry_limit = 2;
+        d.work_items[e].status = WorkItemStatus::Blocked;
+        d.work_items[f].status = WorkItemStatus::Failed;
+        d.work_items[f].retry_count = d.work_items[f].retry_limit;
+    });
+
+    // Rows 2, 3, 4 (goal status) beat every later row.
+    for (status, action) in [
+        (GoalStatus::Satisfied, "accept_goal"),
+        (GoalStatus::Paused, "paused"),
+        (GoalStatus::Blocked, "blocked"),
+    ] {
+        set_goal_status(&eng, "GOAL-1", status);
+        let n = next_of(&eng);
+        assert_eq!(n.action, action);
+        assert_eq!(n.subject_id.as_deref(), Some("GOAL-1"));
+    }
+
+    // Row 5 beats Row 6 beats Rows 7-9.
+    set_goal_status(&eng, "GOAL-1", GoalStatus::AwaitingHuman);
+    let n = next_of(&eng);
+    assert_eq!((n.action.as_str(), n.subject_id.as_deref()), ("resolve_decision", Some(human.id.as_str())));
+    assert!(n.human_authorization_required);
+    mutate_detail(&eng, "GOAL-1", |d| {
+        d.decisions.iter_mut().find(|x| x.id == human.id).unwrap().status = DecisionStatus::Resolved;
+    });
+    let n = next_of(&eng);
+    assert_eq!(n.action, "awaiting_human");
+    assert!(n.human_authorization_required);
+
+    // Rows 7-9 beat Row 10.
+    set_goal_status(&eng, "GOAL-1", GoalStatus::Active);
+    let n = next_of(&eng);
+    assert_eq!((n.action.as_str(), n.subject_id.as_deref()), ("resolve_decision", Some(machine.id.as_str())));
+    assert!(!n.human_authorization_required);
+    mutate_detail(&eng, "GOAL-1", |d| {
+        d.decisions.iter_mut().find(|x| x.id == machine.id).unwrap().status = DecisionStatus::Resolved;
+    });
+
+    // Row 10 beats Rows 11-15, which peel in order 11, 12, 13, 14, 15.
+    let n = next_of(&eng);
+    assert_eq!((n.action.as_str(), n.subject_id.as_deref()), ("resolve_finding", Some(finding.id.as_str())));
+    mutate_detail(&eng, "GOAL-1", |d| {
+        d.findings.iter_mut().find(|x| x.id == finding.id).unwrap().status = FindingStatus::Resolved;
+    });
+    let expected = [
+        ("execute_work", &work[0]),
+        ("execute_work", &work[1]),
+        ("retry_work", &work[2]),
+        ("blocked", &work[3]),
+        ("failed", &work[4]),
+    ];
+    for (i, (action, id)) in expected.iter().enumerate() {
+        let n = next_of(&eng);
+        assert_eq!((n.action.as_str(), n.subject_id.as_deref()), (*action, Some(id.as_str())), "work row {i}");
+        let finished = if i == 4 { WorkItemStatus::Superseded } else { WorkItemStatus::Done };
+        set_work(&eng, "GOAL-1", id, finished);
+    }
+
+    // Rows 16, 17, 18, 19 in order.
+    assert_eq!(next_of(&eng).action, "run_tests");
+    eng.test_record_run("GOAL-1", true, false, None, "clean pass", "coder").unwrap();
+    let n = next_of(&eng);
+    assert_eq!((n.action.as_str(), n.subject_id.as_deref()), ("record_evidence", Some(criterion.as_str())));
+    eng.evidence_record(
+        "GOAL-1",
+        criterion,
+        EvidenceKind::Test,
+        EvidenceVerdict::Pass,
+        "green",
+        "coder",
+        None,
+        false,
+    )
+    .unwrap();
+    assert_eq!(next_of(&eng).action, "certify_goal");
+    eng.certify_record("GOAL-1", EvidenceVerdict::Pass, false, None, "clean cert", "certifier")
+        .unwrap();
+    assert_eq!(next_of(&eng).action, "close_goal");
 }
