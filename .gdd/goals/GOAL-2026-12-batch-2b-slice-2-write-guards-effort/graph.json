@@ -204,7 +204,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement Slice 2 write-time referential & closed-goal guards (`migrated_from_gdd: false`), `effort_to_fix` schema/prompt (`adversarial.rs`)/CLI (`--scope-note`/`--effort-note`)/rendering/stub fixtures (`adversarial_stub.rs`, `acp.rs`), MCP `ro_finding_add` (preserving existing `additionalProperties: false` / `reject_unknown_keys` -> `invalid_params` `-32602` while adding optional `effort`/`scope_note`) and `ro_goal_get` (`detail.findings`) read-only view parity (keeping the static 15-tool `AllowlistedTool` allowlist and unchanged `ro_status` shape), dual-route single-use (`CON-01` or bound `--decision --proposal` verifying trimmed NFC `escalation.payload.rationale` == `--why`) `behavior retire` (with `--goal` when using `--decision`, in-flight `preserved_behaviors` guard + conflict clearing), `work waive`, and `finding waive`, standalone `bug report|resolve` (`.ro/bugs/`), justified `work done` with aliases, `area rename`/`merge`, `outcome amend`/`reject`/`retire`, singular `--history` list subcommands, and `bugs --stranded`, then capture Slice 2 behaviors via `./gdd behavior`",
-      "status": "active",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -229,10 +229,17 @@
           "crates/ro-integration-tests/src/bin/adversarial_stub.rs",
           "docs/invariants/batch-2b-slice-2.md"
         ],
-        "plan_row": 266
+        "plan_row": 266,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented Slice 2 write-time referential and closed-goal guards (migrated_from_gdd=false), effort_to_fix schema/prompt/CLI (finding add|list|show)/MCP (ro_finding_add invalid_params vs invalid_finding_effort and ro_goal_get detail.findings)/acceptance-report rendering/stub fixtures, dual-route single-use NFC-rationale-bound behavior retire (with preserved_behaviors guard and conflict clearing), work waive, and finding waive, standalone bug report|resolve and bugs [--stranded], justified cumulative work done with aliases, area rename|merge, outcome amend|reject|retire, singular --history list views, implicit invariants matrix (docs/invariants/batch-2b-slice-2.md), and captured behaviors B-01c55bde and B-357ca283.",
+          "scope": "in",
+          "at": "2026-12-05T13:48:28.232Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T05:20:35.336Z"
+      "updated_at": "2026-12-05T13:48:48.299Z"
     },
     {
       "id": "WORK-0002",
@@ -290,6 +297,57 @@
       },
       "created_at": "2026-12-05T05:39:52.908Z",
       "updated_at": "2026-12-05T13:26:48.716Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "21 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/src/acceptance.rs",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/engine/slice2.rs",
+          "crates/ro-core/src/error.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/src/tests/batch_2b_slice_1.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-core/tests/batch_2b_slice_2_properties.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-integration-tests/src/bin/adversarial_stub.rs",
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+          "crates/ro-mcp/src/registry.rs",
+          "crates/ro-mcp/src/server.rs",
+          "crates/ro-mcp/src/staging.rs",
+          "crates/ro-mcp/tests/ro_mcp_con02.rs",
+          "docs/invariants/batch-2b-slice-2.md"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-05T13:48:28.232Z",
+      "updated_at": "2026-12-05T13:48:28.232Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "abea5f558ac4ed86a2c2b33b1b142fd9e9cbdac745176dea64f9b72dbd4f7769",
+        "summary": "Targeted Slice 2 tests passed: ro-core batch_2b_slice_2_properties (12/12 incl. seeded StdRng property tests), ro-mcp ro_mcp_con02 (10/10), ro-integration-tests adversarial_runner (10/10) & parity_32_1_3 (7/7), ro-cli ro_cli_e2e (21/21 incl. batch_2b_slice_2_cli_end_to_end), and gdd validate.mjs --ci --all --allow-empty (passed).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T13:48:48.299Z",
+      "updated_at": "2026-12-05T13:48:48.299Z"
     }
   ],
   "edges": [
@@ -400,11 +458,29 @@
       "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
       "relation": "derived_from",
       "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-05T13:48:28.232Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-05T13:48:28.232Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-05T13:48:48.299Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 1,
+    "EVD": 2,
     "FIND": 2,
     "DEC": 1,
     "RISK": 1,
@@ -412,7 +488,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 2,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,

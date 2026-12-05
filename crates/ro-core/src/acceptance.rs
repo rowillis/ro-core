@@ -713,9 +713,18 @@ fn render_acceptance_markdown(
     }
 
     if !waived_findings.is_empty() {
+        let show_effort_waived = waived_findings.iter().any(|f| f.effort_to_fix.is_some());
         out.push_str("## Waived Findings\n\n");
-        out.push_str("| ID | Severity | Title | Why | Decision | Waiver Rationale |\n");
-        out.push_str("| --- | --- | --- | --- | --- | --- |\n");
+        out.push_str(if show_effort_waived {
+            "| ID | Severity | Title | Why | Decision | Waiver Rationale | Effort to fix |\n"
+        } else {
+            "| ID | Severity | Title | Why | Decision | Waiver Rationale |\n"
+        });
+        out.push_str(if show_effort_waived {
+            "| --- | --- | --- | --- | --- | --- | --- |\n"
+        } else {
+            "| --- | --- | --- | --- | --- | --- |\n"
+        });
         for f in waived_findings {
             let severity_cell = match f.severity {
                 FindingSeverity::Blocking => "blocking",
@@ -724,7 +733,7 @@ fn render_acceptance_markdown(
             let decision_cell = f.decision_id.as_deref().unwrap_or("-");
             let rationale_cell = md_cell(f.resolution.as_deref().unwrap_or("-"));
             out.push_str(&format!(
-                "| `{}` | `{}` | {} | {} | `{}` | {} |\n",
+                "| `{}` | `{}` | {} | {} | `{}` | {} |",
                 md_cell(&f.id),
                 severity_cell,
                 md_cell(&f.title),
@@ -732,14 +741,27 @@ fn render_acceptance_markdown(
                 md_cell(decision_cell),
                 rationale_cell
             ));
+            if show_effort_waived {
+                out.push_str(&format!(" {} |", format_effort_cell(f.effort_to_fix.as_ref())));
+            }
+            out.push('\n');
         }
         out.push('\n');
     }
 
     if !carried_findings.is_empty() {
+        let show_effort_carried = carried_findings.iter().any(|f| f.effort_to_fix.is_some());
         out.push_str("## Carried Findings\n\n");
-        out.push_str("| ID | Title | Why | Carried Target | Rationale |\n");
-        out.push_str("| --- | --- | --- | --- | --- |\n");
+        out.push_str(if show_effort_carried {
+            "| ID | Title | Why | Carried Target | Rationale | Effort to fix |\n"
+        } else {
+            "| ID | Title | Why | Carried Target | Rationale |\n"
+        });
+        out.push_str(if show_effort_carried {
+            "| --- | --- | --- | --- | --- | --- |\n"
+        } else {
+            "| --- | --- | --- | --- | --- |\n"
+        });
         for f in carried_findings {
             let target_cell = match (
                 f.carried_to_goal_id.as_deref(),
@@ -753,13 +775,17 @@ fn render_acceptance_markdown(
             };
             let rationale_cell = md_cell(f.resolution.as_deref().unwrap_or("-"));
             out.push_str(&format!(
-                "| `{}` | {} | {} | {} | {} |\n",
+                "| `{}` | {} | {} | {} | {} |",
                 md_cell(&f.id),
                 md_cell(&f.title),
                 md_cell(&f.why),
                 target_cell,
                 rationale_cell
             ));
+            if show_effort_carried {
+                out.push_str(&format!(" {} |", format_effort_cell(f.effort_to_fix.as_ref())));
+            }
+            out.push('\n');
         }
         out.push('\n');
     }

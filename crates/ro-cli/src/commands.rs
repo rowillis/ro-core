@@ -138,7 +138,7 @@ COMMANDS:
   config             Digest, pin, verify, and list execution configs (CON-04)
   authority          Inspect trust root, generate Ed25519 keys, enable Regulated mode, sign actions
   evidence           Record, mark inadmissible, and list verification evidence
-  finding            Add, resolve, ignore, waive, carry, uncarry, and list findings
+  finding            Add, show, resolve, ignore, waive, carry, uncarry, and list findings
   test               Register, list, and run zero-shell targeted tests
   review             Assemble briefs or run independent read-only advisor reviews
   certify            Assemble briefs, run rotated/command certification, or record results
@@ -456,11 +456,26 @@ fn cmd_outcome(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             args.validate(
                 "outcome amend",
                 2,
-                &["id", "statement", "area", "metric", "actor", "approver", "proof", "proof-json"],
+                &[
+                    "id", "outcome", "statement", "area", "metric", "actor", "approver", "proof",
+                    "proof-json",
+                ],
                 &[],
                 false,
             )?;
-            let id = args.req_opt("id")?;
+            let id = match (args.opt("id"), args.opt("outcome")) {
+                (Some(a), Some(b)) if a != b => {
+                    return Err(CliError::invalid_argument(
+                        "--id and --outcome refer to the same outcome; do not pass two different IDs",
+                    ));
+                }
+                (Some(a), _) | (None, Some(a)) => a,
+                (None, None) => {
+                    return Err(CliError::invalid_argument(
+                        "missing required option --id (or --outcome)",
+                    ));
+                }
+            };
             let metrics = {
                 let items = args.opt_all("metric");
                 if items.is_empty() {
@@ -490,11 +505,23 @@ fn cmd_outcome(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             args.validate(
                 "outcome retire",
                 2,
-                &["id", "why", "actor", "approver", "proof", "proof-json"],
+                &["id", "outcome", "why", "actor", "approver", "proof", "proof-json"],
                 &[],
                 false,
             )?;
-            let id = args.req_opt("id")?;
+            let id = match (args.opt("id"), args.opt("outcome")) {
+                (Some(a), Some(b)) if a != b => {
+                    return Err(CliError::invalid_argument(
+                        "--id and --outcome refer to the same outcome; do not pass two different IDs",
+                    ));
+                }
+                (Some(a), _) | (None, Some(a)) => a,
+                (None, None) => {
+                    return Err(CliError::invalid_argument(
+                        "missing required option --id (or --outcome)",
+                    ));
+                }
+            };
             let why = args.req_opt("why")?;
             let actor = args.opt("actor").unwrap_or("agent");
             let home = args.resolve_home()?;
@@ -509,11 +536,23 @@ fn cmd_outcome(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             args.validate(
                 "outcome reject",
                 2,
-                &["outcome", "reason", "actor", "approver", "proof", "proof-json"],
+                &["outcome", "id", "reason", "actor", "approver", "proof", "proof-json"],
                 &[],
                 false,
             )?;
-            let id = args.req_opt("outcome")?;
+            let id = match (args.opt("outcome"), args.opt("id")) {
+                (Some(a), Some(b)) if a != b => {
+                    return Err(CliError::invalid_argument(
+                        "--outcome and --id refer to the same outcome; do not pass two different IDs",
+                    ));
+                }
+                (Some(a), _) | (None, Some(a)) => a,
+                (None, None) => {
+                    return Err(CliError::invalid_argument(
+                        "missing required option --outcome",
+                    ));
+                }
+            };
             let reason = args.req_opt("reason")?;
             let actor = args.opt("actor").unwrap_or("agent");
             let home = args.resolve_home()?;
@@ -1645,7 +1684,7 @@ fn parse_selected_option(args: &ParsedArgs) -> Result<String, CliError> {
     }
 }
 
-// governs: B-b2d1516b
+// governs: B-01c55bde, B-357ca283, B-b2d1516b
 fn cmd_bug(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let clock = SystemClock;
     let engine = open_engine(args, &clock)?;
@@ -1717,7 +1756,14 @@ fn cmd_bug(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 "Bugs: none".to_string()
             } else {
                 bugs.iter()
-                    .map(|b| format!("{} [{:?}] {}", b.id, b.status, b.title).to_lowercase())
+                    .map(|b| {
+                        format!(
+                            "{} [{}] {}",
+                            b.id,
+                            format!("{:?}", b.status).to_lowercase(),
+                            b.title
+                        )
+                    })
                     .collect::<Vec<_>>()
                     .join("\n")
             };
@@ -2711,6 +2757,42 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 json!({ "command": "finding.uncarry", "finding": rec }),
             ))
         }
+        Some("show") => {
+            args.validate("finding show", 2, &["goal", "id"], &[], false)?;
+            let goal_id = args.req_opt("goal")?;
+            let id = args.req_opt("id")?;
+            let view = engine.goal_get(goal_id)?;
+            let finding = view
+                .detail
+                .findings
+                .iter()
+                .find(|f| f.id == id)
+                .ok_or_else(|| {
+                    CliError::Core(ro_core::error::CoreError::NotFound {
+                        detail: format!("finding {id:?} not found in goal {goal_id:?}"),
+                    })
+                })?;
+            let mut lines = vec![
+                format!(
+                    "Finding {} [{:?}/{:?}]: {}",
+                    finding.id, finding.severity, finding.status, finding.title
+                ),
+                format!("Why: {}", finding.why),
+            ];
+            if let Some(c) = finding.consequence.as_deref() {
+                lines.push(format!("Consequence: {c}"));
+            }
+            if let Some(e) = finding.effort_to_fix.as_ref() {
+                lines.push(format!("Effort to fix: {}", e.display()));
+            }
+            if let Some(r) = finding.resolution.as_deref() {
+                lines.push(format!("Resolution: {r}"));
+            }
+            Ok(CommandOutput::new(
+                lines.join("\n"),
+                json!({ "command": "finding.show", "goal_id": goal_id, "finding": finding }),
+            ))
+        }
         Some("list") | None => {
             args.validate("finding list", 2, &["goal"], &["history"], false)?;
             // `--history` is accepted idempotently: finding list already returns every status.
@@ -2744,7 +2826,7 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized finding subcommand {other:?}; expected add, resolve, ignore, waive, carry, uncarry, list"
+            "unrecognized finding subcommand {other:?}; expected add, show, resolve, ignore, waive, carry, uncarry, list"
         ))),
     }
 }

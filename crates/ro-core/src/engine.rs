@@ -691,6 +691,12 @@ impl<'a> RoEngine<'a> {
         success_metrics: Vec<String>,
     ) -> Result<OutcomeRecord, CoreError> {
         let now = now_iso8601(self.clock);
+        let statement: String = statement.into();
+        if statement.trim().is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "outcome statement must not be empty".to_string(),
+            });
+        }
         let area_id = match area_id {
             Some(raw) if raw.trim().is_empty() => {
                 return Err(CoreError::InvalidArgument {
@@ -699,14 +705,11 @@ impl<'a> RoEngine<'a> {
             }
             other => other,
         };
-        if let Some(area) = area_id.as_deref() {
-            self.require_live_area(area)?;
-        }
         let rec = OutcomeRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
             id: id.into(),
-            statement: statement.into(),
-            area_id,
+            statement,
+            area_id: area_id.clone(),
             status: LifecycleStatus::Proposed,
             version: None,
             success_metrics,
@@ -715,6 +718,9 @@ impl<'a> RoEngine<'a> {
         };
         rec.validate()?;
         let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        if let Some(area) = area_id.as_deref() {
+            self.require_live_area(area)?;
+        }
         let path = self
             .store
             .ro_dir()
@@ -969,7 +975,7 @@ impl<'a> RoEngine<'a> {
     /// Creates a goal that promises to preserve `preserved_behaviors` (`goal create|start
     /// --preserves`). Referenced outcomes and behaviors are validated fail-closed before any
     /// canonical state is written, and the goal is recorded with `migrated_from_gdd: false`.
-    // governs: B-8e1c07cf
+    // governs: B-01c55bde, B-8e1c07cf
     pub fn goal_create_with_preserves(
         &self,
         input: CreateGoalInput,
@@ -1598,12 +1604,11 @@ impl<'a> RoEngine<'a> {
                 detail: "behavior statement must not be empty".to_string(),
             });
         }
-        self.require_recorded_confirmed_outcome(&outcome_id)?;
         let now = now_iso8601(self.clock);
         let rec = BehaviorRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
             behavior_id,
-            outcome_id,
+            outcome_id: outcome_id.clone(),
             supports: Vec::new(),
             statement,
             status: BehaviorStatus::Active,
@@ -1614,6 +1619,7 @@ impl<'a> RoEngine<'a> {
         };
         rec.validate()?;
         let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        self.require_recorded_confirmed_outcome(&outcome_id)?;
         let path = self
             .store
             .ro_dir()
@@ -2422,7 +2428,7 @@ impl<'a> RoEngine<'a> {
             });
         }
         let pre_goal = self.store.read_goal(goal_id)?;
-        if matches!(pre_goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+        if !is_in_flight(pre_goal.status) {
             return Err(CoreError::InvalidStateTransition {
                 detail: format!(
                     "goal {goal_id} cannot ignore finding in status {:?}",
@@ -2472,7 +2478,7 @@ impl<'a> RoEngine<'a> {
             });
         }
         let pre_goal = self.store.read_goal(goal_id)?;
-        if matches!(pre_goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+        if !is_in_flight(pre_goal.status) {
             return Err(CoreError::InvalidStateTransition {
                 detail: format!(
                     "goal {goal_id} cannot ignore finding in status {:?}",
@@ -2521,7 +2527,7 @@ impl<'a> RoEngine<'a> {
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
-        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+        if !is_in_flight(goal.status) {
             let reason = format!(
                 "goal {goal_id} transitioned to {:?} before finding ignore could commit",
                 goal.status
@@ -2648,7 +2654,7 @@ impl<'a> RoEngine<'a> {
         validate_safe_id("decision_id", decision_id)?;
 
         let pre_goal = self.store.read_goal(goal_id)?;
-        if matches!(pre_goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+        if !is_in_flight(pre_goal.status) {
             return Err(CoreError::InvalidStateTransition {
                 detail: format!(
                     "goal {goal_id} cannot waive finding in status {:?}",
@@ -2692,7 +2698,7 @@ impl<'a> RoEngine<'a> {
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
-        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+        if !is_in_flight(goal.status) {
             let reason = format!(
                 "goal {goal_id} transitioned to {:?} before finding waive could commit",
                 goal.status

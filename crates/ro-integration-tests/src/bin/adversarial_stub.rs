@@ -107,6 +107,18 @@ fn build_report_frame(
             ]),
             "pass",
         ),
+        "missing-effort" => (
+            false,
+            json!([
+                {
+                    "severity": "minor",
+                    "title": "Finding missing effort",
+                    "description": "Omitted effort_to_fix field",
+                    "consequence": "Triage lacks effort estimate"
+                }
+            ]),
+            "pass",
+        ),
         _ => unreachable!("mode {mode} does not emit valid JSON report"),
     };
 

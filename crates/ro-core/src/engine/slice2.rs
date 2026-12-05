@@ -1,6 +1,6 @@
 //! Batch 2B Slice 2: referential write guards, dual-route single-use retirement and waivers,
 //! standalone defect reports, area/outcome maintenance, and read views.
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4, B-f8c74d39
+// governs: B-01c55bde, B-357ca283, B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4, B-f8c74d39
 
 use super::*;
 
@@ -246,7 +246,7 @@ impl<'a> RoEngine<'a> {
                 )?;
                 let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
                 let goal = self.store.read_goal(goal_id)?;
-                if is_terminal_goal(goal.status) {
+                if !is_in_flight(goal.status) {
                     return Err(CoreError::InvalidStateTransition {
                         detail: format!(
                             "goal {goal_id} cannot authorize a retirement in status {:?}",

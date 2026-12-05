@@ -185,6 +185,33 @@ fn setup_solo_goal(ws: &Path, home: &Path, goal_id: &str) {
         ws,
         home,
         &[
+            "outcome",
+            "add",
+            "--id",
+            "O-E2E",
+            "--statement",
+            "Adversarial E2E outcome",
+        ],
+    );
+    let clock = SystemClock;
+    let tty = TestApprovingTtyReader;
+    let engine = RoEngine::open(ws, &clock)
+        .expect("open engine")
+        .with_tty_reader(&tty);
+    engine
+        .outcome_confirm(
+            "O-E2E",
+            "rodney",
+            home,
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect("confirm O-E2E");
+    run_ro_json(
+        ws,
+        home,
+        &[
             "goal",
             "create",
             "--id",
@@ -770,6 +797,23 @@ fn brief_includes_matching_applies_to_behaviors_without_governs_anchor_e2e() {
         home.path(),
         &["outcome", "add", "--id", "O-GOV", "--statement", "Auth tokens stay verified"],
     );
+    {
+        let clock = SystemClock;
+        let tty = TestApprovingTtyReader;
+        let engine = RoEngine::open(ws.path(), &clock)
+            .expect("open engine")
+            .with_tty_reader(&tty);
+        engine
+            .outcome_confirm(
+                "O-GOV",
+                "rodney",
+                home.path(),
+                ApprovalSubmission::InteractiveTty {
+                    approver_id: "rodney".to_string(),
+                },
+            )
+            .expect("confirm O-GOV");
+    }
     run_ro_json(
         ws.path(),
         home.path(),
@@ -1159,4 +1203,80 @@ fn adversarial_runner_concurrent_staging_and_etxtbsy_retry_property() {
         .is_err()
     );
     assert_eq!(*ff_attempts.lock().unwrap(), 1);
+}
+
+// verifies: B-01c55bde, B-a0f76f7c, B-bc9951a2, B-1c3cce70
+#[test]
+fn batch_2b_slice_2_effort_to_fix_rejected_when_missing_and_persisted_when_valid_e2e() {
+    let ws = TempDir::new().expect("ws");
+    let home = TempDir::new().expect("home");
+    setup_solo_goal(ws.path(), home.path(), "GOAL-EFFORT");
+    let stub_exe = bins().stub.to_string_lossy().into_owned();
+
+    // 1. Brief includes effort_to_fix instructions and JSON example.
+    let brief = run_ro_json(ws.path(), home.path(), &["review", "brief", "--goal", "GOAL-EFFORT"]);
+    let brief_text = brief["brief"]["text"].as_str().unwrap();
+    assert!(brief_text.contains("effort_to_fix"));
+    assert!(brief_text.contains("1-2 files + unit test (~15 min)"));
+    assert!(brief_text.contains("invalid_finding_effort"));
+
+    // 2. A rung omitting effort_to_fix fails closed with invalid_finding_effort diagnostic.
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Models,
+        ".ro/models.json",
+        &json!({
+            "schema_version": "1.0",
+            "rungs": [
+                {
+                    "id": "rung-missing-effort",
+                    "role": "advisor",
+                    "harness": "claude",
+                    "protocol": "exec",
+                    "brief_transport": "stdin",
+                    "command": [&stub_exe, "--mode", "missing-effort", "--brief-source", "stdin"]
+                },
+                {
+                    "id": "rung-fail-effort",
+                    "role": "certifier",
+                    "harness": "codex",
+                    "protocol": "exec",
+                    "brief_transport": "stdin",
+                    "command": [&stub_exe, "--mode", "fail", "--brief-source", "stdin"]
+                }
+            ]
+        }),
+    );
+    pin_config(
+        ws.path(),
+        home.path(),
+        ConfigKind::Certification,
+        ".ro/certification.json",
+        &json!({ "mode": "ladder" }),
+    );
+
+    let bad = run_ro(ws.path(), home.path(), &["review", "run", "--goal", "GOAL-EFFORT", "--json"]);
+    assert!(!bad.status.success(), "missing effort_to_fix must fail closed");
+    let bad_err: Value = serde_json::from_slice(&bad.stderr).expect("parse stderr json");
+    assert_eq!(bad_err["error"]["code"], "review_report_invalid");
+    let diags = bad_err["error"]["details"]["diagnostics"]
+        .as_array()
+        .expect("diagnostics array");
+    assert!(
+        diags.iter().any(|d| d["code"] == "invalid_finding_effort"),
+        "expected invalid_finding_effort diagnostic: {bad_err}"
+    );
+
+    // 3. Valid fail report persists effort_to_fix onto recorded findings and renders in acceptance report.
+    let fail = run_ro(ws.path(), home.path(), &["certify", "run", "--goal", "GOAL-EFFORT", "--json"]);
+    assert!(!fail.status.success());
+    let listed = run_ro_json(ws.path(), home.path(), &["finding", "list", "--goal", "GOAL-EFFORT"]);
+    let findings = listed["findings"].as_array().expect("findings array");
+    assert_eq!(findings.len(), 2);
+    assert_eq!(
+        findings[0]["effort_to_fix"],
+        json!({ "effort": "small", "scope_note": "1-2 files + unit test (~15 min)" })
+    );
+    assert_eq!(findings[1]["effort_to_fix"], json!({ "effort": "trivial" }));
 }

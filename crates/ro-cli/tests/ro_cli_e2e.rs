@@ -255,6 +255,14 @@ fn write_json(path: &Path, value: &Value) {
         .expect("write json file");
 }
 
+fn confirm_outcome_in_solo(ws: &Path, outcome_id: &str) {
+    let path = ws.join(".ro").join("outcomes").join(format!("{outcome_id}.json"));
+    let mut rec: Value = serde_json::from_str(&fs::read_to_string(&path).expect("read outcome"))
+        .expect("parse outcome");
+    rec["status"] = json!("confirmed");
+    write_json(&path, &rec);
+}
+
 #[test]
 fn all_25_commands_offline_human_and_json_parity_without_node() {
     let dir = TempDir::new().expect("tempdir");
@@ -1325,6 +1333,7 @@ fn execution_hardening_shell_metachars_env_scrub_pins_endpoints_brief_cap_and_no
         ),
         "outcome add",
     );
+    confirm_outcome_in_solo(ws, "O-1");
     assert_ok_json(
         &run_ro(
             ws,
@@ -3627,6 +3636,7 @@ fn slice2_acceptance_report_consequences_status_embedding_and_output_confinement
         ),
         "outcome add",
     );
+    confirm_outcome_in_solo(ws, "O-UX");
     assert_ok_json(
         &run_ro(
             ws,
@@ -3967,6 +3977,7 @@ fn ignored_blocking_findings_cli_acceptance_report_and_status() {
         ),
         "outcome add",
     );
+    confirm_outcome_in_solo(ws, "O-IGN");
     assert_ok_json(
         &run_ro(
             ws,
@@ -5006,8 +5017,23 @@ fn slice1_git_hygiene_preflight_behavior_defect_ladder_pin_and_surfaces_exit_cod
         "add behavior to retire",
     );
     assert_eq!(active_b["behavior"]["behavior_id"], "B-RET1");
+    let ret1_proof = sign("behavior.retire", "B-RET1", "superseded in git hygiene test");
     assert_ok_json(
-        &run_ro(ws, h, &["behavior", "retire", "--id", "B-RET1", "--json"]),
+        &run_ro(
+            ws,
+            h,
+            &[
+                "behavior",
+                "retire",
+                "--id",
+                "B-RET1",
+                "--why",
+                "superseded in git hygiene test",
+                "--proof-json",
+                &ret1_proof,
+                "--json",
+            ],
+        ),
         "retire B-RET1",
     );
     let mut b_def_json: serde_json::Value =
@@ -5056,6 +5082,7 @@ fn slice1_git_hygiene_preflight_behavior_defect_ladder_pin_and_surfaces_exit_cod
         ),
         "outcome subapp",
     );
+    confirm_outcome_in_solo(&sub_ws, "O-SUB");
     assert_ok_json(
         &run_ro(
             &sub_ws,
@@ -5119,6 +5146,7 @@ fn slice2_cli_state_machine_uniqueness_and_read_views() {
         ),
         "outcome add",
     );
+    confirm_outcome_in_solo(ws, "O-1");
     assert_ok_json(
         &run_ro(
             ws,
@@ -5217,10 +5245,92 @@ fn slice2_cli_state_machine_uniqueness_and_read_views() {
         "invalid_state_transition",
         "plan close draft refused",
     );
-    assert_ok_json(&run_ro(ws, h, &["behavior", "retire", "--id", "B-S2-CLI", "--json"]), "behavior retire");
+    // Retire B-S2-CLI through a bound, single-use outcome-preserving decision (stays in Solo mode).
+    let ret_dec = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "decide", "request", "--goal", "GOAL-1", "--question", "Retire B-S2-CLI?",
+                "--option", "keep", "--option", "retire",
+                "--trigger", "risk_acceptance_or_control_waiver", "--json",
+            ],
+        ),
+        "decide request for retire",
+    );
+    let ret_dec_id = ret_dec["decision"]["id"].as_str().unwrap();
+    let ret_prop = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "decide", "propose", "--goal", "GOAL-1", "--decision", ret_dec_id,
+                "--recommend", "retire", "--rationale", "retired in state machine test",
+                "--actor", "proposer", "--action", "behavior_retire", "--subject", "B-S2-CLI", "--json",
+            ],
+        ),
+        "propose retire",
+    );
+    let ret_prop_id = ret_prop["proposal"]["id"].as_str().unwrap();
+    let ret_brief = assert_ok_json(
+        &run_ro(ws, h, &["proposal", "assess", "--goal", "GOAL-1", "--proposal", ret_prop_id, "--brief-only", "--json"]),
+        "assess brief retire",
+    );
+    let ret_report = ws.join("retire_assess.txt");
+    fs::write(
+        &ret_report,
+        format!(
+            "RO_PROPOSAL_ASSESSMENT_BEGIN\n{}\nRO_PROPOSAL_ASSESSMENT_END\n",
+            json!({
+                "schema": "ro-proposal-assessment/1",
+                "request_id": ret_brief["brief"]["request_id"],
+                "brief_sha256": ret_brief["brief"]["brief_sha256"],
+                "assessor_actor": "advisor",
+                "verdict": "pass",
+                "outcome_preserving": true,
+                "recommended_option": "retire",
+                "reason": "ok"
+            })
+        ),
+    )
+    .unwrap();
+    let ret_pass = assert_ok_json(
+        &run_ro(ws, h, &["proposal", "assess", "--goal", "GOAL-1", "--proposal", ret_prop_id, "--report", ret_report.to_str().unwrap(), "--json"]),
+        "assess record retire",
+    );
+    let ret_pass_id = ret_pass["assessment"]["id"].as_str().unwrap();
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "decide", "resolve", "--goal", "GOAL-1", "--id", ret_dec_id,
+                "--option", "retire", "--proposal", ret_prop_id, "--assessment", ret_pass_id, "--json",
+            ],
+        ),
+        "resolve retire decision",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "behavior", "retire", "--id", "B-S2-CLI", "--goal", "GOAL-1",
+                "--decision", ret_dec_id, "--proposal", ret_prop_id, "--json",
+            ],
+        ),
+        "behavior retire",
+    );
     assert_err_json(
-        &run_ro(ws, h, &["behavior", "retire", "--id", "B-S2-CLI", "--json"]),
-        "invalid_state_transition",
+        &run_ro(
+            ws,
+            h,
+            &[
+                "behavior", "retire", "--id", "B-S2-CLI", "--goal", "GOAL-1",
+                "--decision", ret_dec_id, "--proposal", ret_prop_id, "--json",
+            ],
+        ),
+        "approval_stale",
         "double behavior retire refused",
     );
 
@@ -5979,12 +6089,48 @@ fn batch_2a_slice_1_behavior_governance_and_conflict_gates_e2e() {
     let conf2_id = conf2_out["conflict"]["id"].as_str().unwrap().to_string();
     assert!(conf2_id != conf_id);
     // Retiring B-DEF clears conf2 cleanly and leaves acceptance report conflict-free!
-    assert_ok_json(&run_ro(ws, h, &["behavior", "retire", "--id", "B-DEF", "--json"]), "retire B-DEF");
+    let retire_def_proof = sign_con01("behavior.retire", "B-DEF", "obsolete defect behavior");
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "behavior",
+                "retire",
+                "--id",
+                "B-DEF",
+                "--why",
+                "obsolete defect behavior",
+                "--proof-json",
+                &retire_def_proof,
+                "--json",
+            ],
+        ),
+        "retire B-DEF",
+    );
     let blist_after_def = assert_ok_json(&run_ro(ws, h, &["behavior", "list", "--json"]), "list after B-DEF retire");
     assert!(blist_after_def["active_conflicts"].as_array().unwrap().is_empty());
 
     // Retired behavior refuses amend, relocate, acknowledge, report-conflict
-    assert_ok_json(&run_ro(ws, h, &["behavior", "retire", "--id", "B-2", "--json"]), "retire B-2");
+    let retire_b2_proof = sign_con01("behavior.retire", "B-2", "retired in test");
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "behavior",
+                "retire",
+                "--id",
+                "B-2",
+                "--why",
+                "retired in test",
+                "--proof-json",
+                &retire_b2_proof,
+                "--json",
+            ],
+        ),
+        "retire B-2",
+    );
     assert_err_json(
         &run_ro(ws, h, &["behavior", "amend", "--id", "B-2", "--statement", "no", "--json"]),
         "invalid_state_transition",
@@ -6398,7 +6544,25 @@ fn batch_2a_slice_2_detached_close_check_and_attempts_e2e() {
         &run_ro(ws, h, &["behavior", "amend", "--id", "B-1", "--resolves-conflict", &conf_id, "--json"]),
         "resolve conflict",
     );
-    assert_ok_json(&run_ro(ws, h, &["behavior", "retire", "--id", "B-2", "--json"]), "retire B-2");
+    let retire_b2_close_proof = sign_con01("behavior.retire", "B-2", "superseded before close");
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "behavior",
+                "retire",
+                "--id",
+                "B-2",
+                "--why",
+                "superseded before close",
+                "--proof-json",
+                &retire_b2_close_proof,
+                "--json",
+            ],
+        ),
+        "retire B-2",
+    );
     let pass_close = assert_ok_json(
         &run_ro(ws, h, &["close", "--goal", "GOAL-1", "--json"]),
         "ro close pass",
@@ -7217,6 +7381,7 @@ fn find0008_status_refuses_corrupt_or_missing_store_files_with_structured_codes(
         &run_ro(ws, h, &["outcome", "add", "--id", "O-1", "--statement", "Outcome 1", "--area", "A-1", "--json"]),
         "outcome add",
     );
+    confirm_outcome_in_solo(ws, "O-1");
     assert_ok_json(
         &run_ro(
             ws,
@@ -7396,6 +7561,406 @@ fn staged_ro_bin_concurrent_spawn_no_etxtbsy_property() {
         assert!(res.is_err(), "{kind:?} must fail fast");
         assert_eq!(*fail_fast_attempts.lock().unwrap(), 1);
     }
+}
+
+// verifies: B-01c55bde, B-357ca283, B-7e012129, B-945b55cd, B-f8c74d39, B-1c3cce70, B-e329adf1, B-21f4df25, B-0bf8e637
+#[test]
+fn batch_2b_slice_2_cli_end_to_end() {
+    let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let ws = dir.path();
+    let h = home.path();
+
+    fs::create_dir_all(ws.join("src")).unwrap();
+    fs::write(ws.join("src/a.rs"), "pub fn a() {}\n").unwrap();
+    fs::write(ws.join("src/b.rs"), "pub fn b() {}\n").unwrap();
+
+    assert_ok_json(&run_ro(ws, h, &["init", "--name", "b2b-s2", "--repo-id", "repo-b2b-s2", "--json"]), "init");
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &["authority", "keygen", "--key-id", "rodney", "--passphrase-env", "RO_TEST_PASS", "--json"],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "keygen",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority", "enable-regulated", "--approver-id", "rodney", "--role", "lead",
+                "--key-id", "rodney", "--passphrase-env", "RO_TEST_PASS", "--json",
+            ],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "enable-regulated",
+    );
+    let sign = |action: &str, subject: &str, payload: &str| -> String {
+        let sig = assert_ok_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "authority", "sign-action", "--action", action, "--subject", subject,
+                    "--payload", payload, "--key-id", "rodney", "--approver", "rodney",
+                    "--role", "lead", "--passphrase-env", "RO_TEST_PASS", "--json",
+                ],
+                &[("RO_TEST_PASS", "pw")],
+            ),
+            "sign-action",
+        );
+        serde_json::to_string(&sig["proof"]).unwrap()
+    };
+
+    // 1. Area add/list/rename/merge + referential write guards on outcome add.
+    assert_ok_json(&run_ro(ws, h, &["area", "add", "--id", "AREA-1", "--name", "One", "--json"]), "area 1");
+    assert_ok_json(&run_ro(ws, h, &["area", "add", "--id", "AREA-2", "--name", "Two", "--json"]), "area 2");
+    assert_err_json(
+        &run_ro(ws, h, &["outcome", "add", "--id", "O-BAD", "--statement", "bad", "--area", "AREA-NOPE", "--json"]),
+        "not_found",
+        "outcome add unknown area",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["outcome", "add", "--id", "O-1", "--statement", "Primary outcome", "--area", "AREA-1", "--json"]),
+        "outcome O-1",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["outcome", "add", "--id", "O-PROP", "--statement", "Proposed outcome", "--area", "AREA-2", "--json"]),
+        "outcome O-PROP",
+    );
+
+    // Rename AREA-1 -> AREA-ONE, merge AREA-2 -> AREA-ONE; self-merge refuses.
+    assert_err_json(&run_ro(ws, h, &["area", "rename", "--from", "AREA-1", "--to", "AREA-2", "--json"]), "invalid_state_transition", "rename collision");
+    assert_ok_json(&run_ro(ws, h, &["area", "rename", "--from", "AREA-1", "--to", "AREA-ONE", "--json"]), "area rename");
+    assert_err_json(&run_ro(ws, h, &["area", "merge", "--from", "AREA-2", "--into", "AREA-2", "--json"]), "invalid_argument", "self merge");
+    assert_ok_json(&run_ro(ws, h, &["area", "merge", "--from", "AREA-2", "--into", "AREA-ONE", "--json"]), "area merge");
+
+    // 2. Outcome confirm, amend, reject (Proposed only), and singular --history on outcome list.
+    let o1_conf = sign("outcome.confirm", "O-1", "O-1");
+    assert_ok_json(&run_ro(ws, h, &["outcome", "confirm", "--id", "O-1", "--proof-json", &o1_conf, "--json"]), "confirm O-1");
+    let rej_proof = sign("outcome.reject", "O-PROP", "out of scope");
+    assert_err_json(
+        &run_ro(ws, h, &["outcome", "reject", "--outcome", "O-1", "--reason", "nope", "--proof-json", &rej_proof, "--json"]),
+        "invalid_state_transition",
+        "reject confirmed outcome refused",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["outcome", "reject", "--outcome", "O-PROP", "--reason", "out of scope", "--proof-json", &rej_proof, "--json"]),
+        "reject O-PROP",
+    );
+    let o_default = assert_ok_json(&run_ro(ws, h, &["outcome", "list", "--json"]), "outcome list default");
+    assert_eq!(o_default["outcomes"].as_array().unwrap().len(), 1);
+    let o_hist = assert_ok_json(&run_ro(ws, h, &["outcome", "list", "--history", "--json"]), "outcome list --history");
+    assert_eq!(o_hist["outcomes"].as_array().unwrap().len(), 2);
+
+    // 3. Behaviors + goal start --preserves + finding add/show/list (--effort, --scope-note, --effort-note).
+    assert_ok_json(
+        &run_ro(ws, h, &["behavior", "add", "--id", "B-KEEP", "--outcome", "O-1", "--statement", "Keep me", "--applies-to", "src/a.rs", "--json"]),
+        "add B-KEEP",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["behavior", "add", "--id", "B-RET", "--outcome", "O-1", "--statement", "Retire me", "--applies-to", "src/b.rs", "--json"]),
+        "add B-RET",
+    );
+    let goal = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal", "start", "--id", "GOAL-S2", "--title", "Slice 2 CLI Goal", "--outcome", "O-1",
+                "--provenance", "planned", "--deliverable", "DEL-01@v1", "--owner", "rodney",
+                "--criterion", "All CLI paths verified", "--preserves", "B-KEEP", "--json",
+            ],
+        ),
+        "goal start --preserves",
+    );
+    assert_eq!(goal["detail"]["preserved_behaviors"], json!(["B-KEEP"]));
+    assert_eq!(goal["detail"].get("migrated_from_gdd"), None);
+
+    // Retiring preserved B-KEEP refuses while GOAL-S2 is in-flight.
+    let keep_ret_proof = sign("behavior.retire", "B-KEEP", "try retire");
+    assert_err_json(
+        &run_ro(ws, h, &["behavior", "retire", "--id", "B-KEEP", "--why", "try retire", "--proof-json", &keep_ret_proof, "--json"]),
+        "invalid_state_transition",
+        "retire preserved behavior refused",
+    );
+
+    // Effort to fix on finding add/show/list and acceptance-report.
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding", "add", "--goal", "GOAL-S2", "--title", "Bad effort", "--severity", "advisory",
+                "--why", "test", "--effort", "gigantic", "--json",
+            ],
+        ),
+        "invalid_finding_effort",
+        "invalid effort rejected",
+    );
+    let f1 = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding", "add", "--goal", "GOAL-S2", "--title", "Small fix", "--severity", "advisory",
+                "--why", "needs polish", "--consequence", "Minor UX papercut",
+                "--effort", "small", "--scope-note", "1 file (~10 min)", "--json",
+            ],
+        ),
+        "finding add --effort --scope-note",
+    );
+    let f1_id = f1["finding"]["id"].as_str().unwrap().to_string();
+    let f2 = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding", "add", "--goal", "GOAL-S2", "--title", "Effort note alias", "--severity", "advisory",
+                "--why", "alias check", "--effort", "trivial", "--effort-note", "1 line", "--json",
+            ],
+        ),
+        "finding add --effort-note alias",
+    );
+    let f2_id = f2["finding"]["id"].as_str().unwrap().to_string();
+    assert_ok_human(
+        &run_ro(ws, h, &["finding", "show", "--goal", "GOAL-S2", "--id", &f1_id]),
+        &[&f1_id, "Effort to fix: small (1 file (~10 min))"],
+        "finding show human",
+    );
+    let f_show = assert_ok_json(
+        &run_ro(ws, h, &["finding", "show", "--goal", "GOAL-S2", "--id", &f2_id, "--json"]),
+        "finding show json",
+    );
+    assert_eq!(f_show["finding"]["effort_to_fix"], json!({ "effort": "trivial", "scope_note": "1 line" }));
+    let f_list = assert_ok_json(
+        &run_ro(ws, h, &["finding", "list", "--goal", "GOAL-S2", "--history", "--json"]),
+        "finding list --history",
+    );
+    assert_eq!(f_list["findings"].as_array().unwrap().len(), 2);
+    let acc = assert_ok_json(
+        &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-S2", "--json"]),
+        "acceptance-report",
+    );
+    let md = acc["report"]["markdown"].as_str().unwrap();
+    assert!(md.contains("Effort to fix"));
+    assert!(md.contains("small (1 file (~10 min))"));
+
+    // 4. Justified work done with --changed-paths/--why aliases & cumulative merging + work waive.
+    let w1 = assert_ok_json(
+        &run_ro(ws, h, &["work", "add", "--goal", "GOAL-S2", "--title", "Do work", "--capability", "implement", "--json"]),
+        "work add w1",
+    );
+    let w1_id = w1["work"]["id"].as_str().unwrap().to_string();
+    let w2 = assert_ok_json(
+        &run_ro(ws, h, &["work", "add", "--goal", "GOAL-S2", "--title", "Waive work", "--capability", "implement", "--json"]),
+        "work add w2",
+    );
+    let w2_id = w2["work"]["id"].as_str().unwrap().to_string();
+    assert_err_json(
+        &run_ro(ws, h, &["work", "done", "--goal", "GOAL-S2", "--node", &w1_id, "--json"]),
+        "invalid_argument",
+        "work done without summary or paths refused",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["work", "done", "--goal", "GOAL-S2", "--node", &w1_id, "--changed-paths", "src/a.rs", "--why", "first pass", "--json"],
+        ),
+        "work done pass 1",
+    );
+    let done2 = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["work", "done", "--goal", "GOAL-S2", "--node", &w1_id, "--changed", "src/a.rs", "--changed-paths", "src/b.rs", "--claim", "second pass", "--json"],
+        ),
+        "work done pass 2 cumulative",
+    );
+    assert_eq!(done2["work"]["changed_paths"], json!(["src/a.rs", "src/b.rs"]));
+
+    let ww_proof = sign("work.waive", "GOAL-S2", &format!("{w2_id}:deferred to follow-up"));
+    let waived_w = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "work", "waive", "--goal", "GOAL-S2", "--node", &w2_id,
+                "--why", "deferred to follow-up", "--proof-json", &ww_proof, "--json",
+            ],
+        ),
+        "work waive human route",
+    );
+    assert_eq!(waived_w["work"]["status"], "waived");
+
+    // 5. Bound single-use decision route for behavior retire + reuse refusal + behavior list --history.
+    let dec = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "decide", "request", "--goal", "GOAL-S2", "--question", "Retire B-RET?",
+                "--option", "keep", "--option", "retire",
+                "--trigger", "risk_acceptance_or_control_waiver", "--json",
+            ],
+        ),
+        "decide request",
+    );
+    let dec_id = dec["decision"]["id"].as_str().unwrap().to_string();
+    let prop = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "decide", "propose", "--goal", "GOAL-S2", "--decision", &dec_id,
+                "--recommend", "retire", "--rationale", "superseded by B-KEEP",
+                "--actor", "proposer", "--action", "behavior_retire", "--subject", "B-RET", "--json",
+            ],
+        ),
+        "decide propose behavior_retire",
+    );
+    let prop_id = prop["proposal"]["id"].as_str().unwrap().to_string();
+    let brief = assert_ok_json(
+        &run_ro(ws, h, &["proposal", "assess", "--goal", "GOAL-S2", "--proposal", &prop_id, "--brief-only", "--json"]),
+        "proposal assess brief",
+    );
+    let report_path = ws.join("assess_report.txt");
+    fs::write(
+        &report_path,
+        format!(
+            "RO_PROPOSAL_ASSESSMENT_BEGIN\n{}\nRO_PROPOSAL_ASSESSMENT_END\n",
+            json!({
+                "schema": "ro-proposal-assessment/1",
+                "request_id": brief["brief"]["request_id"],
+                "brief_sha256": brief["brief"]["brief_sha256"],
+                "assessor_actor": "advisor-bot",
+                "verdict": "pass",
+                "outcome_preserving": true,
+                "recommended_option": "retire",
+                "reason": "safe to retire"
+            })
+        ),
+    )
+    .unwrap();
+    let pass = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "proposal", "assess", "--goal", "GOAL-S2", "--proposal", &prop_id,
+                "--report", report_path.to_str().unwrap(), "--json",
+            ],
+        ),
+        "proposal assess report",
+    );
+    let pass_id = pass["assessment"]["id"].as_str().unwrap().to_string();
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "decide", "resolve", "--goal", "GOAL-S2", "--id", &dec_id,
+                "--option", "retire", "--proposal", &prop_id, "--assessment", &pass_id, "--json",
+            ],
+        ),
+        "decide resolve via pass",
+    );
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "behavior", "retire", "--id", "B-RET", "--goal", "GOAL-S2",
+                "--decision", &dec_id, "--proposal", &prop_id, "--why", "wrong rationale", "--json",
+            ],
+        ),
+        "human_approval_required",
+        "rationale mismatch refused",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "behavior", "retire", "--id", "B-RET", "--goal", "GOAL-S2",
+                "--decision", &dec_id, "--proposal", &prop_id, "--json",
+            ],
+        ),
+        "behavior retire via bound decision",
+    );
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "behavior", "retire", "--id", "B-RET", "--goal", "GOAL-S2",
+                "--decision", &dec_id, "--proposal", &prop_id, "--json",
+            ],
+        ),
+        "approval_stale",
+        "bound proposal reuse refused",
+    );
+    let b_def = assert_ok_json(&run_ro(ws, h, &["behavior", "list", "--json"]), "behavior list default");
+    assert_eq!(b_def["behaviors"].as_array().unwrap().len(), 1);
+    let b_hist = assert_ok_json(&run_ro(ws, h, &["behavior", "list", "--history", "--json"]), "behavior list --history");
+    assert_eq!(b_hist["behaviors"].as_array().unwrap().len(), 2);
+
+    // 6. Standalone bug report / list / resolve and bugs [--stranded].
+    let bug1 = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "bug", "report", "--title", "Behavior defect", "--description", "B-KEEP regressed",
+                "--behavior", "B-KEEP", "--severity", "blocking", "--repro", "run repro", "--json",
+            ],
+        ),
+        "bug report behavior",
+    );
+    assert_eq!(bug1["id"], "BUG-0001");
+    assert_eq!(bug1["status"], "open");
+    assert_eq!(bug1["behavior_id"], "B-KEEP");
+    let bug2 = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["bug", "report", "--title", "Stranded bug", "--description", "No owner yet", "--json"],
+        ),
+        "bug report unlinked",
+    );
+    assert_eq!(bug2["id"], "BUG-0002");
+    let bugs_stranded = assert_ok_json(&run_ro(ws, h, &["bugs", "--stranded", "--json"]), "bugs --stranded");
+    assert_eq!(bugs_stranded["stranded"], true);
+    assert_eq!(bugs_stranded["defect_behaviors"].as_array().unwrap().len(), 1);
+    assert_eq!(bugs_stranded["open_bugs"].as_array().unwrap().len(), 1);
+    assert_ok_json(
+        &run_ro(ws, h, &["bug", "resolve", "--id", "BUG-0001", "--resolution", "fixed", "--json"]),
+        "bug resolve BUG-0001",
+    );
+    let b_after_resolve = assert_ok_json(&run_ro(ws, h, &["behavior", "list", "--json"]), "behavior list after bug resolve");
+    assert_eq!(b_after_resolve["behaviors"][0]["status"], "active");
+
+    // 7. Singular --history on goal/idea/plan lists and refusal of top-level plural aliases.
+    let cancel_proof = sign("goal.cancel", "GOAL-S2", "done with test");
+    assert_ok_json(
+        &run_ro(ws, h, &["goal", "cancel", "--goal", "GOAL-S2", "--why", "done with test", "--proof-json", &cancel_proof, "--json"]),
+        "cancel GOAL-S2",
+    );
+    let g_def = assert_ok_json(&run_ro(ws, h, &["goal", "list", "--json"]), "goal list default");
+    assert!(g_def["goals"].as_array().unwrap().is_empty());
+    let g_hist = assert_ok_json(&run_ro(ws, h, &["goal", "list", "--history", "--json"]), "goal list --history");
+    assert_eq!(g_hist["goals"].as_array().unwrap().len(), 1);
+
+    assert_ok_json(&run_ro(ws, h, &["idea", "capture", "--id", "IDEA-1", "--title", "Idea One", "--json"]), "idea capture");
+    assert_ok_json(&run_ro(ws, h, &["idea", "list", "--history", "--json"]), "idea list --history");
+    assert_ok_json(&run_ro(ws, h, &["plan", "create", "--id", "PLAN-1", "--title", "Plan One", "--json"]), "plan create");
+    assert_ok_json(&run_ro(ws, h, &["plan", "list", "--history", "--json"]), "plan list --history");
+    assert_err_json(&run_ro(ws, h, &["goals", "--json"]), "invalid_argument", "plural goals refused");
+    assert_err_json(&run_ro(ws, h, &["ideas", "--json"]), "invalid_argument", "plural ideas refused");
+    assert_err_json(&run_ro(ws, h, &["outcomes", "--json"]), "invalid_argument", "plural outcomes refused");
 }
 
 

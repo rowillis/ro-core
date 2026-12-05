@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0",
+  "id": "B-357ca283",
+  "statement": "ro provides standalone bug report|resolve (.ro/bugs/ BUG-NNNN linking/unlinking behavior Defect status) and bugs [--stranded], justified cumulative work done with --changed-paths/--why aliases, atomic area rename|merge conserving outcomes, CON-01 outcome amend|reject|retire (Proposed-only reject unlinking referencing behaviors), and singular --history filtering across goal, idea, plan, outcome, behavior, and finding list subcommands with no plural top-level aliases.",
+  "status": "active",
+  "applies_to": ["crates/ro-core/src/engine/slice2.rs","crates/ro-core/src/engine.rs","crates/ro-core/src/types.rs","crates/ro-cli/src/args.rs","crates/ro-cli/src/commands.rs"],
+  "creation": {
+    "at": "2026-12-05T13:44:25.896Z",
+    "head_commit": "880f9f98d2faf03184e03088e5c94f250edb1238",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:c31631d962c298229a8afe4e48f3574180f8d25865cc67ee96095ca50cd6825b",
+    "declarations": []
+  },
+  "supports": ["O-c69e92fb"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort"
+  },
+  "created_at": "2026-12-05T13:44:25.896Z",
+  "updated_at": "2026-12-05T13:47:05.355Z",
+  "file_grain": [
+    {
+      "path": "crates/ro-core/src/engine/slice2.rs",
+      "why": "Rust source not declaration-parsed by controller; bug_report, bug_resolve, bugs_report, area_rename, area_merge, outcome_amend, outcome_retire, and outcome_reject are anchored at module top with governs: B-357ca283."
+    },
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Rust source not declaration-parsed by controller; work_done justified completion and cumulative path merging live here."
+    },
+    {
+      "path": "crates/ro-core/src/types.rs",
+      "why": "Rust source not declaration-parsed by controller; defines BugStatus, BugRecord, DefectBehaviorRow, DefectGoalRow, BugsReport, and LifecycleStatus::Rejected."
+    },
+    {
+      "path": "crates/ro-cli/src/args.rs",
+      "why": "Rust source not declaration-parsed by controller; registers closed flags (--stranded, --history, --changed-paths, --behavior, --repro, --resolution, --from, --into, --reason)."
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "Rust source not declaration-parsed by controller; dispatches bug/bugs, area rename|merge, outcome amend|reject|retire, justified work done, and singular --history list commands anchored with governs: B-357ca283."
+    }
+  ],
+  "amended_by": [
+    "GOAL-2026-12-batch-2b-slice-2-write-guards-effort"
+  ],
+  "last_amended": {
+    "at": "2026-12-05T13:47:05.355Z",
+    "goal_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort"
+  }
+}

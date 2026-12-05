@@ -1,8 +1,12 @@
-// verifies: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4, B-f8c74d39
+// verifies: B-01c55bde, B-357ca283, B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4, B-f8c74d39
 //! Batch 2B Slice 2 engine tests: referential and closed-goal write guards, `Effort to fix`
 //! estimates, dual-route single-use retirement and waivers, standalone defect reports, area and
 //! outcome maintenance, and justified work completion.
 
+use std::collections::BTreeSet;
+
+use rand::rngs::StdRng;
+use rand::{Rng, SeedableRng};
 use ro_authority::tty::{InteractiveConfirmationReader, TtyPromptRequest};
 use ro_authority::verifier::ApprovalSubmission;
 use ro_core::acceptance::BeforeYouAcceptReport;
@@ -662,7 +666,7 @@ fn outcome_amend_reject_and_retire_follow_lifecycle_rules() {
         "not_found"
     );
 
-    // Reject: Proposed only, non-empty reason, behaviors referencing it are unlinked.
+    // Reject: Proposed only, non-empty reason, behaviors referencing it are unlinked (both primary and secondary supports).
     assert_eq!(
         code(eng.outcome_reject("O-1", "no", "lead", home.path(), human())),
         "invalid_state_transition"
@@ -671,9 +675,42 @@ fn outcome_amend_reject_and_retire_follow_lifecycle_rules() {
         code(eng.outcome_reject("O-PROPOSED", "  ", "lead", home.path(), human())),
         "invalid_argument"
     );
-    eng.behavior_add("B-P", "O-1", "multi", vec!["src/m.rs".to_string()]).unwrap();
+    // Persist legacy behaviors referencing O-PROPOSED (primary only and secondary in supports) to prove unlinking.
+    let legacy_primary = ro_store::store::BehaviorRecord {
+        schema_version: ro_store::store::STORE_SCHEMA_VERSION.to_string(),
+        behavior_id: "B-PROP-PRIM".to_string(),
+        outcome_id: "O-PROPOSED".to_string(),
+        supports: Vec::new(),
+        statement: "Primary ref to proposed".to_string(),
+        status: BehaviorStatus::Active,
+        applies_to: vec!["src/p1.rs".to_string()],
+        last_acknowledged: None,
+        created_at: "2026-12-01T00:00:00Z".to_string(),
+        updated_at: "2026-12-01T00:00:00Z".to_string(),
+    };
+    eng.store().write_behavior(&legacy_primary).unwrap();
+    let legacy_multi = ro_store::store::BehaviorRecord {
+        schema_version: ro_store::store::STORE_SCHEMA_VERSION.to_string(),
+        behavior_id: "B-PROP-MULTI".to_string(),
+        outcome_id: "O-1".to_string(),
+        supports: vec!["O-1".to_string(), "O-PROPOSED".to_string()],
+        statement: "Multi ref to proposed".to_string(),
+        status: BehaviorStatus::Active,
+        applies_to: vec!["src/p2.rs".to_string()],
+        last_acknowledged: None,
+        created_at: "2026-12-01T00:00:00Z".to_string(),
+        updated_at: "2026-12-01T00:00:00Z".to_string(),
+    };
+    eng.store().write_behavior(&legacy_multi).unwrap();
     let (rej, _) = eng.outcome_reject("O-PROPOSED", "not wanted", "lead", home.path(), human()).unwrap();
     assert_eq!(rej.status, LifecycleStatus::Rejected);
+    let after_behaviors = eng.behavior_list(None, None, None).unwrap();
+    let b_prim = after_behaviors.iter().find(|b| b.behavior_id == "B-PROP-PRIM").unwrap();
+    assert_eq!(b_prim.outcome_id, "");
+    assert!(b_prim.supports.is_empty());
+    let b_multi = after_behaviors.iter().find(|b| b.behavior_id == "B-PROP-MULTI").unwrap();
+    assert_eq!(b_multi.outcome_id, "O-1");
+    assert!(b_multi.supports.is_empty());
     assert_eq!(
         code(eng.outcome_reject("O-PROPOSED", "again", "lead", home.path(), human())),
         "invalid_state_transition"
@@ -718,4 +755,267 @@ fn work_done_requires_a_summary_or_paths_and_merges_paths_cumulatively() {
     goal.status = GoalStatus::Satisfied;
     eng.store().write_goal(&goal).unwrap();
     assert_eq!(code(eng.work_done("GOAL-1", &w.id, vec![], "late", "agent")), "invalid_state_transition");
+}
+
+#[test]
+fn seeded_write_guards_effort_area_conservation_and_work_paths_property() {
+    let (_d, home, eng) = setup(&["GOAL-1"]);
+    let mut rng = StdRng::seed_from_u64(0xB2B2_0001);
+    let mut live_areas: Vec<String> = vec!["AREA-1".to_string()];
+    let mut next_area = 2usize;
+    let mut next_outcome = 1usize;
+    let w = eng.work_add("GOAL-1", "prop-work", "engineering", "implement", vec![], "lead").unwrap();
+    eng.work_start("GOAL-1", &w.id, "agent").unwrap();
+
+    for step in 0..80usize {
+        match rng.gen_range(0..6) {
+            0 => {
+                // Add a new area.
+                let aid = format!("AREA-{next_area}");
+                next_area += 1;
+                eng.area_add(&aid, &format!("Area {aid}"), "seeded").unwrap();
+                live_areas.push(aid);
+            }
+            1 if !live_areas.is_empty() => {
+                // Rename a live area to a fresh ID or collide with an existing one.
+                let idx = rng.gen_range(0..live_areas.len());
+                let src = live_areas[idx].clone();
+                if rng.gen_bool(0.6) {
+                    let dst = format!("AREA-R{next_area}");
+                    next_area += 1;
+                    eng.area_rename(&src, &dst).unwrap();
+                    live_areas[idx] = dst;
+                } else {
+                    let dst = live_areas[rng.gen_range(0..live_areas.len())].clone();
+                    let err = eng.area_rename(&src, &dst).unwrap_err();
+                    assert!(matches!(err.code_str(), "invalid_argument" | "invalid_state_transition"));
+                }
+            }
+            2 if live_areas.len() >= 2 => {
+                // Merge one live area into another; self-merge refuses.
+                let i = rng.gen_range(0..live_areas.len());
+                let j = rng.gen_range(0..live_areas.len());
+                let src = live_areas[i].clone();
+                let dst = live_areas[j].clone();
+                if i == j {
+                    assert_eq!(code(eng.area_merge(&src, &dst)), "invalid_argument");
+                } else {
+                    eng.area_merge(&src, &dst).unwrap();
+                    live_areas.remove(i);
+                }
+            }
+            3 => {
+                // Outcome add against valid live area OR bogus/empty area.
+                let oid = format!("O-S{next_outcome}");
+                next_outcome += 1;
+                if rng.gen_bool(0.5) && !live_areas.is_empty() {
+                    let area = live_areas[rng.gen_range(0..live_areas.len())].clone();
+                    eng.outcome_add(&oid, &format!("Statement {step}"), Some(area), vec![]).unwrap();
+                } else {
+                    let bad_area = if rng.gen_bool(0.5) { "AREA-MISSING" } else { "   " };
+                    let err = eng.outcome_add(&oid, "bad", Some(bad_area.to_string()), vec![]).unwrap_err();
+                    assert!(matches!(err.code_str(), "not_found" | "invalid_argument"));
+                }
+            }
+            4 => {
+                // Finding add with random valid/invalid effort_to_fix.
+                let levels = ["trivial", "small", "medium", "large", "huge", ""];
+                let lvl = levels[rng.gen_range(0..levels.len())];
+                let note = match rng.gen_range(0..3) {
+                    0 => None,
+                    1 => Some("1 file (~5m)"),
+                    _ => Some("   "),
+                };
+                match build_effort_to_fix(Some(lvl), note) {
+                    Ok(est) => {
+                        let rec = eng
+                            .finding_add_with_effort(
+                                "GOAL-1",
+                                format!("F-{step}"),
+                                FindingSeverity::Advisory,
+                                "seeded",
+                                None,
+                                est,
+                                "agent",
+                            )
+                            .unwrap();
+                        assert!(rec.effort_to_fix.is_some());
+                    }
+                    Err(e) => assert_eq!(e.code_str(), "invalid_finding_effort"),
+                }
+            }
+            _ => {
+                // Work done cumulative path merges without duplicates + workspace escape refusal.
+                if rng.gen_bool(0.3) {
+                    assert_eq!(
+                        code(eng.work_done("GOAL-1", &w.id, vec!["../escape.rs".to_string()], "bad", "agent")),
+                        "path_outside_workspace"
+                    );
+                } else {
+                    let p = format!("src/f{}.rs", rng.gen_range(0..5));
+                    let updated = eng.work_done("GOAL-1", &w.id, vec![p], format!("pass {step}"), "agent").unwrap();
+                    let uniq: BTreeSet<&str> = updated.changed_paths.iter().map(String::as_str).collect();
+                    assert_eq!(uniq.len(), updated.changed_paths.len(), "no duplicate changed_paths");
+                }
+            }
+        }
+
+        // Invariants hold after EVERY step: zero dangling area links, zero invalid effort entries.
+        let area_map: std::collections::BTreeMap<String, LifecycleStatus> = eng
+            .area_list()
+            .unwrap()
+            .into_iter()
+            .map(|a| (a.id, a.status))
+            .collect();
+        for o in eng.outcome_list().unwrap() {
+            if let Some(ref aid) = o.area_id {
+                let st = area_map.get(aid).expect("outcome area_id must exist");
+                assert!(
+                    !matches!(st, LifecycleStatus::Retired | LifecycleStatus::Rejected),
+                    "outcome {} points to {:?} area {}",
+                    o.id,
+                    st,
+                    aid
+                );
+            }
+        }
+        let detail = eng.goal_get("GOAL-1").unwrap().detail;
+        for f in &detail.findings {
+            if let Some(ref eff) = f.effort_to_fix {
+                if let Some(ref n) = eff.scope_note {
+                    assert!(!n.trim().is_empty());
+                }
+            }
+        }
+    }
+    let _ = home;
+}
+
+#[test]
+fn seeded_single_use_bound_authorizations_and_nfc_rationale_property() {
+    let (_d, _home, eng) = setup(&["GOAL-1"]);
+    let mut rng = StdRng::seed_from_u64(0xB2B2_0002);
+
+    // NFC composed vs NFD decomposed rationales (e.g. "café" = U+00E9 vs "cafe\u{0301}").
+    let nfc_pairs = [
+        ("résumé obsolete", "re\u{0301}sume\u{0301} obsolete"),
+        ("naïve check waived", "nai\u{0308}ve check waived"),
+        ("café note deferred", "cafe\u{0301} note deferred"),
+    ];
+
+    for i in 0..18usize {
+        let (composed, decomposed) = nfc_pairs[i % nfc_pairs.len()];
+        let kind = i % 3;
+        match kind {
+            0 => {
+                let bid = format!("B-P{i}");
+                eng.behavior_add(&bid, "O-1", format!("Beh {i}"), vec![format!("src/b{i}.rs")]).unwrap();
+                let (dec, prop) = bound_authorization(&eng, "GOAL-1", "behavior_retire", &bid, composed);
+                // Mismatched rationale always fails with human_approval_required without consuming.
+                assert_eq!(
+                    code(eng.behavior_retire_authorized(BehaviorRetireInput {
+                        behavior_id: &bid,
+                        goal_id: Some("GOAL-1"),
+                        why: Some("different text"),
+                        actor: "agent",
+                        route: WaiverRoute::Bound { decision_id: &dec, proposal_id: &prop },
+                    })),
+                    "human_approval_required"
+                );
+                // NFD-decomposed equivalent (or omitted --why) succeeds once.
+                let why_arg = if rng.gen_bool(0.5) { Some(decomposed) } else { None };
+                let (rec, _) = eng
+                    .behavior_retire_authorized(BehaviorRetireInput {
+                        behavior_id: &bid,
+                        goal_id: Some("GOAL-1"),
+                        why: why_arg,
+                        actor: "agent",
+                        route: WaiverRoute::Bound { decision_id: &dec, proposal_id: &prop },
+                    })
+                    .unwrap();
+                assert_eq!(rec.status, BehaviorStatus::Retired);
+                // Reuse always refuses with approval_stale.
+                assert_eq!(
+                    code(eng.behavior_retire_authorized(BehaviorRetireInput {
+                        behavior_id: &bid,
+                        goal_id: Some("GOAL-1"),
+                        why: None,
+                        actor: "agent",
+                        route: WaiverRoute::Bound { decision_id: &dec, proposal_id: &prop },
+                    })),
+                    "approval_stale"
+                );
+            }
+            1 => {
+                let w = eng.work_add("GOAL-1", format!("W-{i}"), "engineering", "implement", vec![], "lead").unwrap();
+                let (dec, prop) = bound_authorization(&eng, "GOAL-1", "work_waive", &w.id, composed);
+                assert_eq!(
+                    code(eng.work_waive(WorkWaiveInput {
+                        goal_id: "GOAL-1",
+                        work_id: &w.id,
+                        why: Some("altered"),
+                        actor: "agent",
+                        route: WaiverRoute::Bound { decision_id: &dec, proposal_id: &prop },
+                    })),
+                    "human_approval_required"
+                );
+                let why_arg = if rng.gen_bool(0.5) { Some(decomposed) } else { None };
+                let (rec, _) = eng
+                    .work_waive(WorkWaiveInput {
+                        goal_id: "GOAL-1",
+                        work_id: &w.id,
+                        why: why_arg,
+                        actor: "agent",
+                        route: WaiverRoute::Bound { decision_id: &dec, proposal_id: &prop },
+                    })
+                    .unwrap();
+                assert_eq!(rec.status, WorkItemStatus::Waived);
+                assert_eq!(
+                    code(eng.work_waive(WorkWaiveInput {
+                        goal_id: "GOAL-1",
+                        work_id: &w.id,
+                        why: None,
+                        actor: "agent",
+                        route: WaiverRoute::Bound { decision_id: &dec, proposal_id: &prop },
+                    })),
+                    "approval_stale"
+                );
+            }
+            _ => {
+                let f = eng.finding_add("GOAL-1", format!("F-{i}"), FindingSeverity::Advisory, "why", "agent").unwrap();
+                let (dec, prop) = bound_authorization(&eng, "GOAL-1", "finding_waive", &f.id, composed);
+                assert_eq!(
+                    code(eng.finding_waive_authorized(FindingWaiveInput {
+                        goal_id: "GOAL-1",
+                        finding_id: &f.id,
+                        why: Some("altered"),
+                        actor: "agent",
+                        route: WaiverRoute::Bound { decision_id: &dec, proposal_id: &prop },
+                    })),
+                    "human_approval_required"
+                );
+                let why_arg = if rng.gen_bool(0.5) { Some(decomposed) } else { None };
+                let (rec, _) = eng
+                    .finding_waive_authorized(FindingWaiveInput {
+                        goal_id: "GOAL-1",
+                        finding_id: &f.id,
+                        why: why_arg,
+                        actor: "agent",
+                        route: WaiverRoute::Bound { decision_id: &dec, proposal_id: &prop },
+                    })
+                    .unwrap();
+                assert_eq!(rec.status, FindingStatus::Waived);
+                assert_eq!(
+                    code(eng.finding_waive_authorized(FindingWaiveInput {
+                        goal_id: "GOAL-1",
+                        finding_id: &f.id,
+                        why: None,
+                        actor: "agent",
+                        route: WaiverRoute::Bound { decision_id: &dec, proposal_id: &prop },
+                    })),
+                    "approval_stale"
+                );
+            }
+        }
+    }
 }

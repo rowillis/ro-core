@@ -12,7 +12,7 @@ use ro_authority::keystore::{
 };
 use ro_authority::trust_root::read_approval_receipts;
 use ro_authority::tty::{InteractiveConfirmationReader, TtyPromptRequest};
-use ro_authority::verifier::AuthorityVerifier;
+use ro_authority::verifier::{ApprovalSubmission, AuthorityVerifier};
 use ro_core::clock::Clock;
 use ro_core::engine::{CreateGoalInput, RoEngine};
 use ro_core::types::RepoCapabilities;
@@ -150,6 +150,7 @@ fn staged_ro_mcp_bin(_home: &Path) -> PathBuf {
 fn setup_repo(clock: &dyn Clock) -> (TempDir, TempDir, String) {
     let ws = TempDir::new().expect("temp workspace");
     let home = TempDir::new().expect("temp home");
+    let tty = ApprovingTtyReader;
     let engine = RoEngine::init(
         ws.path(),
         "mcp-test-repo",
@@ -157,9 +158,10 @@ fn setup_repo(clock: &dyn Clock) -> (TempDir, TempDir, String) {
         RepoCapabilities::default(),
         clock,
     )
-    .expect("init repo");
+    .expect("init repo")
+    .with_tty_reader(&tty);
 
-    // Seed an area, outcome, and active goal so read & staged-mutation tools have real state.
+    // Seed an area, confirmed outcome, and active goal so read & staged-mutation tools have real state.
     engine
         .area_add("AREA-mcp", "MCP Area", "MCP tests")
         .expect("area_add");
@@ -171,6 +173,16 @@ fn setup_repo(clock: &dyn Clock) -> (TempDir, TempDir, String) {
             vec!["Zero out-of-workspace reads".to_string()],
         )
         .expect("outcome_add");
+    engine
+        .outcome_confirm(
+            "OUT-mcp",
+            "tester",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "human-approver".to_string(),
+            },
+        )
+        .expect("outcome_confirm");
     engine
         .goal_create(CreateGoalInput {
             goal_id: "GOAL-mcp-1".to_string(),
@@ -679,8 +691,8 @@ fn sc0002_read_tools_return_workspace_json_directly_and_mutations_require_staged
         "mutation must be committed after CON-01 confirmation"
     );
     let receipts = read_approval_receipts(&ws.path().join(".ro")).expect("receipts");
-    assert_eq!(receipts.len(), 1);
-    assert_eq!(receipts[0].action_digest, envelope.action_digest);
+    assert_eq!(receipts.len(), 2);
+    assert_eq!(receipts.last().unwrap().action_digest, envelope.action_digest);
 }
 
 #[test]
@@ -1045,6 +1057,112 @@ fn slice2_mcp_finding_add_consequence_validation_and_ro_status_shape_preserved()
         saved.consequence.as_deref(),
         Some("Throughput stays capped at 50 ops/sec until batching lands")
     );
+}
+
+// verifies: B-01c55bde, B-4dbe8dfe, B-1c3cce70
+#[test]
+fn batch_2b_slice_2_mcp_finding_effort_and_goal_get_parity() {
+    let clock = TestFixedClock(1_796_250_000);
+    let (ws, home, _repo_id) = setup_repo(&clock);
+    let tty = ApprovingTtyReader;
+    let mut server = McpServer::new(ws.path(), home.path(), &clock)
+        .expect("server")
+        .with_tty_reader(&tty);
+
+    // Static 15-tool allowlist remains intact.
+    assert_eq!(ro_mcp::registry::static_capability_manifest().tools.len(), 15);
+
+    // Unknown extra properties on ro_finding_add still return MCP invalid_params (-32602).
+    let unknown_key = rpc_call_tool(
+        &mut server,
+        401,
+        "ro_finding_add",
+        json!({
+            "goal_id": "GOAL-mcp-1",
+            "summary": "Extra key test",
+            "why": "Check reject_unknown_keys",
+            "effort": "small",
+            "unknown_extra": true,
+            "blocking": false,
+            "actor": "mcp-agent"
+        }),
+    );
+    assert_eq!(unknown_key["error"]["code"], -32602);
+    assert_eq!(error_code(&unknown_key), "invalid_params");
+
+    // Invalid effort, empty scope_note, orphan scope_note, or non-string effort -> invalid_finding_effort.
+    for bad_args in [
+        json!({
+            "goal_id": "GOAL-mcp-1", "summary": "Bad effort", "why": "Test",
+            "effort": "massive", "blocking": false, "actor": "mcp-agent"
+        }),
+        json!({
+            "goal_id": "GOAL-mcp-1", "summary": "Empty scope", "why": "Test",
+            "effort": "small", "scope_note": "   ", "blocking": false, "actor": "mcp-agent"
+        }),
+        json!({
+            "goal_id": "GOAL-mcp-1", "summary": "Orphan scope", "why": "Test",
+            "scope_note": "1 file", "blocking": false, "actor": "mcp-agent"
+        }),
+        json!({
+            "goal_id": "GOAL-mcp-1", "summary": "Non-string effort", "why": "Test",
+            "effort": 42, "blocking": false, "actor": "mcp-agent"
+        }),
+    ] {
+        let resp = rpc_call_tool(&mut server, 402, "ro_finding_add", bad_args);
+        assert_eq!(error_code(&resp), "invalid_finding_effort", "{resp}");
+    }
+
+    // Valid effort + scope_note stages, commits, and is exposed on ro_goal_get detail.findings.
+    let stage = rpc_call_tool(
+        &mut server,
+        403,
+        "ro_finding_add",
+        json!({
+            "goal_id": "GOAL-mcp-1",
+            "summary": "Estimated MCP finding",
+            "why": "Verify effort_to_fix round-trip",
+            "consequence": "Slows review triage",
+            "effort": "small",
+            "scope_note": "  1-2 files + unit test (~15 min)  ",
+            "blocking": false,
+            "actor": "mcp-agent"
+        }),
+    );
+    assert!(stage.get("error").is_none(), "stage failed: {stage}");
+    let env: StagedMutationEnvelope =
+        serde_json::from_value(stage["result"]["envelope"].clone()).expect("envelope");
+    let commit = rpc_call_tool(
+        &mut server,
+        404,
+        "ro_stage_confirm",
+        json!({
+            "stage_id": env.stage_id,
+            "action_digest": env.action_digest,
+            "interactive_tty_approver_id": "solo-human"
+        }),
+    );
+    assert!(commit.get("error").is_none(), "commit failed: {commit}");
+    assert_eq!(
+        commit["result"]["result"]["finding"]["effort_to_fix"],
+        json!({ "effort": "small", "scope_note": "1-2 files + unit test (~15 min)" })
+    );
+
+    let goal_get = rpc_call_tool(&mut server, 405, "ro_goal_get", json!({ "goal_id": "GOAL-mcp-1" }));
+    assert!(goal_get.get("error").is_none(), "ro_goal_get failed: {goal_get}");
+    let findings = goal_get["result"]["data"]["detail"]["findings"]
+        .as_array()
+        .expect("detail.findings array");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(
+        findings[0]["effort_to_fix"],
+        json!({ "effort": "small", "scope_note": "1-2 files + unit test (~15 min)" })
+    );
+
+    // ro_status shape remains unchanged (no before_you_accept).
+    let status = rpc_call_tool(&mut server, 406, "ro_status", json!({ "goal_id": "GOAL-mcp-1" }));
+    assert!(status.get("error").is_none());
+    assert!(status["result"]["data"].get("before_you_accept").is_none());
 }
 
 // verifies: B-c85c32f6
