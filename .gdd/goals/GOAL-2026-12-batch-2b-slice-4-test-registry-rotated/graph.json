@@ -511,6 +511,46 @@
       },
       "created_at": "2026-12-05T18:57:18.063Z",
       "updated_at": "2026-12-05T18:57:18.063Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+        "fingerprint": "sha256:0a6e2cab96e02925060744185377f5485e19cfdc086e90dfc69beda32798dff8",
+        "commit": "ed85e4c0e04f5c545eaaa44f9cf62e742edc3956",
+        "dirty": false,
+        "tests": 3,
+        "passed": 3,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 65669,
+        "run_id": "RUN-20261205T190116Z-ed85e4c0",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 6,
+        "registry_digest": "ffa3e6f7f76acfe344788992b9be5908f258533b580e739ed18dac641395590e",
+        "entries_pass": 7,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 7,
+        "summary": "Controller ran 3 selected registry entries and scored 3 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T190116Z-ed85e4c0.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "0e7e8356f145504d6724aac44b24cef088e9f71eafcb5fc48752f5727ba08599"
+      },
+      "created_at": "2026-12-05T19:01:16.127Z",
+      "updated_at": "2026-12-05T19:01:16.127Z"
     }
   ],
   "edges": [
@@ -657,11 +697,17 @@
       "target": "FIND-0001",
       "relation": "verifies",
       "created_at": "2026-12-05T18:57:18.063Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:01:16.127Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 5,
+    "EVD": 6,
     "FIND": 5,
     "DEC": 1,
     "RISK": 1,
