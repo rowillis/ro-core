@@ -1632,7 +1632,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-05T19:27:15.305Z"
         },
-        "resolution": "Updated pushed_goal_branches in crates/ro-cli/src/hooks.rs to compute squash-merge diff base from merge-base(tip, new_sha) (skipping base == new_sha and preferring strictly newer merge-base(tip, old_sha) on non-fast-forward pushes), updated invariant I6 in docs/invariants/batch-2b-slice-4.md, and added regression + seeded property tests in crates/ro-cli/tests/ro_cli_e2e.rs."
+        "resolution": "Updated pushed_goal_branches in crates/ro-cli/src/hooks.rs to compute squash-merge diff base from merge-base(tip, new_sha) (skipping base == new_sha and preferring strictly newer merge-base(tip, old_sha) on non-fast-forward pushes), updated invariant I6 in docs/invariants/batch-2b-slice-4.md, and added regression + seeded property tests in crates/ro-cli/tests/ro_cli_e2e.rs.",
+        "independent_assessment": {
+          "finding_id": "FIND-0005",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Cutting a WIP goal/* branch from an unpushed local main commit (or merging local main into an unmerged WIP goal/* branch) and then pushing main is an ordinary git workflow that triggers the installed ro pre-push hook.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/hooks.rs:669-693",
+                "input_origin": "Pre-fix vs HEAD pushed_goal_branches squash-merge base calculation",
+                "expected": "Unmerged WIP goal/* branches descending from unpushed main commits must not be flagged as carried when pushing main.",
+                "observed": "Prior code diffed against merge-base(tip, old_sha), including unpushed main blobs from old_sha..new_sha in the branch diff and triggering false close_gate_refused failures."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-de55f027",
+            "rationale": "Falsely blocking pushes to main for unmerged WIP goal/* branches directly violated SC-0003, SC-0004, and O-de55f027's promise of accurate git close-check hooks.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/hooks.rs:669-733",
+                "input_origin": "pushed_goal_branches -> hooks_run close_check_readonly_with_source call path",
+                "expected": "hooks run --hook pre-push exits 0 (skipped: no_inflight_goal) when no newly carried eligible goal fails.",
+                "observed": "A false positive in pushed_goal_branches routed unmerged WIP goals into CloseCheckSource::Hook, causing exit 1 close_gate_refused on clean pushes to main."
+              }
+            ]
+          },
+          "rationale": "Coder adjudication 'fixed' is independently confirmed. pushed_goal_branches at crates/ro-cli/src/hooks.rs:669-693 now computes merge-base(tip, new_sha), skips strictly downstream branches where base == new_sha (covering both branches cut from new_sha and branches that merged main), excludes intermediate unpushed main commits (e.g. cut from M1 when pushing M0..M2), and on non-fast-forward pushes prefers a strictly newer merge-base(tip, old_sha). Checked pre-merge-commit/pre-commit sibling logic (lines 792-810): it uses commit reachability relative to HEAD and does not share the squash-base bug. New regression test slice4_hooks_pre_push_unmerged_wip_goal_from_unpushed_main_not_carried (5 scenarios including positive squash control and force-push) and seeded property test seeded_property_hooks_pre_push_carried_goal_detection_with_unpushed_main (crates/ro-cli/tests/ro_cli_e2e.rs:9662-9947) pass under clean controller gate T-12d562c8 (EVD-0026).",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-cli/src/hooks.rs:669-693",
+              "input_origin": "HEAD implementation of pushed_goal_branches",
+              "expected": "Base uses merge-base(tip, new_sha), skips base == new_sha, and handles non-FF pushes without falsely matching unpushed main commits.",
+              "observed": "Lines 674-693 compute merge-base(tip, new_sha), continue if base.is_empty() || base == new_sha, and when known_old && !old_is_ancestor_of_new upgrade base to old_base iff is_ancestor(base, old_base)."
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-cli/tests/ro_cli_e2e.rs:9662-9947",
+              "input_origin": "HEAD regression and seeded property tests in ro_cli_e2e.rs",
+              "expected": "Tests cover WIP cut from M1, WIP merging M1, pushing M0..M2, positive squash detection, force-push, and 12 seeded random git graphs.",
+              "observed": "Both #[test] functions are present without #[ignore], verify pushed_goal_branches and CLI hooks run exit codes/JSON payloads, and match exact ground truth."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0026",
+              "input_origin": "Controller gate run RUN-20261205T193512Z-15677dc2 for T-12d562c8 (crates/ro-cli/tests/ro_cli_e2e.rs)",
+              "expected": "T-12d562c8 passes on clean commit after the FIND-0005 repair.",
+              "observed": "T-12d562c8 recorded run_pass at commit 15677dc22276c0737917c63f0de02f0bba34aecd (dirty=false) in registry revision 8."
+            }
+          ],
+          "transcript_fingerprint": "sha256:d03a9486dc59f17cb19eeb3b9caeec3291d591d3f983c3d86ece5ed03d090f9c"
+        }
       },
       "created_at": "2026-12-05T19:20:50.624Z",
       "updated_at": "2026-12-05T19:27:15.305Z"
@@ -1701,7 +1757,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-05T19:31:37.292Z"
         },
-        "resolution": "Updated RoEngine::plan_emit and RoEngine::plan_to_goal in crates/ro-core/src/engine/slice3.rs to use self.effective_default_retry_limit() instead of DEFAULT_WORK_RETRY_LIMIT, updated invariant I7 in docs/invariants/batch-2b-slice-4.md, and added seeded property test seeded_property_plan_emit_and_plan_to_goal_inherit_effective_default_retry_limit in crates/ro-core/tests/batch_2b_slice_4_properties.rs."
+        "resolution": "Updated RoEngine::plan_emit and RoEngine::plan_to_goal in crates/ro-core/src/engine/slice3.rs to use self.effective_default_retry_limit() instead of DEFAULT_WORK_RETRY_LIMIT, updated invariant I7 in docs/invariants/batch-2b-slice-4.md, and added seeded property test seeded_property_plan_emit_and_plan_to_goal_inherit_effective_default_retry_limit in crates/ro-core/tests/batch_2b_slice_4_properties.rs.",
+        "independent_assessment": {
+          "finding_id": "FIND-0006",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Configuring default_retry_limit via ro config set and then emitting goals from reviewed plans via ro plan emit or ro plan to-goal is a primary, ordinary delivery workflow.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine/slice3.rs:2003,2059,2381,2404",
+                "input_origin": "Pre-fix vs HEAD work-item construction in plan_emit and plan_to_goal",
+                "expected": "Plan-emitted work items inherit .ro/repo.json defaults.default_retry_limit.",
+                "observed": "Prior code hardcoded DEFAULT_WORK_RETRY_LIMIT (3) in both plan_emit and plan_to_goal, silently ignoring repo defaults."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-de55f027",
+            "rationale": "Silently ignoring configured .ro/repo.json defaults.default_retry_limit in plan_emit and plan_to_goal directly broke SC-0003 and O-de55f027's promise of ergonomic repo-level default configuration.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine/slice3.rs:2059,2404",
+                "input_origin": "WorkItemRecord retry_limit initialization in plan_emit and plan_to_goal",
+                "expected": "Emitted work items receive the configured effective_default_retry_limit().",
+                "observed": "Every plan-emitted work item previously received hardcoded retry_limit=3 regardless of ro config set --key default_retry_limit."
+              }
+            ]
+          },
+          "rationale": "Coder adjudication 'fixed' is independently confirmed. Both RoEngine::plan_emit (crates/ro-core/src/engine/slice3.rs:2003,2059) and RoEngine::plan_to_goal (crates/ro-core/src/engine/slice3.rs:2381,2404) now call self.effective_default_retry_limit(), matching work_add_with_retry_limit (crates/ro-core/src/engine.rs:1335). Sibling audit across the whole workspace found all WorkItemRecord constructors: engine.rs:1350, slice3.rs:2047, slice3.rs:2392 (all now use effective_default_retry_limit), adversarial.rs:1189 (unit test fixture only), and migrate.rs:1291 (legacy GDD import). Checked other repo defaults (max_run_steps in commands.rs:5206, require_certification in engine.rs:6737, require_test_registry in engine.rs:6682): no unfixed siblings exist. New seeded property test seeded_property_plan_emit_and_plan_to_goal_inherit_effective_default_retry_limit (crates/ro-core/tests/batch_2b_slice_4_properties.rs:803-1002) passes under clean controller gate T-89370f16 (EVD-0026).",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/engine/slice3.rs:2003,2059,2381,2404",
+              "input_origin": "HEAD plan_emit and plan_to_goal constructors",
+              "expected": "Both functions bind default_retry_limit = self.effective_default_retry_limit() and assign retry_limit: default_retry_limit.",
+              "observed": "Lines 2003/2059 and 2381/2404 call self.effective_default_retry_limit() and assign it to every emitted WorkItemRecord."
+            },
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/tests/batch_2b_slice_4_properties.rs:803-1002",
+              "input_origin": "HEAD seeded property test verifying plan_emit (--slice and --all) and plan_to_goal retry_limit inheritance",
+              "expected": "Seeded property test checks default None and 15 configured retry limits across returned and reloaded goals.",
+              "observed": "seeded_property_plan_emit_and_plan_to_goal_inherit_effective_default_retry_limit tests None, 1, 3, 7, and 12 seeded random limits across plan_emit(--slice 1), plan_emit(--all), and plan_to_goal."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0026",
+              "input_origin": "Controller gate run RUN-20261205T193512Z-15677dc2 for T-89370f16 (crates/ro-core/tests/*.rs)",
+              "expected": "T-89370f16 passes on clean commit after the FIND-0006 repair.",
+              "observed": "T-89370f16 recorded run_pass at commit 15677dc22276c0737917c63f0de02f0bba34aecd (dirty=false) in registry revision 8."
+            }
+          ],
+          "transcript_fingerprint": "sha256:d03a9486dc59f17cb19eeb3b9caeec3291d591d3f983c3d86ece5ed03d090f9c"
+        }
       },
       "created_at": "2026-12-05T19:20:50.624Z",
       "updated_at": "2026-12-05T19:31:37.292Z"
@@ -1903,6 +2015,109 @@
       },
       "created_at": "2026-12-05T19:36:57.739Z",
       "updated_at": "2026-12-05T19:36:57.739Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-4-test-registry-rotated: [acp.rs](file:///Users/rodneywillis/development/ro-core-b2b-s4/crates/ro-cli/src/acp.rs#L1750) (`SC-0003` / `B-c759af3d`): `run_acp_v1_stdio_with_partial_provider` spawns the ACP agent binary with raw `cmd.spawn()` instead of `ro_exec::runner::retry_on_etxtbsy(|| cmd.spawn())`, so a transient `ETXTBSY` when `ro run` spawns `acp_stub_agent` is not retried. Reproducing command: invoke `ro run --role advisor --brief \"check\"` against an `acp-v1` rung pointing at a freshly written executable while a concurrent writer holds the binary open for write on Linux. **Effort to fix**: `Trivial` (~10 min, 1 call site in `crates/ro-cli/src/acp.rs`).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[acp.rs](file:///Users/rodneywillis/development/ro-core-b2b-s4/crates/ro-cli/src/acp.rs#L1750) (`SC-0003` / `B-c759af3d`): `run_acp_v1_stdio_with_partial_provider` spawns the ACP agent binary with raw `cmd.spawn()` instead of `ro_exec::runner::retry_on_etxtbsy(|| cmd.spawn())`, so a transient `ETXTBSY` when `ro run` spawns `acp_stub_agent` is not retried. Reproducing command: invoke `ro run --role advisor --brief \"check\"` against an `acp-v1` rung pointing at a freshly written executable while a concurrent writer holds the binary open for write on Linux. **Effort to fix**: `Trivial` (~10 min, 1 call site in `crates/ro-cli/src/acp.rs`).",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+          "round": 1,
+          "transcript_fingerprint": "sha256:d03a9486dc59f17cb19eeb3b9caeec3291d591d3f983c3d86ece5ed03d090f9c"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T19:42:55.164Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T19:42:55.164Z",
+      "updated_at": "2026-12-05T19:42:55.164Z"
+    },
+    {
+      "id": "FIND-0008",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-4-test-registry-rotated: [commands.rs](file:///Users/rodneywillis/development/ro-core-b2b-s4/crates/ro-cli/src/commands.rs#L3580-L3609) (`SC-0001`): `ro test configure --from <PATH>` and `--payload <JSON>` reject `--suite` and `-- <cmd>` conflicts, but silently ignore `--pattern`, `--fallback-coarse`, and `--api-key-env` if passed alongside `--from`/`--payload`. Reproducing command: `ro --workspace \"$ws\" --home \"$home\" test configure --payload '{\"schema_version\":\"1.0\",\"command\":[\"true\"]}' --pattern 'ignored/**' --fallback-coarse --approver alice --proof \"$proof\" --json`. **Effort to fix**: `Trivial` (~10 min, extend conflict guard in `crates/ro-cli/src/commands.rs` + unit test in `args.rs`).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "[commands.rs](file:///Users/rodneywillis/development/ro-core-b2b-s4/crates/ro-cli/src/commands.rs#L3580-L3609) (`SC-0001`): `ro test configure --from <PATH>` and `--payload <JSON>` reject `--suite` and `-- <cmd>` conflicts, but silently ignore `--pattern`, `--fallback-coarse`, and `--api-key-env` if passed alongside `--from`/`--payload`. Reproducing command: `ro --workspace \"$ws\" --home \"$home\" test configure --payload '{\"schema_version\":\"1.0\",\"command\":[\"true\"]}' --pattern 'ignored/**' --fallback-coarse --approver alice --proof \"$proof\" --json`. **Effort to fix**: `Trivial` (~10 min, extend conflict guard in `crates/ro-cli/src/commands.rs` + unit test in `args.rs`).",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+          "round": 1,
+          "transcript_fingerprint": "sha256:d03a9486dc59f17cb19eeb3b9caeec3291d591d3f983c3d86ece5ed03d090f9c"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T19:42:55.164Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T19:42:55.164Z",
+      "updated_at": "2026-12-05T19:42:55.164Z"
+    },
+    {
+      "id": "EVD-0033",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+        "fingerprint": "0e7e8356f145504d6724aac44b24cef088e9f71eafcb5fc48752f5727ba08599",
+        "summary": "Round 2 certification PASS (gemini-4-neon-high) with 0 gaps and 2 non-blocking minor findings FIND-0007..FIND-0008",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini/gemini-4-neon-high",
+        "certifier": "models.json#certifier",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:d03a9486dc59f17cb19eeb3b9caeec3291d591d3f983c3d86ece5ed03d090f9c",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:d03a9486dc59f17cb19eeb3b9caeec3291d591d3f983c3d86ece5ed03d090f9c",
+          "brief_fingerprint": "sha256:56117270c1e5de7b0a33d9c128b743d03976f39124fb921f05de2335beb36d4e",
+          "assessment_fingerprint": "191d78521bbe479227e7aa7865911e6dd5ed6273169b71599e60caeeefad7016",
+          "result": "certified",
+          "code_fingerprint": "7b0590e15bc97e4ae765ddb86aae946fd030c30e4d87d57a1afb0303b6c94c13",
+          "contract_fingerprint": "0d56808888e0a4704875fd1f45500dad6139e1801487b155cc5f4b4bba3041d2",
+          "receipt_event_id": "EVT-000070",
+          "receipt_fingerprint": "2ec868fb634fcb24b8054003401848e4a4c98c52d32fa3305c9d75eb4f63e19a"
+        },
+        "notes": [
+          "**Effort to fix summary (structured findings)**:",
+          "`F-hooks-pre-push-unpushed-main-false-positive` ([hooks.rs](file:///Users/rodneywillis/development/ro-core-b2b-s4/crates/ro-cli/src/hooks.rs#L668-L695)): `Small` (~20–30 min; update `base_ref` in `pushed_goal_branches` to `new_sha` with an `is_ancestor(new_sha, tip)` skip, plus 2 regression cases in `crates/ro-cli/tests/ro_cli_e2e.rs`).",
+          "`F-plan-emit-ignores-default-retry-limit` ([slice3.rs](file:///Users/rodneywillis/development/ro-core-b2b-s4/crates/ro-core/src/engine/slice3.rs#L2058), [slice3.rs](file:///Users/rodneywillis/development/ro-core-b2b-s4/crates/ro-core/src/engine/slice3.rs#L2402)): `Trivial` (~15 min; call `self.effective_default_retry_limit()` in `plan_emit` and `plan_to_goal`, plus a regression assertion in `crates/ro-core/tests/batch_2b_slice_4_properties.rs`).",
+          "**Combined effort**: `Small` (~45 min total; both fixes are localized, independent, and batch cleanly into one repair commit and targeted re-run of `T-12d562c8` and `T-89370f16`).",
+          "In [commands.rs](file:///Users/rodneywillis/development/ro-core-b2b-s4/crates/ro-cli/src/commands.rs#L3659-L3663), `ro test configure --suite ... -- <cmd>` builds its `CON-01` signature payload from untrimmed `patterns.join(\",\")` while storing trimmed strings in `path_globs`; trimming `patterns` before formatting `sig_payload` avoids digest mismatches if whitespace is passed around a glob.",
+          "In [commands.rs](file:///Users/rodneywillis/development/ro-core-b2b-s4/crates/ro-cli/src/commands.rs#L3525) and [slice4.rs](file:///Users/rodneywillis/development/ro-core-b2b-s4/crates/ro-core/src/engine/slice4.rs#L897), multi-glob suites are persisted into `TestRegistryEntry.pattern` as comma-joined strings (e.g. `Cargo.toml,Cargo.lock,**`); suite resolution itself reads `TestsConfigFile.suites[i].path_globs` directly, so resolution is unaffected, but `TestRegistryEntry.pattern` is then a composite display/dedup label rather than a single standalone glob.",
+          "Both repaired review gaps (`gaps:e001a720823ceb9f416645c686e07d48d6d7f6edeca5f91d2b873e50b2c13630` and `gaps:ee2ae60db371370beab9141b6aff6960c9468b0d8dacc720795b0530ca16204a`) are explicitly withdrawn via the JSON `corrections` array after verifying both code fixes and clean controller gate run `EVD-0026`.",
+          "Retained non-blocking minor findings and notes from `REV-0001` (`acp.rs:1750` raw `cmd.spawn()` for `acp-v1`, `commands.rs:3580-3609` `--pattern`/`--fallback-coarse`/`--api-key-env` conflict guard alongside `--from`/`--payload`, and the two prose/formatting notes) remain carried forward unchanged."
+        ]
+      },
+      "created_at": "2026-12-05T19:43:02.583Z",
+      "updated_at": "2026-12-05T19:43:02.583Z"
     }
   ],
   "edges": [
@@ -2235,12 +2450,18 @@
       "target": "SC-0004",
       "relation": "verifies",
       "created_at": "2026-12-05T19:36:57.739Z"
+    },
+    {
+      "source": "EVD-0033",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:43:02.583Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 33,
-    "FIND": 7,
+    "EVD": 34,
+    "FIND": 9,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
