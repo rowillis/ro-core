@@ -2091,7 +2091,7 @@
       "id": "FIND-0009",
       "type": "finding",
       "title": "Single-value --trigger and --human keep only the last value. A reserved person-tier trigger followed by a non-reserved one is silently dropped, so --no-human is accepted and the decision is recorded with requires_human=false. --human true --human false, which conflict, are accepted without invalid_argument (commands.rs:1417, 1488; args.rs:376-381). Root cause: ParsedArgs::opt silently takes the last value for repeated single-value options.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -2134,10 +2134,20 @@
           "producer": null,
           "at": "2026-12-05T04:40:15.334Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "ParsedArgs::parse now refuses a repeated single-value option (closed REPEATABLE_OPTIONS set keeps append behavior) and conflicting repeated boolean flags with invalid_argument, in args.rs; so --trigger a --trigger b, --human true --human false and --no-human --no-human=false no longer silently keep the last value. Test added in args.rs.",
+          "evidence": [
+            "EVD-0036"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-05T04:43:09.136Z"
+        },
+        "resolution": "ParsedArgs::parse now refuses a repeated single-value option (closed REPEATABLE_OPTIONS set keeps append behavior) and conflicting repeated boolean flags with invalid_argument, in args.rs; so --trigger a --trigger b, --human true --human false and --no-human --no-human=false no longer silently keep the last value. Test added in args.rs."
       },
       "created_at": "2026-12-05T04:40:15.334Z",
-      "updated_at": "2026-12-05T04:40:15.334Z"
+      "updated_at": "2026-12-05T04:43:09.136Z"
     },
     {
       "id": "FIND-0010",
@@ -2377,6 +2387,23 @@
       },
       "created_at": "2026-12-05T04:40:15.334Z",
       "updated_at": "2026-12-05T04:40:15.334Z"
+    },
+    {
+      "id": "EVD-0036",
+      "type": "evidence",
+      "title": "test pass for FIND-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0009",
+        "fingerprint": "1b0f23daa3ae530ab247164ae270bbc1c9e6de80f9ac1b19c76a8850833c1df3",
+        "summary": "cargo test -p ro-cli: new args::tests::repeated_single_value_options_and_conflicting_bool_flags_are_refused failed before the fix (repeated --trigger parsed as [a,b]) and passes after; full ro-cli suite 20 unit + 20 e2e pass.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:43:02.048Z",
+      "updated_at": "2026-12-05T04:43:02.048Z"
     }
   ],
   "edges": [
@@ -2805,11 +2832,17 @@
       "target": "REV-0001",
       "relation": "derived_from",
       "created_at": "2026-12-05T04:40:15.334Z"
+    },
+    {
+      "source": "EVD-0036",
+      "target": "FIND-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:43:02.048Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 36,
+    "EVD": 37,
     "FIND": 15,
     "DEC": 1,
     "RISK": 1,

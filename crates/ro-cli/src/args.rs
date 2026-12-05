@@ -144,6 +144,57 @@ pub fn detect_wants_json(args: &[String]) -> bool {
     wants
 }
 
+/// Options that may legitimately be given more than once; every value is kept in order. Any other
+/// value-taking option given twice is refused rather than silently keeping the last value.
+// governs: B-362d9391
+const REPEATABLE_OPTIONS: &[&str] = &[
+    "applies-to",
+    "changed",
+    "component",
+    "constraint",
+    "contract",
+    "covers",
+    "criteria",
+    "criterion",
+    "metric",
+    "new-criterion",
+    "option",
+    "options",
+    "path",
+    "supports",
+    "tag",
+    "to",
+];
+
+fn reject_repeated_single_value(
+    options: &BTreeMap<String, Vec<String>>,
+    key: &str,
+) -> Result<(), CliError> {
+    if options.contains_key(key) && !REPEATABLE_OPTIONS.contains(&key) {
+        return Err(CliError::invalid_argument(format!(
+            "option --{key} was given more than once; it takes a single value"
+        )));
+    }
+    Ok(())
+}
+
+/// Records a boolean flag; a repeat with the same value is harmless, a repeat that disagrees is
+/// refused.
+fn insert_flag(
+    flags: &mut BTreeMap<String, bool>,
+    key: &str,
+    value: bool,
+) -> Result<(), CliError> {
+    if let Some(prev) = flags.insert(key.to_string(), value) {
+        if prev != value {
+            return Err(CliError::invalid_argument(format!(
+                "conflicting values given for --{key}"
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn parse_bool_flag_value(key: &str, val: &str) -> Result<bool, CliError> {
     match val {
         "true" => Ok(true),
@@ -240,7 +291,7 @@ impl ParsedArgs {
                         home = Some(PathBuf::from(val));
                     } else if BOOL_FLAGS.contains(&key) {
                         let parsed = parse_bool_flag_value(key, val)?;
-                        flags.insert(key.to_string(), parsed);
+                        insert_flag(&mut flags, key, parsed)?;
                         match key {
                             "json" => json = parsed,
                             "help" => help = parsed,
@@ -248,6 +299,7 @@ impl ParsedArgs {
                             _ => {}
                         }
                     } else if KNOWN_OPTIONS.contains(&key) {
+                        reject_repeated_single_value(&options, key)?;
                         options
                             .entry(key.to_string())
                             .or_default()
@@ -261,7 +313,7 @@ impl ParsedArgs {
                     continue;
                 }
                 if BOOL_FLAGS.contains(&rest) {
-                    flags.insert(rest.to_string(), true);
+                    insert_flag(&mut flags, rest, true)?;
                     match rest {
                         "json" => json = true,
                         "help" => help = true,
@@ -294,6 +346,7 @@ impl ParsedArgs {
                     let val = args.get(i).ok_or_else(|| {
                         CliError::invalid_argument(format!("missing value for --{rest}"))
                     })?;
+                    reject_repeated_single_value(&options, rest)?;
                     let entry = options.entry(rest.to_string()).or_default();
                     entry.push(val.clone());
                     i += 1;
@@ -524,6 +577,31 @@ mod tests {
             let parsed = ParsedArgs::parse(&s(&["x", &flag, "v"])).unwrap();
             assert_eq!(parsed.opt(opt), Some("v"));
         }
+    }
+
+    // FIND-0009: repeated single-value options and conflicting repeated boolean flags are refused
+    // instead of silently keeping the last value.
+    #[test]
+    fn repeated_single_value_options_and_conflicting_bool_flags_are_refused() {
+        for bad in [
+            &["decide", "request", "--trigger", "a", "--trigger", "b"][..],
+            &["decide", "request", "--trigger=a", "--trigger", "b"][..],
+            &["decide", "request", "--human", "true", "--human", "false"][..],
+            &["decide", "request", "--human=true", "--human=false"][..],
+            &["decide", "request", "--no-human", "--no-human=false"][..],
+            &["decide", "request", "--no-human=false", "--no-human"][..],
+            &["status", "--goal", "A", "--goal=B"][..],
+        ] {
+            let err = ParsedArgs::parse(&s(bad)).unwrap_err();
+            assert_eq!(err.code_str(), "invalid_argument", "input={bad:?}");
+        }
+        // Closed set of repeatable options still append; agreeing repeated bool flags are fine.
+        let p = ParsedArgs::parse(&s(&[
+            "x", "--criterion", "a", "--criterion", "b", "--no-human", "--no-human=true",
+        ]))
+        .unwrap();
+        assert_eq!(p.opt_all("criterion"), s(&["a", "b"]));
+        assert_eq!(p.flags.get("no-human"), Some(&true));
     }
 
     #[test]
