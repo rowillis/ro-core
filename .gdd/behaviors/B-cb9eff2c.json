@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "id": "B-cb9eff2c",
+  "statement": "ro close-check discovers its goal from --goal, a goal/ branch, or a single Ro-Goal trailer, runs read-only in cli, hook, and ci modes, and judges every goal status; ro audit reports closed blocker categories and skips receipt checks only on migrated closed goals; and goals move through pause, block, resume, cancel, and amend without disturbing closed source goals.",
+  "status": "active",
+  "applies_to": ["crates/ro-core/src/engine.rs","crates/ro-cli/src/commands.rs"],
+  "creation": {
+    "at": "2026-12-05T03:46:00.236Z",
+    "head_commit": "7b26dae5d319f11f6dd58d328a0886f81811e0bc",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:8099c28b9ce2cef5b2faac8a95b3e1181e1924341a46e8e3c254501057412ff3",
+    "declarations": []
+  },
+  "supports": ["O-bab8093f"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check"
+  },
+  "created_at": "2026-12-05T03:46:00.236Z",
+  "updated_at": "2026-12-05T03:47:10.293Z",
+  "file_grain": [
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Rust source; anchored by governs: comments on close_check_readonly_with_source, discover_goal, audit_goal_report, goal_pause and goal_cancel, which the controller does not parse."
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "Rust source; anchored by governs: comments on cmd_audit and cmd_close_check, which the controller does not parse."
+    }
+  ],
+  "amended_by": [
+    "GOAL-2026-12-batch-2b-slice-1-decisions-close-check"
+  ],
+  "last_amended": {
+    "at": "2026-12-05T03:47:10.293Z",
+    "goal_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check"
+  }
+}

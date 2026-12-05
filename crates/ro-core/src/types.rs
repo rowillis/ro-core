@@ -477,12 +477,180 @@ pub struct DecisionRecord {
     pub approved_by: Option<String>,
     #[serde(default)]
     pub approval_receipt_id: Option<String>,
+    /// Closed `gdd 32.1.3` `HUMAN_TRIGGERS` value recorded by `decide request --trigger`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trigger: Option<String>,
+    /// `PROP-NNNN` through which an outcome-preserving resolution was applied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_via_proposal: Option<String>,
+    /// Consumed `PASS-NNNN` receipt through which an outcome-preserving resolution was applied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_via_assessment: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }
 
 fn default_true() -> bool {
     true
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+// governs: B-21f4df25
+/// `gdd 32.1.3` reserved person-tier `HUMAN_TRIGGERS` (always `requires_human = true`).
+pub const RESERVED_HUMAN_TRIGGERS: [&str; 4] = [
+    "destructive_or_irreversible_effect",
+    "trust_boundary_or_regulated_data_change",
+    "breaking_contract_or_high_blast_radius_migration",
+    "authority_expansion_or_external_commitment",
+];
+
+/// `gdd 32.1.3` non-reserved assessment-tier `HUMAN_TRIGGERS` (default `requires_human = false`).
+pub const ASSESSMENT_TRIGGERS: [&str; 3] = [
+    "material_intent_change",
+    "risk_acceptance_or_control_waiver",
+    "high_consequence_unresolved_ambiguity",
+];
+
+/// Classifies a `--trigger` value: `Ok(true)` reserved person-tier, `Ok(false)` assessment-tier,
+/// and `invalid_argument` for any value outside the closed 7-value set.
+pub fn trigger_is_reserved(raw: &str) -> Result<bool, CoreError> {
+    if RESERVED_HUMAN_TRIGGERS.contains(&raw) {
+        Ok(true)
+    } else if ASSESSMENT_TRIGGERS.contains(&raw) {
+        Ok(false)
+    } else {
+        Err(CoreError::InvalidArgument {
+            detail: format!(
+                "unrecognized decision trigger {raw:?}; expected one of: {}, {}",
+                RESERVED_HUMAN_TRIGGERS.join(", "),
+                ASSESSMENT_TRIGGERS.join(", ")
+            ),
+        })
+    }
+}
+
+/// Closed set of follow-on actions an outcome-preserving proposal may bind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EscalationAction {
+    GoalAmend,
+    BehaviorRetire,
+    WorkWaive,
+    FindingWaive,
+}
+
+impl EscalationAction {
+    pub fn parse(raw: &str) -> Result<Self, CoreError> {
+        match raw {
+            "goal_amend" => Ok(Self::GoalAmend),
+            "behavior_retire" => Ok(Self::BehaviorRetire),
+            "work_waive" => Ok(Self::WorkWaive),
+            "finding_waive" => Ok(Self::FindingWaive),
+            _ => Err(CoreError::InvalidArgument {
+                detail: format!(
+                    "unrecognized escalation action {raw:?}; expected goal_amend, behavior_retire, work_waive, or finding_waive"
+                ),
+            }),
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::GoalAmend => "goal_amend",
+            Self::BehaviorRetire => "behavior_retire",
+            Self::WorkWaive => "work_waive",
+            Self::FindingWaive => "finding_waive",
+        }
+    }
+}
+
+/// Canonical bound payload of a proposal escalation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EscalationPayload {
+    pub new_outcome: Option<String>,
+    pub new_criteria: Vec<String>,
+    pub rationale: String,
+}
+
+/// Canonical `escalation: {action, subject, payload}` binding of a proposal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Escalation {
+    pub action: EscalationAction,
+    pub subject: String,
+    pub payload: EscalationPayload,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProposalStatus {
+    Pending,
+    Passed,
+    AssessmentFailed,
+    Stale,
+    Resolved,
+}
+
+/// Immutable outcome-preserving decision proposal (`PROP-NNNN`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProposalRecord {
+    pub id: String,
+    pub decision_id: String,
+    pub recommended_option: String,
+    pub rationale: String,
+    pub actor: String,
+    pub context_digest: String,
+    #[serde(default)]
+    pub escalation: Option<Escalation>,
+    #[serde(default)]
+    pub authorization_consumed: bool,
+    pub status: ProposalStatus,
+    #[serde(default)]
+    pub request_id: Option<String>,
+    #[serde(default)]
+    pub brief_sha256: Option<String>,
+    #[serde(default)]
+    pub request_context_digest: Option<String>,
+    #[serde(default)]
+    pub assessment_id: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AssessmentVerdict {
+    Pass,
+    Fail,
+}
+
+/// Independent proposal assessment receipt (`PASS-NNNN` single-use or `FAIL-NNNN`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AssessmentRecord {
+    pub id: String,
+    pub proposal_id: String,
+    pub decision_id: String,
+    pub verdict: AssessmentVerdict,
+    pub outcome_preserving: bool,
+    pub recommended_option: String,
+    pub assessor_actor: String,
+    pub request_id: String,
+    pub brief_sha256: String,
+    pub context_digest: String,
+    #[serde(default)]
+    pub consumed: bool,
+    #[serde(default)]
+    pub stale: bool,
+    #[serde(default)]
+    pub reason: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -591,6 +759,13 @@ pub struct GoalDetail {
     pub specifications: Vec<serde_json::Value>,
     #[serde(default)]
     pub next_sequences: BTreeMap<String, u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub proposals: Vec<ProposalRecord>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub assessments: Vec<AssessmentRecord>,
+    /// `true` only for goals imported by `ro migrate-from-gdd`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub migrated_from_gdd: bool,
 }
 
 impl GoalDetail {
@@ -624,6 +799,9 @@ impl GoalDetail {
             source_changes: Vec::new(),
             specifications: Vec::new(),
             next_sequences,
+            proposals: Vec::new(),
+            assessments: Vec::new(),
+            migrated_from_gdd: false,
         }
     }
 
@@ -676,7 +854,26 @@ pub struct NextAction {
     pub subject_id: Option<String>,
     pub reason: String,
     pub human_authorization_required: bool,
+    /// One concrete recommended CLI invocation for this row (absent for `idle`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+    /// Pending plan slices (`[{plan, slice, state}]`); always empty until Slice 3.
+    #[serde(default)]
+    pub plan_slices_pending: Vec<serde_json::Value>,
 }
+
+/// Closed 9-value `ro audit` blocker category set.
+pub const AUDIT_BLOCKER_CATEGORIES: [&str; 9] = [
+    "open_work",
+    "blocking_finding",
+    "pending_decision",
+    "missing_evidence",
+    "certification_missing",
+    "behavior_integrity",
+    "goal_integrity",
+    "test_missing",
+    "deferred_runtime",
+];
 
 /// Traceability and gate audit report for a goal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -687,6 +884,15 @@ pub struct AuditReport {
     pub checked_paths: Vec<String>,
     pub governed_behaviors: Vec<String>,
     pub verified_behaviors: Vec<String>,
+    /// Additive: goal status at audit time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<GoalStatus>,
+    /// Additive: always equal to `ok`.
+    #[serde(default)]
+    pub passed: bool,
+    /// Additive: sorted, deduplicated categories drawn from `AUDIT_BLOCKER_CATEGORIES`.
+    #[serde(default)]
+    pub blocker_categories: Vec<String>,
 }
 
 /// Deterministic close-readiness preflight summary for a goal.
@@ -936,4 +1142,42 @@ pub struct CloseCheckReport {
     pub surfaces_issues: Vec<String>,
     pub issues: Vec<String>,
     pub structured_issues: Vec<CloseCheckIssue>,
+    /// `--source` mode the check ran under.
+    pub source: CloseCheckSource,
+    /// Always `true`: close-check never persists state.
+    pub dry_run: bool,
+    /// `passed`, `failed`, or `no_goal`.
+    pub outcome: String,
+    /// Per-gate verdicts (`targeted_run`: `passed` | `failed` | `not_evaluated`).
+    pub gates: BTreeMap<String, String>,
+}
+
+/// Closed `ro close-check --source` modes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CloseCheckSource {
+    Cli,
+    Hook,
+    Ci,
+}
+
+impl CloseCheckSource {
+    pub fn parse(raw: &str) -> Result<Self, CoreError> {
+        match raw {
+            "cli" => Ok(Self::Cli),
+            "hook" => Ok(Self::Hook),
+            "ci" => Ok(Self::Ci),
+            _ => Err(CoreError::InvalidArgument {
+                detail: format!("unrecognized close-check --source {raw:?}; expected cli, hook, or ci"),
+            }),
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Cli => "cli",
+            Self::Hook => "hook",
+            Self::Ci => "ci",
+        }
+    }
 }

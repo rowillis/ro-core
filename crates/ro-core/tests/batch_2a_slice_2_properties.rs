@@ -12,7 +12,7 @@ use ro_authority::verifier::ApprovalSubmission;
 use ro_core::clock::Clock;
 use ro_core::engine::{CreateGoalInput, RoEngine};
 use ro_core::types::{
-    CloseAttemptOutcome, EvidenceVerdict, LifecycleStatus, RepoCapabilities, WorkItemStatus,
+    CloseAttemptOutcome, EvidenceKind, EvidenceVerdict, LifecycleStatus, RepoCapabilities, WorkItemStatus,
 };
 use ro_store::atomic::atomic_write_new_json;
 use ro_store::store::GoalStatus;
@@ -192,6 +192,18 @@ fn create_closeable_goal(
     )
     .unwrap();
     clock.advance_seconds(2);
+    // Batch 2B Slice 1: close requires recorded evidence for every criterion.
+    eng.evidence_record(
+        goal_id,
+        "SC-0001",
+        EvidenceKind::Test,
+        EvidenceVerdict::Pass,
+        "criterion verified",
+        "coder",
+        None,
+        false,
+    )
+    .unwrap();
     eng.test_register(
         goal_id,
         "tests/*.rs",
@@ -303,9 +315,9 @@ fn close_check_is_strictly_readonly_even_when_index_or_locks_absent_property() {
                     Some("sha-sat".to_string()),
                     None,
                 )
-                .expect("close-check non-active");
-                assert!(!rep.passed);
-                assert!(rep
+                .expect("close-check satisfied");
+                // Batch 2B Slice 1: Satisfied goals are judged against the gates, not refused on status.
+                assert!(!rep
                     .structured_issues
                     .iter()
                     .any(|i| i.category == "status"));

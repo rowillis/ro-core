@@ -2135,6 +2135,112 @@ fn run_zero_shell_with_brief(
     run_zero_shell_spec(&spec, api_key_env, &vars)
 }
 
+/// Runs the pinned `advisor` role ladder (`CON-04`) for `ro proposal assess --mode ladder` and
+/// returns the first rung's raw output carrying an `RO_PROPOSAL_ASSESSMENT_BEGIN` frame, its
+/// label, and the rungs tried. Only unreachable rungs fall through; a reachable rung that exits 0
+/// without a frame refuses (no verdict shopping). Workspace integrity is checked around every rung.
+// governs: B-21f4df25
+pub fn run_proposal_assessment_ladder(
+    engine: &RoEngine<'_>,
+    models_config_path: &str,
+    goal_id: &str,
+    request_id: &str,
+    brief_text: &str,
+) -> Result<(String, String, Vec<Value>), CliError> {
+    let (models_cfg, _sha) = load_and_validate_models_config(engine, models_config_path)?;
+    let ordered_rungs = select_rotated_rungs(&models_cfg, AgentRole::Advisor, 0, None)?;
+    let mut tried_rungs = Vec::new();
+    for (role_idx, rung) in ordered_rungs {
+        let rung_harness = AgentHarness::parse(&rung.harness)?;
+        let protocol = RungProtocol::parse(rung.protocol.as_deref())?;
+        let transport = BriefTransport::parse(rung.brief_transport.as_deref(), protocol)?;
+        let rung_label = rung.display_label(role_idx);
+        let ro_vars = vec![
+            ("RO_ACP_PROTOCOL", "1".to_string()),
+            ("RO_ROLE", "advisor".to_string()),
+            ("RO_HARNESS", rung_harness.as_str().to_string()),
+            ("RO_GOAL_ID", goal_id.to_string()),
+            ("RO_REQUEST_ID", request_id.to_string()),
+        ];
+        let (api_key_env, argv, acp_desc) = resolve_rung_runtime_context(
+            &models_cfg,
+            rung,
+            protocol,
+            engine.workspace_root(),
+            brief_text,
+            models_config_path,
+        )?;
+        let pre_snapshot = WorkspaceSnapshot::capture(engine.workspace_root())?;
+        let result: Result<(bool, String), String> = match protocol {
+            RungProtocol::Exec => match run_zero_shell_with_brief(
+                engine.workspace_root(),
+                &argv,
+                api_key_env.as_deref(),
+                &ro_vars,
+                transport,
+                brief_text,
+            ) {
+                Ok(out) => Ok((out.success, out.stdout)),
+                Err(CliError::Exec(ExecError::Io(e))) => Err(format!("spawn/io failure: {e}")),
+                Err(e) => {
+                    let post = WorkspaceSnapshot::capture(engine.workspace_root())?;
+                    pre_snapshot.verify_unchanged(&post)?;
+                    return Err(e);
+                }
+            },
+            RungProtocol::AcpV1 => {
+                let (res, partial) = run_acp_v1_stdio_with_partial_provider(
+                    engine.workspace_root(),
+                    AgentRole::Advisor,
+                    rung_harness,
+                    &argv,
+                    api_key_env.as_deref(),
+                    &ro_vars,
+                    brief_text,
+                    rung.model.as_deref(),
+                    rung.reasoning.as_deref(),
+                    acp_desc.as_ref(),
+                );
+                match res {
+                    Ok(val) => Ok((
+                        val.get("success").and_then(Value::as_bool).unwrap_or(false),
+                        val.get("text").and_then(Value::as_str).unwrap_or("").to_string(),
+                    )),
+                    Err(_) if partial.contains("RO_PROPOSAL_ASSESSMENT_BEGIN") => Ok((false, partial)),
+                    Err(e) => Err(e.message()),
+                }
+            }
+        };
+        let post_snapshot = WorkspaceSnapshot::capture(engine.workspace_root())?;
+        pre_snapshot.verify_unchanged(&post_snapshot)?;
+        match result {
+            Err(reason) => {
+                tried_rungs.push(json!({ "rung": rung_label, "status": "unreachable", "reason": reason }));
+            }
+            Ok((_, text)) if text.contains("RO_PROPOSAL_ASSESSMENT_BEGIN") => {
+                tried_rungs.push(json!({ "rung": rung_label, "status": "reported" }));
+                return Ok((text, rung_label, tried_rungs));
+            }
+            Ok((false, _)) => {
+                tried_rungs.push(json!({ "rung": rung_label, "status": "unreachable" }));
+            }
+            Ok((true, _)) => {
+                tried_rungs.push(json!({ "rung": rung_label, "status": "incomplete" }));
+                return Err(CliError::coded(
+                    "invalid_argument",
+                    format!("rung {rung_label} exited 0 without an RO_PROPOSAL_ASSESSMENT_BEGIN frame (fall-through forbidden)"),
+                    Some(json!({ "tried_rungs": tried_rungs })),
+                ));
+            }
+        }
+    }
+    Err(CliError::coded(
+        "invalid_argument",
+        "no reachable advisor rung produced a proposal assessment",
+        Some(json!({ "tried_rungs": tried_rungs })),
+    ))
+}
+
 /// Parameters for executing a native rotated adversarial ladder (`ro review run` or `ro certify run`).
 pub struct AdversarialRunParams<'a> {
     pub role: AdversarialRole,

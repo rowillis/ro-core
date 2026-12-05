@@ -14,10 +14,11 @@ use rand::{Rng, SeedableRng};
 use ro_authority::tty::{InteractiveConfirmationReader, TtyPromptRequest};
 use ro_authority::verifier::ApprovalSubmission;
 use ro_core::clock::Clock;
-use ro_core::engine::{CreateGoalInput, RoEngine};
+use ro_core::engine::{criterion_constraint_evidence_issues, CreateGoalInput, RoEngine};
 use ro_core::traceability::validate_applies_to_pattern;
 use ro_core::types::{
-    BehaviorConflictKind, BehaviorConflictStatus, EvidenceVerdict, OutcomeRecord, RepoCapabilities,
+    BehaviorConflictKind, BehaviorConflictStatus, EvidenceKind, EvidenceVerdict, OutcomeRecord,
+    RepoCapabilities,
     WorkItemStatus,
 };
 use ro_store::atomic::atomic_write_json;
@@ -120,6 +121,33 @@ fn solo_approval() -> (TempDir, ApprovalSubmission) {
             approver_id: "Rodney Willis".to_string(),
         },
     )
+}
+
+fn git_head_sha(dir: &Path) -> String {
+    let out = Command::new("git")
+        .args(["rev-parse", "--verify", "HEAD"])
+        .current_dir(dir)
+        .output()
+        .expect("git rev-parse");
+    String::from_utf8(out.stdout).expect("utf8 sha").trim().to_string()
+}
+
+/// Batch 2B Slice 1: close requires recorded evidence for every criterion.
+fn record_criterion_evidence(eng: &RoEngine<'_>, goal_id: &str) {
+    let gv = eng.goal_get(goal_id).expect("goal_get for evidence");
+    for (subject, _) in criterion_constraint_evidence_issues(&gv.detail) {
+        eng.evidence_record(
+            goal_id,
+            subject,
+            EvidenceKind::Test,
+            EvidenceVerdict::Pass,
+            "criterion verified",
+            "tester",
+            None,
+            false,
+        )
+        .expect("record criterion evidence");
+    }
 }
 
 fn setup_workspace_with_outcomes(git_init: bool) -> (TempDir, AtomicClock, Vec<String>) {
@@ -839,11 +867,13 @@ fn zero_conflict_acceptance_digest_invariance_and_conflict_close_gating() {
     )
     .expect("work_done");
     clock.advance_seconds(2);
+    record_criterion_evidence(&eng, "GOAL-CONFLICT");
+    let head = git_head_sha(tmp.path());
     eng.test_record_run(
         "GOAL-CONFLICT",
         true,
         false,
-        Some("sha".into()),
+        Some(head.clone()),
         "ok",
         "tester",
     )
@@ -853,7 +883,7 @@ fn zero_conflict_acceptance_digest_invariance_and_conflict_close_gating() {
         "GOAL-CONFLICT",
         EvidenceVerdict::Pass,
         false,
-        None,
+        Some(head),
         "clean",
         "certifier",
         home.path(),
@@ -1141,14 +1171,16 @@ fn conflict_close_gating_isolates_all_overlap_modes_non_interference_and_retire_
     eng.work_done("GOAL-ISO", &work.id, vec!["src/alpha.rs".into()], "done", "tester")
         .expect("work_done");
     clock.advance_seconds(2);
-    eng.test_record_run("GOAL-ISO", true, false, Some("sha".into()), "ok", "tester")
+    record_criterion_evidence(&eng, "GOAL-ISO");
+    let head = git_head_sha(tmp.path());
+    eng.test_record_run("GOAL-ISO", true, false, Some(head.clone()), "ok", "tester")
         .expect("test_record_run");
     let (home, proof) = solo_approval();
     eng.certify_record_verified(
         "GOAL-ISO",
         EvidenceVerdict::Pass,
         false,
-        None,
+        Some(head),
         "clean",
         "certifier",
         home.path(),

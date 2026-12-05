@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "id": "B-b2d1516b",
+  "statement": "ro settles outcome-preserving decisions without a person only through a bound, single-use independent assessment receipt (decide propose, proposal assess, decide resolve with PASS), escalates every failed or person-tier decision to decide answer with CON-01 proof, and invalidates proposals and receipts whose decision context has changed.",
+  "status": "active",
+  "applies_to": ["crates/ro-core/src/engine.rs","crates/ro-cli/src/commands.rs"],
+  "creation": {
+    "at": "2026-12-05T03:45:58.455Z",
+    "head_commit": "7b26dae5d319f11f6dd58d328a0886f81811e0bc",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:8099c28b9ce2cef5b2faac8a95b3e1181e1924341a46e8e3c254501057412ff3",
+    "declarations": []
+  },
+  "supports": ["O-bab8093f"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check"
+  },
+  "created_at": "2026-12-05T03:45:58.455Z",
+  "updated_at": "2026-12-05T03:47:10.081Z",
+  "file_grain": [
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Rust source; the decision pipeline is anchored by governs: comments on decide_propose, proposal_assess_record, decide_resolve_with_assessment, decide_answer and decide_reassess, which the controller does not parse."
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "Rust source; anchored by governs: comments on cmd_decide and cmd_proposal, which the controller does not parse."
+    }
+  ],
+  "amended_by": [
+    "GOAL-2026-12-batch-2b-slice-1-decisions-close-check"
+  ],
+  "last_amended": {
+    "at": "2026-12-05T03:47:10.081Z",
+    "goal_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check"
+  }
+}

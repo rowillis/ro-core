@@ -17,6 +17,7 @@ pub mod handoff;
 pub mod migrate;
 pub mod traceability;
 pub mod types;
+pub mod unicode_nfc;
 
 pub use acceptance::{
     AcceptanceCriterionRow, AcceptanceDecisionRow, AcceptanceFindingRow, AcceptanceOutcomeRow,

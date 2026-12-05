@@ -27,6 +27,8 @@ pub enum CoreErrorCode {
     MigrationTargetExists,
     PathOutsideWorkspace,
     IoError,
+    HumanApprovalRequired,
+    ApprovalStale,
 }
 
 impl CoreErrorCode {
@@ -48,6 +50,8 @@ impl CoreErrorCode {
             Self::MigrationTargetExists => "migration_target_exists",
             Self::PathOutsideWorkspace => "path_outside_workspace",
             Self::IoError => "io_error",
+            Self::HumanApprovalRequired => "human_approval_required",
+            Self::ApprovalStale => "approval_stale",
         }
     }
 }
@@ -105,6 +109,12 @@ pub enum CoreError {
     #[error("path escapes workspace root: {detail}")]
     PathOutsideWorkspace { detail: String },
 
+    #[error("human approval required: {detail}")]
+    HumanApprovalRequired { detail: String },
+
+    #[error("approval stale: {detail}")]
+    ApprovalStale { detail: String },
+
     #[error(transparent)]
     Store(#[from] StoreError),
 
@@ -158,6 +168,8 @@ impl CoreError {
             Self::MigrationSourceInvalid { .. } => CoreErrorCode::MigrationSourceInvalid.as_str(),
             Self::MigrationTargetExists { .. } => CoreErrorCode::MigrationTargetExists.as_str(),
             Self::PathOutsideWorkspace { .. } => CoreErrorCode::PathOutsideWorkspace.as_str(),
+            Self::HumanApprovalRequired { .. } => CoreErrorCode::HumanApprovalRequired.as_str(),
+            Self::ApprovalStale { .. } => CoreErrorCode::ApprovalStale.as_str(),
             Self::Store(err) => err.code().as_str(),
             Self::Authority(err) => err.code().map(|c| c.as_str()).unwrap_or("authority_error"),
             Self::Exec(err) => err.code().as_str(),
