@@ -821,7 +821,7 @@
       "id": "FIND-0005",
       "type": "finding",
       "title": "close-check is not tested for AwaitingHuman, Satisfied or Accepted goals, and no test shows the git index, refs or HEAD stay untouched",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -847,10 +847,11 @@
           },
           "at": "2026-12-05T04:06:36.975Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Added ro-cli test close_check_all_seven_statuses_and_sources_leave_git_index_refs_and_head_untouched (crates/ro-cli/src/tests/batch_2b_slice_1.rs): real git repo, all 7 statuses incl. AwaitingHuman, Satisfied, Accepted x cli/hook/ci; asserts per-status outcome and byte-identical .git index, HEAD, refs with stale index stats. No production change; mutation check (dropping --no-optional-locks) makes it fail."
       },
       "created_at": "2026-12-05T04:06:36.975Z",
-      "updated_at": "2026-12-05T04:06:36.975Z"
+      "updated_at": "2026-12-05T04:13:13.899Z"
     },
     {
       "id": "FIND-0006",
@@ -937,6 +938,23 @@
       },
       "created_at": "2026-12-05T04:10:27.383Z",
       "updated_at": "2026-12-05T04:10:27.383Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "test pass for FIND-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0005",
+        "fingerprint": "5d46711cd144da812e781870b8753a50a38f60072caa1428acde67c8146eb2de",
+        "summary": "cargo test --offline -p ro-cli --lib batch_2b_slice_1: 5/5 pass, including new close_check_all_seven_statuses_and_sources_leave_git_index_refs_and_head_untouched (real git repo; all 7 statuses x cli/hook/ci; asserts status issue only for Blocked/AwaitingHuman, no_goal for Accepted/Cancelled under hook/ci, invalid_state_transition under cli, and byte-identical .git index/HEAD/refs). Mutation check: removing --no-optional-locks from detect_git_hygiene made it fail (git index changed); restored.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:13:06.030Z",
+      "updated_at": "2026-12-05T04:13:06.030Z"
     }
   ],
   "edges": [
@@ -1164,24 +1182,6 @@
     },
     {
       "source": "WORK-0002",
-      "target": "FIND-0005",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T04:06:36.975Z"
-    },
-    {
-      "source": "SC-0004",
-      "target": "FIND-0005",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T04:06:36.975Z"
-    },
-    {
-      "source": "SC-0007",
-      "target": "FIND-0005",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T04:06:36.975Z"
-    },
-    {
-      "source": "WORK-0002",
       "target": "FIND-0006",
       "relation": "blocked_by",
       "created_at": "2026-12-05T04:06:37.540Z"
@@ -1203,11 +1203,17 @@
       "target": "FIND-0004",
       "relation": "verifies",
       "created_at": "2026-12-05T04:10:27.383Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "FIND-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:13:06.030Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 11,
+    "EVD": 12,
     "FIND": 8,
     "DEC": 1,
     "RISK": 1,

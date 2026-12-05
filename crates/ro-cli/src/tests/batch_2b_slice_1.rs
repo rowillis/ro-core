@@ -317,3 +317,115 @@ fn proposal_assess_mode_ladder_runs_offline_stub_rung_end_to_end() {
     .unwrap();
     assert_eq!(resolved.json["decision"]["status"], "resolved");
 }
+
+/// Every byte git keeps that a read-only probe could disturb: the index, `HEAD`, packed refs and
+/// every loose ref file.
+fn git_state_snapshot(ws: &Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+    let git_dir = ws.join(".git");
+    let mut out = vec![
+        (git_dir.join("index"), std::fs::read(git_dir.join("index")).unwrap()),
+        (git_dir.join("HEAD"), std::fs::read(git_dir.join("HEAD")).unwrap()),
+    ];
+    if let Ok(packed) = std::fs::read(git_dir.join("packed-refs")) {
+        out.push((git_dir.join("packed-refs"), packed));
+    }
+    let mut stack = vec![git_dir.join("refs")];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else {
+                out.push((p.clone(), std::fs::read(&p).unwrap()));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+// verifies: B-65bcbba4, B-29645faa
+#[test]
+fn close_check_all_seven_statuses_and_sources_leave_git_index_refs_and_head_untouched() {
+    use ro_store::store::GoalStatus;
+
+    let (dir, home) = setup();
+    let ws = dir.path();
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git").current_dir(ws).args(args).output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+    git(&["init"]);
+    git(&["config", "user.name", "Test User"]);
+    git(&["config", "user.email", "test@example.com"]);
+    std::fs::create_dir_all(ws.join("src")).unwrap();
+    std::fs::write(ws.join("src/lib.rs"), "pub fn x() {}\n").unwrap();
+
+    let eng = RoEngine::open(ws, &CLOCK).unwrap().with_tty_reader(&TTY);
+    let set_status = |status: GoalStatus| {
+        let mut rec = eng.store().read_goal("GOAL-1").unwrap();
+        rec.status = status;
+        eng.store().write_goal(&rec).unwrap();
+    };
+    let wire = |s: GoalStatus| serde_json::to_value(s).unwrap();
+
+    let sources = ["cli", "hook", "ci"];
+    let statuses = [
+        GoalStatus::Active,
+        GoalStatus::Paused,
+        GoalStatus::Blocked,
+        GoalStatus::AwaitingHuman,
+        GoalStatus::Satisfied,
+        GoalStatus::Accepted,
+        GoalStatus::Cancelled,
+    ];
+    for status in statuses {
+        set_status(status);
+        git(&["add", "-A"]);
+        git(&["commit", "-q", "-m", &format!("state {status:?}")]);
+        // Rewrite a tracked file with identical bytes so the index holds stale stat data: a
+        // `git status` that is allowed to refresh the index would rewrite it.
+        std::fs::write(ws.join("src/lib.rs"), "pub fn x() {}\n").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+
+        let before = git_state_snapshot(ws);
+        let head_before = git(&["rev-parse", "HEAD"]);
+        for src in sources {
+            let r = ro(ws, &["close-check", "--goal", "GOAL-1", "--source", src]);
+            match status {
+                GoalStatus::Accepted | GoalStatus::Cancelled => {
+                    if src == "cli" {
+                        assert_eq!(code(r), "invalid_state_transition", "{status:?}/{src}");
+                    } else {
+                        let out = r.unwrap();
+                        assert_eq!(out.json["outcome"], "no_goal", "{status:?}/{src}");
+                        assert_eq!(out.json["passed"], true, "{status:?}/{src}");
+                        assert_eq!(out.json["status"], wire(status), "{status:?}/{src}");
+                    }
+                }
+                _ => {
+                    let out = r.unwrap();
+                    assert_eq!(out.json["status"], wire(status), "{status:?}/{src}");
+                    assert_ne!(out.json["outcome"], "no_goal", "{status:?}/{src}");
+                    assert_eq!(out.json["dry_run"], true, "{status:?}/{src}");
+                    assert_eq!(out.json["head"], head_before.as_str(), "{status:?}/{src}");
+                    let has_status_issue = out.json["structured_issues"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|i| i["category"] == "status");
+                    let held = matches!(status, GoalStatus::Blocked | GoalStatus::AwaitingHuman);
+                    assert_eq!(has_status_issue, held, "{status:?}/{src}");
+                    if held {
+                        assert_eq!(out.json["passed"], false, "{status:?}/{src}");
+                        assert_eq!(out.process_exit_code, 1, "{status:?}/{src}");
+                    }
+                }
+            }
+        }
+        assert_eq!(git_state_snapshot(ws), before, "{status:?}: git index/refs/HEAD changed");
+        assert_eq!(git(&["rev-parse", "HEAD"]), head_before, "{status:?}: HEAD moved");
+    }
+    let _ = home;
+}
