@@ -17,6 +17,7 @@ use rand::{Rng, SeedableRng};
 use ro_authority::tty::InteractiveConfirmationReader;
 use ro_authority::verifier::ApprovalSubmission;
 use ro_core::clock::Clock;
+use ro_core::engine::slice3::PlanCreateInput;
 use ro_core::engine::slice4::{
     effective_test_inputs_exclude, parse_tests_config_value, resolve_test_suites,
     serialize_tests_config, BUILTIN_TEST_INPUT_EXCLUSIONS,
@@ -24,6 +25,7 @@ use ro_core::engine::slice4::{
 use ro_core::engine::{CreateGoalInput, RoEngine};
 use ro_core::types::{
     ConfigSetKey, RepoCapabilities, SuiteRunResult, TestSuiteConfig, TestsConfigFile,
+    DEFAULT_WORK_RETRY_LIMIT,
 };
 use ro_exec::config_pin::{compute_sha256_digest, ConfigKind, ConfigPinStore};
 use ro_exec::error::ExecErrorCode;
@@ -795,4 +797,206 @@ fn seeded_property_etxtbsy_retry_sequences_respect_cap_and_exponential_backoff()
     }
 
     assert!(seen_recover > 0 && seen_exhaust > 0 && seen_fast_fail > 0);
+}
+
+#[test]
+fn seeded_property_plan_emit_and_plan_to_goal_inherit_effective_default_retry_limit() {
+    let (ws, home, eng) = init_repo();
+    eng.area_add("AREA-PL", "Plans", "Plan area")
+        .expect("area_add");
+    eng.area_confirm("AREA-PL", "agent", home.path(), human())
+        .expect("area_confirm");
+    eng.outcome_add(
+        "O-PL",
+        "Plan outcome",
+        Some("AREA-PL".to_string()),
+        vec![],
+    )
+    .expect("outcome_add");
+    eng.outcome_confirm("O-PL", "agent", home.path(), human())
+        .expect("outcome_confirm");
+
+    let write_plan_md = |plan_id: &str, body: &str| {
+        fs::write(ws.path().join(".ro/plans").join(format!("{plan_id}.md")), body)
+            .expect("write plan md");
+    };
+
+    let mut rng = StdRng::seed_from_u64(0x51C4_0007);
+    let mut tested_limits: Vec<Option<u32>> = vec![None, Some(1), Some(DEFAULT_WORK_RETRY_LIMIT), Some(7)];
+    for _ in 0..12 {
+        tested_limits.push(Some(rng.gen_range(1..=15)));
+    }
+
+    for (idx, configured) in tested_limits.into_iter().enumerate() {
+        let expected_limit = match configured {
+            Some(limit) => {
+                eng.config_set(
+                    "default_retry_limit",
+                    &limit.to_string(),
+                    "agent",
+                    home.path(),
+                    Some("rodney"),
+                    human(),
+                )
+                .expect("config_set default_retry_limit");
+                assert_eq!(eng.effective_default_retry_limit(), limit);
+                limit
+            }
+            None => {
+                assert_eq!(eng.effective_default_retry_limit(), DEFAULT_WORK_RETRY_LIMIT);
+                DEFAULT_WORK_RETRY_LIMIT
+            }
+        };
+
+        // 1. Multi-slice stream plan emitted via plan_emit (--slice 1 and --all for slice 2).
+        let stream_id = format!("PLAN-EMIT-{idx}");
+        eng.plan_create_paired(PlanCreateInput {
+            id: stream_id.clone(),
+            title: format!("Stream Plan {idx}"),
+            idea_id: None,
+            resolves: vec![],
+            summary: "Emit retry limit inheritance".to_string(),
+        })
+        .expect("create stream plan");
+        let stream_md = format!(
+            r#"Plan: Stream Plan {idx}
+===============================================================================
+
+> Status: draft
+> Preserves: —
+> Retires: —
+
+## Concept
+
+Concept {idx}.
+
+## Workflows
+
+Workflow {idx}.
+
+## Specifications
+
+### Acceptance criteria
+
+**Slice 1: First**
+Outcome: O-PL
+1. First slice criterion.
+
+**Slice 2: Second**
+Outcome: O-PL
+1. Second slice criterion.
+
+### Work
+
+- **Slice 1 impl** — implement — `src/s1_a.rs` — slice 1
+- **Slice 1 verify** — verify — `src/s1_b.rs` — slice 1
+- **Slice 2 impl** — implement — `src/s2.rs` — slice 2
+"#
+        );
+        write_plan_md(&stream_id, &stream_md);
+        eng.plan_approve(&stream_id, "agent", home.path(), human())
+            .expect("approve stream plan");
+        eng.plan_ready(&stream_id, 1, "agent", home.path(), human())
+            .expect("ready slice 1");
+        eng.plan_ready(&stream_id, 2, "agent", home.path(), human())
+            .expect("ready slice 2");
+
+        let emit_s1 = eng
+            .plan_emit(&stream_id, Some(1), false, "agent")
+            .expect("plan_emit slice 1");
+        assert_eq!(emit_s1.emitted_goals.len(), 1);
+        for w in &emit_s1.emitted_goals[0].detail.work_items {
+            assert_eq!(
+                w.retry_limit, expected_limit,
+                "plan_emit(--slice 1) returned work {} must inherit effective_default_retry_limit()",
+                w.id
+            );
+        }
+        let g1_id = &emit_s1.emitted_goals[0].goal.goal_id;
+        let g1 = eng.goal_get(g1_id).expect("reload slice 1 goal");
+        assert_eq!(g1.detail.work_items.len(), 2);
+        for w in &g1.detail.work_items {
+            assert_eq!(
+                w.retry_limit, expected_limit,
+                "plan_emit(--slice 1) persisted work {} must inherit effective_default_retry_limit()",
+                w.id
+            );
+        }
+
+        let emit_rest = eng
+            .plan_emit(&stream_id, None, true, "agent")
+            .expect("plan_emit --all remaining slice 2");
+        assert_eq!(emit_rest.emitted_goals.len(), 1);
+        let g2_id = &emit_rest.emitted_goals[0].goal.goal_id;
+        let g2 = eng.goal_get(g2_id).expect("reload slice 2 goal");
+        assert_eq!(g2.detail.work_items.len(), 1);
+        assert_eq!(
+            g2.detail.work_items[0].retry_limit, expected_limit,
+            "plan_emit(--all) persisted work must inherit effective_default_retry_limit()"
+        );
+
+        // 2. Single-goal plan converted via plan_to_goal.
+        let single_id = format!("PLAN-SINGLE-{idx}");
+        eng.plan_create_paired(PlanCreateInput {
+            id: single_id.clone(),
+            title: format!("Single Plan {idx}"),
+            idea_id: None,
+            resolves: vec![],
+            summary: "Single-goal retry limit inheritance".to_string(),
+        })
+        .expect("create single plan");
+        let single_md = format!(
+            r#"Plan: Single Plan {idx}
+===============================================================================
+
+> Status: draft
+> Preserves: —
+> Retires: —
+
+## Concept
+
+Concept {idx}.
+
+## Workflows
+
+Workflow {idx}.
+
+## Specifications
+
+### Acceptance criteria
+
+Outcome: O-PL
+1. Single goal criterion.
+
+### Work
+
+- **Single impl** — implement — `src/single_a.rs`
+- **Single verify** — verify — `src/single_b.rs`
+"#
+        );
+        write_plan_md(&single_id, &single_md);
+        eng.plan_approve(&single_id, "agent", home.path(), human())
+            .expect("approve single plan");
+        let (_plan_rec, converted) = eng
+            .plan_to_goal(&single_id, None, "agent")
+            .expect("plan_to_goal");
+        assert_eq!(converted.detail.work_items.len(), 2);
+        for w in &converted.detail.work_items {
+            assert_eq!(
+                w.retry_limit, expected_limit,
+                "plan_to_goal returned work {} must inherit effective_default_retry_limit()",
+                w.id
+            );
+        }
+        let reloaded = eng
+            .goal_get(&converted.goal.goal_id)
+            .expect("reload plan_to_goal goal");
+        for w in &reloaded.detail.work_items {
+            assert_eq!(
+                w.retry_limit, expected_limit,
+                "plan_to_goal persisted work {} must retain effective_default_retry_limit()",
+                w.id
+            );
+        }
+    }
 }

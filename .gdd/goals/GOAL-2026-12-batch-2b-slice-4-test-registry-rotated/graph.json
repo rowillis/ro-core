@@ -1641,7 +1641,7 @@
       "id": "FIND-0006",
       "type": "finding",
       "title": "RoEngine::plan_emit (crates/ro-core/src/engine/slice3.rs:2058) and RoEngine::plan_to_goal (crates/ro-core/src/engine/slice3.rs:2402) hardcode retry_limit: DEFAULT_WORK_RETRY_LIMIT (3) instead of calling self.effective_default_retry_limit(), ignoring .ro/repo.json defaults.default_retry_limit configured via ro config set. Effort to fix: Trivial (~15 min, 2 lines in crates/ro-core/src/engine/slice3.rs + regression test in crates/ro-core/tests/batch_2b_slice_4_properties.rs).",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1691,10 +1691,20 @@
           "producer": null,
           "at": "2026-12-05T19:20:50.624Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Updated RoEngine::plan_emit and RoEngine::plan_to_goal in crates/ro-core/src/engine/slice3.rs to use self.effective_default_retry_limit() instead of DEFAULT_WORK_RETRY_LIMIT, updated invariant I7 in docs/invariants/batch-2b-slice-4.md, and added seeded property test seeded_property_plan_emit_and_plan_to_goal_inherit_effective_default_retry_limit in crates/ro-core/tests/batch_2b_slice_4_properties.rs.",
+          "evidence": [
+            "EVD-0025"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-05T19:31:37.292Z"
+        },
+        "resolution": "Updated RoEngine::plan_emit and RoEngine::plan_to_goal in crates/ro-core/src/engine/slice3.rs to use self.effective_default_retry_limit() instead of DEFAULT_WORK_RETRY_LIMIT, updated invariant I7 in docs/invariants/batch-2b-slice-4.md, and added seeded property test seeded_property_plan_emit_and_plan_to_goal_inherit_effective_default_retry_limit in crates/ro-core/tests/batch_2b_slice_4_properties.rs."
       },
       "created_at": "2026-12-05T19:20:50.624Z",
-      "updated_at": "2026-12-05T19:20:50.624Z"
+      "updated_at": "2026-12-05T19:31:37.292Z"
     },
     {
       "id": "EVD-0024",
@@ -1712,6 +1722,23 @@
       },
       "created_at": "2026-12-05T19:26:24.950Z",
       "updated_at": "2026-12-05T19:26:24.950Z"
+    },
+    {
+      "id": "EVD-0025",
+      "type": "evidence",
+      "title": "test pass for FIND-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0006",
+        "fingerprint": "44c914b4da590e3a2b7f219dac58c479ee4b4db21dd8f4e95a76937fb4089422",
+        "summary": "TDD regression: cargo test --offline -p ro-core --test batch_2b_slice_4_properties seeded_property_plan_emit_and_plan_to_goal_inherit_effective_default_retry_limit failed before fix (left: 3, right: 1 on plan_emit); after fix, cargo test --offline -p ro-core --test batch_2b_slice_4_properties --test batch_2b_slice_3_properties passed with 0 warnings (10 passed in batch_2b_slice_3_properties, 7 passed in batch_2b_slice_4_properties).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T19:31:00.305Z",
+      "updated_at": "2026-12-05T19:31:00.305Z"
     }
   ],
   "edges": [
@@ -1996,11 +2023,17 @@
       "target": "FIND-0005",
       "relation": "verifies",
       "created_at": "2026-12-05T19:26:24.950Z"
+    },
+    {
+      "source": "EVD-0025",
+      "target": "FIND-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:31:00.305Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 25,
+    "EVD": 26,
     "FIND": 7,
     "DEC": 1,
     "RISK": 1,
