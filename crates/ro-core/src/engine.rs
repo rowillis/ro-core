@@ -4591,6 +4591,11 @@ impl<'a> RoEngine<'a> {
         let mut goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
         let prop = find_proposal(&detail, goal_id, proposal_id)?.clone();
+        if prop.status == ProposalStatus::Stale {
+            return Err(CoreError::ApprovalStale {
+                detail: format!("proposal {proposal_id} is stale; record a fresh proposal"),
+            });
+        }
         if prop.status != ProposalStatus::Pending {
             return Err(CoreError::InvalidArgument {
                 detail: format!("proposal {proposal_id} is {:?}; no unconsumed assessment request", prop.status),

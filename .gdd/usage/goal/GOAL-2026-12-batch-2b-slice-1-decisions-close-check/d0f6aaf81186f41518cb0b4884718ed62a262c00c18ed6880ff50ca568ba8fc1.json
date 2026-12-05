@@ -1,0 +1,184 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "kind": "goal",
+    "id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check"
+  },
+  "node_id": "FIND-0010",
+  "round": null,
+  "role": "coder",
+  "provider": "gemini",
+  "model": "claude-sonnet-5-5-high",
+  "reasoning": null,
+  "source": "read",
+  "attribution": "given",
+  "backfilled": false,
+  "started_at": "2026-12-05T04:43:40.000Z",
+  "ended_at": "2026-12-05T04:44:33.000Z",
+  "tokens": {
+    "input": 55415,
+    "cache_read": 608625,
+    "output": 4712
+  },
+  "as_reported": {
+    "input_tokens": 55415,
+    "cache_read_tokens": 608625,
+    "output_tokens": 4712
+  },
+  "turns": 13,
+  "turn_lines": [
+    {
+      "n": 1,
+      "tokens": {
+        "input": 28684,
+        "cache_read": 8750,
+        "output": 283
+      },
+      "started_at": "2026-12-05T04:43:40.000Z",
+      "ended_at": "2026-12-05T04:43:41.000Z",
+      "duration_ms": 1000
+    },
+    {
+      "n": 2,
+      "tokens": {
+        "input": 6988,
+        "cache_read": 35702,
+        "output": 164
+      },
+      "started_at": "2026-12-05T04:43:41.000Z",
+      "ended_at": "2026-12-05T04:43:45.000Z",
+      "duration_ms": 4000
+    },
+    {
+      "n": 3,
+      "tokens": {
+        "input": 220,
+        "cache_read": 42688,
+        "output": 186
+      },
+      "started_at": "2026-12-05T04:43:45.000Z",
+      "ended_at": "2026-12-05T04:43:48.000Z",
+      "duration_ms": 3000
+    },
+    {
+      "n": 4,
+      "tokens": {
+        "input": 493,
+        "cache_read": 42854,
+        "output": 171
+      },
+      "started_at": "2026-12-05T04:43:48.000Z",
+      "ended_at": "2026-12-05T04:43:51.000Z",
+      "duration_ms": 3000
+    },
+    {
+      "n": 5,
+      "tokens": {
+        "input": 745,
+        "cache_read": 43094,
+        "output": 271
+      },
+      "started_at": "2026-12-05T04:43:51.000Z",
+      "ended_at": "2026-12-05T04:43:53.000Z",
+      "duration_ms": 2000
+    },
+    {
+      "n": 6,
+      "tokens": {
+        "input": 6747,
+        "cache_read": 43518,
+        "output": 373
+      },
+      "started_at": "2026-12-05T04:43:53.000Z",
+      "ended_at": "2026-12-05T04:43:56.000Z",
+      "duration_ms": 3000
+    },
+    {
+      "n": 7,
+      "tokens": {
+        "input": 3794,
+        "cache_read": 50263,
+        "output": 946
+      },
+      "started_at": "2026-12-05T04:43:56.000Z",
+      "ended_at": "2026-12-05T04:44:00.000Z",
+      "duration_ms": 4000
+    },
+    {
+      "n": 8,
+      "tokens": {
+        "input": 1625,
+        "cache_read": 54055,
+        "output": 554
+      },
+      "started_at": "2026-12-05T04:44:00.000Z",
+      "ended_at": "2026-12-05T04:44:07.000Z",
+      "duration_ms": 7000
+    },
+    {
+      "n": 9,
+      "tokens": {
+        "input": 1373,
+        "cache_read": 55678,
+        "output": 258
+      },
+      "started_at": "2026-12-05T04:44:07.000Z",
+      "ended_at": "2026-12-05T04:44:19.000Z",
+      "duration_ms": 12000
+    },
+    {
+      "n": 10,
+      "tokens": {
+        "input": 967,
+        "cache_read": 57049,
+        "output": 402
+      },
+      "started_at": "2026-12-05T04:44:19.000Z",
+      "ended_at": "2026-12-05T04:44:23.000Z",
+      "duration_ms": 4000
+    },
+    {
+      "n": 11,
+      "tokens": {
+        "input": 1676,
+        "cache_read": 57309,
+        "output": 262
+      },
+      "started_at": "2026-12-05T04:44:23.000Z",
+      "ended_at": "2026-12-05T04:44:27.000Z",
+      "duration_ms": 4000
+    },
+    {
+      "n": 12,
+      "tokens": {
+        "input": 950,
+        "cache_read": 58418,
+        "output": 273
+      },
+      "started_at": "2026-12-05T04:44:27.000Z",
+      "ended_at": "2026-12-05T04:44:30.000Z",
+      "duration_ms": 3000
+    },
+    {
+      "n": 13,
+      "tokens": {
+        "input": 1153,
+        "cache_read": 59247,
+        "output": 569
+      },
+      "started_at": "2026-12-05T04:44:30.000Z",
+      "ended_at": "2026-12-05T04:44:33.000Z",
+      "duration_ms": 3000
+    }
+  ],
+  "tool_uses": 17,
+  "time_ms": {
+    "model": 53000
+  },
+  "worker": {
+    "session_id": "5ceef31f-863d-4d31-ac31-016591d24093"
+  },
+  "transcript_sha256": "c66fc8089b02e17bc21d4d43774055284c33665d2de3a3c0210a287face7e8a0",
+  "recorded_by": "controller",
+  "recorded_at": "2026-12-05T04:43:38.388Z"
+}

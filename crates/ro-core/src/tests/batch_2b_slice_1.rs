@@ -503,6 +503,34 @@ fn reassess_invalidates_stale_and_forced_receipts() {
     assert_eq!(err.code_str(), "approval_stale");
 }
 
+// governs: B-21f4df25
+#[test]
+fn assessment_report_for_force_invalidated_proposal_is_approval_stale() {
+    let (_d, _home, eng) = setup(&["GOAL-1"]);
+    let dec = request(&eng, "GOAL-1", None, Some(false)).unwrap();
+    let prop = eng
+        .decide_propose(ProposeInput {
+            goal_id: "GOAL-1",
+            decision_id: &dec.id,
+            recommend: "keep",
+            rationale: "fine",
+            actor: "proposer",
+            escalation: None,
+        })
+        .unwrap();
+    let brief = eng.proposal_assess_brief("GOAL-1", &prop.id, "runner").unwrap();
+    let forced = eng.decide_reassess(Some("GOAL-1"), Some(&dec.id), true, "agent").unwrap();
+    assert_eq!(forced.len(), 1, "{forced:?}");
+    let err = eng
+        .proposal_assess_record(
+            "GOAL-1",
+            &prop.id,
+            &frame(&brief.request_id, &brief.brief_sha256, "advisor", "pass", true, "keep"),
+        )
+        .unwrap_err();
+    assert_eq!(err.code_str(), "approval_stale", "{err:?}");
+}
+
 #[test]
 fn goal_amend_human_route_validates_outcomes_and_flags() {
     let (_d, home, eng) = setup(&["GOAL-1"]);
