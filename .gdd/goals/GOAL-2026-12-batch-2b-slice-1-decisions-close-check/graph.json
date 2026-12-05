@@ -1507,6 +1507,876 @@
       },
       "created_at": "2026-12-05T04:32:26.943Z",
       "updated_at": "2026-12-05T04:32:26.943Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "1ed2a262-42a0-4a43-90e3-d28e061bc5d7",
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "SC-0005",
+            "SC-0006",
+            "SC-0007",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012",
+            "O-de55f027",
+            "O-bab8093f",
+            "O-c69e92fb",
+            "O-560e9004",
+            "O-69e18148",
+            "O-8f089489",
+            "O-a58c4099",
+            "O-cc11664f"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027",
+            "EVD-0028",
+            "EVD-0029",
+            "EVD-0030",
+            "EVD-0031",
+            "EVD-0032",
+            "EVD-0033",
+            "EVD-0034",
+            "EVD-0035"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-batch-2b-slice-1-decisions-close-check/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "EVD-0026",
+            "EVD-0027",
+            "EVD-0028",
+            "EVD-0029",
+            "EVD-0030",
+            "EVD-0031",
+            "EVD-0032",
+            "EVD-0033",
+            "EVD-0034",
+            "EVD-0035",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "ab4d53a2520aba95fb35cc488c0a600e5f117db9",
+        "contract_fingerprint": "fbd74d46df89241fc4f89edec7475e66993d32f52dc675dbfa69fbfe27a63064",
+        "code_fingerprint": "767215a0f6bc5dc4d5bb87dc98cc28c8c327b394212229ac683141de0eb02f0d",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:8cb3f2f57b5b4b6136a69e06847879c9acc790f7f51030e24c45261742e7fb51",
+        "transcript_fingerprint": "sha256:5d66cce817ea0323fc252781b0beb8a85014e664c7fab7b7230576337a9a2423",
+        "report_path": ".gdd/reviews/GOAL-2026-12-batch-2b-slice-1-decisions-close-check/1ed2a262-42a0-4a43-90e3-d28e061bc5d7.report.json",
+        "rung": {
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "findings",
+            "finding_refs": [
+              "F1-repeated-trigger-human"
+            ],
+            "rationale": "Option validation (engine.rs:6845-6866), the trigger tiers (engine.rs:6870-6886), the --option/--options and --choice handling and the human-flag conflict checks (commands.rs:1409-1441, 1464-1475) all match the criterion. However, a repeated single-value --trigger or --human keeps only the last value. A reserved person-tier trigger is then silently dropped and --no-human is accepted, and --human true --human false, which conflict, are accepted without a refusal.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:1488",
+                "input_origin": "CLI arguments in the decide request usage that SC-0001 describes",
+                "expected": "Repeated --trigger with a reserved value refuses or keeps the person tier",
+                "observed": "args.opt(\"trigger\") returns the last value only (args.rs:376-381)"
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Required tests pass",
+                "observed": "7/7 run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "findings",
+            "finding_refs": [
+              "F2-reassess-reuse-code"
+            ],
+            "rationale": "propose, assess (mode exclusivity, closed frame, binding, self-assessment refusal, escalation on a FAIL), resolve (single atomic consume, digest recomputed at engine.rs:4766) and answer all match. After reassess --force, submitting a report for the invalidated proposal is refused with invalid_argument. The criterion requires approval_stale on reuse.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:4594-4597",
+                "input_origin": "Usage SC-0002 describes (reassess --force, then reuse)",
+                "expected": "approval_stale",
+                "observed": "invalid_argument, because the proposal-status check runs before any staleness check"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "findings",
+            "finding_refs": [
+              "F3-amend-stale-digest"
+            ],
+            "rationale": "Conditions (i), (iii) and (iv), the payload-only application, and the single-use approval_stale refusal are met (engine.rs:6961-7012, 5055-5107). Condition (ii)'s 'non-stale' requirement is not enforced. The stored stale flag is read, but the context digest is never recomputed, and decide reassess skips consumed receipts (engine.rs:4936). A receipt made stale after resolution therefore still applies an outcome change.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:7000",
+                "input_origin": "goal amend --decision --proposal usage in SC-0003",
+                "expected": "Refuse when the decision context changed after resolution",
+                "observed": "Checks only a.stale; never calls decision_context_digest"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "findings",
+            "finding_refs": [
+              "F4-hook-ci-bad-head-passes"
+            ],
+            "rationale": "Status handling per source, dry_run/source fields, targeted_run not_evaluated, the ancestor check limited to .ro/ paths (engine.rs:6236-6309), --no-optional-locks, goal close refusing every non-Active status, and non-clobbering close attempts all match. In hook or ci mode, an unresolvable --head makes discovery return None, so the run reports outcome no_goal with exit 0 instead of failing closed.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:5483-5485",
+                "input_origin": "CI/hook invocation with a --head revision that is not present (for example in a shallow clone)",
+                "expected": "invalid_argument, non-zero exit",
+                "observed": "git_read failure maps to Ok(None), and commands.rs:2842-2848 returns no_goal with exit 0"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0005",
+            "result": "findings",
+            "finding_refs": [
+              "F5-status-swallows-missing-files"
+            ],
+            "rationale": "Audit (default, --all, --history, conflicts, sorting, 9 closed categories, receipt skip only on migrated closed goals) and next (Rows 1-19, valid command strings, plan_slices_pending []) match. ro status reads detail.json strictly only for Active, Blocked and AwaitingHuman goals. For Paused or Satisfied goals, --goal falls back to the lenient reader. Plain status never reads goal.json, only the SQLite index, and a missing events.jsonl is read as empty. Each of these exits 0 instead of io_error or schema_violation.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:199-217",
+                "input_origin": "Corrupt or missing canonical store files, which SC-0005 explicitly names",
+                "expected": "io_error or schema_violation for any missing or corrupt canonical file",
+                "observed": "Strict read only for three statuses; lenient read_goal_detail (engine.rs:5554-5561) and index-only goal_list (engine.rs:1067)"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0006",
+            "result": "findings",
+            "finding_refs": [
+              "F6-cancel-reopens-resolved-carries"
+            ],
+            "rationale": "Pause, block and resume, the AwaitingHuman accounting in decide answer and decide request, cancel from in-flight statuses only with CON-01 proof, closed sources left untouched with a note, behavior-defect carries kept in Defect, and accept resolving only when the target is Resolved all match. Cancel's Reopen fan-out ignores the target finding's status, so source findings whose carried copy on G is already Resolved are reopened and their carry link erased. The criterion limits reopening to non-resolved carries.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:5274-5278",
+                "input_origin": "finding carry, finding resolve, then goal cancel",
+                "expected": "Only non-resolved carried findings return to Open",
+                "observed": "Every Carried source finding is reopened regardless of the target's status"
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0007",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Seeded property tests cover: option refusal, human-count accounting, resolve never leaving a hold, failed assessments escalating, single-use bound authorization, read-only close-check across 7 statuses and 3 sources with git index, refs and HEAD unchanged, the .ro/-only descendant rule, closed-source immutability, and defect carries. The single-use and consumption properties hold in the code (engine.rs:6993-7010). The stale-receipt gap is scored under SC-0003.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "T-44655e27 (ro-core tests incl. batch_2b_slice_1_properties.rs) passes",
+                "observed": "run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro-mcp is unchanged in this diff, and the ro-mcp test group passes at HEAD.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "T-b13d67b5 passes",
+                "observed": "run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "goal_create and its .goals-create.lock path (engine.rs:965) are not touched by the diff, and the ro-core tests pass.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "T-e305375d and T-44655e27 pass",
+                "observed": "run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The cmd_certify and review code paths are unchanged; the only commands.rs hunk near certify is the audit hunk at commands.rs:2707. The CLI end-to-end tests pass.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "T-12d562c8 passes",
+                "observed": "run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "area add is unchanged in the diff, and the end-to-end tests pass.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "T-12d562c8 passes",
+                "observed": "run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0005",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro-store and RoIndex are unchanged by this goal.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Workspace groups pass",
+                "observed": "7/7 run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0006",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro-store is unchanged by this goal. The new engine writes use the existing write_goal, write_goal_detail and atomic_write paths.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Workspace groups pass",
+                "observed": "7/7 run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0007",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "build_before_you_accept_report and the changed-path enumeration are unchanged in the diff. cmd_status now propagates errors from before_you_accept instead of swallowing them, which does not change what the report enumerates.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "ro-core and CLI groups pass",
+                "observed": "run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0008",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The ignored_blocking_findings report code is unchanged in the diff.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "ro-core groups pass",
+                "observed": "run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0009",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The test run and certify run command paths are unchanged.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "T-12d562c8 passes",
+                "observed": "run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0010",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The new mutators (propose, assess, resolve, answer, reassess, amend, pause, block, resume, cancel) each take .goal.lock through acquire_goal_lock_existing, and cancel and amend record a stale_state_refused event on stale re-reads after verification (engine.rs:5209-5215). Nested source locks taken during fan-out are listed under Minor findings.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:5209",
+                "input_origin": "code reading",
+                "expected": "Goal lock held across mutation",
+                "observed": "acquire_goal_lock_existing before read-modify-write"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0011",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "acp.rs only gains run_proposal_assessment_ladder (acp.rs:2135+). The harness-mismatch logic in ro run is untouched, and the acp tests pass.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "T-598020da passes",
+                "observed": "run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0012",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Schema consumption code is unchanged; the integration tests pass.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "T-4d461794 passes",
+                "observed": "run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "O-de55f027",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Test registries, ro run ladders, hooks and model configuration are not changed by this goal. close-check gained --source, but hook installation is unchanged. The fail-open case with an unresolvable --head in hook or ci mode is scored under SC-0004 against O-bab8093f.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Integration groups pass",
+                "observed": "run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "O-bab8093f",
+            "result": "findings",
+            "finding_refs": [
+              "F1-repeated-trigger-human",
+              "F2-reassess-reuse-code",
+              "F3-amend-stale-digest",
+              "F4-hook-ci-bad-head-passes",
+              "F5-status-swallows-missing-files",
+              "F6-cancel-reopens-resolved-carries"
+            ],
+            "rationale": "Most of the outcome is delivered. Six cases leave its promises unmet: human gating can be bypassed by a repeated --trigger, a stale bound amendment still applies, an unresolvable revision passes the hook or ci gate, status still swallows some missing or corrupt files, cancel reopens carries whose copy was already resolved, and reuse after reassess returns the wrong refusal code.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:6961-7012",
+                "input_origin": "code reading",
+                "expected": "Each gating promise holds",
+                "observed": "See the findings"
+              }
+            ]
+          },
+          {
+            "check_id": "O-c69e92fb",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "The write-time guards, behavior retirement, work done/waive and Effort to fix code are not reached by this diff beyond the bound-authorization helper. Gates pass.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "7/7 run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "O-560e9004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Idea and plan lifecycle code is not touched.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "7/7 run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "O-69e18148",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "migrate.rs only sets migrated_from_gdd = true on imported goals (4 lines), which is what the audit receipt skip depends on. Parity tests pass.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "T-4d461794 passes",
+                "observed": "run_pass"
+              }
+            ]
+          },
+          {
+            "check_id": "O-8f089489",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "No new dependencies; unicode_nfc.rs is in-tree. Nothing references source-only history.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/unicode_nfc.rs:3446",
+                "input_origin": "code reading",
+                "expected": "No external crate",
+                "observed": "Self-contained tables"
+              }
+            ]
+          },
+          {
+            "check_id": "O-a58c4099",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Seeded property tests and the invariants matrix in docs/invariants/batch-2b-slice-1.md accompany the change. Agent surfaces are not altered.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "docs/invariants/batch-2b-slice-1.md:22",
+                "input_origin": "code reading",
+                "expected": "Invariants listed with tests",
+                "observed": "I1-I14 rows with tests"
+              }
+            ]
+          },
+          {
+            "check_id": "O-cc11664f",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Surface sync and check code is not touched.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller gate",
+                "expected": "Pass",
+                "observed": "7/7 run_pass"
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "F1-repeated-trigger-human": "FIND-0009",
+          "F2-reassess-reuse-code": "FIND-0010",
+          "F3-amend-stale-digest": "FIND-0011",
+          "F4-hook-ci-bad-head-passes": "FIND-0012",
+          "F5-status-swallows-missing-files": "FIND-0013",
+          "F6-cancel-reopens-resolved-carries": "FIND-0014"
+        }
+      },
+      "created_at": "2026-12-05T04:40:15.334Z",
+      "updated_at": "2026-12-05T04:40:15.334Z"
+    },
+    {
+      "id": "FIND-0009",
+      "type": "finding",
+      "title": "Single-value --trigger and --human keep only the last value. A reserved person-tier trigger followed by a non-reserved one is silently dropped, so --no-human is accepted and the decision is recorded with requires_human=false. --human true --human false, which conflict, are accepted without invalid_argument (commands.rs:1417, 1488; args.rs:376-381). Root cause: ParsedArgs::opt silently takes the last value for repeated single-value options.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Single-value --trigger and --human keep only the last value. A reserved person-tier trigger followed by a non-reserved one is silently dropped, so --no-human is accepted and the decision is recorded with requires_human=false. --human true --human false, which conflict, are accepted without invalid_argument (commands.rs:1417, 1488; args.rs:376-381). Root cause: ParsedArgs::opt silently takes the last value for repeated single-value options.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "review_id": "REV-0001",
+        "report_key": "F1-repeated-trigger-human",
+        "check_ids": [
+          "SC-0001",
+          "O-bab8093f"
+        ],
+        "impact": {
+          "target_id": "O-bab8093f",
+          "explanation": "Bypasses the person-tier human gate the outcome promises. A reserved trigger can be settled without CON-01 proof through the PASS route."
+        },
+        "review_evidence": [
+          {
+            "kind": "command",
+            "reference": "ro decide request --goal G --question Q --option a --option b --trigger destructive_or_irreversible_effect --trigger material_intent_change --no-human --json",
+            "input_origin": "CLI usage SC-0001 describes; a user naming every trigger that applies",
+            "expected": "human_approval_required or invalid_argument",
+            "observed": "Pending decision with requires_human=false and trigger material_intent_change (by code reading; not executed)"
+          },
+          {
+            "kind": "command",
+            "reference": "ro decide request --goal G --question Q --option a --option b --human true --human false --json",
+            "input_origin": "CLI usage SC-0001 describes",
+            "expected": "invalid_argument (conflicting human flags)",
+            "observed": "Accepted with requires_human=false (by code reading)"
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0001"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T04:40:15.334Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T04:40:15.334Z",
+      "updated_at": "2026-12-05T04:40:15.334Z"
+    },
+    {
+      "id": "FIND-0010",
+      "type": "finding",
+      "title": "After decide reassess --force invalidates a pending proposal, submitting a report for it is refused with invalid_argument instead of approval_stale. proposal_assess_report checks proposal status (engine.rs:4594-4597) before any staleness check.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "After decide reassess --force invalidates a pending proposal, submitting a report for it is refused with invalid_argument instead of approval_stale. proposal_assess_report checks proposal status (engine.rs:4594-4597) before any staleness check.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "review_id": "REV-0001",
+        "report_key": "F2-reassess-reuse-code",
+        "check_ids": [
+          "SC-0002",
+          "O-bab8093f"
+        ],
+        "impact": {
+          "target_id": "O-bab8093f",
+          "explanation": "The reuse is still refused, so gating holds. The refusal code the criterion names (approval_stale) is wrong, which misleads callers that branch on codes. Low impact."
+        },
+        "review_evidence": [
+          {
+            "kind": "command",
+            "reference": "ro decide request --goal G --question Q --option a --option b --no-human && ro decide propose --goal G --decision DEC-0001 --recommend a --rationale r --actor p && ro proposal assess --goal G --proposal PROP-0001 --brief-only && <write pass frame to r.txt> && ro decide reassess --goal G --force && ro proposal assess --goal G --proposal PROP-0001 --report r.txt --json",
+            "input_origin": "Reassess-then-reuse usage SC-0002 describes",
+            "expected": "approval_stale",
+            "observed": "invalid_argument (by code reading)"
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T04:40:15.334Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T04:40:15.334Z",
+      "updated_at": "2026-12-05T04:40:15.334Z"
+    },
+    {
+      "id": "FIND-0011",
+      "type": "finding",
+      "title": "goal amend --decision --proposal never recomputes decision_context_digest. check_bound_authorization only reads the stored stale flag (engine.rs:7000), and decide reassess never re-marks consumed receipts (engine.rs:4936). If the goal's outcome or criteria change between decide resolve and goal amend, through another bound amendment or a CON-01 amend, the now-stale authorization still applies its payload.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "goal amend --decision --proposal never recomputes decision_context_digest. check_bound_authorization only reads the stored stale flag (engine.rs:7000), and decide reassess never re-marks consumed receipts (engine.rs:4936). If the goal's outcome or criteria change between decide resolve and goal amend, through another bound amendment or a CON-01 amend, the now-stale authorization still applies its payload.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "review_id": "REV-0001",
+        "report_key": "F3-amend-stale-digest",
+        "check_ids": [
+          "SC-0003",
+          "O-bab8093f"
+        ],
+        "impact": {
+          "target_id": "O-bab8093f",
+          "explanation": "An outcome or scope change goes through without a person, against a decision context that no longer holds. This breaks the 'non-stale' condition (ii) and behavior B-b2d1516b's promise that changed contexts are invalidated."
+        },
+        "review_evidence": [
+          {
+            "kind": "command",
+            "reference": "For DEC-0001 and DEC-0002 (both --trigger material_intent_change): decide propose --action goal_amend --subject G --new-outcome O-2 / O-3; proposal assess --report <pass>; decide resolve --proposal PROP-000n --assessment PASS-000n; then ro goal amend --goal G --decision DEC-0001 --proposal PROP-0001; ro goal amend --goal G --decision DEC-0002 --proposal PROP-0002 --json",
+            "input_origin": "Two outcome-preserving amend decisions on one goal, the usage SC-0003 describes",
+            "expected": "Second amend refused with approval_stale (context digest changed)",
+            "observed": "Second amend applies O-3 (by code reading)"
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T04:40:15.334Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T04:40:15.334Z",
+      "updated_at": "2026-12-05T04:40:15.334Z"
+    },
+    {
+      "id": "FIND-0012",
+      "type": "finding",
+      "title": "In --source hook|ci, when the current branch is not goal/<id> and --head names a revision git cannot resolve, discover_goal's git log call fails, git_read returns None (engine.rs:5483-5485), and close-check returns outcome no_goal with exit 0 (commands.rs:2842-2848). with_detached_git_worktree, which would reject the revision, is never reached.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "In --source hook|ci, when the current branch is not goal/<id> and --head names a revision git cannot resolve, discover_goal's git log call fails, git_read returns None (engine.rs:5483-5485), and close-check returns outcome no_goal with exit 0 (commands.rs:2842-2848). with_detached_git_worktree, which would reject the revision, is never reached.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "review_id": "REV-0001",
+        "report_key": "F4-hook-ci-bad-head-passes",
+        "check_ids": [
+          "SC-0004",
+          "O-bab8093f"
+        ],
+        "impact": {
+          "target_id": "O-bab8093f",
+          "explanation": "The CI close gate passes silently for a revision it never inspected (for example a commit missing from a shallow clone), instead of failing closed as SC-0004 requires."
+        },
+        "review_evidence": [
+          {
+            "kind": "command",
+            "reference": "git checkout --detach && ro close-check --source ci --head deadbeefdeadbeef --json; echo $?",
+            "input_origin": "CI invocation with a revision not present locally",
+            "expected": "invalid_argument, non-zero exit",
+            "observed": "outcome no_goal, exit 0 (by code reading)"
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T04:40:15.334Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T04:40:15.334Z",
+      "updated_at": "2026-12-05T04:40:15.334Z"
+    },
+    {
+      "id": "FIND-0013",
+      "type": "finding",
+      "title": "ro status still treats some missing or corrupt canonical store files as fine. (a) With --goal on a Paused or Satisfied goal, status skips the strict read (engine.rs:199-217) and before_you_accept uses read_goal_detail, which returns an empty GoalDetail when detail.json is missing (engine.rs:5554-5561). (b) Plain ro status lists goals from the SQLite index (engine.rs:1067) and never reads goal.json, so a corrupt or deleted goal.json is not noticed. (c) A missing events.jsonl is read as empty. Root cause: the non-swallowing fix covers only detail.json for three statuses; other reads keep the lenient fallback. The same lenient reader feeds audit and close-check (read_goal_detail_in, engine.rs:5786-5793), which then evaluate an empty detail.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "ro status still treats some missing or corrupt canonical store files as fine. (a) With --goal on a Paused or Satisfied goal, status skips the strict read (engine.rs:199-217) and before_you_accept uses read_goal_detail, which returns an empty GoalDetail when detail.json is missing (engine.rs:5554-5561). (b) Plain ro status lists goals from the SQLite index (engine.rs:1067) and never reads goal.json, so a corrupt or deleted goal.json is not noticed. (c) A missing events.jsonl is read as empty. Root cause: the non-swallowing fix covers only detail.json for three statuses; other reads keep the lenient fallback. The same lenient reader feeds audit and close-check (read_goal_detail_in, engine.rs:5786-5793), which then evaluate an empty detail.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "review_id": "REV-0001",
+        "report_key": "F5-status-swallows-missing-files",
+        "check_ids": [
+          "SC-0005",
+          "O-bab8093f"
+        ],
+        "impact": {
+          "target_id": "O-bab8093f",
+          "explanation": "The 'non-swallowing status' promise fails for missing and corrupt canonical files, the exact case SC-0005 names. Status reports empty or stale data with exit 0."
+        },
+        "review_evidence": [
+          {
+            "kind": "command",
+            "reference": "ro goal pause --goal G --why x && rm .ro/goals/G/detail.json && ro status --goal G --json; echo $?",
+            "input_origin": "Missing canonical store file, named by SC-0005",
+            "expected": "io_error, non-zero exit",
+            "observed": "exit 0 with empty detail (by code reading)"
+          },
+          {
+            "kind": "command",
+            "reference": "echo '{' > .ro/goals/G/goal.json && ro status --json; echo $?",
+            "input_origin": "Corrupt canonical store file, named by SC-0005",
+            "expected": "schema_violation, non-zero exit",
+            "observed": "exit 0 with index data (by code reading)"
+          },
+          {
+            "kind": "command",
+            "reference": "rm .ro/goals/G/events.jsonl && ro status --goal G --json; echo $?",
+            "input_origin": "Missing canonical store file",
+            "expected": "io_error",
+            "observed": "exit 0 (by code reading)"
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0005"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T04:40:15.334Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T04:40:15.334Z",
+      "updated_at": "2026-12-05T04:40:15.334Z"
+    },
+    {
+      "id": "FIND-0014",
+      "type": "finding",
+      "title": "goal cancel's CarryFanout::Reopen branch (engine.rs:5274-5278) reopens every Carried source finding that points at G and clears its carry link (clear_carry_fields), without checking whether the linked target finding on G is already Resolved. SC-0006 limits reopening to non-resolved findings carried into G.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "goal cancel's CarryFanout::Reopen branch (engine.rs:5274-5278) reopens every Carried source finding that points at G and clears its carry link (clear_carry_fields), without checking whether the linked target finding on G is already Resolved. SC-0006 limits reopening to non-resolved findings carried into G.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "review_id": "REV-0001",
+        "report_key": "F6-cancel-reopens-resolved-carries",
+        "check_ids": [
+          "SC-0006",
+          "O-bab8093f"
+        ],
+        "impact": {
+          "target_id": "O-bab8093f",
+          "explanation": "The cancel lifecycle transition changes source goals beyond what the criterion allows: a resolved carry is reopened and its link to the resolving finding is lost. This errs toward caution (more work), not toward unsafety."
+        },
+        "review_evidence": [
+          {
+            "kind": "command",
+            "reference": "ro finding add --goal S --title t --severity advisory --why w && ro finding carry --goal S --id FIND-0001 --to G --why later && ro finding resolve --goal G --id FIND-000n --resolution done && ro goal cancel --goal G --why dropped --approver <person> --proof <proof> && ro finding list --goal S --json",
+            "input_origin": "Carry, resolve and cancel usage SC-0006 describes",
+            "expected": "S/FIND-0001 not reopened (its carried copy is Resolved)",
+            "observed": "S/FIND-0001 is Open with carry fields cleared (by code reading)"
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0006"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T04:40:15.334Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T04:40:15.334Z",
+      "updated_at": "2026-12-05T04:40:15.334Z"
     }
   ],
   "edges": [
@@ -1899,12 +2769,48 @@
       "target": "WORK-0002",
       "relation": "verifies",
       "created_at": "2026-12-05T04:32:26.943Z"
+    },
+    {
+      "source": "FIND-0009",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T04:40:15.334Z"
+    },
+    {
+      "source": "FIND-0010",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T04:40:15.334Z"
+    },
+    {
+      "source": "FIND-0011",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T04:40:15.334Z"
+    },
+    {
+      "source": "FIND-0012",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T04:40:15.334Z"
+    },
+    {
+      "source": "FIND-0013",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T04:40:15.334Z"
+    },
+    {
+      "source": "FIND-0014",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T04:40:15.334Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
     "EVD": 36,
-    "FIND": 9,
+    "FIND": 15,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
@@ -1913,7 +2819,7 @@
     "SPEC": 1,
     "SRC": 4,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 8,
     "CON": 13
