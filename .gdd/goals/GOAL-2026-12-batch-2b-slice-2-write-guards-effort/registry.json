@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
-  "revision": 5,
-  "digest": "5f4b848504bb97daebdfb764e14588e2699c423d120655c8286ec7e9a28b09f2",
+  "revision": 6,
+  "digest": "0d173b372cb7078c44b760149ce1eaa43136a6b6fa07aa85e5a4db785b718d90",
   "created_at": "2026-12-05T13:51:10.618Z",
-  "updated_at": "2026-12-05T16:14:05.698Z",
+  "updated_at": "2026-12-05T16:14:11.748Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-05T13:51:10.618Z",
@@ -29,10 +29,10 @@
         ],
         "entry_pattern": "crates/ro-core/tests/*.rs"
       },
-      "status": "PENDING",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
-      "test_digest": "240e969c456a4070e4b7968acebdff1e9236fc914963bad391092847f5fc248a",
+      "test_digest": "0e7540ecb8de68b515e686be1842349043e9cfac8a6ca171683ee59344148c7b",
       "history": [
         {
           "at": "2026-12-05T13:51:10.618Z",
@@ -116,6 +116,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T16:14:11.748Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T161411Z-516916fa",
+            "evidence_id": "EVD-0029",
+            "invocation_id": "RUN-20261205T161411Z-516916fa:inv-8",
+            "commit": "516916fada219a39b3fb340228b19678753b34d5",
+            "dirty": false,
+            "inputs_digest": "642bc21d1c53bfe5172f5a9251afea1bb1dec9d6c241e68e370d5199e091a3d7"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
           }
         }
       ]
@@ -370,10 +391,10 @@
         ],
         "entry_pattern": "crates/ro-core/src/engine.rs"
       },
-      "status": "PENDING",
+      "status": "PASS",
       "selection_source": "agent",
       "verifies": [],
-      "test_digest": "8d569dc8ad78fec0726a46c0674642600f9c65447aa9eae2b5945c951caa3d25",
+      "test_digest": "52e731506af6c905898e5a4e8d738782a54cd8edc997ddd8f6bc06273d83697d",
       "history": [
         {
           "at": "2026-12-05T13:51:10.618Z",
@@ -457,6 +478,27 @@
             "behaviors": [],
             "paths": [],
             "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T16:14:11.748Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T161411Z-516916fa",
+            "evidence_id": "EVD-0029",
+            "invocation_id": "RUN-20261205T161411Z-516916fa:inv-9",
+            "commit": "516916fada219a39b3fb340228b19678753b34d5",
+            "dirty": false,
+            "inputs_digest": "1f34388fb970d2f3b1198d0bb48d51d92d3651091f9550219dc12b4d55aa6dab"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
           }
         }
       ]
