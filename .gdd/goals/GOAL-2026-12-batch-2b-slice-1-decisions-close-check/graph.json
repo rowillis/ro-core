@@ -2387,7 +2387,7 @@
       "id": "FIND-0014",
       "type": "finding",
       "title": "goal cancel's CarryFanout::Reopen branch (engine.rs:5274-5278) reopens every Carried source finding that points at G and clears its carry link (clear_carry_fields), without checking whether the linked target finding on G is already Resolved. SC-0006 limits reopening to non-resolved findings carried into G.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -2423,10 +2423,20 @@
           "producer": null,
           "at": "2026-12-05T04:40:15.334Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "goal cancel's Reopen fan-out now leaves a Carried source finding unchanged (note unchanged_target_resolved) when its linked target finding on the cancelled goal is already Resolved; only non-resolved carried findings are reopened. Regression test cancel_does_not_reopen_carried_findings_whose_target_is_resolved added.",
+          "evidence": [
+            "EVD-0041"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-05T04:54:43.441Z"
+        },
+        "resolution": "goal cancel's Reopen fan-out now leaves a Carried source finding unchanged (note unchanged_target_resolved) when its linked target finding on the cancelled goal is already Resolved; only non-resolved carried findings are reopened. Regression test cancel_does_not_reopen_carried_findings_whose_target_is_resolved added."
       },
       "created_at": "2026-12-05T04:40:15.334Z",
-      "updated_at": "2026-12-05T04:40:15.334Z"
+      "updated_at": "2026-12-05T04:54:43.441Z"
     },
     {
       "id": "EVD-0036",
@@ -2512,6 +2522,23 @@
       },
       "created_at": "2026-12-05T04:52:54.497Z",
       "updated_at": "2026-12-05T04:52:54.497Z"
+    },
+    {
+      "id": "EVD-0041",
+      "type": "evidence",
+      "title": "test pass for FIND-0014",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0014",
+        "fingerprint": "c037b9b013d937cc766c4326bf49ab39a264dfe87ead5d68c9b9d3ce0ef9038e",
+        "summary": "cargo test -p ro-core batch_2b_slice_1: 27 passed. New test cancel_does_not_reopen_carried_findings_whose_target_is_resolved failed before the fix (source reopened to Open) and passes after.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:54:36.554Z",
+      "updated_at": "2026-12-05T04:54:36.554Z"
     }
   ],
   "edges": [
@@ -2970,11 +2997,17 @@
       "target": "FIND-0013",
       "relation": "verifies",
       "created_at": "2026-12-05T04:52:54.497Z"
+    },
+    {
+      "source": "EVD-0041",
+      "target": "FIND-0014",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:54:36.554Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 41,
+    "EVD": 42,
     "FIND": 15,
     "DEC": 1,
     "RISK": 1,

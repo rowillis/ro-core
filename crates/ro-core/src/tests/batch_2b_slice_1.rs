@@ -698,6 +698,33 @@ fn cancel_reopens_carried_findings_only_on_in_flight_sources() {
     assert!(notes.iter().any(|n| n["action"] == "reopened"));
 }
 
+#[test]
+fn cancel_does_not_reopen_carried_findings_whose_target_is_resolved() {
+    let (_d, home, eng) = setup(&["GOAL-A", "GOAL-C", "GOAL-T"]);
+    let mut carried = Vec::new();
+    for g in ["GOAL-A", "GOAL-C"] {
+        let f = eng
+            .finding_add(g, "advisory", FindingSeverity::Advisory, "why", "agent")
+            .unwrap();
+        let (_src, dst) = eng.finding_carry_to_goal(g, &f.id, "GOAL-T", "later", "agent").unwrap();
+        carried.push(dst.id);
+    }
+    eng.finding_resolve("GOAL-T", &carried[0], "done a", "agent").unwrap();
+    eng.goal_cancel("GOAL-T", "abandon target", "lead", home.path(), human().unwrap())
+        .unwrap();
+    let a = eng.goal_get("GOAL-A").unwrap().detail.findings;
+    assert_eq!(a[0].status, FindingStatus::Carried, "resolved target must not be reopened");
+    assert_eq!(a[0].carried_to_goal_id.as_deref(), Some("GOAL-T"));
+    let c = eng.goal_get("GOAL-C").unwrap().detail.findings;
+    assert_eq!(c[0].status, FindingStatus::Open);
+    assert!(c[0].carried_to_goal_id.is_none());
+    let events = eng.goal_events("GOAL-T").unwrap();
+    let cancel = events.iter().rev().find(|e| e.event_type == "goal.cancelled").unwrap();
+    let notes = cancel.payload["carried_fanout"].as_array().unwrap();
+    assert!(notes.iter().any(|n| n["action"] == "unchanged_target_resolved" && n["source_goal_id"] == "GOAL-A"));
+    assert!(notes.iter().any(|n| n["action"] == "reopened" && n["source_goal_id"] == "GOAL-C"));
+}
+
 fn set_status(eng: &RoEngine<'_>, goal: &str, status: GoalStatus) {
     let mut rec = eng.store().read_goal(goal).unwrap();
     rec.status = status;

@@ -5304,6 +5304,16 @@ impl<'a> RoEngine<'a> {
                 }
                 match mode {
                     CarryFanout::Reopen => {
+                        let target_resolved = f.carried_target_finding_id.as_deref().is_some_and(|tid| {
+                            target_detail.findings.iter().any(|t| t.id == tid && t.status == FindingStatus::Resolved)
+                        });
+                        if target_resolved {
+                            notes.push(json!({
+                                "source_goal_id": src.goal_id, "finding_id": f.id,
+                                "action": "unchanged_target_resolved",
+                            }));
+                            continue;
+                        }
                         clear_carry_fields(f, &now);
                         changed.push(f.id.clone());
                         notes.push(json!({ "source_goal_id": src.goal_id, "finding_id": f.id, "action": "reopened" }));
