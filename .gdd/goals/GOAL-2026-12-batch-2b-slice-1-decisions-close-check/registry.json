@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
-  "revision": 14,
-  "digest": "4f8637014a47d18cd6aa69e0b2608b7a5d496cead77ba9f62ca36b5b3e51a9f8",
+  "revision": 15,
+  "digest": "294b98a126529bc057400284fbd13118c8467a527747a2d215435afc503795a6",
   "created_at": "2026-12-05T03:35:26.795Z",
-  "updated_at": "2026-12-05T04:31:26.762Z",
+  "updated_at": "2026-12-05T04:56:20.316Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-05T03:35:26.795Z",
@@ -22,7 +22,7 @@
         ],
         "entry_pattern": "crates/ro-core/src/engine.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "818fea013232e21b8bc715567188d955ee12a334ecfc435eff39a1b55e1ece3e",
@@ -222,6 +222,20 @@
             "paths": [],
             "attribution": "group_exit"
           }
+        },
+        {
+          "at": "2026-12-05T04:56:20.316Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify modified Slice 1 source and test suites after FIND-0009..FIND-0014 repairs at 3095fa1.",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
         }
       ]
     },
@@ -234,7 +248,7 @@
         ],
         "entry_pattern": "crates/ro-cli/src/args.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "55a04584f65960b28f9a64d5536644903f56ff391e215687530a750bd6f67e66",
@@ -413,6 +427,20 @@
             "paths": [],
             "attribution": "group_exit"
           }
+        },
+        {
+          "at": "2026-12-05T04:56:20.316Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify modified Slice 1 source and test suites after FIND-0009..FIND-0014 repairs at 3095fa1.",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
         }
       ]
     },
@@ -430,7 +458,7 @@
         ],
         "entry_pattern": "crates/ro-core/tests/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "8ae01249ea066fece8cc229f314db6dce1952db217de1af684f0395fe47b4501",
@@ -588,6 +616,20 @@
             "paths": [],
             "attribution": "group_exit"
           }
+        },
+        {
+          "at": "2026-12-05T04:56:20.316Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify modified Slice 1 source and test suites after FIND-0009..FIND-0014 repairs at 3095fa1.",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
         }
       ]
     },
@@ -600,7 +642,7 @@
         ],
         "entry_pattern": "crates/ro-cli/tests/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "2c5bf07165a6a0c3f9a9a90397371bb9b756e030b723520c21811e0afdde218c",
@@ -715,6 +757,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T04:56:20.316Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify modified Slice 1 source and test suites after FIND-0009..FIND-0014 repairs at 3095fa1.",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]
