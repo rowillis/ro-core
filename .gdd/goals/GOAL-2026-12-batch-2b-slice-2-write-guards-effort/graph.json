@@ -1687,7 +1687,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-05T14:53:44.262Z"
         },
-        "resolution": "Unified defect bookkeeping across .ro/bugs/ and .ro/behavior-defects/ in engine/slice2.rs and engine.rs: bug_resolve checks migrated/pre-existing sidecars and bug_report preserves bare Defect; finding_uncarry keeps Defect while open bugs remain and bugs_report(--stranded) surfaces open bugs on retired/non-Defect behaviors; finding_carry omits pre_existing_defect when only open bugs cause Defect. Proven by regression + 120-step seeded property tests in batch_2b_slice_2_properties.rs."
+        "resolution": "Unified defect bookkeeping across .ro/bugs/ and .ro/behavior-defects/ in engine/slice2.rs and engine.rs: bug_resolve checks migrated/pre-existing sidecars and bug_report preserves bare Defect; finding_uncarry keeps Defect while open bugs remain and bugs_report(--stranded) surfaces open bugs on retired/non-Defect behaviors; finding_carry omits pre_existing_defect when only open bugs cause Defect. Proven by regression + 120-step seeded property tests in batch_2b_slice_2_properties.rs.",
+        "independent_assessment": {
+          "finding_id": "FIND-0006",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "All three failure sequences (migrated defect + standalone bug resolve, carry + bug report + uncarry + bugs --stranded, and bug report + carry + uncarry + bug resolve) arose directly from ordinary CLI workflows using documented Slice 2 and Slice 6 commands.",
+            "evidence": [
+              {
+                "kind": "command",
+                "reference": "ro bug report --title crash --description d --behavior B-1 && ro finding carry --goal GOAL-1 --id FIND-0001 --to-behavior B-1 --report r --why defer && ro finding uncarry --goal GOAL-1 --id FIND-0001 --why reopen && ro bug resolve --id BUG-0001 --resolution fixed",
+                "input_origin": "ordinary_cli_use",
+                "expected": "Ordinary composition of standalone bugs, carried findings, and migrated defect behaviors keeps Defect status consistent.",
+                "observed": "Before the fix, split bookkeeping between .ro/bugs/ and .ro/behavior-defects/ cleared migrated defects prematurely, cleared Defect while open bugs remained (hiding them from --stranded), or trapped behaviors permanently in Defect."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-c69e92fb",
+            "rationale": "Broken Defect status transitions and hidden open bugs directly violated SC-0002 (bug resolve clearing/preserving Defect status), SC-0004 (ro bugs --stranded surfacing open stranded defects), and outcome O-c69e92fb.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine/slice2.rs:680-847,872-963; crates/ro-core/src/engine.rs:2977-2993,3281-3346",
+                "input_origin": "repository_head",
+                "expected": "Standalone defect reporting/resolution and bugs --stranded maintain exact Defect state.",
+                "observed": "The pre-fix mismatch directly falsified O-c69e92fb's standalone defect reporting/resolution and bugs maintenance view promises."
+              }
+            ]
+          },
+          "rationale": "Independently verified the coder's fix at HEAD: slice2.rs unifies .ro/bugs/ and .ro/behavior-defects/ via behavior_has_open_bug, sidecar_pre_existing_defect (honoring both explicit pre_existing_defect and migrated defect keys), behavior_has_sidecar_defect, and behavior_has_any_defect; bug_report preserves bare Defect behaviors by materializing pre_existing_defect:true (with rollback on write failure); bug_resolve clears Defect to Active iff !behavior_has_any_defect(b, Some(rec.id)) and never resurrects Retired behaviors; finding_carry_to_behavior checks has_open_bug so bug-induced Defect writes pre_existing_defect:null rather than true; finding_uncarry preserves Defect while has_open_bug is true and deletes empty sidecars; bugs_report(--stranded) surfaces open bugs whose linked behavior is Retired or not in all_defect_behavior_ids. Verified by defect_bookkeeping_unifies_standalone_bugs_carries_migrated_defects_and_retirement and the 120-step seeded_defect_bookkeeping_state_machine_property test passing under controller gate EVD-0029.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/engine/slice2.rs:680-722,765-847,939-956; crates/ro-core/src/engine.rs:2977-2993,3281-3346; crates/ro-core/tests/batch_2b_slice_2_properties.rs:1656-2037",
+              "input_origin": "repository_head",
+              "expected": "Defect clears to Active iff zero open bugs, zero carried findings, and zero migrated/pre-existing defects remain, and ro bugs --stranded never drops open bugs linked to non-Defect behaviors.",
+              "observed": "All three failure sequences and reverse clearance orders are resolved in code and verified against a ground-truth reference model across 120 seeded steps."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0029",
+              "input_origin": "controller_gate",
+              "expected": "Controller gate passes T-f1c42dca and T-e305375d on a clean commit after the FIND-0006 fix.",
+              "observed": "RUN-20261205T161411Z-516916fa (EVD-0029, dirty: false) passed both T-f1c42dca and T-e305375d."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0026",
+              "input_origin": "producer_claim",
+              "expected": "Coder recorded red-then-green repair evidence matching the implemented tests.",
+              "observed": "EVD-0026 matches the verified regression and 120-step property tests now passing in controller gate EVD-0029."
+            }
+          ],
+          "transcript_fingerprint": "sha256:f69a0fe69ce5990ae1de3a9eb137d473ae9c9a186f735b3203fcc0861d80fa6b"
+        }
       },
       "created_at": "2026-12-05T14:43:58.144Z",
       "updated_at": "2026-12-05T14:53:44.262Z"
@@ -1749,7 +1805,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-05T14:59:26.560Z"
         },
-        "resolution": "Updated refuse_retire_with_dependent_goals in crates/ro-core/src/engine/slice2.rs to read detail.json strictly via read_goal_detail_strict_in for non-terminal goals and refuse when outcome_id appears in goal.outcome_id or detail.secondary_outcomes (deduplicated, sorted, fail-closed). Updated I11 in docs/invariants/batch-2b-slice-2.md; proven by regression + 80-step seeded property tests in crates/ro-core/tests/batch_2b_slice_2_properties.rs."
+        "resolution": "Updated refuse_retire_with_dependent_goals in crates/ro-core/src/engine/slice2.rs to read detail.json strictly via read_goal_detail_strict_in for non-terminal goals and refuse when outcome_id appears in goal.outcome_id or detail.secondary_outcomes (deduplicated, sorted, fail-closed). Updated I11 in docs/invariants/batch-2b-slice-2.md; proven by regression + 80-step seeded property tests in crates/ro-core/tests/batch_2b_slice_2_properties.rs.",
+        "independent_assessment": {
+          "finding_id": "FIND-0007",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Retiring an outcome referenced by a migrated multi-outcome goal via detail.secondary_outcomes is an ordinary CLI workflow (ro migrate-from-gdd followed by ro outcome retire).",
+            "evidence": [
+              {
+                "kind": "command",
+                "reference": "ro migrate-from-gdd && ro outcome retire --id O-2 --why done --proof-json <CON01_PROOF> --json",
+                "input_origin": "ordinary_cli_use",
+                "expected": "ro outcome retire refuses when any non-terminal goal references O-2 in primary outcome_id or detail.secondary_outcomes.",
+                "observed": "Before the fix, refuse_retire_with_dependent_goals only checked g.outcome_id and allowed retiring O-2 while an active goal depended on it via detail.secondary_outcomes."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-c69e92fb",
+            "rationale": "Allowing retirement of a confirmed outcome with a non-terminal dependent goal directly violated SC-0004 and O-c69e92fb's outcome maintenance guarantees.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine/slice2.rs:1212-1241; crates/ro-core/src/migrate.rs:1024",
+                "input_origin": "repository_head",
+                "expected": "Non-terminal goals referencing an outcome via secondary_outcomes block retirement.",
+                "observed": "Before the fix, secondary_outcomes dependencies were ignored during retirement."
+              }
+            ]
+          },
+          "rationale": "Independently verified the coder's fix at HEAD: refuse_retire_with_dependent_goals in crates/ro-core/src/engine/slice2.rs:1212-1241 iterates every non-terminal goal, checks g.outcome_id == outcome_id, and otherwise reads detail.json strictly via read_goal_detail_strict_in (failing closed on corrupt/missing detail) to check detail.secondary_outcomes.iter().any(|o| o.trim() == outcome_id), sorting and deduplicating dependent goal IDs before returning CoreError::InvalidStateTransition. Verified by outcome_retire_refuses_non_terminal_secondary_outcome_dependents and the 80-step seeded_outcome_retire_secondary_outcomes_dependency_property test passing under controller gate EVD-0029.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/engine/slice2.rs:1212-1241; crates/ro-core/tests/batch_2b_slice_2_properties.rs:2048-2276; docs/invariants/batch-2b-slice-2.md:21",
+              "input_origin": "repository_head",
+              "expected": "refuse_retire_with_dependent_goals checks both goal.outcome_id and detail.secondary_outcomes strictly for all non-terminal goals.",
+              "observed": "Implemented fail-closed in slice2.rs:1212-1241, documented in I11, and verified across all non-terminal/terminal statuses plus corrupt detail.json in unit and 80-step seeded property tests."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0029",
+              "input_origin": "controller_gate",
+              "expected": "Controller gate passes T-f1c42dca cleanly after the FIND-0007 fix.",
+              "observed": "RUN-20261205T161411Z-516916fa (EVD-0029, dirty: false) passed T-f1c42dca."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0027",
+              "input_origin": "producer_claim",
+              "expected": "Coder recorded red-then-green repair evidence matching the implemented tests.",
+              "observed": "EVD-0027 matches the verified regression and 80-step seeded property tests now passing in controller gate EVD-0029."
+            }
+          ],
+          "transcript_fingerprint": "sha256:f69a0fe69ce5990ae1de3a9eb137d473ae9c9a186f735b3203fcc0861d80fa6b"
+        }
       },
       "created_at": "2026-12-05T14:43:58.144Z",
       "updated_at": "2026-12-05T14:59:26.560Z"
@@ -1820,7 +1932,63 @@
           "actor": "controller",
           "recorded_at": "2026-12-05T16:14:05.082Z"
         },
-        "resolution": "Added post-lock rec.status == pre.status check in outcome_retire and post-lock require_live_area re-validation under .store.lock in outcome_amend (crates/ro-core/src/engine/slice2.rs), updated I11 in docs/invariants/batch-2b-slice-2.md, and verified via concurrency regression + 36-step seeded property tests in batch_2b_slice_2_properties (21/21 pass) and full workspace cargo test."
+        "resolution": "Added post-lock rec.status == pre.status check in outcome_retire and post-lock require_live_area re-validation under .store.lock in outcome_amend (crates/ro-core/src/engine/slice2.rs), updated I11 in docs/invariants/batch-2b-slice-2.md, and verified via concurrency regression + 36-step seeded property tests in batch_2b_slice_2_properties (21/21 pass) and full workspace cargo test.",
+        "independent_assessment": {
+          "finding_id": "FIND-0008",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Concurrent CLI invocations (outcome retire racing outcome confirm, or outcome amend --area racing area rename/merge during interactive CON-01 proof) are normal multi-session usage and explicitly tested by Slice 2's locking model.",
+            "evidence": [
+              {
+                "kind": "command",
+                "reference": "ro outcome amend --id O-1 --area AREA-1 --proof-json <CON01_PROOF> & ro area rename --from AREA-1 --to AREA-NEW",
+                "input_origin": "ordinary_cli_use",
+                "expected": "Post-lock re-validation prevents retiring a newly Confirmed outcome without CON-01 proof and prevents writing a renamed/retired area_id onto an outcome.",
+                "observed": "Before the fix, outcome_retire allowed rec.status drift from Proposed to Confirmed without proof, and outcome_amend omitted require_live_area under .store.lock."
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-c69e92fb",
+            "rationale": "Bypassing CON-01 proof on a Confirmed outcome retirement and persisting dangling/retired area links directly violated SC-0004, SC-0005, and O-c69e92fb.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine/slice2.rs:1126-1136,1193-1208",
+                "input_origin": "repository_head",
+                "expected": "Outcome lifecycle mutators re-validate status and area existence under exclusive locks before mutating state.",
+                "observed": "Missing post-lock checks broke CON-01 retirement enforcement and zero-dangling-area conservation under concurrency."
+              }
+            ]
+          },
+          "rationale": "Independently verified the coder's fix at HEAD and checked all sibling mutators: outcome_amend (slice2.rs:1126-1136) now re-validates both rec.status == pre.status and require_live_area(a) after acquiring .store.lock; outcome_retire (slice2.rs:1193-1208) now re-validates rec.status == pre.status (and re-runs refuse_retire_with_dependent_goals) after acquiring .goals-create.lock and .store.lock. Sibling mutators (outcome_add, outcome_reject, behavior_add, behavior_retire_authorized, goal_create_with_preserves, work_waive, finding_waive_authorized, area_rename, area_merge, bug_report, bug_resolve) all validate state under their exclusive locks. Verified by outcome_retire_and_amend_revalidate_state_and_area_post_lock and the 36-step seeded_outcome_post_lock_revalidation_property test passing under controller gate EVD-0029.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/engine/slice2.rs:1126-1136,1193-1208; crates/ro-core/tests/batch_2b_slice_2_properties.rs:2323-2661; docs/invariants/batch-2b-slice-2.md:21",
+              "input_origin": "repository_head",
+              "expected": "outcome_retire refuses rec.status != pre.status post-lock and outcome_amend re-runs require_live_area post-lock.",
+              "observed": "Both post-lock checks are implemented in slice2.rs, documented in I11, and verified via deterministic multithreaded and HookTtyReader concurrency tests."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0029",
+              "input_origin": "controller_gate",
+              "expected": "Controller gate passes T-f1c42dca cleanly after the FIND-0008 fix.",
+              "observed": "RUN-20261205T161411Z-516916fa (EVD-0029, dirty: false) passed T-f1c42dca."
+            },
+            {
+              "kind": "record",
+              "reference": "EVD-0028",
+              "input_origin": "producer_claim",
+              "expected": "Coder recorded verification evidence matching the implemented tests.",
+              "observed": "EVD-0028 matches the verified concurrency regression and 36-step seeded property tests now passing in controller gate EVD-0029."
+            }
+          ],
+          "transcript_fingerprint": "sha256:f69a0fe69ce5990ae1de3a9eb137d473ae9c9a186f735b3203fcc0861d80fa6b"
+        }
       },
       "created_at": "2026-12-05T14:43:58.144Z",
       "updated_at": "2026-12-05T16:14:05.082Z"
@@ -2238,6 +2406,105 @@
       },
       "created_at": "2026-12-05T16:15:09.316Z",
       "updated_at": "2026-12-05T16:15:09.316Z"
+    },
+    {
+      "id": "FIND-0009",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-2-write-guards-effort: `crates/ro-core/src/engine.rs:3653-3664` (`RoEngine::record_adversarial_result`): emits `finding.added` without the `\"effort_to_fix\"` field in the event payload, whereas `RoEngine::finding_add_with_effort` (`crates/ro-core/src/engine.rs:2386`) includes `\"effort_to_fix\"`. The persisted `FindingRecord` carries `effort_to_fix` cleanly, so only the event payload is inconsistent. Effort to fix: Trivial (1 line in `engine.rs`, ~5 min). Repro: run `ro certify run --goal <G> --json` against a failing rung with `effort_to_fix`, then inspect `ro goal events --goal <G> --json` for the `finding.added` payload.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`crates/ro-core/src/engine.rs:3653-3664` (`RoEngine::record_adversarial_result`): emits `finding.added` without the `\"effort_to_fix\"` field in the event payload, whereas `RoEngine::finding_add_with_effort` (`crates/ro-core/src/engine.rs:2386`) includes `\"effort_to_fix\"`. The persisted `FindingRecord` carries `effort_to_fix` cleanly, so only the event payload is inconsistent. Effort to fix: Trivial (1 line in `engine.rs`, ~5 min). Repro: run `ro certify run --goal <G> --json` against a failing rung with `effort_to_fix`, then inspect `ro goal events --goal <G> --json` for the `finding.added` payload.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+          "round": 1,
+          "transcript_fingerprint": "sha256:f69a0fe69ce5990ae1de3a9eb137d473ae9c9a186f735b3203fcc0861d80fa6b"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T16:22:20.770Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T16:22:20.770Z",
+      "updated_at": "2026-12-05T16:22:20.770Z"
+    },
+    {
+      "id": "FIND-0010",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-2-write-guards-effort: `crates/ro-core/src/engine.rs:744-748` (`RoEngine::outcome_get`, predates Slice 2): filters `goals` only by `g.outcome_id == id` and omits goals referencing `id` via `detail.secondary_outcomes`. Effort to fix: Small (1 function in `engine.rs` + 1 test, ~15 min). Repro: migrate a multi-outcome goal (`outcomes: [\"O-1\", \"O-2\"]`) via `ro migrate-from-gdd` and run `ro outcome show --id O-2 --json`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`crates/ro-core/src/engine.rs:744-748` (`RoEngine::outcome_get`, predates Slice 2): filters `goals` only by `g.outcome_id == id` and omits goals referencing `id` via `detail.secondary_outcomes`. Effort to fix: Small (1 function in `engine.rs` + 1 test, ~15 min). Repro: migrate a multi-outcome goal (`outcomes: [\"O-1\", \"O-2\"]`) via `ro migrate-from-gdd` and run `ro outcome show --id O-2 --json`.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+          "round": 1,
+          "transcript_fingerprint": "sha256:f69a0fe69ce5990ae1de3a9eb137d473ae9c9a186f735b3203fcc0861d80fa6b"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T16:22:20.770Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T16:22:20.770Z",
+      "updated_at": "2026-12-05T16:22:20.770Z"
+    },
+    {
+      "id": "EVD-0046",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+        "fingerprint": "fae3cb44c42786f28178949933a3a3a67daf91fb0192f4f88116e71c87b93089",
+        "summary": "Certifier PASS verdict on Slice 2 at clean HEAD f074c4c after Round 1 FIND-0006..FIND-0008 repairs and 7/7 PASS registry run RUN-20261205T161411Z-516916fa.",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini-4-neon-high",
+        "certifier": "gemini-4-neon-high",
+        "diversity": "same",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:f69a0fe69ce5990ae1de3a9eb137d473ae9c9a186f735b3203fcc0861d80fa6b",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:f69a0fe69ce5990ae1de3a9eb137d473ae9c9a186f735b3203fcc0861d80fa6b",
+          "brief_fingerprint": "sha256:93b5c3603c7e6e75cf34ad25d0e05094296a6ebb61ed05af7d58831f41b220b2",
+          "assessment_fingerprint": "4899af6c099e2952973c589c29d7a4b6c240b0663ddf63c9bf36e00bc947b058",
+          "result": "certified",
+          "code_fingerprint": "66e1685a2e5bebc4f967c851709cd3c8ad01e9628b59b651a1ac2fa73b39970c",
+          "contract_fingerprint": "153e2d26be29a579df8c534674812d922da2a9716e6d0de6cdfe7037cee14f73",
+          "receipt_event_id": "EVT-000092",
+          "receipt_fingerprint": "04b1027a055b6a51110569e26decd588302fa1d93e4d0efb7e9cb1ac0ff73756"
+        },
+        "notes": [
+          "**Combined Effort to fix (`F-001`–`F-003`)**: Medium (~1.5 hours total when batched in `crates/ro-core/src/engine/slice2.rs`, `crates/ro-core/src/engine.rs`, and `crates/ro-core/tests/batch_2b_slice_2_properties.rs`).",
+          "`governs: B-01c55bde` is placed on [engine.rs](file:///Users/rodneywillis/development/ro-core-b2b-s2/crates/ro-core/src/engine.rs#L978), [slice2.rs](file:///Users/rodneywillis/development/ro-core-b2b-s2/crates/ro-core/src/engine/slice2.rs#L3), and [commands.rs](file:///Users/rodneywillis/development/ro-core-b2b-s2/crates/ro-cli/src/commands.rs#L1671), so `goal close` already asks about `B-01c55bde`; auxiliary Slice 2 files (`acceptance.rs`, `adversarial.rs`, `types.rs`, `error.rs`, `ro-mcp/src/{registry,server,staging}.rs`) do not repeat `B-01c55bde` in their headers (non-blocking).",
+          "The three auxiliary `gaps:*` observations retained from `REV-0001` (`FIND-0006`, `FIND-0007`, `FIND-0008`) are explicitly withdrawn via `corrections` after independent code and controller-gate (`EVD-0029`) verification.",
+          "The two retained non-blocking `minor_findings:*` observations (`record_adversarial_result` event payload omitting `effort_to_fix` at [engine.rs](file:///Users/rodneywillis/development/ro-core-b2b-s2/crates/ro-core/src/engine.rs#L3669-L3680) and pre-existing `outcome_get` omitting `detail.secondary_outcomes` at [engine.rs](file:///Users/rodneywillis/development/ro-core-b2b-s2/crates/ro-core/src/engine.rs#L744-L748)) remain true and carry forward unchanged."
+        ]
+      },
+      "created_at": "2026-12-05T16:22:39.240Z",
+      "updated_at": "2026-12-05T16:22:39.240Z"
     }
   ],
   "edges": [
@@ -2654,12 +2921,18 @@
       "target": "CON-0011",
       "relation": "verifies",
       "created_at": "2026-12-05T16:15:09.316Z"
+    },
+    {
+      "source": "EVD-0046",
+      "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "relation": "verifies",
+      "created_at": "2026-12-05T16:22:39.240Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 46,
-    "FIND": 9,
+    "EVD": 47,
+    "FIND": 11,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
