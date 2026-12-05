@@ -1758,7 +1758,7 @@
       "id": "FIND-0008",
       "type": "finding",
       "title": "Missing post-lock re-validation in outcome_retire (slice2.rs:1100 checks matches!(Confirmed|Proposed) instead of rec.status != pre.status, allowing a concurrent Proposed->Confirmed race to bypass CON-01 proof) and sibling outcome_amend (slice2.rs:995-997,1029-1042 checks require_live_area only before verify_human_action and .store.lock, allowing a concurrent area_rename/area_merge to persist a dangling or retired area_id on the outcome). Effort to fix: Small (1 engine file + 1 test file, ~15-20 min).",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1810,10 +1810,20 @@
           "producer": null,
           "at": "2026-12-05T14:43:58.144Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Added post-lock rec.status == pre.status check in outcome_retire and post-lock require_live_area re-validation under .store.lock in outcome_amend (crates/ro-core/src/engine/slice2.rs), updated I11 in docs/invariants/batch-2b-slice-2.md, and verified via concurrency regression + 36-step seeded property tests in batch_2b_slice_2_properties (21/21 pass) and full workspace cargo test.",
+          "evidence": [
+            "EVD-0028"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-05T16:14:05.082Z"
+        },
+        "resolution": "Added post-lock rec.status == pre.status check in outcome_retire and post-lock require_live_area re-validation under .store.lock in outcome_amend (crates/ro-core/src/engine/slice2.rs), updated I11 in docs/invariants/batch-2b-slice-2.md, and verified via concurrency regression + 36-step seeded property tests in batch_2b_slice_2_properties (21/21 pass) and full workspace cargo test."
       },
       "created_at": "2026-12-05T14:43:58.144Z",
-      "updated_at": "2026-12-05T14:43:58.144Z"
+      "updated_at": "2026-12-05T16:14:05.082Z"
     },
     {
       "id": "EVD-0026",
@@ -1848,6 +1858,26 @@
       },
       "created_at": "2026-12-05T14:58:50.142Z",
       "updated_at": "2026-12-05T14:58:50.142Z"
+    },
+    {
+      "id": "EVD-0028",
+      "type": "evidence",
+      "title": "test pass for FIND-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0008",
+        "fingerprint": "4c12d3f3e81c4994d7ff86019f25c6f92613a25393616a96031d65502520f49b",
+        "summary": "Verified post-lock rec.status == pre.status check in outcome_retire and post-lock require_live_area re-validation in outcome_amend (slice2.rs), plus updated invariants I11 (batch-2b-slice-2.md); batch_2b_slice_2_properties passed 21/21 and full workspace cargo test --offline --workspace --quiet exited 0.",
+        "references": [
+          "crates/ro-core/src/engine/slice2.rs",
+          "crates/ro-core/tests/batch_2b_slice_2_properties.rs"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T16:14:04.431Z",
+      "updated_at": "2026-12-05T16:14:04.431Z"
     }
   ],
   "edges": [
@@ -2156,11 +2186,17 @@
       "target": "FIND-0007",
       "relation": "verifies",
       "created_at": "2026-12-05T14:58:50.142Z"
+    },
+    {
+      "source": "EVD-0028",
+      "target": "FIND-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-05T16:14:04.431Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 28,
+    "EVD": 29,
     "FIND": 9,
     "DEC": 1,
     "RISK": 1,

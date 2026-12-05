@@ -2274,3 +2274,388 @@ fn seeded_outcome_retire_secondary_outcomes_dependency_property() {
         "property run must exercise unblocked retirement once dependents become terminal"
     );
 }
+
+struct HookTtyReader<F: Fn() + Send + Sync>(F);
+
+impl<F: Fn() + Send + Sync> InteractiveConfirmationReader for HookTtyReader<F> {
+    fn confirm(
+        &self,
+        req: &TtyPromptRequest<'_>,
+        now_unix_secs: u64,
+    ) -> Result<ApprovalProof, ro_authority::error::AuthorityError> {
+        (self.0)();
+        Ok(ApprovalProof::TtyInteractiveAck {
+            approver_id: req.approver_id.to_string(),
+            ack_at: now_unix_secs,
+        })
+    }
+}
+
+fn open_eng_with_tty<'a>(
+    repo_root: &std::path::Path,
+    tty: &'a dyn InteractiveConfirmationReader,
+) -> RoEngine<'a> {
+    RoEngine::open(repo_root, &CLOCK).unwrap().with_tty_reader(tty)
+}
+
+fn assert_all_outcomes_have_live_areas(eng: &RoEngine<'_>, context: &str) {
+    let areas: std::collections::BTreeMap<String, LifecycleStatus> = eng
+        .area_list()
+        .unwrap()
+        .into_iter()
+        .map(|a| (a.id, a.status))
+        .collect();
+    for o in eng.outcome_list().unwrap() {
+        if let Some(aid) = o.area_id.as_deref() {
+            let status = areas.get(aid).unwrap_or_else(|| {
+                panic!("{context}: outcome {} references dangling missing area {aid:?}", o.id)
+            });
+            assert!(
+                !matches!(status, LifecycleStatus::Retired | LifecycleStatus::Rejected),
+                "{context}: outcome {} references non-live ({status:?}) area {aid:?}",
+                o.id
+            );
+        }
+    }
+}
+
+#[test]
+fn outcome_retire_and_amend_revalidate_state_and_area_post_lock() {
+    // verifies: B-01c55bde, B-357ca283 (FIND-0008: post-lock re-validation in outcome_retire & outcome_amend)
+    use ro_store::lock::OsLockHandle;
+    use std::sync::{Arc, Barrier};
+    use std::time::Duration;
+
+    let (dir, home, eng) = setup(&[]);
+    eng.area_add("AREA-2", "Area Two", "second area").unwrap();
+    eng.area_confirm("AREA-2", "lead", home.path(), human()).unwrap();
+    eng.area_add("AREA-3", "Area Three", "third area").unwrap();
+    eng.area_confirm("AREA-3", "lead", home.path(), human()).unwrap();
+
+    // (1) outcome_retire: concurrent Proposed -> Confirmed race must NOT bypass CON-01 proof.
+    let mut hit_post_lock_retire_race = false;
+    for attempt in 0..5usize {
+        let oid = format!("O-RACE-RET-{attempt}");
+        eng.outcome_add(&oid, "Proposed outcome for race", Some("AREA-1".to_string()), vec![])
+            .unwrap();
+        let create_lock = OsLockHandle::acquire_exclusive(
+            eng.store().ro_dir().join(".goals-create.lock"),
+            Duration::from_secs(5),
+        )
+        .unwrap();
+        let barrier = Arc::new(Barrier::new(2));
+        let b2 = Arc::clone(&barrier);
+        let repo_root = dir.path().to_path_buf();
+        let home_path = home.path().to_path_buf();
+        let oid_worker = oid.clone();
+        let handle = std::thread::spawn(move || {
+            let worker_eng = open_eng_with_tty(&repo_root, &TTY);
+            b2.wait();
+            worker_eng.outcome_retire(&oid_worker, "no-proof retire", "lead", &home_path, None)
+        });
+        barrier.wait();
+        std::thread::sleep(Duration::from_millis(25 * (attempt as u64 + 1)));
+        // outcome_confirm acquires .store.lock only, so it runs cleanly while .goals-create.lock is held.
+        eng.outcome_confirm(&oid, "lead", home.path(), human()).unwrap();
+        drop(create_lock);
+
+        let res = handle.join().expect("worker thread must not panic");
+        let err = res.expect_err("outcome_retire without CON-01 proof must refuse after concurrent confirm");
+        // Outcome must remain Confirmed on disk.
+        let stored = eng.outcome_list().unwrap().into_iter().find(|o| o.id == oid).unwrap();
+        assert_eq!(stored.status, LifecycleStatus::Confirmed);
+        if err.code_str() == "invalid_state_transition" {
+            hit_post_lock_retire_race = true;
+            break;
+        }
+        assert_eq!(
+            err.code_str(),
+            "out_of_band_required",
+            "unexpected error code during race window attempt {attempt}: {err}"
+        );
+    }
+    assert!(
+        hit_post_lock_retire_race,
+        "must deterministically hit post-lock rec.status != pre.status check in outcome_retire"
+    );
+
+    // (2) outcome_retire on Confirmed outcome: concurrent status change during verify_human_action
+    // (Confirmed -> Proposed) must refuse post-lock rather than retiring with stale status.
+    eng.outcome_add("O-CONF-RACE", "Confirmed outcome", Some("AREA-1".to_string()), vec![])
+        .unwrap();
+    eng.outcome_confirm("O-CONF-RACE", "lead", home.path(), human()).unwrap();
+    let outcome_path = eng.store().ro_dir().join("outcomes/O-CONF-RACE.json");
+    let tty_demote = HookTtyReader(|| {
+        let mut rec: ro_core::types::OutcomeRecord =
+            serde_json::from_str(&std::fs::read_to_string(&outcome_path).unwrap()).unwrap();
+        rec.status = LifecycleStatus::Proposed;
+        std::fs::write(&outcome_path, serde_json::to_string_pretty(&rec).unwrap()).unwrap();
+    });
+    let eng_demote = open_eng_with_tty(dir.path(), &tty_demote);
+    let err_demote = eng_demote
+        .outcome_retire("O-CONF-RACE", "retire during status drift", "lead", home.path(), Some(human()))
+        .expect_err("outcome_retire must refuse when rec.status != pre.status post-lock");
+    assert_eq!(err_demote.code_str(), "invalid_state_transition");
+    let stored_conf = eng
+        .outcome_list()
+        .unwrap()
+        .into_iter()
+        .find(|o| o.id == "O-CONF-RACE")
+        .unwrap();
+    assert_eq!(stored_conf.status, LifecycleStatus::Proposed);
+
+    // (3a) outcome_amend on Confirmed outcome: concurrent area_rename during verify_human_action
+    // must be caught post-lock with not_found (no dangling area_id persisted).
+    let repo_for_rename = dir.path().to_path_buf();
+    let tty_rename = HookTtyReader(move || {
+        let other = open_eng_with_tty(&repo_for_rename, &TTY);
+        other.area_rename("AREA-2", "AREA-2-NEW").unwrap();
+    });
+    let eng_rename = open_eng_with_tty(dir.path(), &tty_rename);
+    let err_rename = eng_rename
+        .outcome_amend("O-1", None, Some("AREA-2"), None, "lead", home.path(), Some(human()))
+        .expect_err("outcome_amend must refuse after concurrent area_rename invalidates target area");
+    assert_eq!(err_rename.code_str(), "not_found");
+    let o1_after_rename = eng.outcome_list().unwrap().into_iter().find(|o| o.id == "O-1").unwrap();
+    assert_eq!(o1_after_rename.area_id.as_deref(), Some("AREA-1"));
+    assert_eq!(o1_after_rename.version, None);
+    assert_all_outcomes_have_live_areas(&eng, "after outcome_amend vs area_rename");
+
+    // (3b) outcome_amend on Confirmed outcome: concurrent area_merge during verify_human_action
+    // must be caught post-lock with invalid_state_transition (no retired area_id persisted).
+    let repo_for_merge = dir.path().to_path_buf();
+    let tty_merge = HookTtyReader(move || {
+        let other = open_eng_with_tty(&repo_for_merge, &TTY);
+        other.area_merge("AREA-3", "AREA-1").unwrap();
+    });
+    let eng_merge = open_eng_with_tty(dir.path(), &tty_merge);
+    let err_merge = eng_merge
+        .outcome_amend("O-1", None, Some("AREA-3"), None, "lead", home.path(), Some(human()))
+        .expect_err("outcome_amend must refuse after concurrent area_merge retires target area");
+    assert_eq!(err_merge.code_str(), "invalid_state_transition");
+    let o1_after_merge = eng.outcome_list().unwrap().into_iter().find(|o| o.id == "O-1").unwrap();
+    assert_eq!(o1_after_merge.area_id.as_deref(), Some("AREA-1"));
+    assert_eq!(o1_after_merge.version, None);
+    assert_all_outcomes_have_live_areas(&eng, "after outcome_amend vs area_merge");
+
+    // (3c) outcome_amend on Confirmed outcome (statement-only, area_id=None) while area_rename
+    // repoints O-1's area during verify_human_action preserves the repointed area_id.
+    let repo_for_stmt = dir.path().to_path_buf();
+    let tty_stmt_rename = HookTtyReader(move || {
+        let other = open_eng_with_tty(&repo_for_stmt, &TTY);
+        other.area_rename("AREA-1", "AREA-1-MOVED").unwrap();
+    });
+    let eng_stmt = open_eng_with_tty(dir.path(), &tty_stmt_rename);
+    let (amended, _) = eng_stmt
+        .outcome_amend("O-1", Some("Updated statement"), None, None, "lead", home.path(), Some(human()))
+        .unwrap();
+    assert_eq!(amended.area_id.as_deref(), Some("AREA-1-MOVED"));
+    assert_eq!(amended.statement, "Updated statement");
+    assert_all_outcomes_have_live_areas(&eng, "after statement-only outcome_amend vs area_rename");
+
+    // (4) outcome_amend on Proposed outcome (no verify_human_action): concurrent area retirement
+    // before .store.lock must be caught post-lock.
+    let mut hit_post_lock_proposed_amend = false;
+    for attempt in 0..5usize {
+        let aid = format!("AREA-PROP-{attempt}");
+        eng.area_add(&aid, "Prop Area", "desc").unwrap();
+        eng.area_confirm(&aid, "lead", home.path(), human()).unwrap();
+        let ready_barrier = Arc::new(Barrier::new(2));
+        let go_barrier = Arc::new(Barrier::new(2));
+        let ready_w = Arc::clone(&ready_barrier);
+        let go_w = Arc::clone(&go_barrier);
+        let repo_root = dir.path().to_path_buf();
+        let home_path = home.path().to_path_buf();
+        let aid_worker = aid.clone();
+        let handle = std::thread::spawn(move || {
+            let worker_eng = open_eng_with_tty(&repo_root, &TTY);
+            ready_w.wait();
+            go_w.wait();
+            worker_eng.outcome_amend("O-PROPOSED", None, Some(&aid_worker), None, "lead", &home_path, None)
+        });
+        ready_barrier.wait();
+        let store_lock = eng.store().lock_exclusive(Duration::from_secs(5)).unwrap();
+        go_barrier.wait();
+        std::thread::sleep(Duration::from_millis(25 * (attempt as u64 + 1)));
+        // Retire the area while holding .store.lock (equivalent to area_merge).
+        let area_path = eng.store().ro_dir().join("areas").join(format!("{aid}.json"));
+        let mut area_rec: ro_core::types::AreaRecord =
+            serde_json::from_str(&std::fs::read_to_string(&area_path).unwrap()).unwrap();
+        area_rec.status = LifecycleStatus::Retired;
+        ro_store::atomic::atomic_write_json(&area_path, &area_rec).unwrap();
+        drop(store_lock);
+
+        let res = handle.join().expect("worker thread must not panic");
+        let err = res.expect_err("proposed outcome_amend must refuse retired area post-lock");
+        assert_eq!(err.code_str(), "invalid_state_transition");
+        assert_all_outcomes_have_live_areas(&eng, "after proposed outcome_amend race");
+        let op = eng.outcome_list().unwrap().into_iter().find(|o| o.id == "O-PROPOSED").unwrap();
+        assert_ne!(op.area_id.as_deref(), Some(aid.as_str()));
+        hit_post_lock_proposed_amend = true;
+        break;
+    }
+    assert!(hit_post_lock_proposed_amend);
+}
+
+#[test]
+fn seeded_outcome_post_lock_revalidation_property() {
+    // verifies: B-01c55bde, B-357ca283 (FIND-0008 deterministic seeded property test)
+    use ro_store::lock::OsLockHandle;
+    use std::sync::{Arc, Barrier};
+    use std::time::Duration;
+
+    let (dir, home, eng) = setup(&[]);
+    let mut rng = StdRng::seed_from_u64(0xF1D8_0008);
+
+    let mut saw_retire_confirm_race = 0usize;
+    let mut saw_retire_drift_race = 0usize;
+    let mut saw_amend_rename_race = 0usize;
+    let mut saw_amend_merge_race = 0usize;
+    let mut saw_amend_valid = 0usize;
+
+    for step in 0..36usize {
+        match rng.gen_range(0..5) {
+            0 => {
+                // Race Proposed outcome_retire(None) vs concurrent outcome_confirm.
+                let oid = format!("O-P-RET-{step}");
+                eng.outcome_add(&oid, format!("Proposed {step}"), Some("AREA-1".to_string()), vec![])
+                    .unwrap();
+                let create_lock = OsLockHandle::acquire_exclusive(
+                    eng.store().ro_dir().join(".goals-create.lock"),
+                    Duration::from_secs(5),
+                )
+                .unwrap();
+                let barrier = Arc::new(Barrier::new(2));
+                let b2 = Arc::clone(&barrier);
+                let repo_root = dir.path().to_path_buf();
+                let home_path = home.path().to_path_buf();
+                let oid_w = oid.clone();
+                let handle = std::thread::spawn(move || {
+                    let w = open_eng_with_tty(&repo_root, &TTY);
+                    b2.wait();
+                    w.outcome_retire(&oid_w, "prop retire", "lead", &home_path, None)
+                });
+                barrier.wait();
+                std::thread::sleep(Duration::from_millis(15));
+                eng.outcome_confirm(&oid, "lead", home.path(), human()).unwrap();
+                drop(create_lock);
+                let res = handle.join().unwrap();
+                let err = res.expect_err("confirmed outcome must never retire without CON-01 proof");
+                assert!(
+                    matches!(err.code_str(), "invalid_state_transition" | "out_of_band_required"),
+                    "step {step}: unexpected error {err}"
+                );
+                let stored = eng.outcome_list().unwrap().into_iter().find(|o| o.id == oid).unwrap();
+                assert_eq!(stored.status, LifecycleStatus::Confirmed);
+                if err.code_str() == "invalid_state_transition" {
+                    saw_retire_confirm_race += 1;
+                }
+            }
+            1 => {
+                // Race Confirmed outcome_retire vs concurrent status drift inside verify_human_action.
+                let oid = format!("O-C-RET-{step}");
+                eng.outcome_add(&oid, format!("Confirmed {step}"), Some("AREA-1".to_string()), vec![])
+                    .unwrap();
+                eng.outcome_confirm(&oid, "lead", home.path(), human()).unwrap();
+                let target_status = if rng.gen_bool(0.5) {
+                    LifecycleStatus::Proposed
+                } else {
+                    LifecycleStatus::Retired
+                };
+                let opath = eng.store().ro_dir().join("outcomes").join(format!("{oid}.json"));
+                let tty = HookTtyReader(|| {
+                    let mut rec: ro_core::types::OutcomeRecord =
+                        serde_json::from_str(&std::fs::read_to_string(&opath).unwrap()).unwrap();
+                    rec.status = target_status;
+                    std::fs::write(&opath, serde_json::to_string_pretty(&rec).unwrap()).unwrap();
+                });
+                let eng_h = open_eng_with_tty(dir.path(), &tty);
+                let err = eng_h
+                    .outcome_retire(&oid, "drift retire", "lead", home.path(), Some(human()))
+                    .expect_err("status drift during outcome_retire must refuse post-lock");
+                assert_eq!(err.code_str(), "invalid_state_transition");
+                let stored = eng.outcome_list().unwrap().into_iter().find(|o| o.id == oid).unwrap();
+                assert_eq!(stored.status, target_status);
+                saw_retire_drift_race += 1;
+            }
+            2 => {
+                // Race Confirmed outcome_amend(--area) vs concurrent area_rename inside verify_human_action.
+                let oid = format!("O-A-REN-{step}");
+                let a_old = format!("AREA-REN-{step}");
+                let a_new = format!("AREA-REN-{step}-NEW");
+                eng.area_add(&a_old, format!("Area {step}"), "desc").unwrap();
+                eng.area_confirm(&a_old, "lead", home.path(), human()).unwrap();
+                eng.outcome_add(&oid, format!("Outcome {step}"), Some("AREA-1".to_string()), vec![])
+                    .unwrap();
+                eng.outcome_confirm(&oid, "lead", home.path(), human()).unwrap();
+                let repo = dir.path().to_path_buf();
+                let a_old_c = a_old.clone();
+                let a_new_c = a_new.clone();
+                let tty = HookTtyReader(move || {
+                    open_eng_with_tty(&repo, &TTY)
+                        .area_rename(&a_old_c, &a_new_c)
+                        .unwrap();
+                });
+                let eng_h = open_eng_with_tty(dir.path(), &tty);
+                let err = eng_h
+                    .outcome_amend(&oid, None, Some(&a_old), None, "lead", home.path(), Some(human()))
+                    .expect_err("renamed area must be refused post-lock");
+                assert_eq!(err.code_str(), "not_found");
+                let stored = eng.outcome_list().unwrap().into_iter().find(|o| o.id == oid).unwrap();
+                assert_eq!(stored.area_id.as_deref(), Some("AREA-1"));
+                assert_eq!(stored.version, None);
+                saw_amend_rename_race += 1;
+            }
+            3 => {
+                // Race Confirmed outcome_amend(--area) vs concurrent area_merge inside verify_human_action.
+                let oid = format!("O-A-MRG-{step}");
+                let a_src = format!("AREA-MRG-{step}");
+                eng.area_add(&a_src, format!("Merge Area {step}"), "desc").unwrap();
+                eng.area_confirm(&a_src, "lead", home.path(), human()).unwrap();
+                eng.outcome_add(&oid, format!("Outcome {step}"), Some("AREA-1".to_string()), vec![])
+                    .unwrap();
+                eng.outcome_confirm(&oid, "lead", home.path(), human()).unwrap();
+                let repo = dir.path().to_path_buf();
+                let a_src_c = a_src.clone();
+                let tty = HookTtyReader(move || {
+                    open_eng_with_tty(&repo, &TTY)
+                        .area_merge(&a_src_c, "AREA-1")
+                        .unwrap();
+                });
+                let eng_h = open_eng_with_tty(dir.path(), &tty);
+                let err = eng_h
+                    .outcome_amend(&oid, None, Some(&a_src), None, "lead", home.path(), Some(human()))
+                    .expect_err("merged/retired area must be refused post-lock");
+                assert_eq!(err.code_str(), "invalid_state_transition");
+                let stored = eng.outcome_list().unwrap().into_iter().find(|o| o.id == oid).unwrap();
+                assert_eq!(stored.area_id.as_deref(), Some("AREA-1"));
+                assert_eq!(stored.version, None);
+                saw_amend_merge_race += 1;
+            }
+            _ => {
+                // Control case: uncontested Confirmed outcome_amend to a live area succeeds and bumps version.
+                let oid = format!("O-A-OK-{step}");
+                let aid = format!("AREA-OK-{step}");
+                eng.area_add(&aid, format!("Live Area {step}"), "desc").unwrap();
+                eng.area_confirm(&aid, "lead", home.path(), human()).unwrap();
+                eng.outcome_add(&oid, format!("Outcome {step}"), Some("AREA-1".to_string()), vec![])
+                    .unwrap();
+                eng.outcome_confirm(&oid, "lead", home.path(), human()).unwrap();
+                let (rec, receipt) = eng
+                    .outcome_amend(&oid, Some("Amended"), Some(&aid), None, "lead", home.path(), Some(human()))
+                    .unwrap();
+                assert_eq!(rec.area_id.as_deref(), Some(aid.as_str()));
+                assert_eq!(rec.version, Some(2));
+                assert!(receipt.is_some());
+                saw_amend_valid += 1;
+            }
+        }
+        assert_all_outcomes_have_live_areas(&eng, &format!("property step {step}"));
+    }
+
+    assert!(saw_retire_confirm_race > 0, "must hit post-lock Proposed->Confirmed race");
+    assert!(saw_retire_drift_race > 0, "must hit post-lock Confirmed status-drift race");
+    assert!(saw_amend_rename_race > 0, "must hit post-lock area_rename race");
+    assert!(saw_amend_merge_race > 0, "must hit post-lock area_merge race");
+    assert!(saw_amend_valid > 0, "must exercise uncontested valid outcome_amend");
+}

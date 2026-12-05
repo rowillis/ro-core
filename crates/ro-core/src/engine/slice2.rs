@@ -1131,6 +1131,9 @@ impl<'a> RoEngine<'a> {
                 detail: format!("outcome {id:?} changed status during amend"),
             });
         }
+        if let Some(a) = area_id {
+            self.require_live_area(a)?;
+        }
         if let Some(s) = statement {
             rec.statement = s;
         }
@@ -1194,7 +1197,7 @@ impl<'a> RoEngine<'a> {
         let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         let mut rec: OutcomeRecord =
             read_json_record_exact(&path, "outcome", id, |r: &OutcomeRecord| r.id.as_str())?;
-        if !matches!(rec.status, LifecycleStatus::Confirmed | LifecycleStatus::Proposed) {
+        if rec.status != pre.status {
             return Err(CoreError::InvalidStateTransition {
                 detail: format!("outcome {id:?} changed status during retire"),
             });

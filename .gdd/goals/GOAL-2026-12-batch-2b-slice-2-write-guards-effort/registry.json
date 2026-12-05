@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
-  "revision": 4,
-  "digest": "9a836271bcc18254797a04b078e69017dc911672fb4a6ebbcdbdf6e250aff970",
+  "revision": 5,
+  "digest": "5f4b848504bb97daebdfb764e14588e2699c423d120655c8286ec7e9a28b09f2",
   "created_at": "2026-12-05T13:51:10.618Z",
-  "updated_at": "2026-12-05T14:23:39.548Z",
+  "updated_at": "2026-12-05T16:14:05.698Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-05T13:51:10.618Z",
@@ -29,7 +29,7 @@
         ],
         "entry_pattern": "crates/ro-core/tests/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "240e969c456a4070e4b7968acebdff1e9236fc914963bad391092847f5fc248a",
@@ -102,6 +102,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T16:14:05.698Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify modified Slice 2 engine and property tests after FIND-0006..FIND-0008 fixes.",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]
@@ -356,7 +370,7 @@
         ],
         "entry_pattern": "crates/ro-core/src/engine.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "8d569dc8ad78fec0726a46c0674642600f9c65447aa9eae2b5945c951caa3d25",
@@ -429,6 +443,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T16:14:05.698Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify modified Slice 2 engine and property tests after FIND-0006..FIND-0008 fixes.",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]
