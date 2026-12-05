@@ -780,6 +780,145 @@
       },
       "created_at": "2026-12-05T04:03:35.462Z",
       "updated_at": "2026-12-05T04:03:35.462Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "ro next Rows 2 (accept_goal), 6 (awaiting_human), 10 (resolve_finding), 15 (failed after retries exhausted) and 17 (record_evidence) have no test, and no test checks row precedence when several rows match",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "ro next Rows 2 (accept_goal), 6 (awaiting_human), 10 (resolve_finding), 15 (failed after retries exhausted) and 17 (record_evidence) have no test, and no test checks row precedence when several rows match",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0005",
+          "SC-0007"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0005 and SC-0007 require ro next to follow Rows 1-19 in order; tests only reach execute_work, retry_work, resolve_decision, paused, blocked, idle, run_tests, certify_goal and close_goal, so reordering or dropping the untested rows (engine.rs next(), Rows 2/6/10/15/17) would still pass every gate",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000039",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T04:06:28.857Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T04:06:28.857Z",
+      "updated_at": "2026-12-05T04:06:28.857Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "close-check is not tested for AwaitingHuman, Satisfied or Accepted goals, and no test shows the git index, refs or HEAD stay untouched",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "close-check is not tested for AwaitingHuman, Satisfied or Accepted goals, and no test shows the git index, refs or HEAD stay untouched",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0004",
+          "SC-0007"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0004 and SC-0007 require behavior across all 7 statuses and zero changes to the git index and refs; close_check_sources_handle_every_status_read_only covers only Active, Paused, Blocked and Cancelled and snapshots only .ro/ in a workspace with no git repository, so a wrong answer for the other three statuses or a git write would go unnoticed",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000039",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T04:06:36.975Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T04:06:36.975Z",
+      "updated_at": "2026-12-05T04:06:36.975Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "goal accept carried-finding fan-out (Carried to Resolved on in-flight sources, closed sources untouched) and behavior-defect carry preservation on cancel/accept have no test",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "goal accept carried-finding fan-out (Carried to Resolved on in-flight sources, closed sources untouched) and behavior-defect carry preservation on cancel/accept have no test",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0006",
+          "SC-0007"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0006 and SC-0007 require accept to resolve carried findings only on in-flight sources and require behavior-defect carries (B-f8c74d39) to stay Defect; only the cancel Reopen path is tested, so the Resolve branch of carried_source_fanout and the defect-carry guarantee could break without any gate failing",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000039",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T04:06:37.540Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T04:06:37.540Z",
+      "updated_at": "2026-12-05T04:06:37.540Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "docs/invariants/batch-2b-slice-1.md still says NFC is not applied, but engine.rs now normalizes with unicode_nfc; I14 cites a test that covers only 3 of 19 rows",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "docs/invariants/batch-2b-slice-1.md still says NFC is not applied, but engine.rs now normalizes with unicode_nfc; I14 cites a test that covers only 3 of 19 rows",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0007"
+        ],
+        "blocking_claim": {
+          "reason": "The implicit-invariant proof matrix is part of WORK-0002 and must match the code; the stale Known-gap section and over-broad I8/I9/I14 verification cells misstate what is proven, but the code behavior itself is not wrong so this does not block",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000039",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T04:06:38.120Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T04:06:38.120Z",
+      "updated_at": "2026-12-05T04:06:38.120Z"
     }
   ],
   "edges": [
@@ -1004,12 +1143,66 @@
       "target": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
       "relation": "verifies",
       "created_at": "2026-12-05T04:03:35.462Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T04:06:28.857Z"
+    },
+    {
+      "source": "SC-0005",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T04:06:28.857Z"
+    },
+    {
+      "source": "SC-0007",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T04:06:28.857Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0005",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T04:06:36.975Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "FIND-0005",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T04:06:36.975Z"
+    },
+    {
+      "source": "SC-0007",
+      "target": "FIND-0005",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T04:06:36.975Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0006",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T04:06:37.540Z"
+    },
+    {
+      "source": "SC-0006",
+      "target": "FIND-0006",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T04:06:37.540Z"
+    },
+    {
+      "source": "SC-0007",
+      "target": "FIND-0006",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T04:06:37.540Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
     "EVD": 10,
-    "FIND": 4,
+    "FIND": 8,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
