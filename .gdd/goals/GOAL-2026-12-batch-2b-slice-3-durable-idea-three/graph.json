@@ -240,13 +240,13 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify Slice 3 `v1` digest staleness (`planApprovalDigest` `/\\r?\\n/`->`\\n` trimmed + missing `\"\"` + `withoutWorkRowOwners` on specifications + NFC + `\\r\\n`->`\\n`), in-tree NFC (including blocked-composition and composition-exclusion vectors) vs committed `gdd 32.1.3` Unicode-stable expected SHA-256 fixtures, slice emission idempotency & unapproved/unready `--all` refusals, per-slice `Constraint:` mapping, `ro next` Rows 20–22 / populated `plan_slices_pending`, `goal cancel` slice reopen, idea evaluate/park/reopen/to-goal open-remainder properties, and implicit-invariant proof matrix",
-      "status": "failed",
+      "status": "ready",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
         "priority": 50,
         "capability": "verify",
-        "retry_count": 1,
+        "retry_count": 2,
         "retry_limit": 3,
         "paths": [
           "crates/ro-store/tests/unicode_nfc.rs",
@@ -258,7 +258,7 @@
         "plan_row": 270
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T17:30:09.185Z"
+      "updated_at": "2026-12-05T17:41:58.919Z"
     },
     {
       "id": "SRC-0001",

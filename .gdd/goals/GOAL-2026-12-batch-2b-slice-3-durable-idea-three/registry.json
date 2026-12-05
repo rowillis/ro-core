@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
-  "revision": 4,
-  "digest": "639a4e9916faacb1971b38567f821dd892687694be3a9f133006ef6057ffccf2",
+  "revision": 5,
+  "digest": "9070eba73af7ea5c105f96f01c147d18381059cd6c27ad05d786cfdc74caeaad",
   "created_at": "2026-12-05T16:57:38.842Z",
-  "updated_at": "2026-12-05T17:19:24.504Z",
+  "updated_at": "2026-12-05T17:42:51.885Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-05T16:57:38.842Z",
@@ -109,7 +109,7 @@
         ],
         "entry_pattern": "crates/ro-store/src/lib.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "6bb7e290053573febdeed62b3a8bba9cf8446a005929c35ca4470052d04fe71b",
@@ -147,6 +147,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T17:42:51.885Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify changed ro-core/ro-store suites after FIND-0006..0008 repairs at 45ac323",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]
@@ -221,7 +235,7 @@
         ],
         "entry_pattern": "crates/ro-core/tests/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "989a58ea86f6c8788e56c8e1e98047a51b46aa80b45003395597e4f1a34b35ea",
@@ -295,6 +309,20 @@
             "paths": [],
             "attribution": "group_exit"
           }
+        },
+        {
+          "at": "2026-12-05T17:42:51.885Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify changed ro-core/ro-store suites after FIND-0006..0008 repairs at 45ac323",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
         }
       ]
     },
@@ -307,7 +335,7 @@
         ],
         "entry_pattern": "crates/ro-core/src/engine.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "705c9c44adc2880f74b40419dd9f3cb9fad350b1485f4e6df389be81bfdba137",
@@ -345,6 +373,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T17:42:51.885Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify changed ro-core/ro-store suites after FIND-0006..0008 repairs at 45ac323",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]
