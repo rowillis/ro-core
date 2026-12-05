@@ -926,6 +926,765 @@
       },
       "created_at": "2026-12-05T19:09:42.835Z",
       "updated_at": "2026-12-05T19:09:42.835Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "eeccae92-eaf4-4d8d-ad7b-33ca0e7c48bb",
+          "subject_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012",
+            "O-de55f027",
+            "O-bab8093f",
+            "O-c69e92fb",
+            "O-560e9004",
+            "O-69e18148",
+            "O-8f089489",
+            "O-a58c4099",
+            "O-cc11664f"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-batch-2b-slice-4-test-registry-rotated/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+        "contract_fingerprint": "0d56808888e0a4704875fd1f45500dad6139e1801487b155cc5f4b4bba3041d2",
+        "code_fingerprint": "da47c23cfd5ea508a1336ccdd21e9b0026e79e0316a6d5b1096106a37e914e09",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:e2d81fcea0c94a3653abe388aaa5038a21f1e4e1a105be2742175ef1d4bca6e9",
+        "transcript_fingerprint": "sha256:cbd129ada518b9c7f7cf13714bbaee3b51ae071bebb787d2fd6c295fcda4e833",
+        "report_path": ".gdd/reviews/GOAL-2026-12-batch-2b-slice-4-test-registry-rotated/eeccae92-eaf4-4d8d-ad7b-33ca0e7c48bb.report.json",
+        "rung": {
+          "provider": "gemini",
+          "model": "gemini-4-neon-high",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "parse_tests_config_value validates both the closed multi-suite schema and legacy single-command schema (normalizing legacy into a coarse default suite while refusing unknown keys, mixed command+suites, empty commands, and shell wrappers with invalid_argument); resolve_test_suites deterministically separates targeted suites, built-in+repo test_inputs_exclude exclusions, and coarse fallback triggers; migrate.rs preserves legacy shell-form .gdd/tests.json separately in legacy-gdd-tests.json; and test registry/configure/all(--rerun-failed)/prune(--dry-run)/run, test-paths, and test-inputs commands are implemented and verified by passing controller gates.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine/slice4.rs:95-455,769-1068",
+                "input_origin": "HEAD source implementation for dual-form .ro/tests.json, suite resolution, registry upsert, run receipts, and prune",
+                "expected": "Closed dual-form shell-free validation, deterministic targeted vs coarse resolution with exclusions, commit-bound receipts, and retention-safe dry-run/real pruning.",
+                "observed": "parse_tests_config_value, resolve_test_suites, test_registry_upsert, test_record_run_receipt, test_load_newest_whole_suite_run, and test_prune implement every specified rule and refusal code."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:3413-4267",
+                "input_origin": "HEAD CLI handlers for test registry|configure|all|prune|run, test-paths, and test-inputs",
+                "expected": "Offline shell-free argv execution, --rerun-failed selection, --dry-run zero-write prune, CON-01+CON-04 pinning on mutations, and exit 1 on suite failure or unrecognized options.",
+                "observed": "cmd_test, cmd_test_paths, and cmd_test_inputs enforce closed args.validate lists, shell-free execute_suites_zero_shell execution, atomic write_and_pin_config updates, and exit 1 with ok=false on suite failure."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "All targeted unit, property, and CLI E2E test groups covering SC-0001 pass on clean commits.",
+                "observed": "T-e305375d (engine:: incl. slice4::tests), T-89370f16 (batch_2b_slice_4_properties.rs), and T-8f1a067a (args::tests::slice4_cli_commands_end_to_end) all passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro run implements 0-based --step rotation wrapped modulo rotate[role] or role ladder length (preserving strict --harness non-fallback), confines --plan to advisor|planner, caps bounded multi-step loops via --max-steps (exiting 0 on wait state where next returns human_authorization_required or paused/blocked/awaiting_human/accept_goal, terminal state, or cap), supports detached --head execution, and unconditionally checks WorkspaceSnapshot before inspecting output or propagating errors on all read-only roles (mapping ExecError::ReadonlyHarnessViolation through CoreError::Exec to readonly_harness_violation and non-zero exit).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:572-639,825-1142",
+                "input_origin": "HEAD implementation of select_rotated_rungs_for_step and execute_acp_run",
+                "expected": "0-based step modulo rotation/ladder length, --plan confinement, --head detached worktree, and unconditional read-only WorkspaceSnapshot guard failing closed with readonly_harness_violation.",
+                "observed": "select_rotated_rungs_for_step wraps step modulo rotate[role].len() or role_rungs.len(); execute_acp_run rejects --plan for non-advisor/planner and verifies WorkspaceSnapshot before match rung_outcome."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:5123-5376",
+                "input_origin": "HEAD CLI handler cmd_run for single-shot and --max-steps multi-step loops",
+                "expected": "--max-steps caps steps and exits 0 cleanly on wait state, terminal state, or reaching the cap, and exits non-zero on step failure or readonly_harness_violation.",
+                "observed": "cmd_run queries engine.next(goal_id) before each step, stops with exit 0 on wait/terminal/cap states, and returns non-zero on child failure or CoreError::Exec ReadonlyHarnessViolation."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "Gated unit, property, and CLI E2E tests covering SC-0002 pass.",
+                "observed": "T-598020da (acp::tests::slice4_rotated_step_selection_readonly_guard_plan_guard_and_models_set), T-8f1a067a (args::tests::slice4_cli_commands_end_to_end), T-12d562c8 (ro_cli_e2e.rs), and T-89370f16 (batch_2b_slice_4_properties.rs) all passed."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "findings",
+            "finding_refs": [
+              "F-hooks-pre-push-unpushed-main-false-positive",
+              "F-plan-emit-ignores-default-retry-limit"
+            ],
+            "rationale": "hooks install, pre-merge-commit/pre-commit merge detection, models list|show|check|probe|resolve|set, config show|set persistence, and bounded ETXTBSY retry (<= 6 attempts with injectable seam) are implemented and pass gates, but two substantive defects break SC-0003: (1) pushed_goal_branches computes squash-merge base against old_sha instead of new_sha, falsely refusing pre-push to main when an unmerged WIP goal/* branch was cut from (or merged) an unpushed main commit; and (2) plan_emit and plan_to_goal hardcode DEFAULT_WORK_RETRY_LIMIT (3) instead of reading .ro/repo.json defaults.default_retry_limit.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/hooks.rs:668-695",
+                "input_origin": "HEAD pre-push squash-merge detection in pushed_goal_branches",
+                "expected": "Only goal/* branches actually carried by old_sha..new_sha (via reachability or squash merge) are checked; unmerged WIP goal/* branches branched from unpushed main commits must not block pushing main.",
+                "observed": "Line 668 sets base_ref = old_sha when known_old is true, so diff(merge-base(tip, old_sha), tip) includes unpushed main commits' blobs and falsely matches blobs_in_range(old_sha..new_sha)."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine/slice3.rs:2058,2402",
+                "input_origin": "HEAD work-item construction in plan_emit and plan_to_goal",
+                "expected": "Repo-level default_retry_limit configured via ro config set in .ro/repo.json applies to newly created work items unless overridden.",
+                "observed": "Both plan_emit (line 2058) and plan_to_goal (line 2402) hardcode retry_limit: DEFAULT_WORK_RETRY_LIMIT instead of calling self.effective_default_retry_limit()."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "Gated suites cover hook install/run, models/config pinning, and ETXTBSY retry.",
+                "observed": "T-12d562c8, T-598020da, T-d4fbccfe, T-4d461794, and T-89370f16 passed, but no test exercises pushing an unpushed main commit while an unmerged WIP goal/* branch descends from it or plan_emit after config set default_retry_limit."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "findings",
+            "finding_refs": [
+              "F-hooks-pre-push-unpushed-main-false-positive"
+            ],
+            "rationale": "Seeded property suites exist in batch_2b_slice_4_properties.rs, ro_cli_e2e.rs, and con03_exec.rs and pass controller gates for test-registry, WorkspaceSnapshot, hooks_install, rotated ro run/models set, and ETXTBSY retry sequences; however, SC-0004's invariant that hook evaluations exit 0 on valid pass/skip states fails on pre-push to main when an unmerged WIP goal/* branch descends from an unpushed main commit.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/hooks.rs:668-695",
+                "input_origin": "HEAD pre-push hook evaluation path in pushed_goal_branches and hooks_run",
+                "expected": "Hook evaluations exit 0 on valid pass/skip states where no goal/* branch is carried by the push to main.",
+                "observed": "pushed_goal_branches falsely matches unpushed main commits' blobs against any unmerged WIP goal/* branch descending from them, causing hooks_run to exit 1 (close_gate_refused)."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "Seeded property suites pass in gated runs.",
+                "observed": "T-89370f16 (batch_2b_slice_4_properties.rs), T-12d562c8 (ro_cli_e2e.rs seeded hooks_install & rotated run properties), and T-d4fbccfe (con03_exec.rs seeded ETXTBSY property) passed, but seeded hooks_run coverage omits pre-push with an unmerged WIP branch cut from unpushed main."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Offline parity_32_1_3 suite remains intact with compiled acp_stub_agent, vendored gdd-v2 32.1.3 snapshot, Node-absent PATH, and newly added ETXTBSY retry fault-seam verification, passing under controller gate T-4d461794.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/parity_32_1_3.rs:236-252,2553-2608",
+                "input_origin": "HEAD parity_32_1_3.rs test harness",
+                "expected": "All offline parity checks remain preserved alongside bounded ETXTBSY retry wrappers on staged spawns.",
+                "observed": "Staged spawns route through output_with_etxtbsy_retry/spawn_with_etxtbsy_retry using ro_exec::runner::retry_on_etxtbsy without weakening any parity invariant."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "parity_32_1_3 passes in controller gate T-4d461794.",
+                "observed": "T-4d461794 (crates/ro-integration-tests/tests/*.rs) passed cleanly (RUN-20261205T184016Z-7e9ea9e4:inv-15)."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "cmd_mcp still marks mcp serve output with .silent() and run_cli suppresses stdout when out.silent is true even under --json; verified by parity_32_1_3 and ro_cli_e2e passing in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:5614-5631",
+                "input_origin": "HEAD cmd_mcp serve branch and crates/ro-cli/src/lib.rs:187-193",
+                "expected": "ro mcp serve --json emits no trailing CLI summary on stdout on EOF.",
+                "observed": "cmd_mcp returns CommandOutput::new(...).silent() and run_cli returns empty stdout when out.silent is true."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "MCP silent EOF tests pass in controller gates.",
+                "observed": "T-4d461794 (parity_32_1_3.rs:1612-1649) and T-12d562c8 (ro_cli_e2e.rs:3550) passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "RoEngine::goal_create still rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files, verified by ro_core_engine.rs passing in T-89370f16.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1028,1052,1205,1218",
+                "input_origin": "HEAD RoEngine::goal_create duplicate guard",
+                "expected": "Duplicate goal IDs fail with CoreError::GoalAlreadyExists without overwriting.",
+                "observed": "All duplicate goal creation paths return CoreError::GoalAlreadyExists."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "ro_core_engine.rs duplicate goal test passes.",
+                "observed": "T-89370f16 (crates/ro-core/tests/ro_core_engine.rs:2777) passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro review brief|run and ro certify brief|run remain unchanged in failure exit behavior (non-zero with ok=false on fail verdicts) and certification notes rendering, passing under T-4d461794 and T-12d562c8.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:4365-4455",
+                "input_origin": "HEAD cmd_review and cmd_certify handlers",
+                "expected": "Ladder and command modes exit non-zero with ok=false on fail verdicts and preserve BeforeYouAcceptReport notes.",
+                "observed": "cmd_review and cmd_certify preserve execute_adversarial_ladder and command-mode fail handling without regression."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "Adversarial runner and CLI E2E review/certify tests pass.",
+                "observed": "T-4d461794 (adversarial_runner.rs:470,596) and T-12d562c8 (ro_cli_e2e.rs:3467) passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0005",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro area add casing preservation was untouched by Slice 4 and remains verified by ro_cli_e2e::hardening_strict_harness_area_casing_failed_run_exits_and_mcp_cli passing under T-12d562c8.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "Area add casing test passes in T-12d562c8.",
+                "observed": "T-12d562c8 (crates/ro-cli/tests/ro_cli_e2e.rs:3251-3260) passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0006",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ZeroShellRunner preserves CommandSpec::with_stdin piped stdin execution without shells (now also wrapping spawn with retry_on_etxtbsy), and WorkspaceSnapshot fails closed with readonly_harness_violation on any read-only mutation.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/runner.rs:86-89,304-393",
+                "input_origin": "HEAD ZeroShellRunner::run and CommandSpec::with_stdin",
+                "expected": "Shell-free piped stdin support and WorkspaceSnapshot confinement.",
+                "observed": "ZeroShellRunner::run validates shell wrappers, clears env, pipes stdin_data safely via scoped threads, and crates/ro-exec/src/workspace_guard.rs enforces readonly_harness_violation."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "con03_exec and batch_2b_slice_4_properties pass.",
+                "observed": "T-d4fbccfe (con03_exec.rs:731-735) and T-89370f16 (batch_2b_slice_4_properties.rs:632-681) passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0007",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "build_before_you_accept_report in crates/ro-core/src/acceptance.rs was untouched by Slice 4 and its uncovered-path and unlinked/unconfirmed-outcome checks pass under T-89370f16.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "ro_core_engine.rs acceptance report tests pass.",
+                "observed": "T-89370f16 (ro_core_engine.rs:2993) passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0008",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "BeforeYouAcceptReport ignored_blocking_findings handling and Markdown rendering were untouched by Slice 4 and pass in ro_core_engine.rs and ro_cli_e2e.rs.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "Ignored blocking findings tests pass in ro-core and ro-cli gates.",
+                "observed": "T-89370f16 (ro_core_engine.rs:3385) and T-12d562c8 (ro_cli_e2e.rs:3942) passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0009",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro-exec continues to spawn strictly via Command::new(exe).args(argv) refusing shell/env wrappers (shell_invocation_forbidden), enforcing 6 KiB soft / 64 KiB hard brief bounds, rejecting relative Windows PATH entries, and resolving .cmd/.bat shims without cmd.exe.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-exec/src/runner.rs:128-334",
+                "input_origin": "HEAD ro-exec runner validation and spawn implementation",
+                "expected": "Zero-shell Command::new(exe).args(argv) with shell_invocation_forbidden and brief caps preserved.",
+                "observed": "validate_no_shell_wrapper, check_run_brief_size, and ZeroShellRunner::run retain all CON-03 guards intact."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "ro-exec CON-03 test suite passes.",
+                "observed": "T-d4fbccfe (crates/ro-exec/tests/con03_exec.rs) passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0010",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro test run (and ro test all) persist failure receipts and TestRunRecord entries via test_record_run_receipt before returning CommandOutput::with_failure(..., 1) with stdout ok=false, and ro certify run preserves identical behavior.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:3920-3978",
+                "input_origin": "HEAD cmd_test run handler",
+                "expected": "Failed test run persists failure record and exits 1 with stdout ok=false.",
+                "observed": "engine.test_record_run_receipt writes both .ro/test-runs/TR-*.json and detail.test_runs before returning CommandOutput::with_failure(human, payload, 1) when !all_passed."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "ro_cli_e2e failure persistence and exit-1 tests pass.",
+                "observed": "T-12d562c8 (ro_cli_e2e.rs:3467) and T-8f1a067a (args.rs:818-829) passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0011",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Goal mutator locking (.goals-create.lock -> .goal.lock) and human_action.stale_state_refused behavior remain intact, and Slice 4's test_record_run_receipt preserves lock ordering (.goal.lock -> .store.lock).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine/slice4.rs:833-843",
+                "input_origin": "HEAD lock ordering in test_record_run_receipt",
+                "expected": "No lock inversion or disturbance to goal mutator serialization.",
+                "observed": "test_record_run_receipt acquires .goal.lock before .store.lock; existing stale-state checks in engine.rs are unchanged."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "Stale-state refusal tests pass in ro_core_engine.rs.",
+                "observed": "T-89370f16 (ro_core_engine.rs:2411,2696-2712) passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0012",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "select_rotated_rungs_for_step and select_rotated_rungs strictly refuse explicit --harness mismatches with invalid_argument without falling back, and execute_acp_run validates omitted rung harnesses through check_readonly_gate before execution.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:585-603,892-899,941-949",
+                "input_origin": "HEAD explicit --harness filtering and omitted-harness ReadOnlyGate validation",
+                "expected": "Explicit --harness mismatch refuses with invalid_argument; omitted rung harness checked via ReadOnlyGate.",
+                "observed": "Both dry-run and live execution paths validate resolved_harness through check_readonly_gate when params.harness is None, and select_rotated_rungs_for_step fails closed on explicit mismatch."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "Strict harness and ReadOnlyGate tests pass.",
+                "observed": "T-598020da (acp.rs:3845-3850), T-12d562c8 (ro_cli_e2e.rs:3433-3436,9480-9486), and T-4d461794 (adversarial_runner.rs:365) passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "O-de55f027",
+            "result": "findings",
+            "finding_refs": [
+              "F-hooks-pre-push-unpushed-main-false-positive",
+              "F-plan-emit-ignores-default-retry-limit"
+            ],
+            "rationale": "While test registries, multi-pattern suites, test-paths/test-inputs, rotated workspace-guarded ro run ladders, and ETXTBSY-resilient parity_32_1_3 spawns work as promised, git close-check hooks falsely block pushing main when an unmerged WIP goal/* branch descends from an unpushed main commit, and ergonomic repo configuration (default_retry_limit) is ignored when goals are emitted from plans.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/hooks.rs:668-695",
+                "input_origin": "HEAD pre-push hook evaluation against O-de55f027",
+                "expected": "Git close-check hooks pass/skip cleanly when pushing main without carrying any goal/* branch.",
+                "observed": "Using base_ref = old_sha falsely detects unmerged WIP goal/* branches descending from unpushed main commits and refuses the push."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine/slice3.rs:2058,2402",
+                "input_origin": "HEAD plan emission work-item creation against O-de55f027",
+                "expected": "Repo-level default_retry_limit configured in .ro/repo.json takes effect across work creation paths.",
+                "observed": "plan_emit and plan_to_goal hardcode DEFAULT_WORK_RETRY_LIMIT (3), ignoring defaults.default_retry_limit."
+              }
+            ]
+          },
+          {
+            "check_id": "O-bab8093f",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Decision option validation, human/advisor gating, close/close-check commit-HEAD and evidence checks, audit-aware next, and goal lifecycle transitions remain intact and pass controller gates.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:290-650,4038-4206",
+                "input_origin": "HEAD next and close_check_readonly_with_source implementation",
+                "expected": "Decision gating, close-check, audit, and lifecycle transitions preserved.",
+                "observed": "Slice 4 only wired effective_require_test_registry_in and effective_require_certification_in (defaulting to true) into latest_test_run_issues and certification_issues without weakening existing gates."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "Batch 2B Slice 1 property and E2E suites pass.",
+                "observed": "T-89370f16 (batch_2b_slice_1_properties.rs) and T-12d562c8 (ro_cli_e2e.rs) passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "O-c69e92fb",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Write-time referential/terminal-goal guards, CON-01 behavior retirement, standalone defect reporting/resolution, Effort to fix estimates, and maintenance views were not regressed and pass under T-89370f16 and T-12d562c8.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "Batch 2B Slice 2 property and E2E suites pass.",
+                "observed": "T-89370f16 (batch_2b_slice_2_properties.rs) and T-12d562c8 (ro_cli_e2e.rs) passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "O-560e9004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Durable open-remainder ideas and the three-level markdown plan lifecycle remain intact and pass under T-89370f16 and T-12d562c8 (the default_retry_limit omission in slice3.rs is scoped to Slice 4's new config default in O-de55f027/SC-0003 and does not falsify O-560e9004's idea/plan lifecycle promise).",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "Batch 2B Slice 3 property and E2E suites pass.",
+                "observed": "T-89370f16 (batch_2b_slice_3_properties.rs) and T-12d562c8 (ro_cli_e2e.rs) passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "O-69e18148",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro migrate-from-gdd initializes defaults: RepoDefaults::default() cleanly and preserves legacy shell-form .gdd/tests.json separately in legacy-gdd-tests.json while emitting shell-free .ro/tests.json accepted by parse_tests_config_value; migration tests pass in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:306,2135-2279",
+                "input_origin": "HEAD migrate.rs repo defaults and tests.json conversion",
+                "expected": "Lossless legacy GDD import without converting .ro/tests.json to shell execution.",
+                "observed": "Migrated RepoConfig sets default empty RepoDefaults and convert_gdd_tests_json writes shell-free .ro/tests.json alongside .ro/legacy-gdd-tests.json."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "Migration and parity tests pass.",
+                "observed": "T-89370f16 (ro_core_engine.rs) and T-4d461794 (parity_32_1_3.rs) passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "O-8f089489",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Slice 4 changes introduce no references to ro-core source-only history or artifacts in adopter repos or hooks, and all offline suites pass.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/hooks.rs:145-183",
+                "input_origin": "HEAD generated hook script template",
+                "expected": "Adopter-installed hooks are self-contained and reference no ro-core source-only artifacts.",
+                "observed": "Generated hooks resolve git top-level and ro binary dynamically without referencing source-only repository paths."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "All offline workspace test groups pass cleanly.",
+                "observed": "All 7 required test groups in Gates at HEAD passed on clean commits."
+              }
+            ]
+          },
+          {
+            "check_id": "O-a58c4099",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Slice 4 leaves agent surfaces and adversarial verification brief rules intact and ships docs/invariants/batch-2b-slice-4.md enumerating implicit invariants I1–I8 alongside deterministic seeded property tests.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "docs/invariants/batch-2b-slice-4.md:1-26",
+                "input_origin": "HEAD Slice 4 implicit invariants matrix",
+                "expected": "Implicit invariants enumerated with proof sketches and deterministic property test verification.",
+                "observed": "I1–I8 are documented with code arguments and mapped to seeded property tests in batch_2b_slice_4_properties.rs, con03_exec.rs, and ro_cli_e2e.rs."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "Property and adversarial runner suites pass.",
+                "observed": "T-89370f16, T-d4fbccfe, T-12d562c8, and T-4d461794 passed cleanly."
+              }
+            ]
+          },
+          {
+            "check_id": "O-cc11664f",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro surfaces sync and fail-closed surfaces check were untouched by Slice 4 and remain verified by ro_cli_e2e.rs and ro_core_engine.rs passing in Gates at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:5430-5481",
+                "input_origin": "HEAD cmd_surfaces check|sync handler",
+                "expected": "Fail-closed surfaces check and sync remain intact.",
+                "observed": "cmd_surfaces check returns exit 1 with ok=false on drift/missing/unowned surfaces; sync remains unchanged."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "Controller test registry revision 6 at HEAD 0e43664f2c5fd6464fb3fec86b7cd51ce70caa0b",
+                "expected": "Surfaces tests pass in ro_cli_e2e and ro_core_engine.",
+                "observed": "T-12d562c8 (ro_cli_e2e.rs:4670) and T-89370f16 (ro_core_engine.rs:4080) passed cleanly."
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "F-hooks-pre-push-unpushed-main-false-positive": "FIND-0005",
+          "F-plan-emit-ignores-default-retry-limit": "FIND-0006"
+        }
+      },
+      "created_at": "2026-12-05T19:20:50.624Z",
+      "updated_at": "2026-12-05T19:20:50.624Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "pushed_goal_branches (crates/ro-cli/src/hooks.rs:668-695) computes squash-merge base_ref against old_sha instead of new_sha, causing pre-push to main to falsely detect and refuse unmerged WIP goal/* branches cut from (or having merged) an unpushed main commit. Effort to fix: Small (~20-30 min, crates/ro-cli/src/hooks.rs + regression tests in crates/ro-cli/tests/ro_cli_e2e.rs).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "pushed_goal_branches (crates/ro-cli/src/hooks.rs:668-695) computes squash-merge base_ref against old_sha instead of new_sha, causing pre-push to main to falsely detect and refuse unmerged WIP goal/* branches cut from (or having merged) an unpushed main commit. Effort to fix: Small (~20-30 min, crates/ro-cli/src/hooks.rs + regression tests in crates/ro-cli/tests/ro_cli_e2e.rs).",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+        "review_id": "REV-0001",
+        "report_key": "F-hooks-pre-push-unpushed-main-false-positive",
+        "check_ids": [
+          "SC-0003",
+          "SC-0004",
+          "O-de55f027"
+        ],
+        "impact": {
+          "target_id": "O-de55f027",
+          "explanation": "Realistic use: in an ordinary git workflow where local main has an unpushed commit M1 on top of origin/main (M0) and a developer cuts a WIP branch goal/GOAL-WIP from M1 (or merges local main into goal/GOAL-WIP) without merging goal/GOAL-WIP into main, pushing main invokes the installed pre-push hook (ro hooks run --hook pre-push --remote origin). Causal outcome impact: because base_ref = old_sha (M0), git diff --raw M0 <tip> includes M1's file blobs from main itself, which match blobs_in_range(M0..M1), falsely marking goal/GOAL-WIP as carried and exiting 1 (close_gate_refused), breaking SC-0003, SC-0004, and O-de55f027's git close-check hooks."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-cli/src/hooks.rs:668-695",
+            "input_origin": "HEAD implementation of pushed_goal_branches",
+            "expected": "Squash-merge detection should diff a goal/* branch relative to merge-base(tip, new_sha) (and skip branches where new_sha is an ancestor of tip) so commits belonging to main in old_sha..new_sha are never mistaken for branch changes.",
+            "observed": "Line 668 sets `let base_ref = if known_old { old_sha } else { new_sha };` and runs `git merge-base <tip> <old_sha>` (line 669) followed by `git diff --raw <base> <tip>` (lines 679-684) and `branch_blobs.iter().any(|k| pushed_blobs.contains(k))` (line 690). Whenever `tip` descends from any unpushed commit `M1` in `old_sha..new_sha` (either branched from `M1` or having merged `main`), `diff(M0, tip)` includes `M1`'s blobs, matching `blobs_in_range(old_sha..new_sha)` even though the `goal/*` branch was never merged or squashed into `main`."
+          },
+          {
+            "kind": "command",
+            "reference": "ws=$(mktemp -d); rem=$(mktemp -d); home=$(mktemp -d); git -C \"$rem\" init --bare -b main; git -C \"$ws\" init -b main; git -C \"$ws\" config user.name Dev; git -C \"$ws\" config user.email dev@example.com; ro --workspace \"$ws\" --home \"$home\" init --name demo --repo-id demo --json; echo v0 > \"$ws/notes.txt\"; git -C \"$ws\" add .; git -C \"$ws\" commit -m base; git -C \"$ws\" remote add origin \"$rem\"; git -C \"$ws\" push -u origin main; M0=$(git -C \"$ws\" rev-parse HEAD); echo v1 > \"$ws/notes.txt\"; git -C \"$ws\" add notes.txt; git -C \"$ws\" commit -m unpushed-main; M1=$(git -C \"$ws\" rev-parse HEAD); git -C \"$ws\" checkout -b goal/GOAL-WIP; ro --workspace \"$ws\" --home \"$home\" area add --id A1 --name A1 --json; ro --workspace \"$ws\" --home \"$home\" outcome add --id O1 --statement s --area A1 --json; ro --workspace \"$ws\" --home \"$home\" goal create --id GOAL-WIP --title wip --outcome O1 --criterion c1 --provenance unlinked --owner dev --break-glass-reason test --json; echo wip > \"$ws/wip.txt\"; git -C \"$ws\" add .; git -C \"$ws\" commit -m wip-goal; git -C \"$ws\" checkout main; printf 'refs/heads/main %s refs/heads/main %s\\n' \"$M1\" \"$M0\" | ro --workspace \"$ws\" --home \"$home\" hooks run --hook pre-push --remote origin --json",
+            "input_origin": "Ordinary git workflow: local unpushed commit M1 on main, unmerged WIP branch goal/GOAL-WIP created from M1, then pushing main (M0..M1) to origin",
+            "expected": "Exit 0 with ok=true, passed=true, skipped=\"no_inflight_goal\", checked=[] because goal/GOAL-WIP is not carried by M1.",
+            "observed": "Traced at crates/ro-cli/src/hooks.rs:668-695 & 809-884 (not executed per reviewer read-only/no-test-runner constraint): base_ref=M0 yields merge-base(G_WIP,M0)=M0, diff(M0,G_WIP) contains notes.txt blob from M1, matching blobs_in_range(M0..M1), so hooks_run evaluates close-check on goal/GOAL-WIP and exits 1 with ok=false and error.code=\"close_gate_refused\"."
+          },
+          {
+            "kind": "command",
+            "reference": "ws=$(mktemp -d); rem=$(mktemp -d); home=$(mktemp -d); git -C \"$rem\" init --bare -b main; git -C \"$ws\" init -b main; git -C \"$ws\" config user.name Dev; git -C \"$ws\" config user.email dev@example.com; ro --workspace \"$ws\" --home \"$home\" init --name demo --repo-id demo --json; echo v0 > \"$ws/notes.txt\"; git -C \"$ws\" add .; git -C \"$ws\" commit -m base; git -C \"$ws\" remote add origin \"$rem\"; git -C \"$ws\" push -u origin main; M0=$(git -C \"$ws\" rev-parse HEAD); git -C \"$ws\" checkout -b goal/GOAL-WIP; ro --workspace \"$ws\" --home \"$home\" area add --id A1 --name A1 --json; ro --workspace \"$ws\" --home \"$home\" outcome add --id O1 --statement s --area A1 --json; ro --workspace \"$ws\" --home \"$home\" goal create --id GOAL-WIP --title wip --outcome O1 --criterion c1 --provenance unlinked --owner dev --break-glass-reason test --json; echo wip > \"$ws/wip.txt\"; git -C \"$ws\" add .; git -C \"$ws\" commit -m wip-goal; git -C \"$ws\" checkout main; echo v1 > \"$ws/notes.txt\"; git -C \"$ws\" add notes.txt; git -C \"$ws\" commit -m unpushed-main; M1=$(git -C \"$ws\" rev-parse HEAD); git -C \"$ws\" checkout goal/GOAL-WIP; git -C \"$ws\" merge --no-edit main; git -C \"$ws\" checkout main; printf 'refs/heads/main %s refs/heads/main %s\\n' \"$M1\" \"$M0\" | ro --workspace \"$ws\" --home \"$home\" hooks run --hook pre-push --remote origin --json",
+            "input_origin": "Sibling workflow sharing the same root cause: WIP branch goal/GOAL-WIP cut from M0 merges local main (M1) to stay current, then developer pushes main (M0..M1) without merging goal/GOAL-WIP",
+            "expected": "Exit 0 with ok=true, passed=true, skipped=\"no_inflight_goal\" because main does not carry goal/GOAL-WIP.",
+            "observed": "Traced at crates/ro-cli/src/hooks.rs:668-695 (not executed per no-test-runner constraint): merge-base(G_WIP_merged,M0)=M0, so diff(M0,G_WIP_merged) contains notes.txt blob from M1, matching blobs_in_range(M0..M1) and exiting 1 with close_gate_refused."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0003",
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T19:20:50.624Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T19:20:50.624Z",
+      "updated_at": "2026-12-05T19:20:50.624Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "RoEngine::plan_emit (crates/ro-core/src/engine/slice3.rs:2058) and RoEngine::plan_to_goal (crates/ro-core/src/engine/slice3.rs:2402) hardcode retry_limit: DEFAULT_WORK_RETRY_LIMIT (3) instead of calling self.effective_default_retry_limit(), ignoring .ro/repo.json defaults.default_retry_limit configured via ro config set. Effort to fix: Trivial (~15 min, 2 lines in crates/ro-core/src/engine/slice3.rs + regression test in crates/ro-core/tests/batch_2b_slice_4_properties.rs).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "RoEngine::plan_emit (crates/ro-core/src/engine/slice3.rs:2058) and RoEngine::plan_to_goal (crates/ro-core/src/engine/slice3.rs:2402) hardcode retry_limit: DEFAULT_WORK_RETRY_LIMIT (3) instead of calling self.effective_default_retry_limit(), ignoring .ro/repo.json defaults.default_retry_limit configured via ro config set. Effort to fix: Trivial (~15 min, 2 lines in crates/ro-core/src/engine/slice3.rs + regression test in crates/ro-core/tests/batch_2b_slice_4_properties.rs).",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+        "review_id": "REV-0001",
+        "report_key": "F-plan-emit-ignores-default-retry-limit",
+        "check_ids": [
+          "SC-0003",
+          "O-de55f027"
+        ],
+        "impact": {
+          "target_id": "O-de55f027",
+          "explanation": "Realistic use: a repository sets default_retry_limit (e.g. 5) via `ro config set --key default_retry_limit --value 5 --approver <WHO> --proof <PROOF>` and then emits goals from reviewed plans via `ro plan emit` or `ro plan to-goal` (the primary plan-to-goal delivery workflow). Causal outcome impact: every work item created by plan_emit or plan_to_goal silently receives retry_limit=3 instead of the configured repo default 5, breaking SC-0003 and O-de55f027's repo-level default configuration promise."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/engine/slice3.rs:2046-2062,2390-2407",
+            "input_origin": "HEAD work-item constructors in plan_emit and plan_to_goal vs RoEngine::work_add_with_retry_limit (crates/ro-core/src/engine.rs:1335)",
+            "expected": "All work-item creation paths without an explicit per-item retry_limit use self.effective_default_retry_limit() from .ro/repo.json.",
+            "observed": "crates/ro-core/src/engine.rs:1335 calls self.effective_default_retry_limit(), whereas crates/ro-core/src/engine/slice3.rs:2058 (plan_emit) and line 2402 (plan_to_goal) both hardcode `retry_limit: DEFAULT_WORK_RETRY_LIMIT` (3)."
+          },
+          {
+            "kind": "command",
+            "reference": "ro --workspace \"$ws\" --home \"$home\" config set --key default_retry_limit --value 5 --approver alice --proof \"$cfg_proof\" --json && ro --workspace \"$ws\" --home \"$home\" plan emit --plan PLAN-1 --slice 1 --json && ro --workspace \"$ws\" --home \"$home\" goal get --goal GOAL-plan-1-slice-1 --json",
+            "input_origin": "Normal workflow: configure repo default_retry_limit=5 via ro config set, then emit a goal from an approved/ready plan slice via ro plan emit",
+            "expected": "Emitted work items in GOAL-plan-1-slice-1 have retry_limit=5 matching .ro/repo.json defaults.default_retry_limit.",
+            "observed": "Traced at crates/ro-core/src/engine/slice3.rs:2058 (not executed per no-test-runner constraint): plan_emit constructs every WorkItemRecord with hardcoded retry_limit: DEFAULT_WORK_RETRY_LIMIT (3), ignoring defaults.default_retry_limit=5."
+          },
+          {
+            "kind": "command",
+            "reference": "ro --workspace \"$ws\" --home \"$home\" config set --key default_retry_limit --value 5 --approver alice --proof \"$cfg_proof\" --json && ro --workspace \"$ws\" --home \"$home\" plan to-goal --plan PLAN-1 --json && ro --workspace \"$ws\" --home \"$home\" goal get --goal GOAL-plan-1 --json",
+            "input_origin": "Sibling workflow sharing the same root cause: emit a goal from an approved plan via ro plan to-goal after setting default_retry_limit=5",
+            "expected": "Emitted work items in GOAL-plan-1 have retry_limit=5 matching .ro/repo.json defaults.default_retry_limit.",
+            "observed": "Traced at crates/ro-core/src/engine/slice3.rs:2402 (not executed per no-test-runner constraint): plan_to_goal constructs every WorkItemRecord with hardcoded retry_limit: DEFAULT_WORK_RETRY_LIMIT (3), ignoring defaults.default_retry_limit=5."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T19:20:50.624Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T19:20:50.624Z",
+      "updated_at": "2026-12-05T19:20:50.624Z"
     }
   ],
   "edges": [
@@ -1192,12 +1951,24 @@
       "target": "WORK-0002",
       "relation": "verifies",
       "created_at": "2026-12-05T19:09:42.835Z"
+    },
+    {
+      "source": "FIND-0005",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T19:20:50.624Z"
+    },
+    {
+      "source": "FIND-0006",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T19:20:50.624Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
     "EVD": 24,
-    "FIND": 5,
+    "FIND": 7,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
@@ -1206,7 +1977,7 @@
     "SPEC": 1,
     "SRC": 2,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 5,
     "CON": 13
