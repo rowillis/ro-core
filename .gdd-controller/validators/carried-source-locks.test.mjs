@@ -97,7 +97,7 @@ test('source revalidation skips changed targets and statuses and names the actua
 
 function run(root, args) {
   preTargetedCloseFixture(root, args);
-  const result = spawnSync(process.execPath, [controller, '--workspace', root, ...args], { encoding: 'utf8', timeout: 15_000 });
+  const result = spawnSync(process.execPath, [controller, '--workspace', root, ...args], { encoding: 'utf8', timeout: process.platform === 'win32' ? 45_000 : 15_000 });
   assert.equal(result.status, 0, result.stdout + result.stderr);
   preTargetedCloseFixture(root, args, JSON.parse(result.stdout));
   const answer = JSON.parse(result.stdout);
@@ -168,7 +168,7 @@ function startCommand(root, args) {
 }
 
 async function waitForFanOut(root, first, mode) {
-  const deadline = Date.now() + 4000;
+  const deadline = Date.now() + (process.platform === 'win32' ? 15000 : 4000);
   while (graph(root, first).nodes.find(node => node.id === 'FIND-0001').status === 'carried' && Date.now() < deadline) await delay(10);
   assert.equal(graph(root, first).nodes.find(node => node.id === 'FIND-0001').status, mode === 'cancel' ? 'pending' : 'resolved');
 }
@@ -393,7 +393,7 @@ async function carriedSourceLocksCase3(mode) {
       child.on('close', resolve);
     });
     try {
-      const deadline = Date.now() + 4000;
+      const deadline = Date.now() + (process.platform === 'win32' ? 15000 : 4000);
       while (graph(root, first).nodes.find(node => node.id === 'FIND-0001').status === 'carried' && Date.now() < deadline) await delay(10);
       assert.equal(graph(root, first).nodes.find(node => node.id === 'FIND-0001').status, mode === 'cancel' ? 'pending' : 'resolved');
       // Source ownership must continue after its commit, through refusal recovery.

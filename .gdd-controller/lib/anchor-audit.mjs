@@ -17,8 +17,8 @@ import {
   behaviorUnanchoredViolations, danglingAnchorRows, extensionOf, hasS8Form, isGlobPattern,
   listTrackedFiles, malformedRowsFromSplits, normalizePathPrefixes, pathUnderPrefixes,
   readJsFallbackAnchorRows, readNonJsAnchorRows, repoAnchorReferenceRows, scanTestFile,
-  splitRepoJsTsFiles, testFileMatcher, testFileMatcherFromText, testUnverifiedRows,
-  testVerifiesNoneRows, unclassifiedDeclarationRows, untrackedInWorkingTree,
+  splitRepoJsTsFiles, testFileMatcher, testFileMatcherFromText, testRegistrationAuditRows,
+  unclassifiedDeclarationRows, untrackedInWorkingTree,
 } from "./anchors.mjs";
 
 /** The 8 actionable/blocking anchor-debt categories summed into totals. */
@@ -168,25 +168,85 @@ function readTreeMapAt(workspace, rev) {
   return { entries, dirSet };
 }
 
+/** Read a batch of git blob objects by OID via `git cat-file --batch`, returning a Map<sha, string|null> or null on batch failure. */
+// governs: B-f43ba032, B-ce4255b0
+function readTreeBlobsBatch(workspace, shas) {
+  const unique = [...new Set(shas.filter(Boolean))];
+  if (!unique.length) return new Map();
+  const batch = runGit(workspace, ["cat-file", "--batch"], {
+    input: `${unique.join("\n")}\n`,
+    trim: false,
+    encoding: null,
+    maxBuffer: 128 * 1024 * 1024,
+  });
+  if (!batch.ok || !Buffer.isBuffer(batch.stdout)) return null;
+  const buf = batch.stdout;
+  const out = new Map();
+  let offset = 0;
+  for (const sha of unique) {
+    const nl = buf.indexOf(0x0a, offset);
+    if (nl === -1) return null;
+    const header = buf.toString("utf8", offset, nl);
+    offset = nl + 1;
+    if (header === `${sha} missing` || header.endsWith(" missing")) {
+      out.set(sha, null);
+      continue;
+    }
+    const match = /^[0-9a-f]{4,64} (\S+) (\d+)$/.exec(header);
+    if (!match) return null;
+    const size = Number(match[2]);
+    if (!Number.isInteger(size) || size < 0 || offset + size >= buf.length) return null;
+    const text = match[1] === "blob" ? buf.toString("utf8", offset, offset + size) : null;
+    offset += size;
+    if (buf[offset] !== 0x0a) return null;
+    offset += 1;
+    out.set(sha, text);
+  }
+  return offset === buf.length ? out : null;
+}
+
 /** Read a single blob's UTF-8 text from `rev` using read-only `git show`, memoized per audit. */
 // governs: B-f43ba032
-function createTreeTextReader(workspace, rev, entries) {
+function createTreeTextReader(workspace, rev, entries, { maxCacheEntries = 512 } = {}) {
   const cache = new Map();
-  return (rawPath) => {
-    const norm = normalizePathPrefixes([rawPath])[0];
-    if (!norm) return null;
-    if (cache.has(norm)) return cache.get(norm);
-    const entry = entries.get(norm);
-    if (!entry || entry.type !== "blob") {
-      cache.set(norm, null);
-      return null;
-    }
-    const shown = runGit(workspace, ["show", `${rev}:${norm}`], { trim: false, maxBuffer: 512 * 1024 * 1024 });
-    if (!shown.ok) {
-      fail("git_command_failed", `git show ${rev}:${norm} failed: ${shown.stderr.trim()}`, { rev, path: norm });
-    }
-    cache.set(norm, shown.stdout);
-    return shown.stdout;
+  const memoize = (norm, value) => {
+    if (cache.size < maxCacheEntries) cache.set(norm, value);
+    return value;
+  };
+  return {
+    read(rawPath) {
+      const norm = normalizePathPrefixes([rawPath])[0];
+      if (!norm) return null;
+      if (cache.has(norm)) return cache.get(norm);
+      const entry = entries.get(norm);
+      if (!entry || entry.type !== "blob") return memoize(norm, null);
+      const shown = runGit(workspace, ["show", `${rev}:${norm}`], { trim: false, maxBuffer: 512 * 1024 * 1024 });
+      if (!shown.ok) {
+        fail("git_command_failed", `git show ${rev}:${norm} failed: ${shown.stderr.trim()}`, { rev, path: norm });
+      }
+      return memoize(norm, shown.stdout);
+    },
+    prefetch(rawPaths) {
+      const pending = [];
+      for (const rawPath of rawPaths) {
+        const norm = normalizePathPrefixes([rawPath])[0];
+        if (!norm || cache.has(norm)) continue;
+        const entry = entries.get(norm);
+        if (!entry || entry.type !== "blob") {
+          memoize(norm, null);
+          continue;
+        }
+        pending.push({ norm, sha: entry.sha });
+      }
+      for (let i = 0; i < pending.length; i += 256) {
+        const chunk = pending.slice(i, i + 256);
+        const batch = readTreeBlobsBatch(workspace, chunk.map((item) => item.sha));
+        if (!batch) continue;
+        for (const item of chunk) {
+          if (batch.has(item.sha)) memoize(item.norm, batch.get(item.sha));
+        }
+      }
+    },
   };
 }
 
@@ -213,31 +273,35 @@ function repoKindAtTree(entries, readTreeText) {
  * in `statuses`) rather than aborting current-HEAD audits.
  */
 // governs: B-f43ba032
-function listTreeBehaviorsAt(entries, readTreeText) {
+function listTreeBehaviorsAt(entries, readTreeText, workspace) {
   const behaviorEntries = [];
   for (const [filePath, entry] of entries) {
     const match = /^\.gdd\/behaviors\/(B-[0-9a-f]{8})\.json$/.exec(filePath);
     if (!match || entry.type !== "blob") continue;
-    behaviorEntries.push({ behaviorId: match[1], path: filePath });
+    behaviorEntries.push({ behaviorId: match[1], path: filePath, sha: entry.sha });
   }
   behaviorEntries.sort((a, b) => cmpAscii(a.behaviorId, b.behaviorId));
   const records = [];
   const unreadable = [];
   const statuses = new Map();
-  for (const { behaviorId, path } of behaviorEntries) {
-    const text = readTreeText(path);
-    if (text === null) {
-      unreadable.push(behaviorId);
-      statuses.set(behaviorId, "unreadable");
-      continue;
-    }
-    try {
-      const record = JSON.parse(text);
-      records.push(record);
-      statuses.set(behaviorId, behaviorStatusFromRecord(record));
-    } catch {
-      unreadable.push(behaviorId);
-      statuses.set(behaviorId, "unreadable");
+  for (let i = 0; i < behaviorEntries.length; i += 256) {
+    const chunk = behaviorEntries.slice(i, i + 256);
+    const batch = readTreeBlobsBatch(workspace, chunk.map((item) => item.sha));
+    for (const { behaviorId, path, sha } of chunk) {
+      const text = batch && batch.has(sha) ? batch.get(sha) : readTreeText(path);
+      if (text === null) {
+        unreadable.push(behaviorId);
+        statuses.set(behaviorId, "unreadable");
+        continue;
+      }
+      try {
+        const record = JSON.parse(text);
+        records.push(record);
+        statuses.set(behaviorId, behaviorStatusFromRecord(record));
+      } catch {
+        unreadable.push(behaviorId);
+        statuses.set(behaviorId, "unreadable");
+      }
     }
   }
   return { records, unreadable, statuses };
@@ -258,8 +322,7 @@ function collectWorkingTreeAudit(context, prefixes = []) {
   const isTest = testFileMatcher(context);
   const testSplits = new Map([...splits].filter(([path]) => isTest(path)));
   const unclassified = unclassifiedDeclarationRows(new Map([...splits].filter(([path]) => !isTest(path))));
-  const testUnverified = testUnverifiedRows(testSplits);
-  const testVerifiesNone = testVerifiesNoneRows(testSplits);
+  const { testUnverified, testVerifiesNone } = testRegistrationAuditRows(testSplits);
   const governsInTests = [];
   const governsInTestsByPath = new Map();
   const testFileUnscannable = [];
@@ -293,9 +356,10 @@ function collectWorkingTreeAudit(context, prefixes = []) {
   for (const behaviorId of catalog.unreadable) refuseConflictedBehavior(context.workspace, behaviorId);
   const dangling = danglingAnchorRows(context.workspace, references);
   const unanchored = [];
+  const s8AnchorIds = new Map();
   for (const behavior of catalog.records) {
     if (behavior?.status !== "active") continue;
-    for (const violation of behaviorUnanchoredViolations(context.workspace, behavior)) {
+    for (const violation of behaviorUnanchoredViolations(context.workspace, behavior, { splits, s8AnchorIds })) {
       if (!pathUnderPrefixes(violation.path, prefixes)) continue;
       if (untrackedInWorkingTree(context.workspace, violation.path, trackedSet)) continue;
       if (isAdopter && isDistributionPath(violation.path, context.processRoot)) continue;
@@ -348,7 +412,8 @@ function collectWorkingTreeAudit(context, prefixes = []) {
 // governs: B-f43ba032, B-ce4255b0
 export function anchorAuditBaseDelta(context, resolvedBaseSha, headState, { prefixes = [], reuseUnchanged = true } = {}) {
   const { entries: revTreeMap, dirSet: revDirSet } = readTreeMapAt(context.workspace, resolvedBaseSha);
-  const readTreeText = createTreeTextReader(context.workspace, resolvedBaseSha, revTreeMap);
+  const treeReader = createTreeTextReader(context.workspace, resolvedBaseSha, revTreeMap);
+  const readTreeText = treeReader.read;
   const baseIsAdopter = repoKindAtTree(revTreeMap, readTreeText).kind !== "process_source";
   const baseIsTest = testFileMatcherFromText(readTreeText(".gdd/test-paths.json"));
   const baseTracked = [...revTreeMap.keys()].filter((path) => pathUnderPrefixes(path, prefixes));
@@ -359,8 +424,15 @@ export function anchorAuditBaseDelta(context, resolvedBaseSha, headState, { pref
   const baseGovernsInTests = [];
   const baseTestFileUnscannable = [];
   const baseFallbackRefs = [];
+  const pendingFiles = [];
 
   for (const path of baseFiles) {
+    const ext = extensionOf(path);
+    const isJsTs = JS_TS_EXTENSIONS.has(ext);
+    const isS8 = hasS8Form(ext);
+    const isBaseTestFile = baseIsTest(path);
+    if (!isJsTs && !isS8 && !isBaseTestFile) continue;
+
     const entry = revTreeMap.get(path);
     let canReuse = false;
     if (
@@ -369,7 +441,7 @@ export function anchorAuditBaseDelta(context, resolvedBaseSha, headState, { pref
       && entry.type === "blob"
       && (entry.mode === "100644" || entry.mode === "100755")
       && headState.headFileSet.has(path)
-      && baseIsTest(path) === headState.headIsTest(path)
+      && isBaseTestFile === headState.headIsTest(path)
       && (baseIsAdopter && isDistributionPath(path, context.processRoot)) === (headState.headIsAdopter && isDistributionPath(path, context.processRoot))
     ) {
       const abs = join(context.workspace, path);
@@ -388,8 +460,6 @@ export function anchorAuditBaseDelta(context, resolvedBaseSha, headState, { pref
       }
     }
 
-    const ext = extensionOf(path);
-    const isJsTs = JS_TS_EXTENSIONS.has(ext);
     if (canReuse) {
       if (isJsTs) {
         if (headState.headSplits.has(path)) baseSplits.set(path, headState.headSplits.get(path));
@@ -399,11 +469,11 @@ export function anchorAuditBaseDelta(context, resolvedBaseSha, headState, { pref
           const fallback = headState.headFallbackRefsByPath.get(path);
           if (fallback) baseFallbackRefs.push(...fallback);
         }
-      } else if (hasS8Form(ext)) {
+      } else if (isS8) {
         const fallback = headState.headFallbackRefsByPath.get(path);
         if (fallback) baseFallbackRefs.push(...fallback);
       }
-      if (baseIsTest(path)) {
+      if (isBaseTestFile) {
         const governsRows = headState.headGovernsInTestsByPath.get(path);
         if (governsRows) baseGovernsInTests.push(...governsRows);
         const unscannable = headState.headTestUnscannableByPath.get(path);
@@ -412,37 +482,58 @@ export function anchorAuditBaseDelta(context, resolvedBaseSha, headState, { pref
       continue;
     }
 
-    const text = readTreeText(path);
-    if (text === null) continue;
-    if (isJsTs) {
-      const split = splitDeclarations(text, path);
-      if (split.ok) {
-        baseSplits.set(path, split);
-      } else {
-        baseUnsplittable.push({ path, reason: split.reason });
-        for (const row of readJsFallbackAnchorRows(text)) baseFallbackRefs.push({ path, ...row });
-      }
-    } else if (hasS8Form(ext)) {
-      for (const row of readNonJsAnchorRows(text, ext)) baseFallbackRefs.push({ path, ...row });
+    if (entry && entry.type === "blob") {
+      pendingFiles.push({ path, sha: entry.sha, ext, isJsTs, isS8, isBaseTestFile });
     }
-    if (baseIsTest(path)) {
-      const scan = scanTestFile(text, path);
-      for (const row of scan.rows) baseGovernsInTests.push({ path, ...row });
-      if (scan.unscannable) baseTestFileUnscannable.push({ path, ...scan.unscannable });
+  }
+
+  for (let i = 0; i < pendingFiles.length; i += 256) {
+    const chunk = pendingFiles.slice(i, i + 256);
+    const batch = readTreeBlobsBatch(context.workspace, chunk.map((item) => item.sha));
+    for (const { path, sha, ext, isJsTs, isS8, isBaseTestFile } of chunk) {
+      const text = batch && batch.has(sha) ? batch.get(sha) : readTreeText(path);
+      if (text === null) continue;
+      if (isJsTs) {
+        const split = splitDeclarations(text, path);
+        if (split.ok) {
+          baseSplits.set(path, split);
+        } else {
+          baseUnsplittable.push({ path, reason: split.reason });
+          for (const row of readJsFallbackAnchorRows(text)) baseFallbackRefs.push({ path, ...row });
+        }
+      } else if (isS8) {
+        for (const row of readNonJsAnchorRows(text, ext)) baseFallbackRefs.push({ path, ...row });
+      }
+      if (isBaseTestFile) {
+        const scan = scanTestFile(text, path);
+        for (const row of scan.rows) baseGovernsInTests.push({ path, ...row });
+        if (scan.unscannable) baseTestFileUnscannable.push({ path, ...scan.unscannable });
+      }
     }
   }
 
   const baseTestSplits = new Map([...baseSplits].filter(([path]) => baseIsTest(path)));
   const baseUnclassified = unclassifiedDeclarationRows(new Map([...baseSplits].filter(([path]) => !baseIsTest(path))));
-  const baseTestUnverified = testUnverifiedRows(baseTestSplits);
-  const baseTestVerifiesNone = testVerifiesNoneRows(baseTestSplits);
+  const { testUnverified: baseTestUnverified, testVerifiesNone: baseTestVerifiesNone } = testRegistrationAuditRows(baseTestSplits);
   const baseMalformed = malformedRowsFromSplits(baseSplits, baseIsTest);
   const baseReferences = [...anchorReferenceRowsFromSplits(baseSplits), ...baseFallbackRefs];
 
-  const baseCatalog = listTreeBehaviorsAt(revTreeMap, readTreeText);
+  const baseCatalog = listTreeBehaviorsAt(revTreeMap, readTreeText, context.workspace);
   const baseDangling = danglingAnchorRows(context.workspace, baseReferences, {
     statusOf: (behaviorId) => (baseCatalog.statuses.has(behaviorId) ? baseCatalog.statuses.get(behaviorId) : null),
   });
+
+  const appliesToPaths = [];
+  for (const behavior of baseCatalog.records) {
+    if (behavior?.status !== "active" || !Array.isArray(behavior.applies_to)) continue;
+    for (const raw of behavior.applies_to) {
+      if (typeof raw !== "string" || isGlobPattern(raw)) continue;
+      const filePart = raw.split(":")[0].trim();
+      const norm = filePart ? normalizePathPrefixes([filePart])[0] : null;
+      if (norm && !baseSplits.has(norm)) appliesToPaths.push(norm);
+    }
+  }
+  treeReader.prefetch(appliesToPaths);
 
   const hasFileAtRev = (rawPath) => {
     if (isGlobPattern(rawPath)) return false;
@@ -459,12 +550,15 @@ export function anchorAuditBaseDelta(context, resolvedBaseSha, headState, { pref
     return revDirSet.has(norm);
   };
   const baseUnanchored = [];
+  const baseS8AnchorIds = new Map();
   for (const behavior of baseCatalog.records) {
     if (behavior?.status !== "active") continue;
     for (const violation of behaviorUnanchoredViolations(context.workspace, behavior, {
       hasFile: hasFileAtRev,
       isDir: isDirAtRev,
       readText: readTreeText,
+      splits: baseSplits,
+      s8AnchorIds: baseS8AnchorIds,
     })) {
       if (!pathUnderPrefixes(violation.path, prefixes)) continue;
       if (baseIsAdopter && isDistributionPath(violation.path, context.processRoot)) continue;

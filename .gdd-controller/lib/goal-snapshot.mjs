@@ -139,7 +139,15 @@ export function goalPlanSlices(workspace, goal) {
   const read = readPlanForSlices(path, planName);
   if (read.unreadable) return { unreadable: read.unreadable };
   const { text, parsed } = read;
-  const ledger = planSliceLedger(workspace, text, parsed);
+  let ledger;
+  try {
+    ledger = planSliceLedger(workspace, text, parsed);
+  } catch (error) {
+    const code = error instanceof ControllerError && ["state_file_conflicted", "unreadable_state"].includes(error.code)
+      ? error.code : fsErrorCode(error);
+    if (!code) throw error;
+    return { unreadable: { plan: planName, problems: [{ line: null, text: planName, expected: `readable emitted goal records (${code})` }] } };
+  }
   if (ledger.problems.length) return { unreadable: { plan: planName, problems: ledger.problems } };
   const summary = sliceSummary(planName, parsed, ledger);
   if (!summary.pending.length) return null;
@@ -226,7 +234,16 @@ export function beforeYouAccept(workspace, goal, graph, events, { pendingEvent =
     const decision = event.payload.decision;
     add("agent_decision", event.id, `${decision.action || event.type}: the agent chose "${decision.chose || decision.selected}" under ${decision.authorized_by_grant || `proposal ${decision.proposal_id}, assessment ${decision.assessment}`} — ${decision.reason || decision.rationale}`, [decision.authorized_by_grant, decision.proposal_id, decision.assessment]);
   }
-  const timingHistory = loadEvents(paths.sessionEvents(workspace));
+  let timingHistory;
+  try {
+    timingHistory = loadEvents(paths.sessionEvents(workspace));
+  } catch (error) {
+    if (error instanceof ControllerError && ["state_file_conflicted", "unreadable_state"].includes(error.code)) {
+      timingHistory = { events: [], errors: [error.message] };
+    } else {
+      throw error;
+    }
+  }
   for (const event of timingHistory.events.filter(event => event.payload?.record?.goal_ids?.includes(goal.id) && (["session.started", "session.resumed"].includes(event.type) || event.payload.record.state === "checkpoint_wait" && event.payload.result?.goals))) {
     add("checkpoint", `${event.payload.record.id}/${event.id}`, checkpointAgreementLine(event.type, event.payload.record));
   }

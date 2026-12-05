@@ -881,6 +881,23 @@ run_rung() {
   status=$?
   wait "$watchdog"
   if [ "$?" -eq 124 ]; then status=124; fi
+  if [ "$status" -eq 124 ] && [ -n "${RUNG_STDOUT:-}" ] && [ -f "${RUNG_STDOUT}.acp.json" ] && [ -n "${NODE_BIN:-}" ] && [ -x "$NODE_BIN" ]; then
+    local node_acp_meta=""
+    node_fs_path "${RUNG_STDOUT}.acp.json" node_acp_meta
+    "$NODE_BIN" -e '
+      const fs = require("fs");
+      const file = process.argv[1];
+      try {
+        const data = JSON.parse(fs.readFileSync(file, "utf8"));
+        if (data && typeof data === "object" && !Array.isArray(data) && (data.stopReason === "error" || data.stopReason === null || data.stopReason === undefined)) {
+          data.stopReason = "interrupted";
+          const tmp = file + ".tmp." + process.pid;
+          fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", "utf8");
+          fs.renameSync(tmp, file);
+        }
+      } catch {}
+    ' "$node_acp_meta" 2>/dev/null || true
+  fi
   # The leader is gone; reap anything still in its group so nothing
   # it abandoned outlives the rung. Nothing that matters can still be writing: the
   # provider itself has exited. (bash 3.2 has no $BASHPID, so the group is

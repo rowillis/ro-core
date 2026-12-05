@@ -765,7 +765,7 @@ function readCommandHeadLine(filePath, readHead) {
 }
 
 // governs: B-09631020, B-e66944f0
-function resolveWindowsDirCommand({ dir, name, env, checkFile, readHead, hasCustomIsFile, adapter, hasHostAdapter, hostAdapter }) {
+function resolveWindowsDirCommand({ dir, name, env, checkFile, readHead, hasCustomIsFile, adapter, hasHostAdapter, hostAdapter, depth = 0 }) {
   const host = hostAdapter ?? hostPlatformAdapter();
   const joinDir = hasCustomIsFile
     ? (host.kind !== "win32" && dir.startsWith("/") && !dir.includes("\\") ? posix.join : win32.join)
@@ -780,6 +780,26 @@ function resolveWindowsDirCommand({ dir, name, env, checkFile, readHead, hasCust
   if (head === null) return null;
   if (head.startsWith("#!/usr/bin/env node")) return { file: process.execPath, prefix: [script] };
   if (/^#!\/(?:usr\/bin\/env\s+|bin\/)(?:sh|bash)\b/.test(head)) return { file: windowsBash(env, checkFile, undefined, adapter, ...(hasHostAdapter ? [hostAdapter] : [])), prefix: [script] };
+  if (depth === 0) {
+    const envInterp = /^#!\/usr\/bin\/env\s+([A-Za-z0-9._-]+)(?:\s|$)/.exec(head);
+    if (envInterp) {
+      for (const interpDir of windowsPathEntries(env)) {
+        const resolved = resolveWindowsDirCommand({
+          dir: interpDir,
+          name: envInterp[1],
+          env,
+          checkFile,
+          readHead,
+          hasCustomIsFile,
+          adapter,
+          hasHostAdapter,
+          hostAdapter,
+          depth: 1,
+        });
+        if (resolved) return { file: resolved.file, prefix: [...resolved.prefix, script] };
+      }
+    }
+  }
   return null;
 }
 

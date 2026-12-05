@@ -10,7 +10,7 @@ import { createServer } from "node:http";
 import test, { after, afterEach } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { controller, processRoot, script, launch, terminate, terminateChildren, collect, CERTIFIER_WALK, fixture, fakeAt, setLadder, run, RACE_TIMEOUT, HANG, calls, registerChildTeardown } from "./certify-script-fixture.mjs";
+import { controller, processRoot, script, launch, terminate, terminateChildren, collect, CERTIFIER_WALK, fixture, fakeAt, helperOnPosix, setLadder, run, RACE_TIMEOUT, HANG, calls, registerChildTeardown } from "./certify-script-fixture.mjs";
 import { windowsGitBash } from "./fakegit-fixture.mjs";
 import { mockAgyBody } from "./run-fixture.mjs";
 
@@ -282,6 +282,7 @@ test('review and certify phases invoke every hosted reviewer with read-only perm
       ['copilot', 'copilot fixture high', /--deny-tool.*write/],
     ]) {
       const f = fixture({});
+      if (provider === 'codex') helperOnPosix(f);
       f.log = join(fixtureDir('gdd-prompt-log-'), 'calls.log');
       for (const args of [['init', '-q'], ['add', 'gdd', 'gdd.cmd'], ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'fixture']]) {
         const done = spawnSync('git', ['-C', f.root, ...args], { encoding: 'utf8' });

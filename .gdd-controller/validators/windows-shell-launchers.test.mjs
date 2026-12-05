@@ -262,6 +262,9 @@ test("resolveWindowsCommand uses default regularFile against real temp files for
   writeFileSync(join(bin, "nodecli"), "#!/usr/bin/env node\nconsole.log('ok');\n");
   writeFileSync(join(bin, "shcli"), "#!/bin/sh\necho ok\n");
   writeFileSync(join(bin, "bashcli"), "#!/usr/bin/env bash\necho ok\n");
+  writeFileSync(join(bin, "fakeinterp"), "#!/bin/sh\necho interp\n");
+  writeFileSync(join(bin, "envcli"), "#!/usr/bin/env fakeinterp\n");
+  writeFileSync(join(bin, "loopcli"), "#!/usr/bin/env loopcli\n");
   writeFileSync(join(bin, "pycli"), "#!/usr/bin/env python3\nprint('ok')\n");
   writeFileSync(join(bin, "noshebang"), "plain text\n");
   mkdirSync(join(bin, "dirtool.exe"), { recursive: true });
@@ -273,6 +276,8 @@ test("resolveWindowsCommand uses default regularFile against real temp files for
   assert.deepEqual(resolveWindowsCommand("nodecli", env, { platform: "win32" }), { file: process.execPath, prefix: [join(bin, "nodecli")] });
   assert.deepEqual(resolveWindowsCommand("shcli", env, { platform: "win32" }), { file: join(gitBin, "bash.exe"), prefix: [join(bin, "shcli")] });
   assert.deepEqual(resolveWindowsCommand("bashcli", env, { platform: "win32" }), { file: join(gitBin, "bash.exe"), prefix: [join(bin, "bashcli")] });
+  assert.deepEqual(resolveWindowsCommand("envcli", env, { platform: "win32" }), { file: join(gitBin, "bash.exe"), prefix: [join(bin, "fakeinterp"), join(bin, "envcli")] });
+  assert.deepEqual(resolveWindowsCommand("loopcli", env, { platform: "win32" }), { file: "loopcli", prefix: [] });
   assert.deepEqual(resolveWindowsCommand("pycli", env, { platform: "win32" }), { file: "pycli", prefix: [] });
   assert.deepEqual(resolveWindowsCommand("noshebang", env, { platform: "win32" }), { file: "noshebang", prefix: [] });
   assert.deepEqual(resolveWindowsCommand("missing", env, { platform: "win32" }), { file: "missing", prefix: [] });
@@ -287,6 +292,9 @@ test("resolveWindowsCommand supports dual-target adapter/platform injection, pas
     "D:\\Tools\\nodewrap",
     "D:\\Tools\\shwrap",
     "D:\\Tools\\bashwrap",
+    "D:\\Tools\\helperwrap",
+    "D:\\Tools\\fakehelper",
+    "D:\\Tools\\selfwrap",
     "D:\\Tools\\badwrap",
     "D:\\Tools\\Git\\cmd\\git.exe",
     "D:\\Tools\\Git\\bin\\bash.exe",
@@ -295,6 +303,9 @@ test("resolveWindowsCommand supports dual-target adapter/platform injection, pas
     "D:\\Tools\\nodewrap": "#!/usr/bin/env node\n",
     "D:\\Tools\\shwrap": "#!/usr/bin/env sh\n",
     "D:\\Tools\\bashwrap": "#!/bin/bash\n",
+    "D:\\Tools\\helperwrap": "#!/usr/bin/env fakehelper\n",
+    "D:\\Tools\\fakehelper": "#!/bin/sh\n",
+    "D:\\Tools\\selfwrap": "#!/usr/bin/env selfwrap\n",
   };
   const isFile = (p) => files.has(p);
   const readHead = (p) => {
@@ -310,7 +321,10 @@ test("resolveWindowsCommand supports dual-target adapter/platform injection, pas
   assert.deepEqual(resolveWindowsCommand("nodewrap", env, { adapter: winAdapter, isFile, readHead }), { file: process.execPath, prefix: ["D:\\Tools\\nodewrap"] });
   assert.deepEqual(resolveWindowsCommand("shwrap", env, { adapter: winAdapter, isFile, readHead }), { file: "D:\\Tools\\Git\\bin\\bash.exe", prefix: ["D:\\Tools\\shwrap"] });
   assert.deepEqual(resolveWindowsCommand("bashwrap", env, { adapter: winAdapter, isFile, readHead }), { file: "D:\\Tools\\Git\\bin\\bash.exe", prefix: ["D:\\Tools\\bashwrap"] });
+  assert.deepEqual(resolveWindowsCommand("helperwrap", env, { adapter: winAdapter, isFile, readHead }), { file: "D:\\Tools\\Git\\bin\\bash.exe", prefix: ["D:\\Tools\\fakehelper", "D:\\Tools\\helperwrap"] });
+  assert.deepEqual(resolveWindowsCommand("selfwrap", env, { adapter: winAdapter, isFile, readHead }), { file: "selfwrap", prefix: [] });
   assert.deepEqual(resolveWindowsCommand("badwrap", env, { adapter: winAdapter, isFile, readHead }), { file: "badwrap", prefix: [] });
+  assert.deepEqual(resolveWindowsCommand("bad", { Path: "D:\\Tools" }, { platform: "win32", isFile: (p) => ["D:\\Tools\\bad", "D:\\Tools\\foo.exe"].includes(p), readHead: () => "#!/usr/bin/env foo/bar\n" }), { file: "bad", prefix: [] });
 
   // POSIX passthrough ignores Windows lookup even when matching files exist.
   assert.deepEqual(resolveWindowsCommand("git", env, { platform: "posix", isFile, readHead }), { file: "git", prefix: [] });

@@ -429,7 +429,7 @@ test("codex, claude, and copilot keep their CLI dry-run lines while grok cuts ov
     const grokDry = gdd(f, ["run", "--role", role, "--goal", f.goalId, "--dry-run"]);
     assert.equal(grokDry.ok, true, JSON.stringify(grokDry));
     const expectedPerm = role === "coder" ? "acceptEdits" : "default";
-    assert.match(grokDry.command_line, new RegExp(`acp-rung\\.mjs\\s+# target: .*[/\\\\]grok --permission-mode ${expectedPerm} agent --no-leader stdio$`));
+    assert.match(grokDry.command_line, new RegExp(`acp-rung\\.mjs'?\\s+# target: .*[/\\\\]grok'? --permission-mode ${expectedPerm} agent --no-leader stdio$`));
   }
 });
 

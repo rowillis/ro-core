@@ -1,10 +1,11 @@
 // Process designer: Rodney Willis
 import { fixtureDir } from "./fixture-temp.mjs";
+import { withPath } from "./fakegit-fixture.mjs";
 import { fixtureControllerArgs } from "./session-fixture.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -54,7 +55,7 @@ test("next dispatches each action at its advertised rotated rung", () => {
     writeFileSync(path, "#!/bin/sh\nexit 0\n");
     chmodSync(path, 0o755);
   }
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+  const env = withPath(process.env, `${bin}${delimiter}${process.env.PATH}`);
   for (const role of ["planner", "advisor", "coder"]) {
     command(root, ["models", "set", "--role", role, "--rung", "codex first high", "--rung", "claude second high", "--rotate", "1", "--approved-by", "fixture"], true, env);
   }

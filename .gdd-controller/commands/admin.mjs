@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { governingBehaviors, grainRows, landingCommands, landingWorktrees, listGoals, listIdeas, listReleases, unreadableBehaviors, validateLandingBranches } from "../lib/audit.mjs";
 import { runBugReport } from "../lib/bug-report.mjs";
-import { assembleBundle, assertWorkspaceStateContained, bundleVersion, ensureWorkspace, installFiles, installMergeBoundary, installShortcuts, repoKind, stampInstalledVersion } from "../lib/bundle.mjs";
+import { assembleBundle, assertWorkspaceStateContained, bundleLineEndingViolations, bundleVersion, ensureWorkspace, installFiles, installMergeBoundary, installShortcuts, repoKind, stampInstalledVersion } from "../lib/bundle.mjs";
 import { citedGoalRunIds } from "../lib/close-gates.mjs";
 import { BUNDLE_MANIFEST_PATH, CONTRACT_PATH, RELEASE_PATH, checkReleaseVersion, contentDigest, contractDigest, contractIsCurrent, generateContract, readCheckedContract, readRelease } from "../lib/contract.mjs";
 import { existsSync, fail, lf, loadEvents, paths, posixRelative, readJson, readText, writeJsonAtomic, writeTextAtomic } from "../lib/core.mjs";
@@ -437,7 +437,7 @@ function bundledRuntimeModules(files) {
  * recorded in dist/release.json once the archive is written; a rebuild of
  * identical content leaves it as it was.
  */
-// governs: B-38dc0d7d, B-d4825c54, B-285de5c0, B-0d0d972a
+// governs: B-38dc0d7d, B-d4825c54, B-285de5c0, B-0d0d972a, B-e5cfcea3
 define("package", (context) => {
   requireProcessSource(context.workspace, "gdd package only runs in the repository that builds the process");
   const { processRoot } = context;
@@ -452,11 +452,13 @@ define("package", (context) => {
   const source = sourceIdentity(context.workspace);
   const files = assembleBundle(processRoot);
   const integrity = checkStaticIntegrity([], { includeFiles: bundledRuntimeModules(files) });
-  if (!integrity.passed) {
-    const first = integrity.errors[0];
-    const location = first ? ` (${first.file}:${first.line}: ${first.message})` : "";
-    fail("bundle_integrity_failed", `assembled bundle failed static integrity checks with ${integrity.errors.length} error(s)${location}`, {
-      errors: integrity.errors,
+  const eolErrors = bundleLineEndingViolations(files);
+  const integrityErrors = [...integrity.errors, ...eolErrors];
+  if (integrityErrors.length) {
+    const first = integrityErrors[0];
+    const location = first ? ` (${first.file}${first.line ? `:${first.line}` : ""}: ${first.message})` : "";
+    fail("bundle_integrity_failed", `assembled bundle failed static integrity checks with ${integrityErrors.length} error(s)${location}`, {
+      errors: integrityErrors,
     });
   }
   const digest = contentDigest(files);

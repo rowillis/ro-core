@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { fingerprint } from "../lib/core.mjs";
 import { withSessionAction } from "../lib/sessions.mjs";
 import { testRegistrationsIn, expandCommand, readTestRun, repositoryRevision, selectTargetedTests, runAllTests } from "../lib/testruns.mjs";
@@ -1055,7 +1055,7 @@ test("close gates new goals on newest clean current targeted evidence and exempt
   // Commit the first run so later runs modify tracked output as well as creating records.
   commit(workspace, 'track controller run and evidence');
   const admitted = run(workspace, ['run', '--role', 'coder', '--goal', goal, '--node', work, '--json'], {
-    PATH: `${providerRoot}:${process.env.PATH}`, GDD_CODEX_SESSION_ROOT: providerRoot,
+    PATH: `${providerRoot}${delimiter}${process.env.PATH}`, GDD_CODEX_SESSION_ROOT: providerRoot,
   }).body;
   assert.equal(admitted.status, 'succeeded', JSON.stringify(admitted));
   assert.equal(run(workspace, ['usage', 'record', '--goal', goal, '--role', 'coder', '--subject', work, '--provider', 'codex', '--model', 'fixture-model',

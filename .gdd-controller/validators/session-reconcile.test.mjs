@@ -266,7 +266,7 @@ test("one session continued on both sides refuses until a person names the side"
 test("a live admitted action refuses; a dead one stays visible and still needs resume", async () => {
   const f = merged();
   resolveToMain(f);
-  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"]);
+  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 300000)"]);
   const inject = (pid) => {
     const lines = refJournal(f, "MERGE_HEAD").trim().split("\n");
     const event = JSON.parse(lines.at(-1));
@@ -494,7 +494,7 @@ test("a rerun of a same-session replay interrupted after its journal write finis
 
 // verifies: B-700d3fde
 test("a same-session merge with a possibly live admitted action refuses session_busy with nothing written, with or without a person", async () => {
-  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"]);
+  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 300000)"]);
   try {
     const f = sameSession((root, id, goal) => {
       const journal = join(root, JOURNAL);
@@ -972,7 +972,7 @@ test("finishReconciliation refuses malformed IDs, non-array retired_sessions, es
 
   // 4. Symlinked retired session directory refuses without writing snapshot or deleting target contents.
   const linkDir = join(ws, ".gdd/sessions", validRetired);
-  symlinkSync(outside, linkDir, "dir");
+  symlinkSync(outside, linkDir, process.platform === "win32" ? "junction" : "dir");
   assert.throws(
     () => finishReconciliation({ workspace: ws }, baseEvent({ reconciliation: { retired_sessions: [validRetired] } })),
     (err) => err?.code === "session_journal_malformed",

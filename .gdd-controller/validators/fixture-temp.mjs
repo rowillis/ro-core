@@ -183,7 +183,12 @@ function unlockTree(dir, attempt = 1) {
     throw error;
   }
   for (const entry of entries) {
-    if (entry.isDirectory()) unlockTree(join(dir, entry.name));
+    if (entry.isSymbolicLink()) continue;
+    const child = join(dir, entry.name);
+    if (entry.isDirectory()) unlockTree(child);
+    else if (process.platform === "win32") {
+      try { chmodSync(child, 0o600); } catch (error) { if (error.code !== "ENOENT") throw error; }
+    }
   }
 }
 
@@ -200,11 +205,13 @@ function entryExists(path) {
 
 // governs: B-6eaf24fa
 export function removeTree(path) {
-  const options = { recursive: true, force: true, maxRetries: 10, retryDelay: 100 };
+  const options = process.platform === "win32"
+    ? { recursive: true, force: true, maxRetries: 30, retryDelay: 200 }
+    : { recursive: true, force: true, maxRetries: 10, retryDelay: 100 };
   try {
     rmSync(path, options);
   } catch (error) {
-    if (!["EACCES", "EPERM", "ENOTEMPTY"].includes(error.code)) throw error;
+    if (!["EACCES", "EPERM", "ENOTEMPTY", "EBUSY"].includes(error.code)) throw error;
     unlockTree(path);
     rmSync(path, options);
   }

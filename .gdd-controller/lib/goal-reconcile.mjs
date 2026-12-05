@@ -247,8 +247,10 @@ export function reconcileGoalCore(context, {
   const targets = [paths.goal(workspace, goalId), paths.graph(workspace, goalId), paths.goalDocument(workspace, goalId), journalPath];
   const previous = targets.map((path) => [path, readBytesIfPresent(path)]);
   try {
-    writeGoalSnapshot(workspace, goalId, goal, graph, { pendingEvent: event });
+    // Write the reconciled journal before rendering so closed-goal snapshot readers
+    // (unaffectedBehaviorIds, grainRows, snapshotBeforeYouAccept) never read conflict markers.
     writeTextAtomic(journalPath, lines.join("\n") + "\n");
+    writeGoalSnapshot(workspace, goalId, goal, graph);
   } catch (error) {
     const unrestored = [];
     for (const [path, bytes] of previous) {

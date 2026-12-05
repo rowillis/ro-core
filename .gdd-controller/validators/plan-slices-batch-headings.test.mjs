@@ -543,7 +543,7 @@ test("a missing origin plan is reported as plan_missing by status, close, accept
   const plan = streamPlan(root, "vanishing stream");
   const first = emit(root, plan, ["--outcome", "The first part is done.", "--success", "First criterion."]);
   const second = emit(root, plan, ["--slice", "2"]);
-  spawnSync("rm", [plan.path]);
+  rmSync(plan.path);
   const missing = (result) => {
     assert.equal(result.ok, true, JSON.stringify(result));
     assert.equal(result.plan_slices_unreadable?.[0]?.code, "plan_missing", JSON.stringify(result));

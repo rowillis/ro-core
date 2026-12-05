@@ -217,12 +217,12 @@ export class RegistrationModules {
 // without losing its binding, sibling declarations or captured mutations.
 // governs: B-08bf4e79, B-f73707b0
 function registrationLexicalInitializer(tokens, start, groups) {
-  const parser=new IdentityParser(tokens.slice(start));
+  const parser=new IdentityParser(tokens, start);
   try {
     const value=parser.expression(2);
     if(tokens[start]?.value!=='class' && registrationUnknownClassTransfer(value)) throw new Error('nested class identity transfer');
-    if(tokens[start+parser.at]?.type==='template') throw new Error('tagged template initializer');
-    return {value, end:start+parser.at};
+    if(tokens[parser.at]?.type==='template') throw new Error('tagged template initializer');
+    return {value, end:parser.at};
   }
   catch(error) {
     let end=start;
@@ -234,7 +234,7 @@ function registrationLexicalInitializer(tokens, start, groups) {
     }
     // Unsupported class expressions still lack a closed value/scope transfer.
     // Their nested identity must retain the existing metadata refusal.
-    if(tokens.slice(start,end).some(token=>token.type==='id' && token.value==='class')) throw error;
+    for(let i=start;i<end;i+=1) if(tokens[i].type==='id' && tokens[i].value==='class') throw error;
     return {value:{type:'unknown'},end};
   }
 }
@@ -322,7 +322,7 @@ function registrationEnclosingInvocation(tokens, groups, fn) {
   for (const [open, close] of groups) {
     if (tokens[open].pos > fn.span[0] || tokens[close].end < fn.span[1] || !registrationExpressionGroup(tokens, open)) continue;
     try {
-      if (registrationInvokesCallable(new IdentityParser(tokens.slice(open)).expression(2), fn)) return true;
+      if (registrationInvokesCallable(new IdentityParser(tokens, open).expression(2), fn)) return true;
     } catch {
       // Unknown syntax retains the callable's deferred classification.
     }
@@ -369,6 +369,7 @@ class RegistrationLexicalScopes {
     this.construct(text, this.tokens);
     this.mutations();
     for(const [pattern,value,scope] of this.initializers) this.initialize(pattern,value,scope);
+    this.tokens = null; this.groups = null; this.functions = null; this.classes = null; this.initializers = null;
   }
   // Each interpolation is an expression token context, sharing its enclosing
   // lexical environments. Keep template tokens intact for expression parsing.
@@ -457,18 +458,25 @@ class RegistrationLexicalScopes {
       if (!['id','punct'].includes(token.type)) continue;
       const arrow=token.type==='id' && tokens[index+1]?.value==='=>' || token.value==='(' && tokens[groups.get(index)+1]?.value==='=>';
       if (token.value==='function' || arrow) {
-        const fn=new IdentityParser(tokens.slice(registrationCallableStart(tokens,index))).callable();
+        const fn=new IdentityParser(tokens, registrationCallableStart(tokens,index)).callable();
         if (!fn) throw new Error('lexical callable boundary');
         const scope={start:fn.span[0], end:fn.span[1], function:true, immediate:this.immediatelyInvoked(fn, index), bindings:new Map()};
         this.formals(fn.params, scope);
-        const parent = [...groups].filter(([open, close]) => tokens[open].pos<fn.span[0] && fn.span[1]<tokens[close].end)
-          .sort((a,b) => tokens[b[0]].pos-tokens[a[0]].pos)[0];
-        const root = tokens[parent?.[0]]?.value==='(' ? registrationCallbackCallee(tokens, parent[0], closes) : null;
+        let parentOpen = -1;
+        let bestPos = -1;
+        for (const [open, close] of groups) {
+          const openPos = tokens[open].pos;
+          if (openPos < fn.span[0] && fn.span[1] < tokens[close].end && openPos > bestPos) {
+            bestPos = openPos;
+            parentOpen = open;
+          }
+        }
+        const root = parentOpen !== -1 && tokens[parentOpen]?.value==='(' ? registrationCallbackCallee(tokens, parentOpen, closes) : null;
         if (root && fn.params[0]?.type==='id') {
           const formal = scope.bindings.get(fn.params[0].value);
           if (formal) formal.contextRoot = root;
         }
-        if (fn.name) scope.bindings.set(fn.name,{type:'local',span:fn.span,init:fn});
+        if (fn.name) scope.bindings.set(fn.name,{type:'local',span:fn.span,init:{type:'function'}});
         scopes.push(scope); functions.set(index,fn);
       }
       if(token.value==='{') scopes.push({start:token.pos,end:tokens[groups.get(index)].end,function:false,bindings:new Map()});
@@ -481,7 +489,9 @@ class RegistrationLexicalScopes {
     if (fn.generator) return false;
     const {tokens, groups} = this;
     let first = registrationCallableStart(tokens, index);
-    let last = tokens.findIndex(token => token.end === fn.span[1]);
+    let last = index;
+    while (last < tokens.length && tokens[last].end !== fn.span[1]) last += 1;
+    if (last >= tokens.length) last = -1;
     while (tokens[first - 1]?.value === '(' && groups.get(first - 1) === last + 1) {
       if (!registrationExpressionGroup(tokens, first - 1)) break;
       first -= 1; last += 1;
@@ -494,12 +504,18 @@ class RegistrationLexicalScopes {
   // body's brace scope so nested blocks still hoist to the correct callable.
   // governs: B-08bf4e79, B-3a4c8236, B-f73707b0
   callableBodies() {
+    const scopeByStartEnd = new Map();
+    const blockScopeByEnd = new Map();
+    for (const scope of this.scopes) {
+      if (scope.function) scopeByStartEnd.set(`${scope.start}:${scope.end}`, scope);
+      else if (!blockScopeByEnd.has(scope.end)) blockScopeByEnd.set(scope.end, scope);
+    }
     for (const fn of this.functions.values()) {
       if (!fn.body) continue;
-      const body = this.scopes.find(scope => !scope.function && scope.end === fn.span[1]);
+      const body = blockScopeByEnd.get(fn.span[1]);
       if (!body) throw new Error('lexical callable body');
       body.function = true;
-      body.immediate = this.scopes.find(scope => scope.start === fn.span[0] && scope.end === fn.span[1])?.immediate;
+      body.immediate = scopeByStartEnd.get(`${fn.span[0]}:${fn.span[1]}`)?.immediate;
     }
   }
   // governs: B-08bf4e79
@@ -509,7 +525,7 @@ class RegistrationLexicalScopes {
       if(tokens[index].type!=='id' || tokens[index].value!=='for') continue;
       const open=index+(tokens[index+1]?.value==='await' ? 2 : 1);
       if(tokens[open]?.value!=='(') continue;
-      const body=new IdentityParser(tokens.slice(groups.get(open)+1)).statement();
+      const body=new IdentityParser(tokens, groups.get(open)+1).statement();
       if(!body || body.type==='unknown') throw new Error('lexical iteration body');
       scopes.push({start:tokens[index].pos,end:body.span[1],function:false,bindings:new Map()});
     }
@@ -530,7 +546,7 @@ class RegistrationLexicalScopes {
   // governs: B-08bf4e79, B-3a4c8236
   classScope(index) {
     const token = this.tokens[index];
-    const parser = new IdentityParser(this.tokens.slice(index + 1));
+    const parser = new IdentityParser(this.tokens, index + 1);
     const name = parser.tokens[parser.at]?.type === 'id' && parser.tokens[parser.at].value !== 'extends' ? parser.tokens[parser.at++] : null;
     if (parser.take('extends')) parser.expression(15);
     const body = parser.group('{', '}');
@@ -575,14 +591,23 @@ class RegistrationLexicalScopes {
   // governs: B-08bf4e79
   parameters() {
     const {tokens,groups,scopes,functions}=this;
+    const blockByStart = new Map();
+    for (const scope of scopes) {
+      if (!scope.function && !blockByStart.has(scope.start)) blockByStart.set(scope.start, scope);
+    }
     for(const [open,close] of groups) {
       if(tokens[open].value!=='(' || tokens[close+1]?.value!=='{') continue;
       const previous=tokens[open-1]?.value;
       if(['if','while','for','switch','with'].includes(previous)) continue;
       if(previous==='await' && tokens[open-2]?.value==='for') continue;
-      if([...functions.values()].some(fn=>fn.span[0]<=tokens[open].pos && fn.span[1]===tokens[groups.get(close+1)]?.end)) continue;
-      const body=scopes.find(scope=>scope.start===tokens[close+1].pos && !scope.function);
-      if(!body) throw new Error('lexical parameter body');
+      const bodyEnd = tokens[groups.get(close+1)]?.end;
+      let hasFn = false;
+      for (const fn of functions.values()) {
+        if (fn.span[0]<=tokens[open].pos && fn.span[1]===bodyEnd) { hasFn = true; break; }
+      }
+      if (hasFn) continue;
+      const body=blockByStart.get(tokens[close+1].pos);
+      if(!body || body.function) throw new Error('lexical parameter body');
       if(body.classBody) continue;
       body.function=previous!=='catch';
       if (body.function) body.immediate=this.immediatelyInvoked({span:[tokens[open-1].pos,body.end]},open-1);
@@ -624,7 +649,7 @@ class RegistrationLexicalScopes {
       const fn=functions.get(index);
       const heading=registrationCallableStart(tokens,index);
       if(fn?.name && this.lexicalDeclaration(heading, text))
-        this.scopeAt(Math.max(0,tokens[heading].pos-1)).bindings.set(fn.name,{type:'local',span:fn.span,init:fn});
+        this.scopeAt(Math.max(0,tokens[heading].pos-1)).bindings.set(fn.name,{type:'local',span:fn.span,init:{type:'function'}});
       if(['const','let','var'].includes(token.value) && !['.', '?.'].includes(tokens[index-1]?.value) && tokens[index+1]?.value!==':') this.declaration(index);
       const cls=this.classes.get(index);
       if(cls) this.scopeAt(Math.max(0,token.pos-1)).bindings.set(cls.name,cls.binding);
@@ -667,11 +692,16 @@ class RegistrationLexicalScopes {
   }
   // governs: B-08bf4e79, B-3a4c8236
   bindingAt(name,position) {
-    for(const scope of this.visible(position)) {
-      const cell=lexicalCell(scope.bindings,name);
-      if(cell) return cell;
+    let bestSpan = Infinity;
+    let bestCell = null;
+    for(const scope of this.scopes) {
+      if(scope.start > position || position >= scope.end) continue;
+      const span = scope.end - scope.start;
+      if(span >= bestSpan) continue;
+      const cell = lexicalCell(scope.bindings, name);
+      if(cell) { bestSpan = span; bestCell = cell; }
     }
-    return null;
+    return bestCell;
   }
   // Follow only proven local containers, preserving lexical scope and the
   // existing unknown result for mutations, cycles and uninitialized bindings.
