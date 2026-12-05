@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
-  "revision": 2,
-  "digest": "08e975f06679fc1ee25348961bf8c7ec1d8f54ecf7a172a75d9779cc70a1e376",
+  "revision": 3,
+  "digest": "d3bf5070909e9e40ce3073579397caf39858e67a4f9c256820b06f37bca57063",
   "created_at": "2026-12-05T13:51:10.618Z",
-  "updated_at": "2026-12-05T13:51:16.309Z",
+  "updated_at": "2026-12-05T14:22:11.327Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-05T13:51:10.618Z",
@@ -29,7 +29,7 @@
         ],
         "entry_pattern": "crates/ro-core/tests/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "c577421df660f3f5893254670a9abff22c75d56aa3027b7116910631c784603b",
@@ -67,6 +67,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T14:22:11.327Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify modified Slice 2 crates and tests after FIND-0003..FIND-0005 repairs at 3bbbc99.",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]
@@ -131,7 +145,7 @@
         ],
         "entry_pattern": "crates/ro-cli/tests/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "9f574f31af1d360c7329fedc571b18d30df43a02f19a1f91d441cbf772c3317b",
@@ -169,6 +183,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T14:22:11.327Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify modified Slice 2 crates and tests after FIND-0003..FIND-0005 repairs at 3bbbc99.",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]
@@ -286,7 +314,7 @@
         ],
         "entry_pattern": "crates/ro-core/src/engine.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "8d569dc8ad78fec0726a46c0674642600f9c65447aa9eae2b5945c951caa3d25",
@@ -324,6 +352,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T14:22:11.327Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify modified Slice 2 crates and tests after FIND-0003..FIND-0005 repairs at 3bbbc99.",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]

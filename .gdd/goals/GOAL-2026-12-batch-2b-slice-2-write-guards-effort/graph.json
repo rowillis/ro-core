@@ -410,7 +410,7 @@
       "id": "FIND-0002",
       "type": "finding",
       "title": "test failure for WORK-0002",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "Advisor review of WORK-0002 at commit 3926e28f9bef5f91199ab31443e2b3c782e86345 against gate RUN-20261205T135116Z-4bc177da (7/7 exit-only pass) found 2 blocking issues: (1) bugs_report treats carried_findings source goals as remediation_goals, hiding stranded defect behaviors in ro bugs --stranded (SC-0004); (2) ro idea list and ro plan list --history filters (and related SC-0004/SC-0005 cases) lack failing-without-change assertions and seeded --history property coverage.",
@@ -428,10 +428,11 @@
           "producer": null,
           "at": "2026-12-05T14:00:36.386Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Both blocking findings named by WORK-0002 (FIND-0003 and FIND-0004) plus non-blocking FIND-0005 have been fixed, verified with regression and property tests (EVD-0004, EVD-0005, EVD-0006), and resolved."
       },
       "created_at": "2026-12-05T14:00:36.386Z",
-      "updated_at": "2026-12-05T14:00:36.386Z"
+      "updated_at": "2026-12-05T14:22:10.754Z"
     },
     {
       "id": "FIND-0003",
@@ -728,12 +729,6 @@
       "source": "EVD-0003",
       "target": "WORK-0002",
       "relation": "verifies",
-      "created_at": "2026-12-05T14:00:36.386Z"
-    },
-    {
-      "source": "WORK-0002",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
       "created_at": "2026-12-05T14:00:36.386Z"
     },
     {
