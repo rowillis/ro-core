@@ -2318,7 +2318,7 @@
       "id": "FIND-0013",
       "type": "finding",
       "title": "ro status still treats some missing or corrupt canonical store files as fine. (a) With --goal on a Paused or Satisfied goal, status skips the strict read (engine.rs:199-217) and before_you_accept uses read_goal_detail, which returns an empty GoalDetail when detail.json is missing (engine.rs:5554-5561). (b) Plain ro status lists goals from the SQLite index (engine.rs:1067) and never reads goal.json, so a corrupt or deleted goal.json is not noticed. (c) A missing events.jsonl is read as empty. Root cause: the non-swallowing fix covers only detail.json for three statuses; other reads keep the lenient fallback. The same lenient reader feeds audit and close-check (read_goal_detail_in, engine.rs:5786-5793), which then evaluate an empty detail.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -2368,10 +2368,20 @@
           "producer": null,
           "at": "2026-12-05T04:40:15.334Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "status reads every goal.json strictly and a targeted goal's detail/events strictly at any status; before_you_accept, next, audit and close-check use strict detail (no empty fallback); all event reads refuse a missing events.jsonl (io_error); migration writes an empty events.jsonl. Tests in batch_2b_slice_1.rs.",
+          "evidence": [
+            "EVD-0040"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-05T04:53:05.762Z"
+        },
+        "resolution": "status reads every goal.json strictly and a targeted goal's detail/events strictly at any status; before_you_accept, next, audit and close-check use strict detail (no empty fallback); all event reads refuse a missing events.jsonl (io_error); migration writes an empty events.jsonl. Tests in batch_2b_slice_1.rs."
       },
       "created_at": "2026-12-05T04:40:15.334Z",
-      "updated_at": "2026-12-05T04:40:15.334Z"
+      "updated_at": "2026-12-05T04:53:05.762Z"
     },
     {
       "id": "FIND-0014",
@@ -2485,6 +2495,23 @@
       },
       "created_at": "2026-12-05T04:48:30.247Z",
       "updated_at": "2026-12-05T04:48:30.247Z"
+    },
+    {
+      "id": "EVD-0040",
+      "type": "evidence",
+      "title": "test pass for FIND-0013",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0013",
+        "fingerprint": "b143d610c8f2854ba41d3d8f3025001cb049fb9d42ab2eab4b9620cc293be49d",
+        "summary": "cargo test -p ro-core --tests --no-fail-fast: all pass (lib 46 incl. 4 new FIND-0013 tests that failed before the change: status_goal_on_paused_or_satisfied_refuses_missing_detail, status_refuses_corrupt_or_missing_goal_json, missing_events_log_is_refused_not_read_as_empty, audit_and_close_check_refuse_missing_detail; ro_core_engine 28; all property suites).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:52:54.497Z",
+      "updated_at": "2026-12-05T04:52:54.497Z"
     }
   ],
   "edges": [
@@ -2937,11 +2964,17 @@
       "target": "FIND-0012",
       "relation": "verifies",
       "created_at": "2026-12-05T04:48:30.247Z"
+    },
+    {
+      "source": "EVD-0040",
+      "target": "FIND-0013",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:52:54.497Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 40,
+    "EVD": 41,
     "FIND": 15,
     "DEC": 1,
     "RISK": 1,

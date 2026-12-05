@@ -987,3 +987,71 @@ fn status_refuses_held_store_lock_with_lock_contention_timeout() {
     drop(guard);
     assert!(RoEngine::open(dir.path(), &CLOCK).unwrap().status(None).is_ok());
 }
+
+// FIND-0013: every canonical read on status/audit/close-check/before-you-accept is non-swallowing.
+fn goal_file(eng: &RoEngine<'_>, goal: &str, name: &str) -> std::path::PathBuf {
+    eng.store().ro_dir().join("goals").join(goal).join(name)
+}
+
+#[test]
+fn status_goal_on_paused_or_satisfied_refuses_missing_detail() {
+    for st in [GoalStatus::Paused, GoalStatus::Satisfied] {
+        let (_d, _home, eng) = setup(&["GOAL-1"]);
+        set_status(&eng, "GOAL-1", st);
+        fs::remove_file(goal_file(&eng, "GOAL-1", "detail.json")).unwrap();
+        let err = eng.status(Some("GOAL-1")).unwrap_err();
+        assert_eq!(err.code_str(), "io_error", "status={st:?}");
+        let err = eng.before_you_accept("GOAL-1").unwrap_err();
+        assert_eq!(err.code_str(), "io_error", "status={st:?}");
+    }
+}
+
+#[test]
+fn status_refuses_corrupt_or_missing_goal_json() {
+    let (_d, _home, eng) = setup(&["GOAL-1"]);
+    let path = goal_file(&eng, "GOAL-1", "goal.json");
+    let good = fs::read(&path).unwrap();
+    fs::write(&path, "{ not json").unwrap();
+    for goal in [None, Some("GOAL-1")] {
+        assert!(eng.status(goal).is_err(), "corrupt goal.json goal={goal:?}");
+    }
+    fs::remove_file(&path).unwrap();
+    assert!(eng.status(None).is_err(), "deleted goal.json");
+    fs::write(&path, good).unwrap();
+    assert!(eng.status(None).is_ok());
+}
+
+#[test]
+fn missing_events_log_is_refused_not_read_as_empty() {
+    let (dir, _home, eng) = setup(&["GOAL-1"]);
+    fs::remove_file(goal_file(&eng, "GOAL-1", "events.jsonl")).unwrap();
+    assert_eq!(eng.status(None).unwrap_err().code_str(), "io_error");
+    assert_eq!(eng.before_you_accept("GOAL-1").unwrap_err().code_str(), "io_error");
+    let err = RoEngine::close_check_readonly_with_source(
+        dir.path(),
+        "GOAL-1",
+        false,
+        None,
+        None,
+        CloseCheckSource::Hook,
+    )
+    .unwrap_err();
+    assert_eq!(err.code_str(), "io_error");
+}
+
+#[test]
+fn audit_and_close_check_refuse_missing_detail() {
+    let (dir, _home, eng) = setup(&["GOAL-1"]);
+    fs::remove_file(goal_file(&eng, "GOAL-1", "detail.json")).unwrap();
+    assert_eq!(eng.audit("GOAL-1").unwrap_err().code_str(), "io_error");
+    let err = RoEngine::close_check_readonly_with_source(
+        dir.path(),
+        "GOAL-1",
+        false,
+        None,
+        None,
+        CloseCheckSource::Hook,
+    )
+    .unwrap_err();
+    assert_eq!(err.code_str(), "io_error");
+}

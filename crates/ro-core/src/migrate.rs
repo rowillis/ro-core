@@ -351,6 +351,12 @@ pub fn migrate_from_gdd(
             store.append_event(event)?;
             total_events += 1;
         }
+        // A migrated goal with no legacy events still gets an (empty) canonical event log:
+        // readers refuse a missing events.jsonl rather than treating it as empty history.
+        let events_path = ro_dir.join("goals").join(&goal.goal_id).join("events.jsonl");
+        if !events_path.exists() {
+            atomic_write_bytes(&events_path, b"")?;
+        }
     }
     for (name, bytes) in &staged.passthrough_files {
         atomic_write_bytes(&ro_dir.join(name), bytes)?;

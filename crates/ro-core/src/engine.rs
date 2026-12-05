@@ -196,6 +196,11 @@ impl<'a> RoEngine<'a> {
                 });
             }
         }
+        // governs: B-0bf8e637 — the index is a cache: every listed goal's canonical goal.json
+        // must still read and validate, so a corrupt or deleted file is never skipped.
+        for g in &all_goals {
+            read_goal_exact_in(self.store.ro_dir(), &g.goal_id)?;
+        }
         let active_goals: Vec<GoalRecord> = all_goals
             .iter()
             .filter(|g| {
@@ -207,6 +212,13 @@ impl<'a> RoEngine<'a> {
             .filter(|g| goal_id.is_none_or(|id| g.goal_id == id))
             .cloned()
             .collect();
+        // A targeted goal is read strictly whatever its status (e.g. Paused or Satisfied).
+        if let Some(id) = goal_id {
+            if !active_goals.iter().any(|g| g.goal_id == id) {
+                read_goal_detail_strict_in(self.store.ro_dir(), id)?;
+                read_events_in(self.store.ro_dir(), id)?;
+            }
+        }
 
         let mut open_work_items = 0usize;
         let mut open_blocking_findings = 0usize;
@@ -215,6 +227,7 @@ impl<'a> RoEngine<'a> {
             // governs: B-0bf8e637 — non-swallowing: corrupt or unreadable detail fails closed.
             {
                 let detail = read_goal_detail_strict_in(self.store.ro_dir(), &g.goal_id)?;
+                read_events_in(self.store.ro_dir(), &g.goal_id)?;
                 open_work_items += detail
                     .work_items
                     .iter()
@@ -356,7 +369,7 @@ impl<'a> RoEngine<'a> {
             GoalStatus::AwaitingHuman | GoalStatus::Active => {}
         }
 
-        let detail = self.read_goal_detail(g)?;
+        let detail = read_goal_detail_strict_in(self.store.ro_dir(), g)?;
 
         // Row 5
         if let Some(dec) = detail
@@ -527,7 +540,7 @@ impl<'a> RoEngine<'a> {
         }
 
         // Row 16
-        let events = self.store.read_events(g)?;
+        let events = read_events_in(self.store.ro_dir(), g)?;
         let head = detect_git_head_sha(&self.workspace_root);
         let test_issues =
             latest_test_run_issues(&self.workspace_root, &detail, &events, head.as_deref());
@@ -3411,11 +3424,11 @@ impl<'a> RoEngine<'a> {
     ) -> Result<AdversarialBrief, CoreError> {
         validate_safe_id("goal_id", goal_id)?;
         let goal = self.store.read_goal(goal_id)?;
-        let detail = self.read_goal_detail(goal_id)?;
+        let detail = read_goal_detail_strict_in(self.store.ro_dir(), goal_id)?;
         let outcomes = self.outcome_list()?;
         let active_behaviors = self.behavior_list(None, None, Some(BehaviorStatus::Active))?;
         let audit = self.audit(goal_id)?;
-        let events = self.store.read_events(goal_id)?;
+        let events = read_events_in(self.store.ro_dir(), goal_id)?;
         let timestamp = now_iso8601(self.clock);
         Ok(build_adversarial_brief(
             &goal,
@@ -3650,7 +3663,7 @@ impl<'a> RoEngine<'a> {
             });
         }
         let goal = self.store.read_goal(goal_id)?;
-        let detail = self.read_goal_detail(goal_id)?;
+        let detail = read_goal_detail_strict_in(self.store.ro_dir(), goal_id)?;
         let outcomes = self.outcome_list()?;
         let all_behaviors = self.behavior_list(None, None, None)?;
         let active_behaviors: Vec<BehaviorRecord> = all_behaviors
@@ -3666,7 +3679,7 @@ impl<'a> RoEngine<'a> {
         let active_conflicts =
             self.goal_relevant_active_conflicts(&goal, &detail, &all_behaviors, &checked_paths)?;
         let audit = self.audit(goal_id)?;
-        let events = self.store.read_events(goal_id)?;
+        let events = read_events_in(self.store.ro_dir(), goal_id)?;
         let test_issues =
             latest_test_run_issues(&self.workspace_root, &detail, &events, None);
         let cert_issues = certification_issues(&self.workspace_root, &detail, &events, None);
@@ -3953,7 +3966,7 @@ impl<'a> RoEngine<'a> {
     ) -> Result<PreflightReport, CoreError> {
         let goal = self.store.read_goal(goal_id)?;
         let detail = self.read_goal_detail(goal_id)?;
-        let events = self.store.read_events(goal_id)?;
+        let events = read_events_in(self.store.ro_dir(), goal_id)?;
         let audit = self.audit(goal_id)?;
         let test_issues =
             latest_test_run_issues(&self.workspace_root, &detail, &events, None);
@@ -4044,7 +4057,7 @@ impl<'a> RoEngine<'a> {
                 .into_iter()
                 .map(|(_, m)| m),
         );
-        let events = self.store.read_events(goal_id)?;
+        let events = read_events_in(self.store.ro_dir(), goal_id)?;
         // Receipts must stand at the current HEAD (or an ancestor whose diff touches only `.ro/`).
         let expected_head = head_commit.as_deref();
         reasons.extend(latest_test_run_issues(
@@ -5815,13 +5828,9 @@ fn read_goal_exact_in(ro_dir: &Path, goal_id: &str) -> Result<GoalRecord, CoreEr
     Ok(goal)
 }
 
+// governs: B-0bf8e637 — audit and close-check never evaluate a fabricated empty detail.
 fn read_goal_detail_in(ro_dir: &Path, goal_id: &str) -> Result<GoalDetail, CoreError> {
-    validate_safe_id("goal_id", goal_id)?;
-    let path = ro_dir.join("goals").join(goal_id).join("detail.json");
-    if !path.is_file() {
-        return Ok(GoalDetail::new(goal_id));
-    }
-    Ok(read_json(&path)?)
+    read_goal_detail_strict_in(ro_dir, goal_id)
 }
 
 /// Reads a listed goal's `detail.json` without the lenient empty-detail fallback: a missing
@@ -5836,6 +5845,8 @@ fn read_goal_detail_strict_in(ro_dir: &Path, goal_id: &str) -> Result<GoalDetail
 fn read_events_in(ro_dir: &Path, goal_id: &str) -> Result<Vec<EventRecord>, CoreError> {
     validate_safe_id("goal_id", goal_id)?;
     let events_path = ro_dir.join("goals").join(goal_id).join("events.jsonl");
+    // governs: B-0bf8e637 — a missing event log is an io_error, never an empty history.
+    std::fs::metadata(&events_path).map_err(ro_store::error::StoreError::from)?;
     let events: Vec<EventRecord> = read_jsonl_events(&events_path)?;
     for event in &events {
         event.validate()?;
