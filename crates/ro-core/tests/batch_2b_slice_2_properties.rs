@@ -2035,3 +2035,242 @@ fn seeded_defect_bookkeeping_state_machine_property() {
     assert_eq!(eng.store().read_behavior("B-BARE-0").unwrap().status, BehaviorStatus::Defect);
     assert!(eng.bugs_report(true).unwrap().open_bugs.is_empty());
 }
+
+fn write_goal_secondary_outcomes(eng: &RoEngine<'_>, goal_id: &str, secondary: Vec<String>) {
+    let detail_path = eng.store().ro_dir().join("goals").join(goal_id).join("detail.json");
+    let mut detail: ro_core::types::GoalDetail =
+        serde_json::from_str(&std::fs::read_to_string(&detail_path).unwrap()).unwrap();
+    detail.secondary_outcomes = secondary;
+    std::fs::write(&detail_path, serde_json::to_string_pretty(&detail).unwrap()).unwrap();
+}
+
+#[test]
+fn outcome_retire_refuses_non_terminal_secondary_outcome_dependents() {
+    // verifies: B-357ca283 (FIND-0007: outcome_retire honors detail.secondary_outcomes)
+    let (_d, home, eng) = setup(&["GOAL-M1", "GOAL-M2"]);
+    eng.outcome_add("O-2", "Secondary confirmed outcome", Some("AREA-1".to_string()), vec![])
+        .unwrap();
+    eng.outcome_confirm("O-2", "lead", home.path(), human()).unwrap();
+
+    // GOAL-M1 has primary O-1 and secondary O-2 (as in a migrated multi-outcome goal).
+    write_goal_secondary_outcomes(&eng, "GOAL-M1", vec!["O-2".to_string()]);
+    // GOAL-M2 has primary O-1 and secondary O-PROPOSED.
+    write_goal_secondary_outcomes(&eng, "GOAL-M2", vec!["O-PROPOSED".to_string()]);
+
+    // Every non-terminal goal status referencing O-2 in secondary_outcomes must block retirement.
+    for status in [
+        GoalStatus::Active,
+        GoalStatus::Paused,
+        GoalStatus::Blocked,
+        GoalStatus::AwaitingHuman,
+        GoalStatus::Satisfied,
+    ] {
+        let mut g = eng.store().read_goal("GOAL-M1").unwrap();
+        g.status = status;
+        eng.store().write_goal(&g).unwrap();
+        let err = eng
+            .outcome_retire("O-2", "retire while secondary dependent", "lead", home.path(), Some(human()))
+            .expect_err("must refuse retiring outcome listed in non-terminal secondary_outcomes");
+        assert_eq!(err.code_str(), "invalid_state_transition", "status={status:?}");
+        assert!(
+            err.to_string().contains("GOAL-M1"),
+            "error should name dependent goal GOAL-M1 for status={status:?}: {err}"
+        );
+        // Outcome must remain Confirmed (unmutated).
+        let o2 = eng.outcome_list().unwrap().into_iter().find(|o| o.id == "O-2").unwrap();
+        assert_eq!(o2.status, LifecycleStatus::Confirmed);
+    }
+
+    // Proposed outcomes referenced in secondary_outcomes are also protected while dependent is non-terminal.
+    let err_prop = eng
+        .outcome_retire("O-PROPOSED", "retire proposed secondary", "lead", home.path(), None)
+        .expect_err("must refuse retiring proposed outcome listed in secondary_outcomes");
+    assert_eq!(err_prop.code_str(), "invalid_state_transition");
+    assert!(err_prop.to_string().contains("GOAL-M2"));
+
+    // Duplicate listing (primary + secondary on same goal, plus another goal on secondary) must be deduplicated & sorted.
+    eng.goal_create(goal_input("GOAL-P2", "O-2")).unwrap();
+    write_goal_secondary_outcomes(&eng, "GOAL-P2", vec!["O-2".to_string(), "O-2".to_string()]);
+    let err_both = eng
+        .outcome_retire("O-2", "retire with primary + secondary", "lead", home.path(), Some(human()))
+        .expect_err("must refuse with both GOAL-M1 and GOAL-P2");
+    assert_eq!(err_both.code_str(), "invalid_state_transition");
+    assert!(
+        err_both.to_string().ends_with("GOAL-M1, GOAL-P2"),
+        "expected deduplicated sorted dependents, got: {err_both}"
+    );
+
+    // Transitioning all dependent goals to terminal (Accepted / Cancelled) unblocks retirement.
+    for (gid, term) in [("GOAL-M1", GoalStatus::Accepted), ("GOAL-P2", GoalStatus::Cancelled)] {
+        let mut g = eng.store().read_goal(gid).unwrap();
+        g.status = term;
+        eng.store().write_goal(&g).unwrap();
+    }
+    let (retired_o2, receipt) = eng
+        .outcome_retire("O-2", "all dependents terminal", "lead", home.path(), Some(human()))
+        .unwrap();
+    assert_eq!(retired_o2.status, LifecycleStatus::Retired);
+    assert!(receipt.is_some());
+
+    // Fail-closed: corrupt/missing detail.json on a non-terminal goal must refuse retirement rather than succeed.
+    eng.outcome_add("O-3", "Third confirmed outcome", Some("AREA-1".to_string()), vec![])
+        .unwrap();
+    eng.outcome_confirm("O-3", "lead", home.path(), human()).unwrap();
+    let corrupt_path = eng.store().ro_dir().join("goals").join("GOAL-M2").join("detail.json");
+    std::fs::write(&corrupt_path, "{not valid json").unwrap();
+    let err_corrupt = eng
+        .outcome_retire("O-3", "should fail closed", "lead", home.path(), Some(human()))
+        .expect_err("corrupt detail.json on non-terminal goal must fail closed");
+    assert_eq!(err_corrupt.code_str(), "schema_violation");
+    let o3 = eng.outcome_list().unwrap().into_iter().find(|o| o.id == "O-3").unwrap();
+    assert_eq!(o3.status, LifecycleStatus::Confirmed);
+}
+
+#[test]
+fn seeded_outcome_retire_secondary_outcomes_dependency_property() {
+    // verifies: B-357ca283 (FIND-0007 deterministic property test across primary/secondary outcomes & goal statuses)
+    let (_d, home, eng) = setup(&[]);
+    let mut rng = StdRng::seed_from_u64(0xF1D7_0007);
+
+    let outcome_ids = ["O-1", "O-2", "O-3", "O-4", "O-PROPOSED"];
+    for oid in ["O-2", "O-3", "O-4"] {
+        eng.outcome_add(oid, &format!("Outcome {oid}"), Some("AREA-1".to_string()), vec![])
+            .unwrap();
+        eng.outcome_confirm(oid, "lead", home.path(), human()).unwrap();
+    }
+
+    let all_statuses = [
+        GoalStatus::Active,
+        GoalStatus::Paused,
+        GoalStatus::Blocked,
+        GoalStatus::AwaitingHuman,
+        GoalStatus::Satisfied,
+        GoalStatus::Accepted,
+        GoalStatus::Cancelled,
+    ];
+
+    // Create 6 goals with randomized primary (confirmed) and secondary (confirmed or proposed) outcomes.
+    let goal_ids = ["GOAL-A", "GOAL-B", "GOAL-C", "GOAL-D", "GOAL-E", "GOAL-F"];
+    let confirmed_ids = ["O-1", "O-2", "O-3", "O-4"];
+    let mut model_primary: std::collections::BTreeMap<&str, &str> = std::collections::BTreeMap::new();
+    let mut model_secondary: std::collections::BTreeMap<&str, Vec<&str>> =
+        std::collections::BTreeMap::new();
+    let mut model_status: std::collections::BTreeMap<&str, GoalStatus> =
+        std::collections::BTreeMap::new();
+
+    for &gid in &goal_ids {
+        let primary = confirmed_ids[rng.gen_range(0..confirmed_ids.len())];
+        eng.goal_create(goal_input(gid, primary)).unwrap();
+        let mut secs = Vec::new();
+        for &oid in &outcome_ids {
+            if oid != primary && rng.gen_bool(0.35) {
+                secs.push(oid);
+            }
+        }
+        write_goal_secondary_outcomes(
+            &eng,
+            gid,
+            secs.iter().map(|s| (*s).to_string()).collect(),
+        );
+        model_primary.insert(gid, primary);
+        model_secondary.insert(gid, secs);
+        model_status.insert(gid, GoalStatus::Active);
+    }
+
+    let mut retired: BTreeSet<&str> = BTreeSet::new();
+    let mut saw_secondary_only_refusal = false;
+    let mut saw_unblocked_retire = false;
+
+    for step in 0..80usize {
+        // Randomly transition one goal's status (biasing toward terminal in the second half to exercise unblocking).
+        let gid = goal_ids[rng.gen_range(0..goal_ids.len())];
+        let next_status = if step >= 45 && rng.gen_bool(0.7) {
+            if rng.gen_bool(0.5) {
+                GoalStatus::Accepted
+            } else {
+                GoalStatus::Cancelled
+            }
+        } else {
+            all_statuses[rng.gen_range(0..all_statuses.len())]
+        };
+        let mut g = eng.store().read_goal(gid).unwrap();
+        g.status = next_status;
+        eng.store().write_goal(&g).unwrap();
+        model_status.insert(gid, next_status);
+
+        // Probe outcome_retire on a random live outcome and verify exact equivalence with the reference model.
+        let live: Vec<&str> = outcome_ids
+            .iter()
+            .copied()
+            .filter(|o| !retired.contains(o))
+            .collect();
+        if live.is_empty() {
+            break;
+        }
+        let oid = live[rng.gen_range(0..live.len())];
+        let mut expected_deps: Vec<&str> = Vec::new();
+        let mut has_primary_dep = false;
+        let mut has_secondary_dep = false;
+        for &cg in &goal_ids {
+            let st = model_status[cg];
+            if matches!(st, GoalStatus::Accepted | GoalStatus::Cancelled) {
+                continue;
+            }
+            let prim = model_primary[cg] == oid;
+            let sec = model_secondary[cg].contains(&oid);
+            if prim {
+                has_primary_dep = true;
+            }
+            if sec {
+                has_secondary_dep = true;
+            }
+            if prim || sec {
+                expected_deps.push(cg);
+            }
+        }
+        expected_deps.sort();
+
+        let approval = if oid == "O-PROPOSED" { None } else { Some(human()) };
+        let res = eng.outcome_retire(oid, "property probe", "lead", home.path(), approval);
+
+        if expected_deps.is_empty() {
+            let (rec, _) = res.unwrap_or_else(|e| {
+                panic!("step {step}: expected {oid} retirement to succeed with zero non-terminal dependents, got {e}")
+            });
+            assert_eq!(rec.status, LifecycleStatus::Retired);
+            retired.insert(oid);
+            saw_unblocked_retire = true;
+        } else {
+            let err = res.expect_err(&format!(
+                "step {step}: expected {oid} retirement to refuse with dependents {expected_deps:?}"
+            ));
+            assert_eq!(err.code_str(), "invalid_state_transition");
+            let msg = err.to_string();
+            assert!(
+                msg.ends_with(&expected_deps.join(", ")),
+                "step {step}: expected dependents {:?} in error, got: {msg}",
+                expected_deps
+            );
+            if !has_primary_dep && has_secondary_dep {
+                saw_secondary_only_refusal = true;
+            }
+            // Outcome must stay unretired.
+            let stored = eng
+                .outcome_list()
+                .unwrap()
+                .into_iter()
+                .find(|o| o.id == oid)
+                .unwrap();
+            assert_ne!(stored.status, LifecycleStatus::Retired);
+        }
+    }
+
+    assert!(
+        saw_secondary_only_refusal,
+        "property run must exercise secondary-outcomes-only retirement refusal"
+    );
+    assert!(
+        saw_unblocked_retire,
+        "property run must exercise unblocked retirement once dependents become terminal"
+    );
+}

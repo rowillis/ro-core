@@ -1207,12 +1207,24 @@ impl<'a> RoEngine<'a> {
     }
 
     fn refuse_retire_with_dependent_goals(&self, outcome_id: &str) -> Result<(), CoreError> {
-        let mut dependents: Vec<String> = self
-            .goal_list()?
-            .into_iter()
-            .filter(|g| g.outcome_id == outcome_id && !is_terminal_goal(g.status))
-            .map(|g| g.goal_id)
-            .collect();
+        let mut dependents: Vec<String> = Vec::new();
+        for g in self.goal_list()? {
+            if is_terminal_goal(g.status) {
+                continue;
+            }
+            if g.outcome_id == outcome_id {
+                dependents.push(g.goal_id);
+                continue;
+            }
+            let detail = read_goal_detail_strict_in(self.store.ro_dir(), &g.goal_id)?;
+            if detail
+                .secondary_outcomes
+                .iter()
+                .any(|o| o.trim() == outcome_id)
+            {
+                dependents.push(g.goal_id);
+            }
+        }
         if dependents.is_empty() {
             return Ok(());
         }

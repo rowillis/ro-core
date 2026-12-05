@@ -1696,7 +1696,7 @@
       "id": "FIND-0007",
       "type": "finding",
       "title": "ro outcome retire ignores detail.secondary_outcomes when checking for non-terminal dependent goals in refuse_retire_with_dependent_goals, allowing retirement of an outcome that an active/in-flight migrated multi-outcome goal depends on. Effort to fix: Small (1 engine file + 1 test file, ~15-20 min).",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1739,10 +1739,20 @@
           "producer": null,
           "at": "2026-12-05T14:43:58.144Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Updated refuse_retire_with_dependent_goals in crates/ro-core/src/engine/slice2.rs to read detail.json strictly via read_goal_detail_strict_in for non-terminal goals and refuse when outcome_id appears in goal.outcome_id or detail.secondary_outcomes (deduplicated, sorted, fail-closed). Updated I11 in docs/invariants/batch-2b-slice-2.md; proven by regression + 80-step seeded property tests in crates/ro-core/tests/batch_2b_slice_2_properties.rs.",
+          "evidence": [
+            "EVD-0027"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-05T14:59:26.560Z"
+        },
+        "resolution": "Updated refuse_retire_with_dependent_goals in crates/ro-core/src/engine/slice2.rs to read detail.json strictly via read_goal_detail_strict_in for non-terminal goals and refuse when outcome_id appears in goal.outcome_id or detail.secondary_outcomes (deduplicated, sorted, fail-closed). Updated I11 in docs/invariants/batch-2b-slice-2.md; proven by regression + 80-step seeded property tests in crates/ro-core/tests/batch_2b_slice_2_properties.rs."
       },
       "created_at": "2026-12-05T14:43:58.144Z",
-      "updated_at": "2026-12-05T14:43:58.144Z"
+      "updated_at": "2026-12-05T14:59:26.560Z"
     },
     {
       "id": "FIND-0008",
@@ -1821,6 +1831,23 @@
       },
       "created_at": "2026-12-05T14:53:00.729Z",
       "updated_at": "2026-12-05T14:53:00.729Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "test pass for FIND-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0007",
+        "fingerprint": "0953824e9f5deca2724ae7f1fab0c3a0e4ce434891487fed3e76d2d6ba45fa90",
+        "summary": "Red-then-green verification: cargo test -p ro-core --test batch_2b_slice_2_properties secondary_outcome failed 2/2 before the fix (retiring O-2 and O-4 despite non-terminal secondary_outcomes dependents), then cargo test -p ro-core --test batch_2b_slice_2_properties passed 19/19 after the fix (including outcome_retire_refuses_non_terminal_secondary_outcome_dependents and 80-step seeded_outcome_retire_secondary_outcomes_dependency_property).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T14:58:50.142Z",
+      "updated_at": "2026-12-05T14:58:50.142Z"
     }
   ],
   "edges": [
@@ -2123,11 +2150,17 @@
       "target": "FIND-0006",
       "relation": "verifies",
       "created_at": "2026-12-05T14:53:00.729Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "FIND-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-05T14:58:50.142Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 27,
+    "EVD": 28,
     "FIND": 9,
     "DEC": 1,
     "RISK": 1,
