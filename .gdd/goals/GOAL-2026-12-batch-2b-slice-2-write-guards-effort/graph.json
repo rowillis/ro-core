@@ -262,7 +262,7 @@
       "id": "FIND-0001",
       "type": "finding",
       "title": "Coder rung cannot run cargo: every cargo build/check/test call is refused as requiring approval in this non-interactive session, so the partial Slice 2 change (about 1060 changed lines plus crates/ro-core/src/engine/slice2.rs and crates/ro-core/tests/batch_2b_slice_2_properties.rs, left uncompiled by the previous gemini rung when its quota ran out mid-test) cannot be compiled, tested, or completed. Still missing: CLI wiring for bug report/resolve, area rename/merge, outcome amend/reject/retire, behavior retire, work/finding waive, bugs --stranded and --history in args.rs/commands.rs; acp.rs effort fixtures; docs/invariants/batch-2b-slice-2.md; Slice 2 behavior capture.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "risk",
         "blocking": true,
@@ -285,10 +285,11 @@
           },
           "at": "2026-12-05T05:39:52.908Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Switched .gdd/models.json Rung 1 to native Gemini models (gemini-4-neon-high) per Rodney Willis's instruction so coder rungs can build and run cargo tests."
       },
       "created_at": "2026-12-05T05:39:52.908Z",
-      "updated_at": "2026-12-05T05:39:52.908Z"
+      "updated_at": "2026-12-05T13:26:48.716Z"
     }
   ],
   "edges": [
@@ -399,12 +400,6 @@
       "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
       "relation": "derived_from",
       "created_at": "2026-12-05T02:54:19.669Z"
-    },
-    {
-      "source": "WORK-0001",
-      "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T05:39:52.908Z"
     }
   ],
   "next_sequences": {
