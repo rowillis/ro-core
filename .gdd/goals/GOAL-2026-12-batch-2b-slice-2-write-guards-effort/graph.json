@@ -437,7 +437,7 @@
       "id": "FIND-0003",
       "type": "finding",
       "title": "bugs_report treats originating carried-finding source goals as active remediation_goals, hiding stranded defect behaviors in ro bugs --stranded (crates/ro-core/src/engine/slice2.rs). Effort to fix: Small (1 engine file + 1 test file, ~15 min).",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -462,10 +462,11 @@
           },
           "at": "2026-12-05T14:01:14.920Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Updated bugs_report in crates/ro-core/src/engine/slice2.rs (replacing defect_carried_goals with defect_carried_findings) so originating carried-finding source goals in behavior-defects/<B-ID>.json are recorded in carried_findings without being inserted into DefectBehaviorRow.remediation_goals. Added regression and seeded property tests in crates/ro-core/tests/batch_2b_slice_2_properties.rs."
       },
       "created_at": "2026-12-05T14:01:14.920Z",
-      "updated_at": "2026-12-05T14:01:14.920Z"
+      "updated_at": "2026-12-05T14:07:23.851Z"
     },
     {
       "id": "FIND-0004",
@@ -535,6 +536,23 @@
       },
       "created_at": "2026-12-05T14:01:37.607Z",
       "updated_at": "2026-12-05T14:01:37.607Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "test pass for FIND-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0003",
+        "fingerprint": "ea32c71b1888ef029af329156607c7485d16f31d86ea747772de47a0e6364ead",
+        "summary": "Added carried_finding_defect_behaviors_stay_stranded_regardless_of_source_goal_status and seeded_bugs_stranded_never_treats_carried_source_goals_as_remediation_property in crates/ro-core/tests/batch_2b_slice_2_properties.rs; both failed pre-fix (source goal leaked into remediation_goals, hiding B-S3 in --stranded). Post-fix: cargo test -p ro-core --test batch_2b_slice_2_properties (14/14 pass) and cargo test -p ro-cli --test ro_cli_e2e batch_2b_slice_2_cli_end_to_end (1/1 pass).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T14:07:10.279Z",
+      "updated_at": "2026-12-05T14:07:10.279Z"
     }
   ],
   "edges": [
@@ -684,18 +702,6 @@
     },
     {
       "source": "WORK-0002",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T14:01:14.920Z"
-    },
-    {
-      "source": "SC-0004",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T14:01:14.920Z"
-    },
-    {
-      "source": "WORK-0002",
       "target": "FIND-0004",
       "relation": "blocked_by",
       "created_at": "2026-12-05T14:01:26.838Z"
@@ -711,11 +717,17 @@
       "target": "FIND-0004",
       "relation": "blocked_by",
       "created_at": "2026-12-05T14:01:26.838Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "FIND-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-05T14:07:10.279Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 4,
+    "EVD": 5,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,

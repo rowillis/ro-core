@@ -766,14 +766,13 @@ impl<'a> RoEngine<'a> {
         Ok(carried || pre)
     }
 
-    fn defect_carried_goals(&self, behavior_id: &str) -> Result<(Vec<String>, Vec<String>), CoreError> {
+    fn defect_carried_findings(&self, behavior_id: &str) -> Result<Vec<String>, CoreError> {
         let path = self.behavior_defect_path(behavior_id);
         if !path.is_file() {
-            return Ok((Vec::new(), Vec::new()));
+            return Ok(Vec::new());
         }
         let doc: serde_json::Value = read_json(&path)?;
         let mut findings = Vec::new();
-        let mut goals = Vec::new();
         if let Some(arr) = doc.get("carried_findings").and_then(|v| v.as_array()) {
             for e in arr {
                 if let (Some(g), Some(f)) = (
@@ -781,11 +780,10 @@ impl<'a> RoEngine<'a> {
                     e.get("finding_id").and_then(|v| v.as_str()),
                 ) {
                     findings.push(format!("{g}/{f}"));
-                    goals.push(g.to_string());
                 }
             }
         }
-        Ok((findings, goals))
+        Ok(findings)
     }
 
     /// `ro bugs [--stranded]`: defect behaviors and defect-rooted goals. `--stranded` keeps only
@@ -808,7 +806,9 @@ impl<'a> RoEngine<'a> {
                 .filter(|bug| bug.behavior_id.as_deref() == Some(b.behavior_id.as_str()))
                 .map(|bug| bug.id.clone())
                 .collect();
-            let (carried_findings, carried_goals) = self.defect_carried_goals(&b.behavior_id)?;
+            // Carried findings record the originating source goal that deferred work onto this
+            // behavior, not a remediation goal fixing it.
+            let carried_findings = self.defect_carried_findings(&b.behavior_id)?;
             let mut remediation: BTreeSet<String> = BTreeSet::new();
             for bug in open
                 .iter()
@@ -818,11 +818,6 @@ impl<'a> RoEngine<'a> {
                     if live_goal(g) {
                         remediation.insert(g.to_string());
                     }
-                }
-            }
-            for g in carried_goals {
-                if live_goal(&g) {
-                    remediation.insert(g);
                 }
             }
             let row = DefectBehaviorRow {

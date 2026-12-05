@@ -1019,3 +1019,180 @@ fn seeded_single_use_bound_authorizations_and_nfc_rationale_property() {
         }
     }
 }
+
+#[test]
+fn carried_finding_defect_behaviors_stay_stranded_regardless_of_source_goal_status() {
+    let (_d, _home, eng) = setup(&["GOAL-ACT", "GOAL-SAT"]);
+    eng.behavior_add("B-ACT-CARRY", "O-1", "active carry target", vec!["src/a.rs".to_string()])
+        .unwrap();
+    eng.behavior_add("B-SAT-CARRY", "O-1", "satisfied carry target", vec!["src/b.rs".to_string()])
+        .unwrap();
+
+    let f_act = eng
+        .finding_add("GOAL-ACT", "deferred from active", FindingSeverity::Advisory, "later", "agent")
+        .unwrap();
+    let f_sat = eng
+        .finding_add("GOAL-SAT", "deferred from satisfied", FindingSeverity::Advisory, "later", "agent")
+        .unwrap();
+    let mut g_sat = eng.store().read_goal("GOAL-SAT").unwrap();
+    g_sat.status = GoalStatus::Satisfied;
+    eng.store().write_goal(&g_sat).unwrap();
+
+    eng.finding_carry_to_behavior(
+        "GOAL-ACT",
+        &f_act.id,
+        "B-ACT-CARRY",
+        "regression deferred out of GOAL-ACT",
+        "not in GOAL-ACT scope",
+        "agent",
+    )
+    .unwrap();
+    eng.finding_carry_to_behavior(
+        "GOAL-SAT",
+        &f_sat.id,
+        "B-SAT-CARRY",
+        "regression deferred out of GOAL-SAT",
+        "not in GOAL-SAT scope",
+        "agent",
+    )
+    .unwrap();
+
+    let all = eng.bugs_report(false).unwrap();
+    assert_eq!(all.defect_behaviors.len(), 2);
+    for (bid, expected_carry) in [
+        ("B-ACT-CARRY", format!("GOAL-ACT/{}", f_act.id)),
+        ("B-SAT-CARRY", format!("GOAL-SAT/{}", f_sat.id)),
+    ] {
+        let row = all
+            .defect_behaviors
+            .iter()
+            .find(|r| r.behavior_id == bid)
+            .expect("defect behavior present in full report");
+        assert_eq!(row.carried_findings, vec![expected_carry]);
+        assert!(
+            row.remediation_goals.is_empty(),
+            "originating carried source goal must not be listed as a remediation goal for {bid}: {:?}",
+            row.remediation_goals
+        );
+    }
+
+    let stranded = eng.bugs_report(true).unwrap();
+    let stranded_ids: Vec<&str> = stranded
+        .defect_behaviors
+        .iter()
+        .map(|r| r.behavior_id.as_str())
+        .collect();
+    assert_eq!(stranded_ids, vec!["B-ACT-CARRY", "B-SAT-CARRY"]);
+
+    // Uncarrying restores behavior to Active and removes it from stranded defects.
+    eng.finding_uncarry("GOAL-ACT", &f_act.id, "reopened on source", "agent")
+        .unwrap();
+    let after_uncarry = eng.bugs_report(true).unwrap();
+    let after_ids: Vec<&str> = after_uncarry
+        .defect_behaviors
+        .iter()
+        .map(|r| r.behavior_id.as_str())
+        .collect();
+    assert_eq!(after_ids, vec!["B-SAT-CARRY"]);
+}
+
+#[test]
+fn seeded_bugs_stranded_never_treats_carried_source_goals_as_remediation_property() {
+    let source_goals = ["GOAL-S0", "GOAL-S1", "GOAL-S2", "GOAL-S3"];
+    let (_d, _home, eng) = setup(&source_goals);
+    let behaviors = ["B-S0", "B-S1", "B-S2", "B-S3"];
+    for (idx, bid) in behaviors.iter().enumerate() {
+        eng.behavior_add(*bid, "O-1", format!("Beh {idx}"), vec![format!("src/s{idx}.rs")])
+            .unwrap();
+    }
+
+    let mut rng = StdRng::seed_from_u64(0xB2B2_0003);
+    let mut open_findings: Vec<(String, String)> = Vec::new();
+    let mut carried_findings: Vec<(String, String, String)> = Vec::new();
+    let statuses = [
+        GoalStatus::Active,
+        GoalStatus::Paused,
+        GoalStatus::Blocked,
+        GoalStatus::AwaitingHuman,
+        GoalStatus::Satisfied,
+    ];
+
+    for step in 0..48usize {
+        match rng.gen_range(0..4) {
+            0 => {
+                // Add an advisory finding on a currently Active source goal.
+                let gid = source_goals[rng.gen_range(0..source_goals.len())];
+                let mut g = eng.store().read_goal(gid).unwrap();
+                if matches!(g.status, GoalStatus::Satisfied | GoalStatus::Accepted | GoalStatus::Cancelled) {
+                    g.status = GoalStatus::Active;
+                    eng.store().write_goal(&g).unwrap();
+                }
+                let f = eng
+                    .finding_add(gid, format!("Advisory {step}"), FindingSeverity::Advisory, "seeded", "agent")
+                    .unwrap();
+                open_findings.push((gid.to_string(), f.id));
+            }
+            1 if !open_findings.is_empty() => {
+                // Carry an open finding from a non-terminal source goal (including Active/Satisfied) onto a behavior.
+                let idx = rng.gen_range(0..open_findings.len());
+                let (gid, fid) = open_findings.remove(idx);
+                let mut g = eng.store().read_goal(&gid).unwrap();
+                g.status = statuses[rng.gen_range(0..statuses.len())];
+                eng.store().write_goal(&g).unwrap();
+                let bid = behaviors[rng.gen_range(0..behaviors.len())];
+                eng.finding_carry_to_behavior(&gid, &fid, bid, format!("defect {step}"), "defer", "agent")
+                    .unwrap();
+                carried_findings.push((gid, fid, bid.to_string()));
+            }
+            2 if !carried_findings.is_empty() => {
+                // Uncarry a previously carried finding.
+                let idx = rng.gen_range(0..carried_findings.len());
+                let (gid, fid, _bid) = carried_findings.remove(idx);
+                let mut g = eng.store().read_goal(&gid).unwrap();
+                if matches!(g.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+                    g.status = GoalStatus::Active;
+                    eng.store().write_goal(&g).unwrap();
+                }
+                eng.finding_uncarry(&gid, &fid, "re-triage", "agent").unwrap();
+                open_findings.push((gid, fid));
+            }
+            _ => {
+                // Mutate a source goal's status across live and terminal states.
+                let gid = source_goals[rng.gen_range(0..source_goals.len())];
+                let mut g = eng.store().read_goal(gid).unwrap();
+                let all_statuses = [
+                    GoalStatus::Active,
+                    GoalStatus::Paused,
+                    GoalStatus::Blocked,
+                    GoalStatus::AwaitingHuman,
+                    GoalStatus::Satisfied,
+                    GoalStatus::Accepted,
+                    GoalStatus::Cancelled,
+                ];
+                g.status = all_statuses[rng.gen_range(0..all_statuses.len())];
+                eng.store().write_goal(&g).unwrap();
+            }
+        }
+
+        // Invariant after every step:
+        // Every behavior with at least one carried finding is Defect, has empty remediation_goals
+        // (never claiming an originating carried source goal as remediation), and appears in --stranded.
+        let expected_defects: BTreeSet<&str> = carried_findings.iter().map(|(_, _, b)| b.as_str()).collect();
+        let all = eng.bugs_report(false).unwrap();
+        let stranded = eng.bugs_report(true).unwrap();
+
+        let all_ids: BTreeSet<&str> = all.defect_behaviors.iter().map(|r| r.behavior_id.as_str()).collect();
+        let stranded_ids: BTreeSet<&str> = stranded.defect_behaviors.iter().map(|r| r.behavior_id.as_str()).collect();
+        assert_eq!(all_ids, expected_defects, "step {step}: full report defect behaviors mismatch");
+        assert_eq!(stranded_ids, expected_defects, "step {step}: stranded report hid carried defect behaviors");
+        for row in &all.defect_behaviors {
+            assert!(
+                row.remediation_goals.is_empty(),
+                "step {step}: originating carried source goal leaked into remediation_goals for {}: {:?}",
+                row.behavior_id,
+                row.remediation_goals
+            );
+            assert!(!row.carried_findings.is_empty());
+        }
+    }
+}
