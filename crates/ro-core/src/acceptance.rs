@@ -10,10 +10,9 @@ use serde::{Deserialize, Serialize};
 use crate::traceability::path_matches_pattern;
 use crate::types::{
     AuditReport, BehaviorConflictKind, BehaviorConflictRecord, CertificationRecord, DecisionStatus,
-    FindingRecord, FindingSeverity, FindingStatus, GoalDetail, LifecycleStatus, OutcomeRecord,
+    EffortToFix, FindingRecord, FindingSeverity, FindingStatus, GoalDetail, LifecycleStatus, OutcomeRecord,
     TestRunRecord,
 };
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AcceptanceOutcomeRow {
@@ -53,6 +52,8 @@ pub struct AcceptanceFindingRow {
     pub resolution: Option<String>,
     pub consequence: Option<String>,
     pub consequence_missing: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort_to_fix: Option<EffortToFix>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decision_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -134,6 +135,7 @@ fn lifecycle_status_str(status: LifecycleStatus) -> &'static str {
         LifecycleStatus::Proposed => "proposed",
         LifecycleStatus::Confirmed => "confirmed",
         LifecycleStatus::Retired => "retired",
+        LifecycleStatus::Rejected => "rejected",
     }
 }
 
@@ -451,10 +453,18 @@ fn to_finding_row(f: &FindingRecord) -> AcceptanceFindingRow {
             .consequence
             .as_deref()
             .is_none_or(|s| s.trim().is_empty()),
+        effort_to_fix: f.effort_to_fix.clone(),
         decision_id: f.decision_id.clone(),
         carried_to_goal_id: f.carried_to_goal_id.clone(),
         carried_target_finding_id: f.carried_target_finding_id.clone(),
         carried_to_behavior_id: f.carried_to_behavior_id.clone(),
+    }
+}
+
+fn format_effort_cell(effort: Option<&EffortToFix>) -> String {
+    match effort {
+        Some(e) => md_cell(&e.display()),
+        None => "-".to_string(),
     }
 }
 
@@ -633,21 +643,38 @@ fn render_acceptance_markdown(
     }
 
     out.push_str("## Non-Blocking Findings & Unresolved Consequences\n\n");
+    // Legacy findings without an estimate keep the exact historical table (and digest).
+    let show_effort = non_blocking_findings.iter().any(|f| f.effort_to_fix.is_some());
+    let show_effort_ignored = ignored_blocking_findings
+        .iter()
+        .any(|f| f.effort_to_fix.is_some());
     if non_blocking_findings.is_empty() {
         out.push_str("_None — zero unresolved non-blocking findings._\n\n");
     } else {
-        out.push_str("| ID | Status | Title | Why | Consequence if Left Unresolved |\n");
-        out.push_str("| --- | --- | --- | --- | --- |\n");
+        out.push_str(if show_effort {
+            "| ID | Status | Title | Why | Consequence if Left Unresolved | Effort to fix |\n"
+        } else {
+            "| ID | Status | Title | Why | Consequence if Left Unresolved |\n"
+        });
+        out.push_str(if show_effort {
+            "| --- | --- | --- | --- | --- | --- |\n"
+        } else {
+            "| --- | --- | --- | --- | --- |\n"
+        });
         for f in non_blocking_findings {
             let consequence_cell = format_consequence_cell(f.consequence.as_deref());
             out.push_str(&format!(
-                "| `{}` | `{}` | {} | {} | {} |\n",
+                "| `{}` | `{}` | {} | {} | {} |",
                 md_cell(&f.id),
                 finding_status_str(f.status),
                 md_cell(&f.title),
                 md_cell(&f.why),
                 consequence_cell
             ));
+            if show_effort {
+                out.push_str(&format!(" {} |", format_effort_cell(f.effort_to_fix.as_ref())));
+            }
+            out.push('\n');
         }
         out.push('\n');
     }
@@ -656,21 +683,31 @@ fn render_acceptance_markdown(
     if ignored_blocking_findings.is_empty() {
         out.push_str("_None — zero ignored blocking findings._\n\n");
     } else {
-        out.push_str(
-            "| ID | Title | Why | Ignore Rationale | Consequence if Left Unresolved |\n",
-        );
-        out.push_str("| --- | --- | --- | --- | --- |\n");
+        out.push_str(if show_effort_ignored {
+            "| ID | Title | Why | Ignore Rationale | Consequence if Left Unresolved | Effort to fix |\n"
+        } else {
+            "| ID | Title | Why | Ignore Rationale | Consequence if Left Unresolved |\n"
+        });
+        out.push_str(if show_effort_ignored {
+            "| --- | --- | --- | --- | --- | --- |\n"
+        } else {
+            "| --- | --- | --- | --- | --- |\n"
+        });
         for f in ignored_blocking_findings {
             let rationale_cell = md_cell(f.resolution.as_deref().unwrap_or("-"));
             let consequence_cell = format_consequence_cell(f.consequence.as_deref());
             out.push_str(&format!(
-                "| `{}` | {} | {} | {} | {} |\n",
+                "| `{}` | {} | {} | {} | {} |",
                 md_cell(&f.id),
                 md_cell(&f.title),
                 md_cell(&f.why),
                 rationale_cell,
                 consequence_cell
             ));
+            if show_effort_ignored {
+                out.push_str(&format!(" {} |", format_effort_cell(f.effort_to_fix.as_ref())));
+            }
+            out.push('\n');
         }
         out.push('\n');
     }

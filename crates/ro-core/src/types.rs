@@ -65,6 +65,7 @@ pub enum LifecycleStatus {
     Proposed,
     Confirmed,
     Retired,
+    Rejected,
 }
 
 impl LifecycleStatus {
@@ -73,6 +74,7 @@ impl LifecycleStatus {
             "proposed" => Ok(Self::Proposed),
             "confirmed" => Ok(Self::Confirmed),
             "retired" => Ok(Self::Retired),
+            "rejected" => Ok(Self::Rejected),
             _ => Err(CoreError::InvalidArgument {
                 detail: format!("unrecognized lifecycle status: {raw:?}"),
             }),
@@ -398,6 +400,127 @@ pub enum FindingStatus {
     Carried,
 }
 
+/// Closed `Effort to fix` estimate size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EffortLevel {
+    Trivial,
+    Small,
+    Medium,
+    Large,
+}
+
+impl EffortLevel {
+    pub fn parse(raw: &str) -> Result<Self, CoreError> {
+        match raw {
+            "trivial" => Ok(Self::Trivial),
+            "small" => Ok(Self::Small),
+            "medium" => Ok(Self::Medium),
+            "large" => Ok(Self::Large),
+            _ => Err(CoreError::InvalidFindingEffort {
+                detail: format!(
+                    "unrecognized effort {raw:?}; expected trivial, small, medium, or large"
+                ),
+            }),
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Trivial => "trivial",
+            Self::Small => "small",
+            Self::Medium => "medium",
+            Self::Large => "large",
+        }
+    }
+}
+
+/// `Effort to fix` estimate: closed size plus an optional trimmed scope note.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EffortToFix {
+    pub effort: EffortLevel,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope_note: Option<String>,
+}
+
+impl EffortToFix {
+    /// Human-readable form: `small (1-2 files + unit test)`.
+    pub fn display(&self) -> String {
+        match self.scope_note.as_deref() {
+            Some(note) if !note.trim().is_empty() => format!("{} ({})", self.effort.as_str(), note),
+            _ => self.effort.as_str().to_string(),
+        }
+    }
+}
+
+fn validate_scope_note(raw: &str) -> Result<String, CoreError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(CoreError::InvalidFindingEffort {
+            detail: "effort scope note must not be empty".to_string(),
+        });
+    }
+    if raw.chars().any(|c| (c as u32) < 0x20 || (c as u32) == 0x7f) {
+        return Err(CoreError::InvalidFindingEffort {
+            detail: "effort scope note must not contain ASCII control characters".to_string(),
+        });
+    }
+    Ok(trimmed.to_string())
+}
+
+/// Builds an optional `Effort to fix` from CLI/MCP inputs: `None`/`None` is a legacy omission,
+/// an unrecognized effort, an empty scope note, or a scope note without an effort is refused
+/// with `invalid_finding_effort`.
+pub fn build_effort_to_fix(
+    effort: Option<&str>,
+    scope_note: Option<&str>,
+) -> Result<Option<EffortToFix>, CoreError> {
+    let scope_note = scope_note.map(validate_scope_note).transpose()?;
+    match effort {
+        None => {
+            if scope_note.is_some() {
+                return Err(CoreError::InvalidFindingEffort {
+                    detail: "effort scope note requires an effort (trivial|small|medium|large)"
+                        .to_string(),
+                });
+            }
+            Ok(None)
+        }
+        Some(raw) => Ok(Some(EffortToFix {
+            effort: EffortLevel::parse(raw.trim())?,
+            scope_note,
+        })),
+    }
+}
+
+/// Strictly validates one `effort_to_fix` JSON value from an adversarial report:
+/// `{"effort": "trivial|small|medium|large", "scope_note"?: <non-empty string>}`.
+pub fn validate_effort_to_fix_value(value: &serde_json::Value) -> Result<EffortToFix, String> {
+    let Some(obj) = value.as_object() else {
+        return Err("effort_to_fix must be an object {effort, scope_note?}".to_string());
+    };
+    for key in obj.keys() {
+        if key != "effort" && key != "scope_note" {
+            return Err(format!("effort_to_fix has unrecognized key {key:?}"));
+        }
+    }
+    let Some(effort_raw) = obj.get("effort").and_then(serde_json::Value::as_str) else {
+        return Err("effort_to_fix.effort must be one of trivial, small, medium, large".to_string());
+    };
+    let scope_note = match obj.get("scope_note") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(serde_json::Value::String(s)) => {
+            Some(validate_scope_note(s).map_err(|e| e.to_string())?)
+        }
+        Some(_) => return Err("effort_to_fix.scope_note must be a string".to_string()),
+    };
+    Ok(EffortToFix {
+        effort: EffortLevel::parse(effort_raw).map_err(|e| e.to_string())?,
+        scope_note,
+    })
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FindingRecord {
@@ -408,6 +531,8 @@ pub struct FindingRecord {
     pub why: String,
     #[serde(default)]
     pub consequence: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort_to_fix: Option<EffortToFix>,
     #[serde(default)]
     pub resolution: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -766,6 +891,10 @@ pub struct GoalDetail {
     /// `true` only for goals imported by `ro migrate-from-gdd`.
     #[serde(default, skip_serializing_if = "is_false")]
     pub migrated_from_gdd: bool,
+    /// Behaviors this goal promises to preserve (`goal create|start --preserves`); an in-flight
+    /// goal listing a behavior blocks that behavior's retirement.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub preserved_behaviors: Vec<String>,
 }
 
 impl GoalDetail {
@@ -802,6 +931,7 @@ impl GoalDetail {
             proposals: Vec::new(),
             assessments: Vec::new(),
             migrated_from_gdd: false,
+            preserved_behaviors: Vec::new(),
         }
     }
 
@@ -1180,4 +1310,76 @@ impl CloseCheckSource {
             Self::Ci => "ci",
         }
     }
+}
+
+/// Lifecycle state of a standalone defect report.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BugStatus {
+    Open,
+    Resolved,
+}
+
+/// Standalone defect report stored under `.ro/bugs/<BUG-NNNN>.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BugRecord {
+    pub schema_version: String,
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub status: BugStatus,
+    pub severity: FindingSeverity,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub behavior_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repro: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolution: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_at: Option<String>,
+}
+
+impl BugRecord {
+    pub fn validate(&self) -> Result<(), CoreError> {
+        validate_schema_version(&self.schema_version)?;
+        validate_safe_id("bug_id", &self.id)?;
+        if self.title.trim().is_empty() || self.description.trim().is_empty() {
+            return Err(CoreError::SchemaViolation {
+                detail: format!("bug {} title and description must not be empty", self.id),
+            });
+        }
+        Ok(())
+    }
+}
+
+/// One defect behavior row in the `ro bugs` maintenance view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DefectBehaviorRow {
+    pub behavior_id: String,
+    pub statement: String,
+    pub open_bugs: Vec<String>,
+    pub carried_findings: Vec<String>,
+    pub remediation_goals: Vec<String>,
+}
+
+/// One defect-rooted goal row in the `ro bugs` maintenance view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DefectGoalRow {
+    pub goal_id: String,
+    pub status: GoalStatus,
+    pub bug_ids: Vec<String>,
+}
+
+/// `ro bugs [--stranded]` maintenance view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BugsReport {
+    pub stranded_only: bool,
+    pub defect_behaviors: Vec<DefectBehaviorRow>,
+    pub defect_goals: Vec<DefectGoalRow>,
+    pub open_bugs: Vec<BugRecord>,
 }

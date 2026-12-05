@@ -204,7 +204,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement Slice 2 write-time referential & closed-goal guards (`migrated_from_gdd: false`), `effort_to_fix` schema/prompt (`adversarial.rs`)/CLI (`--scope-note`/`--effort-note`)/rendering/stub fixtures (`adversarial_stub.rs`, `acp.rs`), MCP `ro_finding_add` (preserving existing `additionalProperties: false` / `reject_unknown_keys` -> `invalid_params` `-32602` while adding optional `effort`/`scope_note`) and `ro_goal_get` (`detail.findings`) read-only view parity (keeping the static 15-tool `AllowlistedTool` allowlist and unchanged `ro_status` shape), dual-route single-use (`CON-01` or bound `--decision --proposal` verifying trimmed NFC `escalation.payload.rationale` == `--why`) `behavior retire` (with `--goal` when using `--decision`, in-flight `preserved_behaviors` guard + conflict clearing), `work waive`, and `finding waive`, standalone `bug report|resolve` (`.ro/bugs/`), justified `work done` with aliases, `area rename`/`merge`, `outcome amend`/`reject`/`retire`, singular `--history` list subcommands, and `bugs --stranded`, then capture Slice 2 behaviors via `./gdd behavior`",
-      "status": "ready",
+      "status": "active",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -232,7 +232,7 @@
         "plan_row": 266
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T05:20:35.336Z"
     },
     {
       "id": "WORK-0002",
@@ -257,6 +257,38 @@
       },
       "created_at": "2026-12-05T02:54:19.669Z",
       "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "Coder rung cannot run cargo: every cargo build/check/test call is refused as requiring approval in this non-interactive session, so the partial Slice 2 change (about 1060 changed lines plus crates/ro-core/src/engine/slice2.rs and crates/ro-core/tests/batch_2b_slice_2_properties.rs, left uncompiled by the previous gemini rung when its quota ran out mid-test) cannot be compiled, tested, or completed. Still missing: CLI wiring for bug report/resolve, area rename/merge, outcome amend/reject/retire, behavior retire, work/finding waive, bugs --stranded and --history in args.rs/commands.rs; acp.rs effort fixtures; docs/invariants/batch-2b-slice-2.md; Slice 2 behavior capture.",
+      "status": "pending",
+      "attributes": {
+        "classification": "risk",
+        "blocking": true,
+        "summary": "Coder rung cannot run cargo: every cargo build/check/test call is refused as requiring approval in this non-interactive session, so the partial Slice 2 change (about 1060 changed lines plus crates/ro-core/src/engine/slice2.rs and crates/ro-core/tests/batch_2b_slice_2_properties.rs, left uncompiled by the previous gemini rung when its quota ran out mid-test) cannot be compiled, tested, or completed. Still missing: CLI wiring for bug report/resolve, area rename/merge, outcome amend/reject/retire, behavior retire, work/finding waive, bugs --stranded and --history in args.rs/commands.rs; acp.rs effort fixtures; docs/invariants/batch-2b-slice-2.md; Slice 2 behavior capture.",
+        "subject_id": "WORK-0001",
+        "affected_node_ids": [],
+        "blocking_claim": {
+          "reason": "Blocks WORK-0001: the brief requires writing each criterion's test, watching it fail, then making it pass, and none of that can be done or honestly claimed without running cargo. Re-run WORK-0001 on a rung or session that has cargo permission (allow cargo build/test in .claude/settings or run interactively).",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000006",
+            "role": "coder",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-sonnet-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T05:39:52.908Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:39:52.908Z",
+      "updated_at": "2026-12-05T05:39:52.908Z"
     }
   ],
   "edges": [
@@ -367,12 +399,18 @@
       "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
       "relation": "derived_from",
       "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T05:39:52.908Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
     "EVD": 1,
-    "FIND": 1,
+    "FIND": 2,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,

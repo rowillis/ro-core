@@ -2456,6 +2456,7 @@ fn parse_legacy_finding_node(
         status,
         why,
         consequence,
+        effort_to_fix: None,
         resolution,
         decision_id: None,
         approval_receipt_id: None,

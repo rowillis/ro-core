@@ -8,7 +8,7 @@ use ro_authority::digest::compute_action_digest;
 use ro_authority::verifier::{ApprovalRequest, ApprovalSubmission};
 use ro_core::clock::Clock;
 use ro_core::engine::RoEngine;
-use ro_core::types::FindingSeverity;
+use ro_core::types::{EffortToFix, FindingSeverity};
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -56,6 +56,8 @@ pub enum StagedPayload {
         why: String,
         #[serde(default)]
         consequence: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        effort_to_fix: Option<EffortToFix>,
         blocking: bool,
         actor: String,
     },
@@ -265,6 +267,7 @@ fn apply_payload(engine: &RoEngine<'_>, payload: &StagedPayload) -> Result<Value
             summary,
             why,
             consequence,
+            effort_to_fix,
             blocking,
             actor,
         } => {
@@ -273,12 +276,13 @@ fn apply_payload(engine: &RoEngine<'_>, payload: &StagedPayload) -> Result<Value
             } else {
                 FindingSeverity::Advisory
             };
-            let rec = engine.finding_add_with_consequence(
+            let rec = engine.finding_add_with_effort(
                 goal_id,
                 summary,
                 severity,
                 why,
                 consequence.clone(),
+                effort_to_fix.clone(),
                 actor,
             )?;
             Ok(json!({ "finding": rec }))

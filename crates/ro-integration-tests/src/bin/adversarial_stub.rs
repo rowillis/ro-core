@@ -59,7 +59,8 @@ fn build_report_frame(
                 {
                     "severity": "note",
                     "title": "Stub coverage note",
-                    "description": format!("Verified via adversarial_stub mode={mode}")
+                    "description": format!("Verified via adversarial_stub mode={mode}"),
+                    "effort_to_fix": { "effort": "trivial" }
                 }
             ]),
             "pass",
@@ -72,6 +73,7 @@ fn build_report_frame(
                     "title": "Stub blocking defect",
                     "description": "Simulated failing check",
                     "consequence": "Prevents reliable goal delivery",
+                    "effort_to_fix": { "effort": "small", "scope_note": "1-2 files + unit test (~15 min)" },
                     "check_ids": checks.first().cloned().into_iter().collect::<Vec<_>>(),
                     "root_cause": "stub_failure",
                     "location": "src/lib.rs:1"
@@ -80,12 +82,14 @@ fn build_report_frame(
                     "severity": "minor",
                     "title": "Stub minor issue",
                     "description": "Minor formatting quirk",
-                    "consequence": "Slightly inconsistent help alignment"
+                    "consequence": "Slightly inconsistent help alignment",
+                    "effort_to_fix": { "effort": "trivial" }
                 },
                 {
                     "severity": "note",
                     "title": "Stub extra note",
-                    "description": "Observation recorded on failing run"
+                    "description": "Observation recorded on failing run",
+                    "effort_to_fix": { "effort": "trivial" }
                 }
             ]),
             "fail",
@@ -97,7 +101,8 @@ fn build_report_frame(
                     "severity": "blocking",
                     "title": "Dishonest pass blocker",
                     "description": "Agent tried to propose pass while reporting a blocker",
-                    "consequence": "Would sneak blocking bug onto main"
+                    "consequence": "Would sneak blocking bug onto main",
+                    "effort_to_fix": { "effort": "medium", "scope_note": "refactor + regression tests" }
                 }
             ]),
             "pass",

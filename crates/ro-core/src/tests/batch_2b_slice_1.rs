@@ -858,9 +858,16 @@ fn audit_reports_closed_categories_and_skips_receipts_only_on_migrated_closed_go
     }
 
     // Native cancelled goal still enforces receipts; migrated cancelled goal skips them.
-    eng.goal_cancel("GOAL-2", "x", "lead", home.path(), human().unwrap()).unwrap();
+    // Evidence is recorded while the goal is still in flight (closed goals refuse new evidence).
     eng.evidence_record("GOAL-2", "SC-0001", EvidenceKind::Test, EvidenceVerdict::Pass, "ok", "agent", None, false)
         .unwrap();
+    eng.goal_cancel("GOAL-2", "x", "lead", home.path(), human().unwrap()).unwrap();
+    assert_eq!(
+        eng.evidence_record("GOAL-2", "SC-0001", EvidenceKind::Test, EvidenceVerdict::Pass, "late", "agent", None, false)
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
     let native = eng.audit_goal_report("GOAL-2").unwrap();
     assert!(native.blocker_categories.iter().any(|c| c == "test_missing"));
     let detail_path = dir.path().join(".ro/goals/GOAL-2/detail.json");
