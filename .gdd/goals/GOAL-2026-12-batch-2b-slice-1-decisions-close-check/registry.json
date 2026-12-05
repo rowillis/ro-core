@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
-  "revision": 9,
-  "digest": "c5c777e75158ea20d13522c30ee8d42d42f685f3d0f27416ed414321fa771a3d",
+  "revision": 10,
+  "digest": "7caa4b7b0f78f74a7602db13f29e500b26bb9b2835e8184b7d810284f62c9955",
   "created_at": "2026-12-05T03:35:26.795Z",
-  "updated_at": "2026-12-05T03:43:55.545Z",
+  "updated_at": "2026-12-05T03:49:48.068Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-05T03:35:26.795Z",
@@ -25,7 +25,7 @@
       "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
-      "test_digest": "48eeaa279b72a4cbb33201bc0cdefbbba4e4bc20c1ed2544f06360068fc88341",
+      "test_digest": "20bdbba9301e781be76b90b783b28ea4d539914421e7db28eba8d228922e415f",
       "history": [
         {
           "at": "2026-12-05T03:35:26.795Z",
@@ -138,6 +138,27 @@
             "commit": "7b26dae5d319f11f6dd58d328a0886f81811e0bc",
             "dirty": true,
             "inputs_digest": "66e80508dc044261347f1f8b074612b517d2954d812330cb9904beb6c517477d"
+          },
+          "detail": {
+            "reason": "the run's inputs changed while it ran, so it supplies no pass; the run result's unstable_inputs names them",
+            "behaviors": [],
+            "paths": [],
+            "attribution": "none"
+          }
+        },
+        {
+          "at": "2026-12-05T03:49:48.068Z",
+          "from": "PENDING",
+          "to": "PENDING",
+          "cause": "run_inputs_unstable",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T034948Z-ae9e2545",
+            "evidence_id": "EVD-0007",
+            "invocation_id": "RUN-20261205T034948Z-ae9e2545:inv-10",
+            "commit": "ae9e2545c3feea30ac9d8a3ae5dc0bc0efa572c9",
+            "dirty": false,
+            "inputs_digest": "e4cef90a00e358501cbb69aaacb658b3231cef5813615a9f5266d514eae1aa7b"
           },
           "detail": {
             "reason": "the run's inputs changed while it ran, so it supplies no pass; the run result's unstable_inputs names them",
@@ -259,6 +280,27 @@
             "paths": [],
             "attribution": "none"
           }
+        },
+        {
+          "at": "2026-12-05T03:49:48.068Z",
+          "from": "PENDING",
+          "to": "PENDING",
+          "cause": "run_inputs_unstable",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T034948Z-ae9e2545",
+            "evidence_id": "EVD-0007",
+            "invocation_id": "RUN-20261205T034948Z-ae9e2545:inv-9",
+            "commit": "ae9e2545c3feea30ac9d8a3ae5dc0bc0efa572c9",
+            "dirty": false,
+            "inputs_digest": "cc3b1add968b677819a50a085e218d0b5778324c1be9e051bf717076fcc91566"
+          },
+          "detail": {
+            "reason": "the run's inputs changed while it ran, so it supplies no pass; the run result's unstable_inputs names them",
+            "behaviors": [],
+            "paths": [],
+            "attribution": "none"
+          }
         }
       ]
     },
@@ -357,6 +399,27 @@
             "paths": [],
             "attribution": "none"
           }
+        },
+        {
+          "at": "2026-12-05T03:49:48.068Z",
+          "from": "PENDING",
+          "to": "PENDING",
+          "cause": "run_inputs_unstable",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T034948Z-ae9e2545",
+            "evidence_id": "EVD-0007",
+            "invocation_id": "RUN-20261205T034948Z-ae9e2545:inv-6",
+            "commit": "ae9e2545c3feea30ac9d8a3ae5dc0bc0efa572c9",
+            "dirty": false,
+            "inputs_digest": "b21e22823839fec9bc7ae7fdca263c9c02925fb01f0399896dde5e66b53ad13a"
+          },
+          "detail": {
+            "reason": "the run's inputs changed while it ran, so it supplies no pass; the run result's unstable_inputs names them",
+            "behaviors": [],
+            "paths": [],
+            "attribution": "none"
+          }
         }
       ]
     },
@@ -408,6 +471,27 @@
             "paths": [],
             "attribution": "group_exit"
           }
+        },
+        {
+          "at": "2026-12-05T03:49:48.068Z",
+          "from": "FAIL",
+          "to": "FAIL",
+          "cause": "run_fail",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T034948Z-ae9e2545",
+            "evidence_id": "EVD-0007",
+            "invocation_id": "RUN-20261205T034948Z-ae9e2545:inv-8",
+            "commit": "ae9e2545c3feea30ac9d8a3ae5dc0bc0efa572c9",
+            "dirty": false,
+            "inputs_digest": "ce3641e028c285eaea608902bcd936f0fccabaa45da9bc719622c35ba41855b5"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
         }
       ]
     },
@@ -451,6 +535,27 @@
             "invocation_id": "RUN-20261205T034355Z-7b26dae5:inv-7",
             "commit": "7b26dae5d319f11f6dd58d328a0886f81811e0bc",
             "dirty": true,
+            "inputs_digest": "91617c516606dd7f1ca6bed4bfb00ab09a58db3b7d863ad2901592a1f74f35cf"
+          },
+          "detail": {
+            "reason": "the run's inputs changed while it ran, so it supplies no pass; the run result's unstable_inputs names them",
+            "behaviors": [],
+            "paths": [],
+            "attribution": "none"
+          }
+        },
+        {
+          "at": "2026-12-05T03:49:48.068Z",
+          "from": "PENDING",
+          "to": "PENDING",
+          "cause": "run_inputs_unstable",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T034948Z-ae9e2545",
+            "evidence_id": "EVD-0007",
+            "invocation_id": "RUN-20261205T034948Z-ae9e2545:inv-7",
+            "commit": "ae9e2545c3feea30ac9d8a3ae5dc0bc0efa572c9",
+            "dirty": false,
             "inputs_digest": "91617c516606dd7f1ca6bed4bfb00ab09a58db3b7d863ad2901592a1f74f35cf"
           },
           "detail": {

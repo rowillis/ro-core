@@ -637,6 +637,62 @@
       },
       "created_at": "2026-12-05T03:47:52.463Z",
       "updated_at": "2026-12-05T03:47:52.463Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "Registry test run fail",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "fingerprint": "sha256:0d56e5583fd307e6c1a9955780b3a3bc8e9b3f4d2cbd8548b715380d14ce3793",
+        "commit": "ae9e2545c3feea30ac9d8a3ae5dc0bc0efa572c9",
+        "dirty": false,
+        "tests": 5,
+        "passed": 0,
+        "failed": 5,
+        "untraced_skipped": [],
+        "duration_ms": 39064,
+        "run_id": "RUN-20261205T034948Z-ae9e2545",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 10,
+        "registry_digest": "7caa4b7b0f78f74a7602db13f29e500b26bb9b2835e8184b7d810284f62c9955",
+        "entries_pass": 0,
+        "entries_pending": 4,
+        "entries_fail": 1,
+        "exit_only_entries": 0,
+        "summary": "Controller ran 5 selected registry entries and scored 5 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T034948Z-ae9e2545.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "efd3d91ce4b33d87edd3b731b1c8fde01ecde38780fb0213fea752d68b616078"
+      },
+      "created_at": "2026-12-05T03:49:48.068Z",
+      "updated_at": "2026-12-05T03:49:48.068Z"
+    },
+    {
+      "id": "WORK-0003",
+      "type": "work_item",
+      "title": "Resolve Slice 1 FIND-0001..0003: fix 6 ro_cli_e2e.rs tests and parity_32_1_3.rs GOAL-gates-1 audit gate ordering, implement deterministic in-tree Unicode NFC for context_digest & bound rationale (without touching unicode_nfd.rs / B-d348840a), add offline stub test for ro proposal assess --mode ladder, and create crates/ro-core/tests/batch_2b_slice_1_properties.rs with verifies anchors",
+      "status": "ready",
+      "attributes": {
+        "kind": "engineering",
+        "provenance": "engineering",
+        "priority": 1,
+        "capability": "implement",
+        "retry_count": 0,
+        "retry_limit": 3
+      },
+      "created_at": "2026-12-05T03:52:37.906Z",
+      "updated_at": "2026-12-05T03:52:37.906Z"
     }
   ],
   "edges": [
@@ -813,11 +869,41 @@
       "target": "WORK-0001",
       "relation": "verifies",
       "created_at": "2026-12-05T03:47:52.463Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+      "relation": "verifies",
+      "created_at": "2026-12-05T03:49:48.068Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-05T03:52:37.906Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-05T03:52:37.906Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0005",
+      "relation": "satisfies",
+      "created_at": "2026-12-05T03:52:37.906Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SC-0007",
+      "relation": "satisfies",
+      "created_at": "2026-12-05T03:52:37.906Z"
     }
   ],
   "next_sequences": {
-    "WORK": 3,
-    "EVD": 7,
+    "WORK": 4,
+    "EVD": 8,
     "FIND": 4,
     "DEC": 1,
     "RISK": 1,
