@@ -245,7 +245,7 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify Slice 2 referential & closed-goal guards, `effort_to_fix` property tests (CLI, MCP `invalid_params` vs `invalid_finding_effort`, adversarial, updated `adversarial_stub` / `adversarial_runner`), area conservation, `bug report|resolve` defect linking, dual-route single-use + rationale-bound `behavior retire` & `work/finding waive`, singular `--history` filters (updating live `ro goal list` tests explicitly), and implicit-invariant proof matrix",
-      "status": "ready",
+      "status": "failed",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -263,7 +263,7 @@
         "plan_row": 267
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T14:00:36.386Z"
     },
     {
       "id": "FIND-0001",
@@ -388,6 +388,153 @@
       },
       "created_at": "2026-12-05T13:51:16.309Z",
       "updated_at": "2026-12-05T13:51:16.309Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "test fail for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0002",
+        "fingerprint": "4586203ecc5f0facf41b5eec86c6e63875592fbb85a8e4429d7a6cc23adea828",
+        "summary": "Advisor review of WORK-0002 at commit 3926e28f9bef5f91199ab31443e2b3c782e86345 against gate RUN-20261205T135116Z-4bc177da (7/7 exit-only pass) found 2 blocking issues: (1) bugs_report treats carried_findings source goals as remediation_goals, hiding stranded defect behaviors in ro bugs --stranded (SC-0004); (2) ro idea list and ro plan list --history filters (and related SC-0004/SC-0005 cases) lack failing-without-change assertions and seeded --history property coverage.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T14:00:36.386Z",
+      "updated_at": "2026-12-05T14:00:36.386Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "test failure for WORK-0002",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor review of WORK-0002 at commit 3926e28f9bef5f91199ab31443e2b3c782e86345 against gate RUN-20261205T135116Z-4bc177da (7/7 exit-only pass) found 2 blocking issues: (1) bugs_report treats carried_findings source goals as remediation_goals, hiding stranded defect behaviors in ro bugs --stranded (SC-0004); (2) ro idea list and ro plan list --history filters (and related SC-0004/SC-0005 cases) lack failing-without-change assertions and seeded --history property coverage.",
+        "subject_id": "WORK-0002",
+        "evidence_id": "EVD-0003",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T14:00:36.386Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T14:00:36.386Z",
+      "updated_at": "2026-12-05T14:00:36.386Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "bugs_report treats originating carried-finding source goals as active remediation_goals, hiding stranded defect behaviors in ro bugs --stranded (crates/ro-core/src/engine/slice2.rs). Effort to fix: Small (1 engine file + 1 test file, ~15 min).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "bugs_report treats originating carried-finding source goals as active remediation_goals, hiding stranded defect behaviors in ro bugs --stranded (crates/ro-core/src/engine/slice2.rs). Effort to fix: Small (1 engine file + 1 test file, ~15 min).",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "Blocks SC-0004: finding_carry_to_behavior writes the originating source goal into behavior-defects/<B-ID>.json carried_findings[].goal_id when deferring a finding away from that goal. bugs_report inserts every non-terminal carried goal into DefectBehaviorRow.remediation_goals, so ro bugs --stranded silently omits defect behaviors carried out of an active or satisfied source goal even when no remediation goal exists.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000023",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T14:01:14.920Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T14:01:14.920Z",
+      "updated_at": "2026-12-05T14:01:14.920Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "Singular --history list filters and related Slice 2 edge cases lack failing-without-change assertions and seeded --history property coverage (crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-core/tests/batch_2b_slice_2_properties.rs, docs/invariants/batch-2b-slice-2.md I12). Effort to fix: Small (2 test files + 1 doc line, ~20 min).",
+      "status": "pending",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "Singular --history list filters and related Slice 2 edge cases lack failing-without-change assertions and seeded --history property coverage (crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-core/tests/batch_2b_slice_2_properties.rs, docs/invariants/batch-2b-slice-2.md I12). Effort to fix: Small (2 test files + 1 doc line, ~20 min).",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0004",
+          "SC-0005"
+        ],
+        "blocking_claim": {
+          "reason": "Blocks SC-0004 and SC-0005: batch_2b_slice_2_cli_end_to_end leaves IDEA-1 Active and PLAN-1 Draft and never checks default omission without --history for Discarded/Promoted ideas or Closed plans (deleting those filters fails zero tests), does not check Accepted goals, Retired outcomes, non-Open finding statuses on finding list, or goal create|start --preserves with a retired behavior, and seeded property tests omit --history sequences while I12 overclaims coverage.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000023",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T14:01:26.838Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T14:01:26.838Z",
+      "updated_at": "2026-12-05T14:01:26.838Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "CLI ro work done passes literal 'completed' when --claim/--why is omitted alongside --changed-paths, overwriting a prior work item claim instead of letting RoEngine::work_done preserve item.claim (crates/ro-cli/src/commands.rs); cmd_work unrecognized-subcommand help also omits waive. Effort to fix: Trivial (2 lines in commands.rs + 1 assertion in ro_cli_e2e.rs, ~5 min).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "CLI ro work done passes literal 'completed' when --claim/--why is omitted alongside --changed-paths, overwriting a prior work item claim instead of letting RoEngine::work_done preserve item.claim (crates/ro-cli/src/commands.rs); cmd_work unrecognized-subcommand help also omits waive. Effort to fix: Trivial (2 lines in commands.rs + 1 assertion in ro_cli_e2e.rs, ~5 min).",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Non-blocking on SC-0003: cumulative path merging and non-empty justification guards still work, but a follow-up CLI work done call adding only --changed-paths clobbers the previously recorded claim text with 'completed' instead of preserving it as engine.work_done intends.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000023",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T14:01:37.607Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T14:01:37.607Z",
+      "updated_at": "2026-12-05T14:01:37.607Z"
     }
   ],
   "edges": [
@@ -522,12 +669,54 @@
       "target": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
       "relation": "verifies",
       "created_at": "2026-12-05T13:51:16.309Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T14:00:36.386Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T14:00:36.386Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T14:01:14.920Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T14:01:14.920Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T14:01:26.838Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T14:01:26.838Z"
+    },
+    {
+      "source": "SC-0005",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T14:01:26.838Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 3,
-    "FIND": 2,
+    "EVD": 4,
+    "FIND": 6,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
