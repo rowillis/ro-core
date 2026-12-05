@@ -1651,3 +1651,387 @@ fn seeded_singular_history_list_views_property() {
         );
     }
 }
+
+#[test]
+fn defect_bookkeeping_unifies_standalone_bugs_carries_migrated_defects_and_retirement() {
+    let (dir, home, eng) = setup(&["GOAL-1"]);
+
+    // (1a) Migrated defect behavior: resolving a standalone bug must NOT clear Defect back to Active
+    // while an unresolved migrated defect remains in .ro/behavior-defects/<B-ID>.json.
+    eng.behavior_add("B-MIG", "O-1", "migrated defect behavior", vec!["src/mig.rs".to_string()])
+        .unwrap();
+    let mut mig = eng.store().read_behavior("B-MIG").unwrap();
+    mig.status = BehaviorStatus::Defect;
+    eng.store().write_behavior(&mig).unwrap();
+    let mig_defect_path = dir.path().join(".ro/behavior-defects/B-MIG.json");
+    ro_store::atomic::atomic_write_json(
+        &mig_defect_path,
+        &serde_json::json!({
+            "schema_version": "1.0",
+            "behavior_id": "B-MIG",
+            "defect": { "report": "Migrated legacy GDD defect" }
+        }),
+    )
+    .unwrap();
+    let mig_bug = eng
+        .bug_report("Secondary bug", "on migrated defect", Some("B-MIG"), None, None, None, "agent")
+        .unwrap();
+    eng.bug_resolve(&mig_bug.id, "fixed secondary", None, "agent").unwrap();
+    assert_eq!(
+        eng.store().read_behavior("B-MIG").unwrap().status,
+        BehaviorStatus::Defect,
+        "resolving standalone bug must preserve Defect when migrated defect sidecar remains"
+    );
+    assert!(mig_defect_path.is_file());
+    let stranded_mig = eng.bugs_report(true).unwrap();
+    assert!(
+        stranded_mig.defect_behaviors.iter().any(|r| r.behavior_id == "B-MIG"),
+        "migrated defect behavior must remain in ro bugs --stranded"
+    );
+
+    // (1b) Bare pre-existing defect behavior (status=Defect, no sidecar): reporting and resolving
+    // a standalone bug must also preserve Defect.
+    eng.behavior_add("B-BARE", "O-1", "bare pre-existing defect", vec!["src/bare.rs".to_string()])
+        .unwrap();
+    let mut bare = eng.store().read_behavior("B-BARE").unwrap();
+    bare.status = BehaviorStatus::Defect;
+    eng.store().write_behavior(&bare).unwrap();
+    let bare_bug = eng
+        .bug_report("Bare bug", "on bare defect", Some("B-BARE"), None, None, None, "agent")
+        .unwrap();
+    eng.bug_resolve(&bare_bug.id, "fixed bare bug", None, "agent").unwrap();
+    assert_eq!(
+        eng.store().read_behavior("B-BARE").unwrap().status,
+        BehaviorStatus::Defect,
+        "resolving standalone bug on bare pre-existing Defect must preserve Defect"
+    );
+
+    // (2a) Carry finding -> report standalone bug -> uncarry finding: behavior must remain Defect
+    // and the still-open bug must remain visible in ro bugs --stranded.
+    eng.behavior_add("B-CB", "O-1", "carry then bug", vec!["src/cb.rs".to_string()])
+        .unwrap();
+    let f_cb = eng
+        .finding_add("GOAL-1", "Advisory carry first", FindingSeverity::Advisory, "defer", "agent")
+        .unwrap();
+    eng.finding_carry_to_behavior("GOAL-1", &f_cb.id, "B-CB", "carried report", "defer", "agent")
+        .unwrap();
+    let cb_bug = eng
+        .bug_report("Bug after carry", "still broken", Some("B-CB"), None, None, None, "agent")
+        .unwrap();
+    eng.finding_uncarry("GOAL-1", &f_cb.id, "reopen finding", "agent").unwrap();
+    assert_eq!(
+        eng.store().read_behavior("B-CB").unwrap().status,
+        BehaviorStatus::Defect,
+        "uncarrying finding while standalone bug is still Open must keep behavior Defect"
+    );
+    assert!(
+        !dir.path().join(".ro/behavior-defects/B-CB.json").exists(),
+        "empty non-pre-existing sidecar should be removed on uncarry"
+    );
+    let stranded_cb = eng.bugs_report(true).unwrap();
+    let cb_row = stranded_cb
+        .defect_behaviors
+        .iter()
+        .find(|r| r.behavior_id == "B-CB")
+        .expect("B-CB with open bug must remain visible in ro bugs --stranded");
+    assert_eq!(cb_row.open_bugs, vec![cb_bug.id.clone()]);
+    eng.bug_resolve(&cb_bug.id, "fixed cb bug", None, "agent").unwrap();
+    assert_eq!(
+        eng.store().read_behavior("B-CB").unwrap().status,
+        BehaviorStatus::Active,
+        "resolving final open bug after uncarry must restore Active"
+    );
+
+    // (2b) Retiring a behavior with an open standalone bug must NOT hide that open bug from
+    // ro bugs --stranded, and resolving the bug must NOT resurrect the retired behavior.
+    eng.behavior_add("B-RET", "O-1", "retire with open bug", vec!["src/ret.rs".to_string()])
+        .unwrap();
+    let ret_bug = eng
+        .bug_report("Bug on retired", "open bug before retire", Some("B-RET"), None, None, None, "agent")
+        .unwrap();
+    eng.behavior_retire_authorized(BehaviorRetireInput {
+        behavior_id: "B-RET",
+        goal_id: None,
+        why: Some("superseded behavior"),
+        actor: "rodney",
+        route: WaiverRoute::Human {
+            home_dir: home.path(),
+            approval: human(),
+        },
+    })
+    .unwrap();
+    assert_eq!(eng.store().read_behavior("B-RET").unwrap().status, BehaviorStatus::Retired);
+    let stranded_ret = eng.bugs_report(true).unwrap();
+    assert!(
+        stranded_ret.open_bugs.iter().any(|b| b.id == ret_bug.id),
+        "open bug on a retired behavior must surface in ro bugs --stranded open_bugs: {:?}",
+        stranded_ret
+    );
+    eng.bug_resolve(&ret_bug.id, "obsolete after retirement", None, "agent").unwrap();
+    assert_eq!(
+        eng.store().read_behavior("B-RET").unwrap().status,
+        BehaviorStatus::Retired,
+        "resolving bug on retired behavior must keep it Retired"
+    );
+    let stranded_ret_after = eng.bugs_report(true).unwrap();
+    assert!(!stranded_ret_after.open_bugs.iter().any(|b| b.id == ret_bug.id));
+
+    // (3) Report standalone bug -> carry finding -> uncarry finding -> resolve bug: must NOT leave
+    // pre_existing_defect:true behind or trap the behavior permanently in Defect.
+    eng.behavior_add("B-BC", "O-1", "bug then carry", vec!["src/bc.rs".to_string()])
+        .unwrap();
+    let bc_bug = eng
+        .bug_report("Bug first", "reported before carry", Some("B-BC"), None, None, None, "agent")
+        .unwrap();
+    let f_bc = eng
+        .finding_add("GOAL-1", "Advisory carry after bug", FindingSeverity::Advisory, "defer", "agent")
+        .unwrap();
+    eng.finding_carry_to_behavior("GOAL-1", &f_bc.id, "B-BC", "carry after bug", "defer", "agent")
+        .unwrap();
+    eng.finding_uncarry("GOAL-1", &f_bc.id, "reopen after carry", "agent").unwrap();
+    assert_eq!(
+        eng.store().read_behavior("B-BC").unwrap().status,
+        BehaviorStatus::Defect,
+        "B-BC must stay Defect while bc_bug is still Open"
+    );
+    assert!(
+        !dir.path().join(".ro/behavior-defects/B-BC.json").exists(),
+        "uncarrying finding on bug-induced Defect must not leave pre_existing_defect sidecar behind"
+    );
+    eng.bug_resolve(&bc_bug.id, "fixed bc bug", None, "agent").unwrap();
+    assert_eq!(
+        eng.store().read_behavior("B-BC").unwrap().status,
+        BehaviorStatus::Active,
+        "resolving bc_bug after uncarry must return B-BC to Active (never permanently stuck in Defect)"
+    );
+
+    // Reverse clearance order of (3): report bug -> carry finding -> resolve bug -> uncarry finding.
+    let bc_bug2 = eng
+        .bug_report("Bug first 2", "reported before carry 2", Some("B-BC"), None, None, None, "agent")
+        .unwrap();
+    eng.finding_carry_to_behavior("GOAL-1", &f_bc.id, "B-BC", "carry 2", "defer", "agent")
+        .unwrap();
+    eng.bug_resolve(&bc_bug2.id, "fixed bc bug 2", None, "agent").unwrap();
+    assert_eq!(
+        eng.store().read_behavior("B-BC").unwrap().status,
+        BehaviorStatus::Defect,
+        "B-BC must stay Defect while carried finding remains"
+    );
+    eng.finding_uncarry("GOAL-1", &f_bc.id, "reopen 2", "agent").unwrap();
+    assert_eq!(
+        eng.store().read_behavior("B-BC").unwrap().status,
+        BehaviorStatus::Active,
+        "uncarrying final finding after bug resolution must return B-BC to Active"
+    );
+    assert!(!dir.path().join(".ro/behavior-defects/B-BC.json").exists());
+}
+
+#[test]
+fn seeded_defect_bookkeeping_state_machine_property() {
+    use std::collections::BTreeMap;
+
+    let (dir, home, eng) = setup(&["GOAL-1"]);
+    let behaviors = ["B-ACT-0", "B-ACT-1", "B-MIG-0", "B-BARE-0", "B-RET-0"];
+    for (i, bid) in behaviors.iter().enumerate() {
+        eng.behavior_add(*bid, "O-1", format!("Beh {i}"), vec![format!("src/d{i}.rs")])
+            .unwrap();
+    }
+    // Seed B-MIG-0 as a migrated defect behavior with legacy sidecar (no pre_existing_defect key).
+    let mut mig = eng.store().read_behavior("B-MIG-0").unwrap();
+    mig.status = BehaviorStatus::Defect;
+    eng.store().write_behavior(&mig).unwrap();
+    ro_store::atomic::atomic_write_json(
+        &dir.path().join(".ro/behavior-defects/B-MIG-0.json"),
+        &serde_json::json!({
+            "schema_version": "1.0",
+            "behavior_id": "B-MIG-0",
+            "defect": { "report": "Migrated defect" }
+        }),
+    )
+    .unwrap();
+    // Seed B-BARE-0 as a bare pre-existing defect behavior (status=Defect, no sidecar).
+    let mut bare = eng.store().read_behavior("B-BARE-0").unwrap();
+    bare.status = BehaviorStatus::Defect;
+    eng.store().write_behavior(&bare).unwrap();
+
+    // Ground-truth reference model.
+    let pre_existing: BTreeSet<&str> = ["B-MIG-0", "B-BARE-0"].into_iter().collect();
+    let mut retired: BTreeSet<&str> = BTreeSet::new();
+    let mut open_bugs: BTreeMap<String, Option<String>> = BTreeMap::new(); // bug_id -> Option<behavior_id>
+    let mut open_findings: Vec<String> = Vec::new();
+    let mut carried_findings: BTreeMap<String, String> = BTreeMap::new(); // finding_id -> behavior_id
+
+    let mut rng = StdRng::seed_from_u64(0xB2B2_0006);
+
+    let check_invariants = |step: &str,
+                            retired: &BTreeSet<&str>,
+                            open_bugs: &BTreeMap<String, Option<String>>,
+                            carried_findings: &BTreeMap<String, String>| {
+        // 1. Behavior status + sidecar cleanliness invariant.
+        for &bid in &behaviors {
+            let rec = eng.store().read_behavior(bid).unwrap();
+            let bug_count = open_bugs.values().filter(|b| b.as_deref() == Some(bid)).count();
+            let carry_count = carried_findings.values().filter(|b| b.as_str() == bid).count();
+            if retired.contains(bid) {
+                assert_eq!(rec.status, BehaviorStatus::Retired, "{step}: {bid} must remain Retired");
+            } else {
+                let expected = if bug_count > 0 || carry_count > 0 || pre_existing.contains(bid) {
+                    BehaviorStatus::Defect
+                } else {
+                    BehaviorStatus::Active
+                };
+                assert_eq!(
+                    rec.status, expected,
+                    "{step}: {bid} status mismatch (bugs={bug_count}, carries={carry_count}, pre={})",
+                    pre_existing.contains(bid)
+                );
+                if !pre_existing.contains(bid) && carry_count == 0 {
+                    assert!(
+                        !dir.path().join(format!(".ro/behavior-defects/{bid}.json")).exists(),
+                        "{step}: {bid} leaked stale behavior-defects sidecar"
+                    );
+                }
+            }
+        }
+
+        // 2. Stranded bugs report completeness & non-duplication invariant.
+        let stranded = eng.bugs_report(true).unwrap();
+        let mut seen_in_behaviors: BTreeSet<String> = BTreeSet::new();
+        for row in &stranded.defect_behaviors {
+            for bug_id in &row.open_bugs {
+                assert!(seen_in_behaviors.insert(bug_id.clone()), "{step}: duplicate bug {bug_id} in defect_behaviors");
+            }
+        }
+        let seen_in_open: BTreeSet<String> = stranded.open_bugs.iter().map(|b| b.id.clone()).collect();
+        for bug_id in open_bugs.keys() {
+            let in_beh = seen_in_behaviors.contains(bug_id);
+            let in_open = seen_in_open.contains(bug_id);
+            assert!(
+                in_beh ^ in_open,
+                "{step}: open bug {bug_id} (target={:?}) must appear in exactly one of defect_behaviors ({in_beh}) or open_bugs ({in_open})",
+                open_bugs.get(bug_id)
+            );
+        }
+    };
+
+    for step in 0..120usize {
+        let live_behaviors: Vec<&str> = behaviors
+            .iter()
+            .copied()
+            .filter(|b| !retired.contains(b))
+            .collect();
+        match rng.gen_range(0..6) {
+            0 => {
+                // Report a standalone bug (linked to a live behavior or unlinked).
+                let target = if rng.gen_bool(0.85) {
+                    Some(live_behaviors[rng.gen_range(0..live_behaviors.len())])
+                } else {
+                    None
+                };
+                let bug = eng
+                    .bug_report(
+                        &format!("Bug {step}"),
+                        &format!("Desc {step}"),
+                        target,
+                        None,
+                        None,
+                        None,
+                        "agent",
+                    )
+                    .unwrap();
+                open_bugs.insert(bug.id, target.map(str::to_string));
+            }
+            1 if !open_bugs.is_empty() => {
+                // Resolve a random open bug.
+                let keys: Vec<String> = open_bugs.keys().cloned().collect();
+                let bug_id = keys[rng.gen_range(0..keys.len())].clone();
+                eng.bug_resolve(&bug_id, "fixed in property step", None, "agent")
+                    .unwrap();
+                open_bugs.remove(&bug_id);
+            }
+            2 => {
+                // Add an advisory finding if needed and carry it onto a live behavior.
+                let fid = if let Some(fid) = open_findings.pop() {
+                    fid
+                } else {
+                    eng.finding_add(
+                        "GOAL-1",
+                        format!("Adv {step}"),
+                        FindingSeverity::Advisory,
+                        "prop",
+                        "agent",
+                    )
+                    .unwrap()
+                    .id
+                };
+                let bid = live_behaviors[rng.gen_range(0..live_behaviors.len())];
+                eng.finding_carry_to_behavior(
+                    "GOAL-1",
+                    &fid,
+                    bid,
+                    format!("carry report {step}"),
+                    "defer",
+                    "agent",
+                )
+                .unwrap();
+                carried_findings.insert(fid, bid.to_string());
+            }
+            3 => {
+                // Uncarry a carried finding whose behavior is not retired.
+                let uncarriable: Vec<String> = carried_findings
+                    .iter()
+                    .filter(|(_, bid)| !retired.contains(bid.as_str()))
+                    .map(|(fid, _)| fid.clone())
+                    .collect();
+                if !uncarriable.is_empty() {
+                    let fid = &uncarriable[rng.gen_range(0..uncarriable.len())];
+                    eng.finding_uncarry("GOAL-1", fid, "undo carry", "agent").unwrap();
+                    carried_findings.remove(fid);
+                    open_findings.push(fid.clone());
+                }
+            }
+            4 if step >= 40 && !retired.contains("B-RET-0") => {
+                // Retire B-RET-0 mid-run (potentially with open bugs / carried findings attached).
+                eng.behavior_retire_authorized(BehaviorRetireInput {
+                    behavior_id: "B-RET-0",
+                    goal_id: None,
+                    why: Some("retired mid-property run"),
+                    actor: "rodney",
+                    route: WaiverRoute::Human {
+                        home_dir: home.path(),
+                        approval: human(),
+                    },
+                })
+                .unwrap();
+                retired.insert("B-RET-0");
+            }
+            _ => {}
+        }
+        check_invariants(&format!("step {step}"), &retired, &open_bugs, &carried_findings);
+    }
+
+    // Drain phase: resolve all remaining open bugs and uncarry all remaining non-retired carries.
+    let remaining_bugs: Vec<String> = open_bugs.keys().cloned().collect();
+    for bug_id in remaining_bugs {
+        eng.bug_resolve(&bug_id, "drain fix", None, "agent").unwrap();
+        open_bugs.remove(&bug_id);
+        check_invariants(&format!("drain bug {bug_id}"), &retired, &open_bugs, &carried_findings);
+    }
+    let remaining_carries: Vec<String> = carried_findings
+        .iter()
+        .filter(|(_, bid)| !retired.contains(bid.as_str()))
+        .map(|(fid, _)| fid.clone())
+        .collect();
+    for fid in remaining_carries {
+        eng.finding_uncarry("GOAL-1", &fid, "drain uncarry", "agent").unwrap();
+        carried_findings.remove(&fid);
+        check_invariants(&format!("drain carry {fid}"), &retired, &open_bugs, &carried_findings);
+    }
+
+    // Final recovery assertions: originally-Active non-retired behaviors are Active; pre-existing remain Defect.
+    assert_eq!(eng.store().read_behavior("B-ACT-0").unwrap().status, BehaviorStatus::Active);
+    assert_eq!(eng.store().read_behavior("B-ACT-1").unwrap().status, BehaviorStatus::Active);
+    assert_eq!(eng.store().read_behavior("B-MIG-0").unwrap().status, BehaviorStatus::Defect);
+    assert_eq!(eng.store().read_behavior("B-BARE-0").unwrap().status, BehaviorStatus::Defect);
+    assert!(eng.bugs_report(true).unwrap().open_bugs.is_empty());
+}

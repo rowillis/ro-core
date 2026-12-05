@@ -1618,7 +1618,7 @@
       "id": "FIND-0006",
       "type": "finding",
       "title": "Split defect-status bookkeeping between .ro/bugs/ and .ro/behavior-defects/ causes three ordinary-use failures: (1) resolving a standalone bug on a migrated defect behavior clears Defect back to Active despite an unresolved migrated defect in behavior-defects/<B-ID>.json; (2) carrying a finding onto a behavior, reporting a standalone bug on it, then uncarrying the finding flips the behavior back to Active while the bug stays Open and hides that open bug from ro bugs --stranded (also triggered if a behavior with an open bug is retired); (3) reporting a standalone bug on a behavior, carrying a finding onto it, uncarrying the finding, and resolving the bug leaves pre_existing_defect:true in behavior-defects/<B-ID>.json so the behavior is permanently stuck in Defect with no way out. Effort to fix: Medium (2 engine files + 1 test file, ~45-60 min).",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1677,10 +1677,20 @@
           "producer": null,
           "at": "2026-12-05T14:43:58.144Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Unified defect bookkeeping across .ro/bugs/ and .ro/behavior-defects/ in engine/slice2.rs and engine.rs: bug_resolve checks migrated/pre-existing sidecars and bug_report preserves bare Defect; finding_uncarry keeps Defect while open bugs remain and bugs_report(--stranded) surfaces open bugs on retired/non-Defect behaviors; finding_carry omits pre_existing_defect when only open bugs cause Defect. Proven by regression + 120-step seeded property tests in batch_2b_slice_2_properties.rs.",
+          "evidence": [
+            "EVD-0026"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-05T14:53:44.262Z"
+        },
+        "resolution": "Unified defect bookkeeping across .ro/bugs/ and .ro/behavior-defects/ in engine/slice2.rs and engine.rs: bug_resolve checks migrated/pre-existing sidecars and bug_report preserves bare Defect; finding_uncarry keeps Defect while open bugs remain and bugs_report(--stranded) surfaces open bugs on retired/non-Defect behaviors; finding_carry omits pre_existing_defect when only open bugs cause Defect. Proven by regression + 120-step seeded property tests in batch_2b_slice_2_properties.rs."
       },
       "created_at": "2026-12-05T14:43:58.144Z",
-      "updated_at": "2026-12-05T14:43:58.144Z"
+      "updated_at": "2026-12-05T14:53:44.262Z"
     },
     {
       "id": "FIND-0007",
@@ -1794,6 +1804,23 @@
       },
       "created_at": "2026-12-05T14:43:58.144Z",
       "updated_at": "2026-12-05T14:43:58.144Z"
+    },
+    {
+      "id": "EVD-0026",
+      "type": "evidence",
+      "title": "test pass for FIND-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0006",
+        "fingerprint": "a3069160cdf6deda29f770e45ef9bf1d1e4bee01ef228ef8b612d1b877a90ea2",
+        "summary": "Red-then-green for FIND-0006: added regression + 120-step seeded property test in crates/ro-core/tests/batch_2b_slice_2_properties.rs (observed 2/2 fail pre-fix); post-fix 'cargo test -p ro-core --test batch_2b_slice_2_properties --test batch_2a_slice_3_properties' passed 22/22 (17+5) and 'cargo test -p ro-cli --test ro_cli_e2e batch_2b_slice_2_cli_end_to_end' passed 1/1.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T14:53:00.729Z",
+      "updated_at": "2026-12-05T14:53:00.729Z"
     }
   ],
   "edges": [
@@ -2090,11 +2117,17 @@
       "target": "REV-0001",
       "relation": "derived_from",
       "created_at": "2026-12-05T14:43:58.144Z"
+    },
+    {
+      "source": "EVD-0026",
+      "target": "FIND-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-05T14:53:00.729Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 26,
+    "EVD": 27,
     "FIND": 9,
     "DEC": 1,
     "RISK": 1,

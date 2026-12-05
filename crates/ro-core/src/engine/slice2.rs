@@ -677,7 +677,41 @@ impl<'a> RoEngine<'a> {
             resolved_at: None,
         };
         rec.validate()?;
-        atomic_write_new_json(&self.bug_path(&rec.id), &rec)?;
+        let mut bare_pre_existing_backup: Option<(PathBuf, Option<Vec<u8>>)> = None;
+        if let Some(b) = behavior.as_ref() {
+            if b.status == BehaviorStatus::Defect
+                && !self.behavior_has_any_defect(&b.behavior_id, None)?
+            {
+                let defect_path = self.behavior_defect_path(&b.behavior_id);
+                let backup = if defect_path.exists() {
+                    Some(fs::read(&defect_path)?)
+                } else {
+                    None
+                };
+                atomic_write_json(
+                    &defect_path,
+                    &json!({
+                        "schema_version": STORE_SCHEMA_VERSION,
+                        "behavior_id": b.behavior_id,
+                        "pre_existing_defect": true,
+                    }),
+                )?;
+                bare_pre_existing_backup = Some((defect_path, backup));
+            }
+        }
+        if let Err(err) = atomic_write_new_json(&self.bug_path(&rec.id), &rec) {
+            if let Some((defect_path, backup)) = bare_pre_existing_backup {
+                match backup {
+                    Some(bytes) => {
+                        let _ = ro_store::atomic::atomic_write_bytes(&defect_path, &bytes);
+                    }
+                    None => {
+                        let _ = fs::remove_file(&defect_path);
+                    }
+                }
+            }
+            return Err(err.into());
+        }
         if let Some(b) = behavior.as_mut() {
             if b.status == BehaviorStatus::Active {
                 b.status = BehaviorStatus::Defect;
@@ -689,7 +723,7 @@ impl<'a> RoEngine<'a> {
     }
 
     /// `ro bug resolve`: `open -> resolved`, restoring a linked behavior to `Active` once no other
-    /// open bug or defect carry remains on it.
+    /// open bug, carried finding, or pre-existing/migrated defect remains on it.
     pub fn bug_resolve(
         &self,
         id: &str,
@@ -728,16 +762,13 @@ impl<'a> RoEngine<'a> {
         rec.resolution = Some(resolution);
         rec.updated_at = now.clone();
         rec.resolved_at = Some(now.clone());
-        let other_open = match rec.behavior_id.as_deref() {
-            Some(b) => self
-                .bug_list()?
-                .iter()
-                .any(|o| o.id != rec.id && o.status == BugStatus::Open && o.behavior_id.as_deref() == Some(b)),
+        let has_remaining_defect = match rec.behavior_id.as_deref() {
+            Some(b) => self.behavior_has_any_defect(b, Some(&rec.id))?,
             None => false,
         };
         atomic_write_json(&self.bug_path(id), &rec)?;
         if let Some(b) = rec.behavior_id.as_deref() {
-            if !other_open && !self.behavior_has_defect_carry(b)? {
+            if !has_remaining_defect {
                 let mut beh = self.read_behavior_exact(b)?;
                 if beh.status == BehaviorStatus::Defect {
                     beh.status = BehaviorStatus::Active;
@@ -749,21 +780,70 @@ impl<'a> RoEngine<'a> {
         Ok(rec)
     }
 
-    /// `true` when `behavior-defects/<id>.json` records carried findings or a pre-existing defect.
-    fn behavior_has_defect_carry(&self, behavior_id: &str) -> Result<bool, CoreError> {
+    /// `true` when at least one `Open` standalone bug in `.ro/bugs/` is linked to `behavior_id`,
+    /// optionally excluding `exclude_bug_id`.
+    pub(super) fn behavior_has_open_bug(
+        &self,
+        behavior_id: &str,
+        exclude_bug_id: Option<&str>,
+    ) -> Result<bool, CoreError> {
+        Ok(self.bug_list()?.iter().any(|bug| {
+            bug.status == BugStatus::Open
+                && bug.behavior_id.as_deref() == Some(behavior_id)
+                && exclude_bug_id != Some(bug.id.as_str())
+        }))
+    }
+
+    /// Extracts an unresolved pre-existing/migrated defect from a `behavior-defects/<id>.json`
+    /// sidecar document.
+    ///
+    /// - When `"pre_existing_defect"` is explicitly present, any non-null, non-`false` value
+    ///   indicates an unresolved pre-existing defect (`null` / `false` means none).
+    /// - When `"pre_existing_defect"` is absent (e.g., migrated GDD defect sidecar), a non-null,
+    ///   non-`false` `"defect"` field indicates an unresolved migrated/pre-existing defect.
+    pub(super) fn sidecar_pre_existing_defect(doc: &serde_json::Value) -> Option<serde_json::Value> {
+        if let Some(pre) = doc.get("pre_existing_defect") {
+            if !pre.is_null() && pre.as_bool() != Some(false) {
+                Some(pre.clone())
+            } else {
+                None
+            }
+        } else {
+            doc.get("defect")
+                .filter(|v| !v.is_null() && v.as_bool() != Some(false))
+                .cloned()
+        }
+    }
+
+    /// `true` when `behavior-defects/<id>.json` records carried findings or an unresolved
+    /// pre-existing/migrated defect.
+    pub(super) fn behavior_has_sidecar_defect(&self, behavior_id: &str) -> Result<bool, CoreError> {
         let path = self.behavior_defect_path(behavior_id);
         if !path.is_file() {
             return Ok(false);
         }
         let doc: serde_json::Value = read_json(&path)?;
+        if !doc.is_object() {
+            return Err(CoreError::SchemaViolation {
+                detail: format!("behavior-defects/{behavior_id}.json must be a JSON object"),
+            });
+        }
         let carried = doc
             .get("carried_findings")
             .and_then(|v| v.as_array())
             .is_some_and(|a| !a.is_empty());
-        let pre = doc
-            .get("pre_existing_defect")
-            .is_some_and(|v| !v.is_null());
+        let pre = Self::sidecar_pre_existing_defect(&doc).is_some();
         Ok(carried || pre)
+    }
+
+    /// Unified defect predicate across `.ro/bugs/` and `.ro/behavior-defects/<id>.json`.
+    pub(super) fn behavior_has_any_defect(
+        &self,
+        behavior_id: &str,
+        exclude_bug_id: Option<&str>,
+    ) -> Result<bool, CoreError> {
+        Ok(self.behavior_has_open_bug(behavior_id, exclude_bug_id)?
+            || self.behavior_has_sidecar_defect(behavior_id)?)
     }
 
     fn defect_carried_findings(&self, behavior_id: &str) -> Result<Vec<String>, CoreError> {
@@ -787,7 +867,8 @@ impl<'a> RoEngine<'a> {
     }
 
     /// `ro bugs [--stranded]`: defect behaviors and defect-rooted goals. `--stranded` keeps only
-    /// open unlinked defects with no active (non-terminal) remediation goal.
+    /// open defects with no active (non-terminal) remediation goal, including open standalone bugs
+    /// whose linked behavior is retired or no longer `Defect`.
     pub fn bugs_report(&self, stranded_only: bool) -> Result<BugsReport, CoreError> {
         let goals = self.goal_list()?;
         let live_goal = |gid: &str| {
@@ -796,11 +877,14 @@ impl<'a> RoEngine<'a> {
                 .find(|g| g.goal_id == gid)
                 .is_some_and(|g| !is_terminal_goal(g.status))
         };
+        let goal_exists = |gid: &str| goals.iter().any(|g| g.goal_id == gid);
         let bugs = self.bug_list()?;
         let open: Vec<&BugRecord> = bugs.iter().filter(|b| b.status == BugStatus::Open).collect();
 
         let mut defect_behaviors = Vec::new();
+        let mut all_defect_behavior_ids: BTreeSet<String> = BTreeSet::new();
         for b in self.behavior_list(None, None, Some(BehaviorStatus::Defect))? {
+            all_defect_behavior_ids.insert(b.behavior_id.clone());
             let open_bugs: Vec<String> = open
                 .iter()
                 .filter(|bug| bug.behavior_id.as_deref() == Some(b.behavior_id.as_str()))
@@ -854,7 +938,20 @@ impl<'a> RoEngine<'a> {
 
         let open_bugs: Vec<BugRecord> = open
             .iter()
-            .filter(|bug| !stranded_only || (bug.behavior_id.is_none() && bug.goal_id.is_none()))
+            .filter(|bug| {
+                if !stranded_only {
+                    return true;
+                }
+                if bug.goal_id.as_deref().is_some_and(live_goal) {
+                    return false;
+                }
+                let represented_in_behavior = bug
+                    .behavior_id
+                    .as_deref()
+                    .is_some_and(|bid| all_defect_behavior_ids.contains(bid));
+                let represented_in_goal = bug.goal_id.as_deref().is_some_and(goal_exists);
+                !represented_in_behavior && !represented_in_goal
+            })
             .map(|bug| (*bug).clone())
             .collect();
         Ok(BugsReport {

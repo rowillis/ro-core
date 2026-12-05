@@ -2974,13 +2974,19 @@ impl<'a> RoEngine<'a> {
                 "behavior_id": behavior_id,
             }),
         };
+        let has_open_bug = self.behavior_has_open_bug(behavior_id, None)?;
         let obj = defect_doc.as_object_mut().ok_or_else(|| CoreError::SchemaViolation {
             detail: format!("behavior-defects/{behavior_id}.json must be a JSON object"),
         })?;
         if !obj.contains_key("pre_existing_defect") {
-            if prior_status == BehaviorStatus::Defect {
-                let pre = obj.get("defect").cloned().unwrap_or_else(|| json!(true));
-                obj.insert("pre_existing_defect".to_string(), pre);
+            if let Some(existing_defect) = obj
+                .get("defect")
+                .filter(|v| !v.is_null() && v.as_bool() != Some(false))
+                .cloned()
+            {
+                obj.insert("pre_existing_defect".to_string(), existing_defect);
+            } else if prior_status == BehaviorStatus::Defect && !has_open_bug {
+                obj.insert("pre_existing_defect".to_string(), json!(true));
             } else {
                 obj.insert("pre_existing_defect".to_string(), serde_json::Value::Null);
             }
@@ -3272,6 +3278,7 @@ impl<'a> RoEngine<'a> {
                 None
             };
 
+            let has_open_bug = self.behavior_has_open_bug(&target_behavior_id, None)?;
             let mut behavior = behavior_orig.clone();
             let mut wrote_behavior = false;
             if let Some(ref bytes) = defect_backup {
@@ -3301,7 +3308,10 @@ impl<'a> RoEngine<'a> {
                     .filter(|v| !v.is_null() && v.as_bool() != Some(false))
                     .cloned()
                     .or_else(|| {
-                        if !has_explicit_marker && prior_status == BehaviorStatus::Defect {
+                        if !has_explicit_marker
+                            && prior_status == BehaviorStatus::Defect
+                            && !has_open_bug
+                        {
                             Some(doc.get("defect").cloned().unwrap_or_else(|| json!(true)))
                         } else {
                             None
@@ -3309,17 +3319,23 @@ impl<'a> RoEngine<'a> {
                     });
 
                 if remaining_carries.is_empty() && pre_existing.is_none() {
-                    behavior.status = BehaviorStatus::Active;
-                    behavior.updated_at = now.clone();
-                    behavior.validate()?;
-                    self.store.write_behavior_locked(&behavior)?;
-                    wrote_behavior = true;
+                    if !has_open_bug {
+                        behavior.status = BehaviorStatus::Active;
+                        behavior.updated_at = now.clone();
+                        behavior.validate()?;
+                        self.store.write_behavior_locked(&behavior)?;
+                        wrote_behavior = true;
+                    }
                     std::fs::remove_file(&defect_path)?;
                 } else {
                     if let Some(obj) = doc.as_object_mut() {
                         if let Some(pre) = pre_existing {
                             if !pre.is_boolean() {
                                 obj.insert("defect".to_string(), pre);
+                            } else if let Some(first_remaining) = remaining_carries.first() {
+                                obj.insert("defect".to_string(), first_remaining.clone());
+                            } else {
+                                obj.remove("defect");
                             }
                         } else if let Some(first_remaining) = remaining_carries.first() {
                             obj.insert("defect".to_string(), first_remaining.clone());
@@ -3327,7 +3343,7 @@ impl<'a> RoEngine<'a> {
                     }
                     atomic_write_json(&defect_path, &doc)?;
                 }
-            } else if prior_status == BehaviorStatus::Active {
+            } else if prior_status == BehaviorStatus::Active && !has_open_bug {
                 behavior.status = BehaviorStatus::Active;
                 behavior.updated_at = now.clone();
                 behavior.validate()?;
