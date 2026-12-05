@@ -24,13 +24,18 @@ pub use acceptance::{
     AcceptanceTestsAndCert, BeforeYouAcceptReport, UnlinkedBehaviorRow,
 };
 pub use clock::{format_unix_secs_utc, now_iso8601, Clock, SystemClock};
-pub use engine::{detect_git_head_sha, is_inside_git_work_tree, CreateGoalInput, RoEngine};
+pub use engine::{
+    detect_git_head_sha, is_inside_git_work_tree, slugify_token, CreateGoalInput,
+    IdeaEvaluateInput, IdeaRefineInput, IdeaToGoalInput, PlanCreateInput, PlanEmitResult, RoEngine,
+};
 pub use error::{CoreError, CoreErrorCode};
 pub use types::{
     validate_optional_consequence, AreaRecord, AuditReport, CertificationRecord, CriterionRecord,
-    DecisionRecord, DecisionStatus, EvidenceKind, EvidenceRecord, EvidenceVerdict, FindingRecord,
-    FindingSeverity, FindingStatus, GoalDetail, GoalView, IdeaRecord, IdeaStatus, LifecycleStatus,
-    MigrationReport, NextAction, OutcomeDetailView, OutcomeRecord, PlanRecord, PlanStatus,
-    PreflightReport, RepoCapabilities, RepoConfig, StatusReport, TestRegistryEntry, TestRunRecord,
-    WorkItemRecord, WorkItemStatus, DEFAULT_WORK_RETRY_LIMIT, RO_CORE_VERSION,
+    DecisionRecord, DecisionStatus, EvaluationAssessment, EvaluationDimension, EvidenceKind,
+    EvidenceRecord, EvidenceVerdict, FindingRecord, FindingSeverity, FindingStatus, GoalDetail,
+    GoalView, IdeaAssumption, IdeaEvaluation, IdeaOption, IdeaQuestion, IdeaQuestionStatus,
+    IdeaRecord, IdeaStatus, LifecycleStatus, MigrationReport, NextAction, OutcomeDetailView,
+    OutcomeRecord, PlanDisposition, PlanRecord, PlanSliceAction, PlanSliceLedger, PlanSliceState,
+    PlanStatus, PreflightReport, RepoCapabilities, RepoConfig, StatusReport, TestRegistryEntry,
+    TestRunRecord, WorkItemRecord, WorkItemStatus, DEFAULT_WORK_RETRY_LIMIT, RO_CORE_VERSION,
 };

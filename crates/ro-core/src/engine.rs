@@ -1,5 +1,5 @@
 //! Core `.ro/` offline delivery engine (`RoEngine`).
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4, B-f8c74d39
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4, B-f8c74d39, B-0c6a57cf
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -60,6 +60,11 @@ use crate::types::{
 };
 
 mod slice2;
+pub mod slice3;
+pub use slice3::{
+    slugify_token, IdeaEvaluateInput, IdeaRefineInput, IdeaToGoalInput, PlanCreateInput,
+    PlanEmitResult,
+};
 pub use slice2::{BehaviorRetireInput, FindingWaiveInput, WaiverRoute, WorkWaiveInput};
 
 /// Parameters for creating a new goal with `SDEC-08` provenance and optional `DEL-*@vN` Handoff.
@@ -307,6 +312,10 @@ impl<'a> RoEngine<'a> {
                 .cloned(),
         };
 
+        let pending_slices = self.collect_plan_slices_pending()?;
+        let pending_json: Vec<serde_json::Value> =
+            pending_slices.iter().map(|p| p.to_json_value()).collect();
+
         let act = |action: &str,
                    goal: Option<&str>,
                    subject: Option<&str>,
@@ -319,12 +328,67 @@ impl<'a> RoEngine<'a> {
             reason,
             human_authorization_required: human,
             command,
-            plan_slices_pending: Vec::new(),
+            plan_slices_pending: pending_json.clone(),
         };
 
-        // Row 1
+        // Rows 1 & 20–22
         let Some(goal) = target else {
-            return Ok(act("idle", None, None, "No non-terminal goal found".to_string(), false, None));
+            if goal_id.is_none() {
+                if let Some(first) = pending_slices.first() {
+                    return match first.state {
+                        "unapproved" => Ok(act(
+                            "approve_plan",
+                            None,
+                            Some(&first.plan_id),
+                            format!(
+                                "Plan {} slice {} requires current CON-01 plan approval",
+                                first.plan_id, first.slice
+                            ),
+                            true,
+                            Some(format!(
+                                "ro plan approve --plan {} --reviewed {} --approver <WHO> --proof <PROOF>",
+                                first.plan_id, first.live_digest
+                            )),
+                        )),
+                        "unready" => Ok(act(
+                            "ready_plan_slice",
+                            None,
+                            Some(&format!("{}#slice-{}", first.plan_id, first.slice)),
+                            format!(
+                                "Plan {} slice {} requires CON-01 slice readiness",
+                                first.plan_id, first.slice
+                            ),
+                            true,
+                            Some(format!(
+                                "ro plan ready --plan {} --slice {} --approver <WHO> --proof <PROOF>",
+                                first.plan_id, first.slice
+                            )),
+                        )),
+                        _ => Ok(act(
+                            "emit_plan_slice",
+                            None,
+                            Some(&format!("{}#slice-{}", first.plan_id, first.slice)),
+                            format!(
+                                "Plan {} slice {} is approved and ready to emit",
+                                first.plan_id, first.slice
+                            ),
+                            false,
+                            Some(format!(
+                                "ro plan emit --plan {} --slice {}",
+                                first.plan_id, first.slice
+                            )),
+                        )),
+                    };
+                }
+            }
+            return Ok(act(
+                "idle",
+                None,
+                None,
+                "No non-terminal goal found".to_string(),
+                false,
+                None,
+            ));
         };
         let g = goal.goal_id.as_str();
         match goal.status {
@@ -808,13 +872,30 @@ impl<'a> RoEngine<'a> {
         tags: Vec<String>,
     ) -> Result<IdeaRecord, CoreError> {
         let now = now_iso8601(self.clock);
+        let desc = description.into();
         let rec = IdeaRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
             id: id.into(),
             title: title.into(),
-            description: description.into(),
+            need: desc.clone(),
+            description: desc,
             status: IdeaStatus::Active,
             tags,
+            revision: 1,
+            assumptions: Vec::new(),
+            open_questions: Vec::new(),
+            constraints: Vec::new(),
+            solution_options: Vec::new(),
+            desired_outcomes: Vec::new(),
+            outcome_ids: Vec::new(),
+            evaluations: Vec::new(),
+            plan_ids: Vec::new(),
+            goal_ids: Vec::new(),
+            former_ids: Vec::new(),
+            park_reason: None,
+            discard_reason: None,
+            reopen_reason: None,
+            next_sequences: BTreeMap::new(),
             created_at: now.clone(),
             updated_at: now,
         };
@@ -865,24 +946,13 @@ impl<'a> RoEngine<'a> {
         idea_id: Option<String>,
         summary: impl Into<String>,
     ) -> Result<PlanRecord, CoreError> {
-        let now = now_iso8601(self.clock);
-        let rec = PlanRecord {
-            schema_version: STORE_SCHEMA_VERSION.to_string(),
+        self.plan_create_paired(PlanCreateInput {
             id: id.into(),
             title: title.into(),
             idea_id,
-            status: PlanStatus::Draft,
+            resolves: Vec::new(),
             summary: summary.into(),
-            markdown_path: None,
-            created_at: now.clone(),
-            updated_at: now,
-        };
-        rec.validate()?;
-        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
-        let path = self.store.ro_dir().join("plans").join(format!("{}.json", rec.id));
-        ensure_json_record_absent(&path, "plan", &rec.id)?;
-        atomic_write_json(&path, &rec)?;
-        Ok(rec)
+        })
     }
 
     pub fn plan_list(&self) -> Result<Vec<PlanRecord>, CoreError> {
@@ -896,72 +966,11 @@ impl<'a> RoEngine<'a> {
         home_dir: &Path,
         approval: ApprovalSubmission,
     ) -> Result<(PlanRecord, ApprovalReceipt), CoreError> {
-        validate_safe_id("plan_id", id)?;
-        let path = self.store.ro_dir().join("plans").join(format!("{id}.json"));
-        let pre_rec: PlanRecord = {
-            let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
-            read_json_record_exact(&path, "plan", id, |r: &PlanRecord| r.id.as_str())?
-        };
-        if pre_rec.status != PlanStatus::Draft {
-            return Err(CoreError::InvalidStateTransition {
-                detail: format!(
-                    "plan {id:?} must be in draft status before approval (status={:?})",
-                    pre_rec.status
-                ),
-            });
-        }
-        let action_digest = compute_action_digest("plan.approve", id, id.as_bytes());
-        let req = ApprovalRequest {
-            actor: actor.to_string(),
-            actor_role: None,
-            required_approver_role: None,
-            action_digest,
-            summary: format!("Approve plan {id}"),
-        };
-        let receipt = self.verify_human_action(&req, home_dir, approval)?;
-        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
-        let mut rec: PlanRecord =
-            read_json_record_exact(&path, "plan", id, |r: &PlanRecord| r.id.as_str())?;
-        if rec.status != PlanStatus::Draft {
-            return Err(CoreError::InvalidStateTransition {
-                detail: format!(
-                    "plan {id:?} must be in draft status before approval (status={:?})",
-                    rec.status
-                ),
-            });
-        }
-        rec.status = PlanStatus::Approved;
-        rec.updated_at = now_iso8601(self.clock);
-        atomic_write_json(&path, &rec)?;
-        Ok((rec, receipt))
+        self.plan_approve_with_reviewed(id, None, actor, home_dir, approval)
     }
 
     pub fn plan_close(&self, id: &str) -> Result<PlanRecord, CoreError> {
-        self.plan_set_status(id, PlanStatus::Closed)
-    }
-
-    fn plan_set_status(&self, id: &str, status: PlanStatus) -> Result<PlanRecord, CoreError> {
-        validate_safe_id("plan_id", id)?;
-        let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
-        let path = self.store.ro_dir().join("plans").join(format!("{id}.json"));
-        let mut rec: PlanRecord =
-            read_json_record_exact(&path, "plan", id, |r: &PlanRecord| r.id.as_str())?;
-        let allowed = matches!(
-            (rec.status, status),
-            (PlanStatus::Draft, PlanStatus::Approved) | (PlanStatus::Approved, PlanStatus::Closed)
-        );
-        if !allowed {
-            return Err(CoreError::InvalidStateTransition {
-                detail: format!(
-                    "cannot transition plan {id:?} from {:?} to {:?}",
-                    rec.status, status
-                ),
-            });
-        }
-        rec.status = status;
-        rec.updated_at = now_iso8601(self.clock);
-        atomic_write_json(&path, &rec)?;
-        Ok(rec)
+        self.plan_close_checked(id)
     }
 
     // -----------------------------------------------------------------------
@@ -1122,6 +1131,155 @@ impl<'a> RoEngine<'a> {
         self.write_goal_detail(&detail)?;
 
         Ok(GoalView { goal, detail })
+    }
+
+    pub(crate) fn acquire_goals_create_lock(&self) -> Result<LockGuard, CoreError> {
+        Ok(OsLockHandle::acquire_exclusive(
+            self.store.ro_dir().join(".goals-create.lock"),
+            DEFAULT_LOCK_TIMEOUT,
+        )?)
+    }
+
+    /// Creates a goal when the caller already holds `.goals-create.lock` and has validated outcomes.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn create_goal_unlocked_with_create_lock(
+        &self,
+        input: CreateGoalInput,
+        preserves: Vec<String>,
+        secondary_outcomes: Vec<String>,
+        work_items: Vec<WorkItemRecord>,
+        source_idea_id: Option<String>,
+        source_plan_id: Option<String>,
+        source_plan_slice: Option<u32>,
+        from_defect: Option<String>,
+    ) -> Result<GoalView, CoreError> {
+        let (view, ()) = self.create_goal_with_store_locked_tx(
+            input,
+            preserves,
+            secondary_outcomes,
+            work_items,
+            source_idea_id,
+            source_plan_id,
+            source_plan_slice,
+            from_defect,
+            || Ok(()),
+            |_| Ok(()),
+        )?;
+        Ok(view)
+    }
+
+    /// Creates a goal when the caller already holds `.goals-create.lock`, running
+    /// `pre_validate_locked` before writing goal files and `post_commit_locked` immediately
+    /// after writing goal files under a single `.goal.lock` -> `.store.lock` critical section.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn create_goal_with_store_locked_tx<T, Pre, Post>(
+        &self,
+        input: CreateGoalInput,
+        preserves: Vec<String>,
+        secondary_outcomes: Vec<String>,
+        work_items: Vec<WorkItemRecord>,
+        source_idea_id: Option<String>,
+        source_plan_id: Option<String>,
+        source_plan_slice: Option<u32>,
+        from_defect: Option<String>,
+        pre_validate_locked: Pre,
+        post_commit_locked: Post,
+    ) -> Result<(GoalView, T), CoreError>
+    where
+        Pre: FnOnce() -> Result<(), CoreError>,
+        Post: FnOnce(&GoalRecord) -> Result<T, CoreError>,
+    {
+        validate_safe_id("goal_id", &input.goal_id)?;
+        if input.title.trim().is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "goal title must not be empty".to_string(),
+            });
+        }
+        validate_provenance(&input.provenance)?;
+
+        let goal_path = self.goal_json_path(&input.goal_id);
+        let detail_path = self.goal_detail_path(&input.goal_id);
+        if goal_path.exists() || detail_path.exists() {
+            return Err(CoreError::GoalAlreadyExists {
+                detail: format!("goal {:?} already exists in .ro/goals/", input.goal_id),
+            });
+        }
+
+        let goal_dir = self.store.ro_dir().join("goals").join(&input.goal_id);
+        let created_dir = !goal_dir.exists();
+        fs::create_dir_all(&goal_dir)?;
+        let goal_lock = OsLockHandle::acquire_exclusive(
+            self.goal_lock_path(&input.goal_id),
+            DEFAULT_LOCK_TIMEOUT,
+        )?;
+        if goal_path.exists() || detail_path.exists() {
+            return Err(CoreError::GoalAlreadyExists {
+                detail: format!("goal {:?} already exists in .ro/goals/", input.goal_id),
+            });
+        }
+
+        // Strict lock order: `.goals-create.lock` (held by caller) -> `.goal.lock` -> `.store.lock`.
+        let store_lock = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        if let Err(err) = pre_validate_locked() {
+            drop(store_lock);
+            drop(goal_lock);
+            if created_dir && !goal_path.exists() && !detail_path.exists() {
+                let _ = fs::remove_dir_all(&goal_dir);
+            }
+            return Err(err);
+        }
+
+        let now = now_iso8601(self.clock);
+        let goal = GoalRecord {
+            schema_version: STORE_SCHEMA_VERSION.to_string(),
+            goal_id: input.goal_id.clone(),
+            title: input.title,
+            status: GoalStatus::Active,
+            outcome_id: input.outcome_id,
+            provenance: Some(input.provenance.clone()),
+            created_at: now.clone(),
+            updated_at: now,
+        };
+        let mut detail = GoalDetail::new(&input.goal_id);
+        for c in input.criteria {
+            let cid = detail.next_id("SC");
+            detail.criteria.push(CriterionRecord {
+                id: cid,
+                statement: c,
+                satisfied: false,
+            });
+        }
+        detail.constraints = input.constraints;
+        detail.secondary_outcomes = secondary_outcomes;
+        detail.preserved_behaviors = preserves;
+        detail.migrated_from_gdd = false;
+        detail.source_idea_id = source_idea_id;
+        detail.source_plan_id = source_plan_id;
+        detail.source_plan_slice = source_plan_slice;
+        detail.from_defect = from_defect;
+        for mut w in work_items {
+            let wid = detail.next_id("WORK");
+            w.id = wid;
+            detail.work_items.push(w);
+        }
+
+        self.store.write_goal_locked(&goal)?;
+        self.write_goal_detail(&detail)?;
+        let created_payload = json!({
+            "title": goal.title,
+            "outcome_id": goal.outcome_id,
+            "provenance_kind": input.provenance.kind.as_str(),
+            "source_idea_id": detail.source_idea_id,
+            "source_plan_id": detail.source_plan_id,
+            "source_plan_slice": detail.source_plan_slice,
+            "from_defect": detail.from_defect,
+        });
+        self.emit_event_locked(&mut detail, "goal.created", &input.actor, created_payload)?;
+        self.write_goal_detail(&detail)?;
+        let post_result = post_commit_locked(&goal)?;
+        drop(store_lock);
+        drop(goal_lock);
+        Ok((GoalView { goal, detail }, post_result))
     }
 
     pub fn goal_list(&self) -> Result<Vec<GoalRecord>, CoreError> {
@@ -5400,6 +5558,7 @@ impl<'a> RoEngine<'a> {
         goal.updated_at = now;
         self.store.write_goal(&goal)?;
         let fanout = self.carried_source_fanout(goal_id, &detail, CarryFanout::Reopen, actor)?;
+        let reopened_slices = self.reopen_plan_slices_for_cancelled_goal(goal_id)?;
         self.emit_event(
             &mut detail,
             "goal.cancelled",
@@ -5409,6 +5568,7 @@ impl<'a> RoEngine<'a> {
                 "approved_by": receipt.approver_id,
                 "approval_receipt_id": receipt.receipt_id,
                 "carried_fanout": fanout,
+                "reopened_plan_slices": reopened_slices,
             }),
         )?;
         self.write_goal_detail(&detail)?;

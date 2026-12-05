@@ -17,196 +17,196 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "`ro idea capture`, `refine` (updating need, assumptions, questions, answers, constraints, options, and outcomes while preserving prior evaluations), `evaluate --id <IDEA-ID> --focus <TEXT> --dimension \"<name>|<supported|uncertain|contradicted>|<rationale>\"... --recommendation <TEXT> --summary <TEXT> [--question <TEXT>...] [--json]` (appending immutable `EVAL-NNNN` onto an `Active` idea, incrementing `revision`, preserving prior evaluations, and refusing unrecognized assessments, empty required fields -> `invalid_argument`, or non-`Active` status -> `invalid_state_transition`), `rename` (before any plan/goal links exist, else `invalid_state_transition`), `park --id <IDEA-ID> [--why <TEXT>]` (transitioning `Active -> Parked`, `invalid_state_transition` otherwise, and setting linked unclosed plans' `disposition: parked`), `reopen --id <IDEA-ID> [--why <TEXT>]` (transitioning `Parked|Discarded -> Active`, `invalid_state_transition` otherwise, while preserving questions, evaluations, and plan/goal links), `discard --id <IDEA-ID> --why <TEXT>` (transitioning `Active|Parked -> Discarded` while refusing `invalid_state_transition` if any linked goal is in-flight), `to-plan --id <IDEA-ID> [--slug <SLUG>]` (peeling a paired three-level markdown + metadata plan linked to `<IDEA-ID>`, appending its ID to `plan_ids`, and keeping `<IDEA-ID>` `Active`), and `to-goal` / `promote --id <IDEA-ID> --from-defect <B-ID|BUG-ID> --outcome <O-ID> --title <TEXT> --criterion <TEXT>...` (creating an `Active` defect-rooted goal directly from an `Active` idea with `migrated_from_gdd: false`, appending its ID to `goal_ids`, keeping `<IDEA-ID>` `Active`, and refusing missing `--from-defect` or unconfirmed `--outcome` with `invalid_argument`/`invalid_state_transition`) maintain valid sequences, revisions, and referential integrity across `.ro/ideas/`.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro idea capture`, `refine` (updating need, assumptions, questions, answers, constraints, options, and outcomes while preserving prior evaluations), `evaluate --id <IDEA-ID> --focus <TEXT> --dimension \"<name>|<supported|uncertain|contradicted>|<rationale>\"... --recommendation <TEXT> --summary <TEXT> [--question <TEXT>...] [--json]` (appending immutable `EVAL-NNNN` onto an `Active` idea, incrementing `revision`, preserving prior evaluations, and refusing unrecognized assessments, empty required fields -> `invalid_argument`, or non-`Active` status -> `invalid_state_transition`), `rename` (before any plan/goal links exist, else `invalid_state_transition`), `park --id <IDEA-ID> [--why <TEXT>]` (transitioning `Active -> Parked`, `invalid_state_transition` otherwise, and setting linked unclosed plans' `disposition: parked`), `reopen --id <IDEA-ID> [--why <TEXT>]` (transitioning `Parked|Discarded -> Active`, `invalid_state_transition` otherwise, while preserving questions, evaluations, and plan/goal links), `discard --id <IDEA-ID> --why <TEXT>` (transitioning `Active|Parked -> Discarded` while refusing `invalid_state_transition` if any linked goal is in-flight), `to-plan --id <IDEA-ID> [--slug <SLUG>]` (peeling a paired three-level markdown + metadata plan linked to `<IDEA-ID>`, appending its ID to `plan_ids`, and keeping `<IDEA-ID>` `Active`), and `to-goal` / `promote --id <IDEA-ID> --from-defect <B-ID|BUG-ID> --outcome <O-ID> --title <TEXT> --criterion <TEXT>...` (creating an `Active` defect-rooted goal directly from an `Active` idea with `migrated_from_gdd: false`, appending its ID to `goal_ids`, keeping `<IDEA-ID>` `Active`, and refusing missing `--from-defect` or unconfirmed `--outcome` with `invalid_argument`/`invalid_state_transition`) maintain valid sequences, revisions, and referential integrity across `.ro/ideas/`."
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:31.810Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "`ro plan new` / `ro plan create` scaffolds paired `.ro/plans/<plan-id>.md` (three-level `Concept`, `Workflows`, `Specifications` markdown linked to an idea or defect using `**Slice N: <Title>**`, `Outcome: ...`, optional `Constraint: ...`, numbered criteria, `— slice N` Work rows) and `.ro/plans/<plan-id>.json` metadata; `ro plan specify` binds `--preserves` and `--retires` behavior sets with zero overlap (`invalid_argument` on overlap); `ro plan approve` records human `CON-01` approval bound to `gdd 32.1.3` `planApprovalDigest`-exact `v1` digests (UTF-8, splitting each section on `/\\r?\\n/`, joining with `\\n` and trimming while setting missing top-level sections to `\"\"`, stripping `— slice <N>` / work-owner suffixes and trailing blanks on recognized `### Work` rows on `specifications` only, then applying deterministic Unicode NFC canonical composition and `\\r\\n -> \\n` folding so SHA-256 digests are identical to `gdd 32.1.3` across Unicode-version-stable non-ASCII, blocked-composition/exclusion, missing-section, whitespace-padded, and CRLF/LF inputs); `ro plan ready --plan <P> --slice <N> --approver <WHO> --proof <PROOF>` requires a current non-stale plan approval (refusing `human_approval_required` if unapproved or `approval_stale` if plan markdown changed after approval) and records human `CON-01` slice readiness bound to that `v1` digest in `.ro/plans/<plan-id>.json`; `ro plan unready` clears readiness without rewriting markdown; `ro plan slice --action defer|drop|undrop` updates unemitted slice disposition; `ro plan emit [--slice <N> | --all]` refuses with `human_approval_required` if the plan has no recorded approval OR target slice `<N>` has no recorded ready grant, refuses with `approval_stale` if plan markdown changed after the approval or slice-ready `v1` digest, refuses with `invalid_state_transition` if target outcomes are unconfirmed (or target slice is dropped, already emitted, or out of range), and for `--all` validates all pending (non-dropped, non-deferred, unemitted) slices all-or-nothing before creating any goal (refusing with zero goals emitted if any pending slice lacks a current non-stale approval/ready grant or confirmed outcome), otherwise creates `Active` goals (`migrated_from_gdd: false`) mapping `title`, resolved `outcome_id` + outcome statement (accepting either bare confirmed `O-*` IDs or `Outcome:` wording referencing `(O-*)`), `criteria`, `preserved_behaviors` (from `> Preserves:`, forward-informative where new Slice 3/6 behaviors are captured at implementation time), `work_items` (filtered to `— slice <N>`), per-slice `constraints` (from that slice's `Constraint:` lines matched to linked idea constraints), and `provenance` idempotently while recording emitted goal links in `.ro/plans/<plan-id>.json`; `ro goal cancel` updates any owning plan slice ledger entry back to `unemitted` (`cancelled_goal: <G>`) so the slice reappears as pending in `ro next` and `ro plan close`; `ro next` activates Rows 20–22 (`approve_plan`, `ready_plan_slice`, `emit_plan_slice`) and populated `plan_slices_pending` against `.ro/plans/<plan-id>.json` whenever zero non-terminal goals exist; `ro plan to-goal` converts finished single-goal plans 1:1 with the same field mapping (`migrated_from_gdd: false`) and refuses `human_approval_required` if the plan is unapproved, `approval_stale` if markdown changed after approval `v1` digest, and `invalid_state_transition` if target outcomes are unconfirmed; `ro plan drop --why` abandons unconverted plans with zero active emitted goals; `ro plan close` closes a stream plan only when zero pending unemitted slices remain (`invalid_state_transition` otherwise).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro plan new` / `ro plan create` scaffolds paired `.ro/plans/<plan-id>.md` (three-level `Concept`, `Workflows`, `Specifications` markdown linked to an idea or defect using `**Slice N: <Title>**`, `Outcome: ...`, optional `Constraint: ...`, numbered criteria, `— slice N` Work rows) and `.ro/plans/<plan-id>.json` metadata; `ro plan specify` binds `--preserves` and `--retires` behavior sets with zero overlap (`invalid_argument` on overlap); `ro plan approve` records human `CON-01` approval bound to `gdd 32.1.3` `planApprovalDigest`-exact `v1` digests (UTF-8, splitting each section on `/\\r?\\n/`, joining with `\\n` and trimming while setting missing top-level sections to `\"\"`, stripping `— slice <N>` / work-owner suffixes and trailing blanks on recognized `### Work` rows on `specifications` only, then applying deterministic Unicode NFC canonical composition and `\\r\\n -> \\n` folding so SHA-256 digests are identical to `gdd 32.1.3` across Unicode-version-stable non-ASCII, blocked-composition/exclusion, missing-section, whitespace-padded, and CRLF/LF inputs); `ro plan ready --plan <P> --slice <N> --approver <WHO> --proof <PROOF>` requires a current non-stale plan approval (refusing `human_approval_required` if unapproved or `approval_stale` if plan markdown changed after approval) and records human `CON-01` slice readiness bound to that `v1` digest in `.ro/plans/<plan-id>.json`; `ro plan unready` clears readiness without rewriting markdown; `ro plan slice --action defer|drop|undrop` updates unemitted slice disposition; `ro plan emit [--slice <N> | --all]` refuses with `human_approval_required` if the plan has no recorded approval OR target slice `<N>` has no recorded ready grant, refuses with `approval_stale` if plan markdown changed after the approval or slice-ready `v1` digest, refuses with `invalid_state_transition` if target outcomes are unconfirmed (or target slice is dropped, already emitted, or out of range), and for `--all` validates all pending (non-dropped, non-deferred, unemitted) slices all-or-nothing before creating any goal (refusing with zero goals emitted if any pending slice lacks a current non-stale approval/ready grant or confirmed outcome), otherwise creates `Active` goals (`migrated_from_gdd: false`) mapping `title`, resolved `outcome_id` + outcome statement (accepting either bare confirmed `O-*` IDs or `Outcome:` wording referencing `(O-*)`), `criteria`, `preserved_behaviors` (from `> Preserves:`, forward-informative where new Slice 3/6 behaviors are captured at implementation time), `work_items` (filtered to `— slice <N>`), per-slice `constraints` (from that slice's `Constraint:` lines matched to linked idea constraints), and `provenance` idempotently while recording emitted goal links in `.ro/plans/<plan-id>.json`; `ro goal cancel` updates any owning plan slice ledger entry back to `unemitted` (`cancelled_goal: <G>`) so the slice reappears as pending in `ro next` and `ro plan close`; `ro next` activates Rows 20–22 (`approve_plan`, `ready_plan_slice`, `emit_plan_slice`) and populated `plan_slices_pending` against `.ro/plans/<plan-id>.json` whenever zero non-terminal goals exist; `ro plan to-goal` converts finished single-goal plans 1:1 with the same field mapping (`migrated_from_gdd: false`) and refuses `human_approval_required` if the plan is unapproved, `approval_stale` if markdown changed after approval `v1` digest, and `invalid_state_transition` if target outcomes are unconfirmed; `ro plan drop --why` abandons unconverted plans with zero active emitted goals; `ro plan close` closes a stream plan only when zero pending unemitted slices remain (`invalid_state_transition` otherwise)."
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:31.810Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "Across arbitrary seeded idea/plan sequences, unapproved `plan ready`/`plan to-goal`/`plan emit`, unready `plan emit --slice <N>`, mixed ready/unready `plan emit --all` (`human_approval_required`), and markdown SHA-256 changes after approval or readiness (`approval_stale`) always refuse with zero goals created, Keep/Retire behavior sets never intersect, non-ASCII, blocked-composition/exclusion, missing-section, whitespace-padded, and CRLF/LF section digests stay identical to `gdd 32.1.3` `planApprovalDigest`, slice emission stays idempotent, `ro next` Rows 20–22 and `plan_slices_pending` reflect unapproved/unready/ready plan slices accurately, `goal cancel` always reopens its slice cleanly, and idea open-remainder invariants hold across evaluate/peel/park/reopen/promote.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Across arbitrary seeded idea/plan sequences, unapproved `plan ready`/`plan to-goal`/`plan emit`, unready `plan emit --slice <N>`, mixed ready/unready `plan emit --all` (`human_approval_required`), and markdown SHA-256 changes after approval or readiness (`approval_stale`) always refuse with zero goals created, Keep/Retire behavior sets never intersect, non-ASCII, blocked-composition/exclusion, missing-section, whitespace-padded, and CRLF/LF section digests stay identical to `gdd 32.1.3` `planApprovalDigest`, slice emission stays idempotent, `ro next` Rows 20–22 and `plan_slices_pending` reflect unapproved/unready/ready plan slices accurately, `goal cancel` always reopens its slice cleanly, and idea open-remainder invariants hold across evaluate/peel/park/reopen/promote."
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:31.810Z"
     },
     {
       "id": "CON-0001",
       "type": "constraint",
       "title": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
         "behavior_id": "B-0d3e225c"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:32.460Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
         "behavior_id": "B-21d2e70d"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:32.460Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
         "behavior_id": "B-362d9391"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:32.460Z"
     },
     {
       "id": "CON-0004",
       "type": "constraint",
       "title": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
         "behavior_id": "B-4c6f9b78"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:32.460Z"
     },
     {
       "id": "CON-0005",
       "type": "constraint",
       "title": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing canonical JSONL tails or rewriting SQLite index state.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing canonical JSONL tails or rewriting SQLite index state.",
         "behavior_id": "B-637ecd5f"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:32.460Z"
     },
     {
       "id": "CON-0006",
       "type": "constraint",
       "title": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
         "behavior_id": "B-76792827"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:32.460Z"
     },
     {
       "id": "CON-0007",
       "type": "constraint",
       "title": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
         "behavior_id": "B-821ddea9"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:32.460Z"
     },
     {
       "id": "CON-0008",
       "type": "constraint",
       "title": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
         "behavior_id": "B-8c960fe6"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:32.460Z"
     },
     {
       "id": "CON-0009",
       "type": "constraint",
       "title": "Cross-platform filesystem helpers in ro-store safe_fs and archive normalize relative paths (normalize_relative_path), resolve workspace paths with per-component symlink/reparse checks including dangling symlinks (resolve_workspace_rel_path), read regular files with O_NOFOLLOW/FILE_FLAG_OPEN_REPARSE_POINT (open_file_nofollow, open_workspace_file_nofollow, read_workspace_file_nofollow, SymlinkOrReparsePointForbidden), detect ASCII, Unicode NFD/NFC, and directory-casing collisions via fold_path_for_collision and check_case_insensitive_collisions, apply SkipRules case-insensitively, and preserve workspace paths containing spaces, #, and % across ro-store, ro-surfaces, and ro-exec shims, while verifying live Windows CONIN$ handling in ro-authority.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Cross-platform filesystem helpers in ro-store safe_fs and archive normalize relative paths (normalize_relative_path), resolve workspace paths with per-component symlink/reparse checks including dangling symlinks (resolve_workspace_rel_path), read regular files with O_NOFOLLOW/FILE_FLAG_OPEN_REPARSE_POINT (open_file_nofollow, open_workspace_file_nofollow, read_workspace_file_nofollow, SymlinkOrReparsePointForbidden), detect ASCII, Unicode NFD/NFC, and directory-casing collisions via fold_path_for_collision and check_case_insensitive_collisions, apply SkipRules case-insensitively, and preserve workspace paths containing spaces, #, and % across ro-store, ro-surfaces, and ro-exec shims, while verifying live Windows CONIN$ handling in ro-authority.",
         "behavior_id": "B-96fac8f1"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:32.460Z"
     },
     {
       "id": "CON-0010",
       "type": "constraint",
       "title": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
         "behavior_id": "B-b36e6199"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:32.460Z"
     },
     {
       "id": "CON-0011",
       "type": "constraint",
       "title": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
         "behavior_id": "B-c022dbe9"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:32.460Z"
     },
     {
       "id": "CON-0012",
       "type": "constraint",
       "title": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
         "behavior_id": "B-c9e94d51"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:32.460Z"
     },
     {
       "id": "CON-0013",
       "type": "constraint",
       "title": "ro-core consumes pinned suite-contracts schemas offline from the committed ro-suite Git revision and validates CON-01, CON-02, and SDEC-08 contract payloads.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-core consumes pinned suite-contracts schemas offline from the committed ro-suite Git revision and validates CON-01, CON-02, and SDEC-08 contract payloads.",
         "behavior_id": "B-dd4146d7"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:55:32.460Z"
     },
     {
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement Slice 3 full idea lifecycle (`refine`/`evaluate`/`rename`/`reopen`/`park`/`discard`/`to-plan`/`to-goal` setting `migrated_from_gdd: false`), paired `.ro/plans/<plan-id>.md` + `.ro/plans/<plan-id>.json` three-level plan lifecycle (`new`/`create`/`specify`/`ready`/`unready`/`slice`/`emit`/`to-goal`/`drop`/`close` with `plan ready` approval check, all-or-nothing `--all`, per-slice `Constraint:` matching, outcome resolution, `goal cancel` slice reopening, and Slice 3 activation of `ro next` Rows 20–22 `approve_plan`/`ready_plan_slice`/`emit_plan_slice` + populated `plan_slices_pending`), and `planApprovalDigest`-exact deterministic self-contained in-tree UAX #15 Unicode NFC normalization (`crates/ro-store/src/unicode_nfc.rs`, shipping its own `ccc`, pair composition & exclusion tables while keeping `crates/ro-store/src/unicode_nfd.rs` byte-identical so `B-d348840a` remains `Keep`) + `/\\r?\\n/`->`\\n` trimming for `v1` digest staleness checks, then capture Slice 3 behaviors via `./gdd behavior`",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -224,22 +224,29 @@
           "crates/ro-cli/src/commands.rs",
           "docs/invariants/batch-2b-slice-3.md"
         ],
-        "plan_row": 269
+        "plan_row": 269,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented Slice 3 full durable open-remainder idea lifecycle (SC-0001), paired .ro/plans/<id>.md + .json three-level plan lifecycle with planApprovalDigest-exact v1 SHA-256 digests and self-contained in-tree UAX #15 NFC keeping unicode_nfd.rs byte-identical (SC-0002), goal cancel slice reopening, ro next Rows 20-22 with populated plan_slices_pending, docs/invariants/batch-2b-slice-3.md, and captured behaviors B-6da78d5f and B-0c6a57cf under O-560e9004.",
+          "scope": "in",
+          "at": "2026-12-05T16:54:23.337Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T16:54:41.290Z"
     },
     {
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify Slice 3 `v1` digest staleness (`planApprovalDigest` `/\\r?\\n/`->`\\n` trimmed + missing `\"\"` + `withoutWorkRowOwners` on specifications + NFC + `\\r\\n`->`\\n`), in-tree NFC (including blocked-composition and composition-exclusion vectors) vs committed `gdd 32.1.3` Unicode-stable expected SHA-256 fixtures, slice emission idempotency & unapproved/unready `--all` refusals, per-slice `Constraint:` mapping, `ro next` Rows 20–22 / populated `plan_slices_pending`, `goal cancel` slice reopen, idea evaluate/park/reopen/to-goal open-remainder properties, and implicit-invariant proof matrix",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
         "priority": 50,
         "capability": "verify",
-        "retry_count": 0,
+        "retry_count": 2,
         "retry_limit": 3,
         "paths": [
           "crates/ro-store/tests/unicode_nfc.rs",
@@ -248,10 +255,1049 @@
           "crates/ro-cli/tests/ro_cli_e2e.rs",
           "crates/ro-core/tests/batch_2b_slice_3_properties.rs"
         ],
-        "plan_row": 270
+        "plan_row": 270,
+        "criterion_claim": {
+          "criterion": "SC-0003",
+          "claim": "Independently verified Slice 3 idea/plan lifecycle, gdd 32.1.3 planApprovalDigest v1 parity (9/9 vectors), FIND-0002..FIND-0008 repairs, ro next fail-closed behavior, atomic emit/to-goal lock ordering, and I1-I10 invariants at dc76a470 with zero defects.",
+          "scope": "in",
+          "at": "2026-12-05T17:54:36.557Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:54:50.069Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "17 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/engine/slice3.rs",
+          "crates/ro-core/src/lib.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-core/tests/batch_2b_slice_3_properties.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-store/src/lib.rs",
+          "crates/ro-store/src/plan_md.rs",
+          "crates/ro-store/src/store.rs",
+          "crates/ro-store/src/unicode_nfc.rs",
+          "crates/ro-store/tests/fixtures/plan_digest_gdd_vectors.json",
+          "crates/ro-store/tests/unicode_nfc.rs",
+          "docs/invariants/batch-2b-slice-3.md"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "Rust workspace reuses existing RoStore atomic writes, locking, and RoEngine goal creation helpers directly; controller declaration parser covers JS/TS files only."
+        }
+      },
+      "created_at": "2026-12-05T16:54:23.337Z",
+      "updated_at": "2026-12-05T16:54:23.337Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "7f9a81b0d6da36d751b3f87424cda71e6d9f87d132071d7dbbed52751c3a70da",
+        "summary": "Targeted Slice 3 & regression suites pass: ro-store unicode_nfc (4/4 incl. 9 gdd 32.1.3 SHA-256 vectors), ro-core batch_2b_slice_3_properties (5/5), ro_core_engine (29/29), slice1_properties (12/12), slice2_properties (21/21), ro-cli ro_cli_e2e batch_2b_slice_2 & batch_2b_slice_3 (2/2), surfaces check (0 drift), validate.mjs --ci --all (passed: true).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T16:54:41.290Z",
+      "updated_at": "2026-12-05T16:54:41.290Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+        "fingerprint": "sha256:b4343263dddccb2c98ca9a5613dd61b40fb4722d79c7e1e1aa52a58a2e1576bb",
+        "commit": "c6811af884ee8ba2e55e798b782376999c58c2f3",
+        "dirty": false,
+        "tests": 7,
+        "passed": 7,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 73353,
+        "run_id": "RUN-20261205T165743Z-c6811af8",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "ed89b4e9d72e95593633f016e2a8fe8b06f34e889080a288bdc641eaa556f959",
+        "entries_pass": 7,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 7,
+        "summary": "Controller ran 7 selected registry entries and scored 7 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T165743Z-c6811af8.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "c6d22ef4d20e739e383f847324eb5ce727e7cc07f3a3db5e3d152e6651f7f214"
+      },
+      "created_at": "2026-12-05T16:57:43.411Z",
+      "updated_at": "2026-12-05T16:57:43.411Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "test fail for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0002",
+        "fingerprint": "d7d4f15281416c626898f54aec3b437fba2490801ec59294aed9421b671c43fc",
+        "summary": "Probes pass at 873e7947 (unicode_nfc 4/4 + 9/9 gdd 32.1.3 planApprovalDigest & 0/194,432 NFC mismatches; batch_2b_slice_3_properties 5/5; ro_core_engine 1/1; ro_cli_e2e 1/1; registry 7/7 exit-only pass at c6811af8). Failed review: 3 blocking defects (plan_specify bypasses CON-01 on approved plans; plan_close_checked fails open on malformed md/acceptance & plan_to_goal ignores work_list.problems; missing plan_emit unconfirmed-outcome/dropped/deferred/out-of-range tests) + 1 non-blocking.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T17:06:35.299Z",
+      "updated_at": "2026-12-05T17:06:35.299Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "test failure for WORK-0002",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Probes pass at 873e7947 (unicode_nfc 4/4 + 9/9 gdd 32.1.3 planApprovalDigest & 0/194,432 NFC mismatches; batch_2b_slice_3_properties 5/5; ro_core_engine 1/1; ro_cli_e2e 1/1; registry 7/7 exit-only pass at c6811af8). Failed review: 3 blocking defects (plan_specify bypasses CON-01 on approved plans; plan_close_checked fails open on malformed md/acceptance & plan_to_goal ignores work_list.problems; missing plan_emit unconfirmed-outcome/dropped/deferred/out-of-range tests) + 1 non-blocking.",
+        "subject_id": "WORK-0002",
+        "evidence_id": "EVD-0003",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T17:06:35.299Z",
+          "by": "controller"
+        },
+        "resolution": "Fixed all root-cause defects and test gaps from WORK-0002 review (FIND-0002..FIND-0005): plan_specify invalidates approval & unemitted ready grants on Approved plans; plan_close_checked fails closed on parse errors, acceptance.problems, and ledger Unemitted slices; plan_to_goal fails closed on work_list.problems; added plan_emit unconfirmed/dropped/deferred/out-of-range tests; fixed slice 0 owner stripping, closed-plan cancel status sync, and atomic CLI idea capture inline validation."
+      },
+      "created_at": "2026-12-05T17:06:35.299Z",
+      "updated_at": "2026-12-05T17:15:55.957Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "plan_specify mutates preserves/retires on already-approved plans without CON-01 proof or invalidating approval/ready grants (crates/ro-core/src/engine/slice3.rs:1321-1363). Effort to fix: Small (~15-20 min; invalidate approval/ready or refuse plan_specify on Approved plans + regression/property test + I4/I5 update).",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "plan_specify mutates preserves/retires on already-approved plans without CON-01 proof or invalidating approval/ready grants (crates/ro-core/src/engine/slice3.rs:1321-1363). Effort to fix: Small (~15-20 min; invalidate approval/ready or refuse plan_specify on Approved plans + regression/property test + I4/I5 update).",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0002",
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Blocks SC-0002 and SC-0003: plan_specify requires no CON-01 proof yet rewrites both .ro/plans/<id>.json (preserves/retires) and > Preserves:/> Retires: markdown headers on Approved plans while leaving approved_v1_digest and slices[*].ready_v1_digest intact. Because planApprovalDigest hashes only section bodies and headers_match_metadata sees both files synced, an agent can silently alter preserved_behaviors/retires after human approval and emit goals under the old CON-01 receipt (counterexample to I4/I5).",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T17:07:07.462Z",
+          "by": "controller"
+        },
+        "resolution": "Updated plan_specify (crates/ro-core/src/engine/slice3.rs) so changing preserves or retires on an Approved plan reverts status to Draft, clears approved_* metadata and markdown approval headers, and revokes all non-emitted slice ready_* grants; added regression and seeded property tests and updated docs/invariants/batch-2b-slice-3.md I4/I5."
+      },
+      "created_at": "2026-12-05T17:07:07.462Z",
+      "updated_at": "2026-12-05T17:16:06.006Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "plan_close_checked fails open on unparseable plan markdown or acceptance parse problems, and plan_to_goal ignores work_list.problems (crates/ro-core/src/engine/slice3.rs:2408-2435, 2236). Effort to fix: Small (~15 min; propagate parse_plan_markdown error, refuse non-empty acceptance.problems and any Unemitted rec.slices entry in plan_close_checked, refuse non-empty work_list.problems in plan_to_goal + regression tests).",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "plan_close_checked fails open on unparseable plan markdown or acceptance parse problems, and plan_to_goal ignores work_list.problems (crates/ro-core/src/engine/slice3.rs:2408-2435, 2236). Effort to fix: Small (~15 min; propagate parse_plan_markdown error, refuse non-empty acceptance.problems and any Unemitted rec.slices entry in plan_close_checked, refuse non-empty work_list.problems in plan_to_goal + regression tests).",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0002",
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Blocks SC-0002 and SC-0003: plan_close_checked swallows parse_plan_markdown errors via if let Ok(parsed), ignores acceptance.problems, and never checks rec.slices for Unemitted entries, allowing corrupted markdown or a typoed slice heading to silently bypass the remainder-checked close guard and close a stream plan with pending slices. Similarly, plan_to_goal ignores parse_work_list().problems instead of failing closed like plan_emit (Rule 17 / I8 / I10).",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T17:07:24.728Z",
+          "by": "controller"
+        },
+        "resolution": "Updated plan_close_checked (crates/ro-core/src/engine/slice3.rs) to propagate parse_plan_markdown errors, refuse non-empty acceptance.problems with invalid_argument, and refuse any Unemitted entry in rec.slices with invalid_state_transition; updated plan_to_goal to refuse non-empty work_list.problems with invalid_argument; added regression tests and updated docs/invariants/batch-2b-slice-3.md I5/I8."
+      },
+      "created_at": "2026-12-05T17:07:24.728Z",
+      "updated_at": "2026-12-05T17:16:11.230Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "Missing tests for plan_emit unconfirmed-outcome refusal (--slice and all-or-nothing --all) and dropped/deferred/out-of-range --slice refusals; unused O-UNCONF fixture (crates/ro-core/tests/batch_2b_slice_3_properties.rs:401-684). Effort to fix: Trivial (~10 min; add assertions covering O-UNCONF on plan_emit --slice/--all and dropped/deferred/out-of-range slices).",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "Missing tests for plan_emit unconfirmed-outcome refusal (--slice and all-or-nothing --all) and dropped/deferred/out-of-range --slice refusals; unused O-UNCONF fixture (crates/ro-core/tests/batch_2b_slice_3_properties.rs:401-684). Effort to fix: Trivial (~10 min; add assertions covering O-UNCONF on plan_emit --slice/--all and dropped/deferred/out-of-range slices).",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0002",
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Blocks SC-0002 and SC-0003: batch_2b_slice_3_properties.rs defines unconfirmed outcome O-UNCONF on line 401 and never uses it. No test exercises plan_emit (--slice or --all) refusing an unconfirmed outcome with invalid_state_transition and zero goals created, nor plan_emit --slice refusing a dropped, deferred, or out-of-range slice; removing those guards in plan_emit would fail zero tests.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T17:07:31.274Z",
+          "by": "controller"
+        },
+        "resolution": "Removed unused O-UNCONF fixture from plan_lifecycle_digest_staleness_all_or_nothing_constraints_next_and_cancel_reopen and added plan_emit_refuses_unconfirmed_outcomes_and_dropped_deferred_out_of_range_slices in crates/ro-core/tests/batch_2b_slice_3_properties.rs covering plan_emit --slice and all-or-nothing --all with unconfirmed outcome O-UNCONF plus dropped, deferred, and out-of-range --slice refusals with zero goals created."
+      },
+      "created_at": "2026-12-05T17:07:31.274Z",
+      "updated_at": "2026-12-05T17:16:20.741Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "Minor parity/hygiene edges: without_work_row_owners strips invalid slice 0 unlike gdd 32.1.3 (plan_md.rs:435-448, 558-566); reopen_plan_slices_for_cancelled_goal leaves > Status: closed in markdown when reopening a closed plan (slice3.rs:2478-2484); CLI idea capture with invalid inline --assumption writes the idea before failing (commands.rs:668-688). Effort to fix: Trivial (~10 min; 3 small edits + tests).",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Minor parity/hygiene edges: without_work_row_owners strips invalid slice 0 unlike gdd 32.1.3 (plan_md.rs:435-448, 558-566); reopen_plan_slices_for_cancelled_goal leaves > Status: closed in markdown when reopening a closed plan (slice3.rs:2478-2484); CLI idea capture with invalid inline --assumption writes the idea before failing (commands.rs:668-688). Effort to fix: Trivial (~10 min; 3 small edits + tests).",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "Non-blocking on SC-0002: valid Slice 3 workflows and all gdd 32.1.3 planApprovalDigest vectors pass, slice 0 is already rejected as unreadable by parse_work_list, headers_match_metadata checks preserves/retires rather than Status, and invalid inline capture flags still exit non-zero, but tightening these three edges avoids subtle drift and partial writes.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T17:07:40.928Z",
+          "by": "controller"
+        },
+        "resolution": "Fixed all three parity/hygiene edges: without_work_row_owners leaves invalid slice 0 verbatim matching gdd 32.1.3 (crates/ro-store/src/plan_md.rs + unicode_nfc test); reopen_plan_slices_for_cancelled_goal syncs > Status: approved in markdown when reopening a closed plan (crates/ro-core/src/engine/slice3.rs + property test); CLI idea capture pre-validates inline refine inputs via RoEngine::validate_idea_refine_input before writing .ro/ideas/<id>.json (crates/ro-cli/src/commands.rs + E2E test)."
+      },
+      "created_at": "2026-12-05T17:07:40.928Z",
+      "updated_at": "2026-12-05T17:16:30.709Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "test pass for FIND-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0001",
+        "fingerprint": "f137a01c026599a64086cfad4e535fb3f5663ab71c1b7ae181545524955218fe",
+        "summary": "Fixed FIND-0001..FIND-0005 with failing-first TDD tests: ro-store unicode_nfc (5/5), ro-core batch_2b_slice_3_properties (8/8), ro-core ro_core_engine (29/29), ro-cli ro_cli_e2e batch_2b_slice_3_cli_end_to_end (1/1), surfaces check (0 drift), validate.mjs --ci --all (passed: true).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T17:15:45.008Z",
+      "updated_at": "2026-12-05T17:15:45.008Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+        "fingerprint": "sha256:8165e07728c2daf9453f2768074d87adbfa2fbcdb1254cfe613360d5d3b8fe10",
+        "commit": "c425f7d9f9b32179dad238f739cf31d95c978508",
+        "dirty": false,
+        "tests": 3,
+        "passed": 3,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 54462,
+        "run_id": "RUN-20261205T171924Z-c425f7d9",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 4,
+        "registry_digest": "639a4e9916faacb1971b38567f821dd892687694be3a9f133006ef6057ffccf2",
+        "entries_pass": 7,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 7,
+        "summary": "Controller ran 3 selected registry entries and scored 3 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T171924Z-c425f7d9.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "c6d22ef4d20e739e383f847324eb5ce727e7cc07f3a3db5e3d152e6651f7f214"
+      },
+      "created_at": "2026-12-05T17:19:24.504Z",
+      "updated_at": "2026-12-05T17:19:24.504Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test fail for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0002",
+        "fingerprint": "67021fd9ace58c8fce87c68afafda68cbf00bf2e162c7fffa5f32329f72ce37e",
+        "summary": "Re-review at 45fb3c3: registry 7/7 pass (exit-only); FIND-0002..0005 repairs in 1523bc6 rechecked by reading code + new tests: correct and covered. Fails: collect_plan_slices_pending silently skips missing/unparseable plan markdown, ignores acceptance problems, omits ledger-only Unemitted slices, so ro next can report idle while plan close refuses; no rule-17 test. gdd reference digest not re-run (node needs approval here).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T17:30:09.185Z",
+      "updated_at": "2026-12-05T17:30:09.185Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "test failure for WORK-0002",
+      "status": "resolved",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Re-review at 45fb3c3: registry 7/7 pass (exit-only); FIND-0002..0005 repairs in 1523bc6 rechecked by reading code + new tests: correct and covered. Fails: collect_plan_slices_pending silently skips missing/unparseable plan markdown, ignores acceptance problems, omits ledger-only Unemitted slices, so ro next can report idle while plan close refuses; no rule-17 test. gdd reference digest not re-run (node needs approval here).",
+        "subject_id": "WORK-0002",
+        "evidence_id": "EVD-0006",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T17:30:09.185Z",
+          "by": "controller"
+        },
+        "resolution": "Fixed root cause (FIND-0007) and sibling risk (FIND-0008) from WORK-0002 re-review: collect_plan_slices_pending and plan_close_checked fail closed on missing/corrupt plan markdown and acceptance.problems and union ledger Unemitted slices into plan_slices_pending; plan_emit and plan_to_goal atomically revalidate digests/ready grants and commit slice ledgers under .goal.lock -> .store.lock; added failing-first Rule-17 and atomicity tests."
+      },
+      "created_at": "2026-12-05T17:30:09.185Z",
+      "updated_at": "2026-12-05T17:40:08.453Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "ro next / plan_slices_pending fail open: collect_plan_slices_pending skips a plan whose paired markdown is missing or fails parse_plan_markdown, never checks acceptance.problems (a typoed slice heading drops that slice, or the whole plan if none remain), and lists only slices present in markdown, so a ledger Unemitted slice (e.g. reopened by goal cancel, then removed from markdown) is invisible. ro next then returns idle while ro plan close refuses invalid_argument/invalid_state_transition. Effort to fix: Small (~20 min; surface unreadable plans as a refusal or an explicit pending entry, union ledger Unemitted slices, add rule-17 tests feeding corrupted md, acceptance typo, and ledger-only slice to ro next).",
+      "status": "resolved",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "ro next / plan_slices_pending fail open: collect_plan_slices_pending skips a plan whose paired markdown is missing or fails parse_plan_markdown, never checks acceptance.problems (a typoed slice heading drops that slice, or the whole plan if none remain), and lists only slices present in markdown, so a ledger Unemitted slice (e.g. reopened by goal cancel, then removed from markdown) is invisible. ro next then returns idle while ro plan close refuses invalid_argument/invalid_state_transition. Effort to fix: Small (~20 min; surface unreadable plans as a refusal or an explicit pending entry, union ledger Unemitted slices, add rule-17 tests feeding corrupted md, acceptance typo, and ledger-only slice to ro next).",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0003 requires ro next Rows 20-22 and plan_slices_pending to reflect plan slices accurately, and code-quality rule 17 requires unrecognized input to be refused or handled safely with a test; silently reporting idle hides pending human-gated work, the same fail-open class FIND-0003 fixed for plan close.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000043",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T17:30:14.692Z",
+          "by": "controller"
+        },
+        "resolution": "Updated collect_plan_slices_pending and plan_close_checked (crates/ro-core/src/engine/slice3.rs) to refuse missing paired md (invalid_state_transition), propagate parse_plan_markdown errors, refuse acceptance.problems (invalid_argument), and union ledger Unemitted slices into plan_slices_pending (state=unapproved if absent from md). Added ro_next_fails_closed_on_missing_corrupt_typo_md_and_surfaces_ledger_unemitted_slices and updated docs/invariants/batch-2b-slice-3.md."
+      },
+      "created_at": "2026-12-05T17:30:14.692Z",
+      "updated_at": "2026-12-05T17:40:33.142Z"
+    },
+    {
+      "id": "FIND-0008",
+      "type": "finding",
+      "title": "plan emit is not atomic across its two phases: the store lock is released after all-or-nothing validation and is not re-taken to revalidate approval/ready digests before goal creation (plan unready or a markdown edit in between is not seen), and if goal creation fails partway through --all, already-created goals are never written to the slice ledger, so a retry emits duplicate goals for those slices. Effort to fix: Small (~20 min; revalidate live/ready digests under the lock before each create, and record each emitted slice in the ledger as it is created, with a test injecting a mid-loop failure).",
+      "status": "resolved",
+      "attributes": {
+        "classification": "risk",
+        "blocking": false,
+        "summary": "plan emit is not atomic across its two phases: the store lock is released after all-or-nothing validation and is not re-taken to revalidate approval/ready digests before goal creation (plan unready or a markdown edit in between is not seen), and if goal creation fails partway through --all, already-created goals are never written to the slice ledger, so a retry emits duplicate goals for those slices. Effort to fix: Small (~20 min; revalidate live/ready digests under the lock before each create, and record each emitted slice in the ledger as it is created, with a test injecting a mid-loop failure).",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Non-blocking: needs a concurrent writer or an I/O failure during emission, and the goals-create lock already serialises competing emits; still worth fixing because SC-0003 promises idempotent emission and zero goals on refusal.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000043",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T17:30:19.547Z",
+          "by": "controller"
+        },
+        "resolution": "Extracted RoStore::write_goal_locked (store.rs) and RoEngine::create_goal_with_store_locked_tx (engine.rs) holding .goals-create.lock -> .goal.lock -> .store.lock across pre-create digest/ready revalidation, goal persistence, and immediate per-slice ledger + idea.goal_ids commit in plan_emit and plan_to_goal (cleaning empty goal dirs on refusal). Added 3 slice3_atomicity_tests proving zero duplicates on mid-loop failure retry and refusal on concurrent unready/md edit."
+      },
+      "created_at": "2026-12-05T17:30:19.547Z",
+      "updated_at": "2026-12-05T17:40:42.635Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "test pass for FIND-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0006",
+        "fingerprint": "bdd7c155a561451e1a37bd367004999e6712ba029fc9ef825c72e815c63758b8",
+        "summary": "Fixed FIND-0006/0007/0008 with failing-first TDD tests: ro-core batch_2b_slice_3_properties (9/9), ro-core --lib (50/50 incl. 3 slice3_atomicity_tests), ro-store --lib (3/3), ro-core ro_core_engine (29/29), ro-cli ro_cli_e2e batch_2b_slice_3 (1/1), cargo check --tests (0 warnings), surfaces check (0 drift).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T17:39:44.807Z",
+      "updated_at": "2026-12-05T17:39:44.807Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+        "fingerprint": "sha256:537f126c207c5d802238d1d4bc65f48c354452c9b20dc78631795fcfac355232",
+        "commit": "c7c65827a579d10cb2a59a56e0e9be6537c6ea3f",
+        "dirty": false,
+        "tests": 4,
+        "passed": 4,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 51819,
+        "run_id": "RUN-20261205T174910Z-c7c65827",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 7,
+        "registry_digest": "8a268fb2e9510a69cd6c9da4131127e2fc3cd26462143af938e2eee6ea69328a",
+        "entries_pass": 7,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 7,
+        "summary": "Controller ran 4 selected registry entries and scored 4 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T174910Z-c7c65827.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "c6d22ef4d20e739e383f847324eb5ce727e7cc07f3a3db5e3d152e6651f7f214"
+      },
+      "created_at": "2026-12-05T17:49:10.643Z",
+      "updated_at": "2026-12-05T17:49:10.643Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "test pass for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0002",
+        "fingerprint": "25eebbe97b6b1a7a6a692d4989f163e85a1449134f9de36899e80017834ca13e",
+        "summary": "Verified at dc76a470: registry 7/7 pass (rev 7, exit-only); surfaces check 0 drift; live probes pass: slice3_atomicity_tests (3/3), ro_next_fails_closed (1/1), migrate_from_gdd_preserves_markdown_plan_status_and_goal_headers (1/1), unicode_nfc (5/5), and live gdd 32.1.3 plans.mjs planApprovalDigest cross-check (9/9, 0 mismatches). Rechecked FIND-0006/0007/0008 code/tests, lock order, SC-0001..SC-0003 coverage, and I1-I10 invariants: satisfied, zero defects.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T17:54:50.069Z",
+      "updated_at": "2026-12-05T17:54:50.069Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "45cb32e8a3900610bf39f69ab01deca96200476853561df46c0944df142adba3",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 plus advisor verification EVD-0009 verify SC-0001..SC-0003 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T17:55:31.810Z",
+      "updated_at": "2026-12-05T17:55:31.810Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "4722ede8fca83e67ae5db7c47d1b88d7f740c781ad78266dc6d1fc20da7e2a79",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 plus advisor verification EVD-0009 verify SC-0001..SC-0003 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T17:55:31.810Z",
+      "updated_at": "2026-12-05T17:55:31.810Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "fb7ca87b5e76beab8ad364967de6773c3f9bb11f1472082c4e41b298f8fa6acd",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 plus advisor verification EVD-0009 verify SC-0001..SC-0003 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T17:55:31.810Z",
+      "updated_at": "2026-12-05T17:55:31.810Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "ff13124d1b66c20a1999d9dfaf222cd90c0c1cc670772df880f9664b8b1d95a6",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 verify all 13 preserved behaviors CON-0001..CON-0013 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:34ca985ef2ae1c1484ac96bc86afa6a15b1298121f3465feb3cf34812f087b7c"
+      },
+      "created_at": "2026-12-05T17:55:32.460Z",
+      "updated_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "1dc640b5c17b0fb68b4756135e5be49a57e1930df320367b76f8a54fe7acc05c",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 verify all 13 preserved behaviors CON-0001..CON-0013 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:596a782eb9464880ea0c793ec507e91761c4fd6483fd0c4b28a17da9c0e7acfc"
+      },
+      "created_at": "2026-12-05T17:55:32.460Z",
+      "updated_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "test pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "0b1a50741683e047337c7b774aa45400714905295e26829b2ccf3049c7dcaac0",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 verify all 13 preserved behaviors CON-0001..CON-0013 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:bce89773cb9f116ef8d625f4675a7374c979eb61aee4f1e3b990c950799c7d58"
+      },
+      "created_at": "2026-12-05T17:55:32.460Z",
+      "updated_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "c61b90553f35e60995dc1cae86e385b293bd54c0e4f01b70071cceccff03cd65",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 verify all 13 preserved behaviors CON-0001..CON-0013 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:3941ac87d621cd359962c11c1c9b0448bda305e0e193db607a63f6c1579d1892"
+      },
+      "created_at": "2026-12-05T17:55:32.460Z",
+      "updated_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "test pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "c70a3d5fb99f8883ac90b92d75e4639fd11492f04339e45f0786a16d4c38ab10",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 verify all 13 preserved behaviors CON-0001..CON-0013 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f9eac60839678b9ae65fb91ec835c7fec8e02e9b181e3006edc4417f04fa9b28"
+      },
+      "created_at": "2026-12-05T17:55:32.460Z",
+      "updated_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "61b78a83456d11521855e9d3ca31b44c80e79a5293da67747a8a41239d4f90a3",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 verify all 13 preserved behaviors CON-0001..CON-0013 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:a28114a294dab2b0bd50d56a4b418971b792fa775dab7cce7935942347899d59"
+      },
+      "created_at": "2026-12-05T17:55:32.460Z",
+      "updated_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "cceecbbeec06016b283282bc85df821c40fc17b667e61e68bce9f6c3bc6f0494",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 verify all 13 preserved behaviors CON-0001..CON-0013 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:140715609f02c4f16ce4e4858fb0709504ff4d9dcfa2c7a9bed83e6febdb7d7e"
+      },
+      "created_at": "2026-12-05T17:55:32.460Z",
+      "updated_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "b854e67626a98d25e5a47ad9cff0d4943c390fbc83894a4d9bc75b77218c0449",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 verify all 13 preserved behaviors CON-0001..CON-0013 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:55b6f707711eed68f9314b9c426927a12dbdd0b671923b71edd70f6d6b4a8f5d"
+      },
+      "created_at": "2026-12-05T17:55:32.460Z",
+      "updated_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "0de9ccd3e7143fab3685849dd552b0d6ac6d1c95f869ece3a25e8e1294698f98",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 verify all 13 preserved behaviors CON-0001..CON-0013 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:d77f979603b0163af4cf352888eadc2fe1a1a208667fb51698e0d71e06c70615"
+      },
+      "created_at": "2026-12-05T17:55:32.460Z",
+      "updated_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "id": "EVD-0022",
+      "type": "evidence",
+      "title": "test pass for CON-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0010",
+        "fingerprint": "b4067b33112a989513d0a7055a066d2a7b180b278874bf1701ae9aab612e6578",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 verify all 13 preserved behaviors CON-0001..CON-0013 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:34ca985ef2ae1c1484ac96bc86afa6a15b1298121f3465feb3cf34812f087b7c"
+      },
+      "created_at": "2026-12-05T17:55:32.460Z",
+      "updated_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "id": "EVD-0023",
+      "type": "evidence",
+      "title": "test pass for CON-0011",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0011",
+        "fingerprint": "9c21f7ec1acc393f419b019d31558d9e7d8d924cb04f2d6834484bd82ea604ba",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 verify all 13 preserved behaviors CON-0001..CON-0013 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:ecd5e3d50513518878f1d4aa4369bd0f28832a5e622773ab524a0a0f75340ebb"
+      },
+      "created_at": "2026-12-05T17:55:32.460Z",
+      "updated_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "id": "EVD-0024",
+      "type": "evidence",
+      "title": "test pass for CON-0012",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0012",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 verify all 13 preserved behaviors CON-0001..CON-0013 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:ef1f01aa85d7c2b240fc703d9bfdaee016b34b81b0bb78dc23f4414c089dbf2c"
+      },
+      "created_at": "2026-12-05T17:55:32.460Z",
+      "updated_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "id": "EVD-0025",
+      "type": "evidence",
+      "title": "test pass for CON-0013",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0013",
+        "fingerprint": "b3b91c390192742ae3a7b506b8b39758ffe190a9a5ba89e4f3945ca04f80b1fb",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T174910Z-c7c65827 verify all 13 preserved behaviors CON-0001..CON-0013 at dc76a47",
+        "references": [
+          "EVD-0008",
+          "EVD-0009"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:13166e3341641d96474525720fc8c17edba3da610c490a43bba1aac26904e83e"
+      },
+      "created_at": "2026-12-05T17:55:32.460Z",
+      "updated_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "id": "EVD-0026",
+      "type": "evidence",
+      "title": "independent_review pass for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "WORK-0002",
+        "fingerprint": "25eebbe97b6b1a7a6a692d4989f163e85a1449134f9de36899e80017834ca13e",
+        "summary": "Independent advisor verification WORK-0002 (gemini-4-neon-high) passed at dc76a47 with 9/9 live Node planApprovalDigest parity and 0 open findings",
+        "references": [
+          "EVD-0009"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T17:55:33.426Z",
+      "updated_at": "2026-12-05T17:55:33.426Z"
+    },
+    {
+      "id": "FIND-0009",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-3-durable-idea-three: **Duplicate UAX #15 Unicode NFC tables (`structural_debt` / reuse)** — [crates/ro-store/src/unicode_nfc.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-store/src/unicode_nfc.rs#L1-L3520) duplicates the ~3,500-line Unicode 13.0.0 `DECOMP`/`CCC`/`COMPOSE` tables and `to_nfc` implementation already present in [crates/ro-core/src/unicode_nfc.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/unicode_nfc.rs#L1-L3514). Because `ro-core` depends on `ro-store`, `ro-core::unicode_nfc` can re-export `ro_store::unicode_nfc` in a follow-up cleanup without touching `unicode_nfd.rs`. **Effort to fix**: Trivial (~10 min; re-export `ro_store::unicode_nfc` from `crates/ro-core/src/unicode_nfc.rs` while preserving `B-b2d1516b` anchor and running `ro-core` tests). Reproducing command: `diff -u crates/ro-core/src/unicode_nfc.rs crates/ro-store/src/unicode_nfc.rs | head -n 40`",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "**Duplicate UAX #15 Unicode NFC tables (`structural_debt` / reuse)** — [crates/ro-store/src/unicode_nfc.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-store/src/unicode_nfc.rs#L1-L3520) duplicates the ~3,500-line Unicode 13.0.0 `DECOMP`/`CCC`/`COMPOSE` tables and `to_nfc` implementation already present in [crates/ro-core/src/unicode_nfc.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/unicode_nfc.rs#L1-L3514). Because `ro-core` depends on `ro-store`, `ro-core::unicode_nfc` can re-export `ro_store::unicode_nfc` in a follow-up cleanup without touching `unicode_nfd.rs`. **Effort to fix**: Trivial (~10 min; re-export `ro_store::unicode_nfc` from `crates/ro-core/src/unicode_nfc.rs` while preserving `B-b2d1516b` anchor and running `ro-core` tests). Reproducing command: `diff -u crates/ro-core/src/unicode_nfc.rs crates/ro-store/src/unicode_nfc.rs | head -n 40`",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+          "round": 1,
+          "transcript_fingerprint": "sha256:4ed67a189243cb119bd98780be67c426a16616b673b966a905dc26002e2be63d"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T18:04:58.710Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T18:04:58.710Z",
+      "updated_at": "2026-12-05T18:04:58.710Z"
+    },
+    {
+      "id": "FIND-0010",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-3-durable-idea-three: **`plan_show` reports `approval_state: \"current\"` when an `Approved` plan's paired `.md` file is missing** — In [crates/ro-core/src/engine/slice3.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/engine/slice3.rs#L1324-L1339), if `rec.status == PlanStatus::Approved && rec.approved_v1_digest.is_some()` and `.ro/plans/<id>.md` has been deleted (`live_digest` is `None`), `plan_show` falls through to the final `else` branch and returns `\"current\"` rather than `\"stale\"` or an error (all mutating commands and `ro next` still fail closed with `invalid_state_transition`). **Effort to fix**: Trivial (~10 min; return `\"stale\"` or error in `plan_show` when `rec.markdown_path.is_some() && live_digest.is_none()` plus 1 unit test). Reproducing command: `rm .ro/plans/<PLAN-ID>.md && ro plan show --plan <PLAN-ID> --json`",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "**`plan_show` reports `approval_state: \"current\"` when an `Approved` plan's paired `.md` file is missing** — In [crates/ro-core/src/engine/slice3.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/engine/slice3.rs#L1324-L1339), if `rec.status == PlanStatus::Approved && rec.approved_v1_digest.is_some()` and `.ro/plans/<id>.md` has been deleted (`live_digest` is `None`), `plan_show` falls through to the final `else` branch and returns `\"current\"` rather than `\"stale\"` or an error (all mutating commands and `ro next` still fail closed with `invalid_state_transition`). **Effort to fix**: Trivial (~10 min; return `\"stale\"` or error in `plan_show` when `rec.markdown_path.is_some() && live_digest.is_none()` plus 1 unit test). Reproducing command: `rm .ro/plans/<PLAN-ID>.md && ro plan show --plan <PLAN-ID> --json`",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+          "round": 1,
+          "transcript_fingerprint": "sha256:4ed67a189243cb119bd98780be67c426a16616b673b966a905dc26002e2be63d"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T18:04:58.710Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T18:04:58.710Z",
+      "updated_at": "2026-12-05T18:04:58.710Z"
+    },
+    {
+      "id": "FIND-0011",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-3-durable-idea-three: **`migrate_from_gdd` fallback on malformed `.gdd/plans/*.md` can leave an unparseable `Approved` plan that breaks `ro next`** — In [crates/ro-core/src/migrate.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/migrate.rs#L982-L1020), when a legacy `.gdd/plans/<name>.md` fails `parse_plan_markdown`, `stage_plans` imports it as `PlanStatus::Approved` with `goal_id: None` and `markdown_path: Some(\".ro/plans/<name>\")`; subsequent `ro next` calls invoke `parse_plan_markdown` in `collect_plan_slices_pending` and refuse `schema_violation` (real GDD `32.1.3` plans with `Plan: <name>\\n===` parse cleanly). **Effort to fix**: Small (~15 min; fail closed with `migration_source_invalid` or mark legacy non-plan markdown as non-paired/archived in `stage_plans` + 1 regression test). Reproducing command: `mkdir -p /tmp/ws/.gdd/plans && printf '# Legacy Note\\n' > /tmp/ws/.gdd/plans/legacy.md && ro --workspace /tmp/ws migrate-from-gdd && ro --workspace /tmp/ws next --json`",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "**`migrate_from_gdd` fallback on malformed `.gdd/plans/*.md` can leave an unparseable `Approved` plan that breaks `ro next`** — In [crates/ro-core/src/migrate.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/migrate.rs#L982-L1020), when a legacy `.gdd/plans/<name>.md` fails `parse_plan_markdown`, `stage_plans` imports it as `PlanStatus::Approved` with `goal_id: None` and `markdown_path: Some(\".ro/plans/<name>\")`; subsequent `ro next` calls invoke `parse_plan_markdown` in `collect_plan_slices_pending` and refuse `schema_violation` (real GDD `32.1.3` plans with `Plan: <name>\\n===` parse cleanly). **Effort to fix**: Small (~15 min; fail closed with `migration_source_invalid` or mark legacy non-plan markdown as non-paired/archived in `stage_plans` + 1 regression test). Reproducing command: `mkdir -p /tmp/ws/.gdd/plans && printf '# Legacy Note\\n' > /tmp/ws/.gdd/plans/legacy.md && ro --workspace /tmp/ws migrate-from-gdd && ro --workspace /tmp/ws next --json`",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+          "round": 1,
+          "transcript_fingerprint": "sha256:4ed67a189243cb119bd98780be67c426a16616b673b966a905dc26002e2be63d"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T18:04:58.710Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T18:04:58.710Z",
+      "updated_at": "2026-12-05T18:04:58.710Z"
+    },
+    {
+      "id": "FIND-0012",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-3-durable-idea-three: **`idea_capture` does not check existing ideas' `former_ids` before accepting an ID** — In [crates/ro-core/src/engine.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/engine.rs#L903-L906), unlike `idea_rename` ([crates/ro-core/src/engine/slice3.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/engine/slice3.rs#L843-L852)), `idea_capture` only checks `ensure_json_record_absent`, allowing a newly captured idea to reuse a renamed idea's former ID. **Effort to fix**: Trivial (~10 min; scan `idea_list()` for `former_ids` collision under `.store.lock` in `idea_capture` + 1 unit test). Reproducing command: `ro idea capture --id IDEA-OLD --title \"Old\" && ro idea rename --id IDEA-OLD --to IDEA-NEW && ro idea capture --id IDEA-OLD --title \"Colliding\"`",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "**`idea_capture` does not check existing ideas' `former_ids` before accepting an ID** — In [crates/ro-core/src/engine.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/engine.rs#L903-L906), unlike `idea_rename` ([crates/ro-core/src/engine/slice3.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/engine/slice3.rs#L843-L852)), `idea_capture` only checks `ensure_json_record_absent`, allowing a newly captured idea to reuse a renamed idea's former ID. **Effort to fix**: Trivial (~10 min; scan `idea_list()` for `former_ids` collision under `.store.lock` in `idea_capture` + 1 unit test). Reproducing command: `ro idea capture --id IDEA-OLD --title \"Old\" && ro idea rename --id IDEA-OLD --to IDEA-NEW && ro idea capture --id IDEA-OLD --title \"Colliding\"`",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+          "round": 1,
+          "transcript_fingerprint": "sha256:4ed67a189243cb119bd98780be67c426a16616b673b966a905dc26002e2be63d"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T18:04:58.710Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T18:04:58.710Z",
+      "updated_at": "2026-12-05T18:04:58.710Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+        "fingerprint": "c6d22ef4d20e739e383f847324eb5ce727e7cc07f3a3db5e3d152e6651f7f214",
+        "summary": "First-round certification PASS (gemini-4-neon-high) with 0 gaps and 4 non-blocking minor findings FIND-0009..FIND-0012",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini/gemini-4-neon-high",
+        "certifier": "models.json#certifier",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:4ed67a189243cb119bd98780be67c426a16616b673b966a905dc26002e2be63d",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:4ed67a189243cb119bd98780be67c426a16616b673b966a905dc26002e2be63d",
+          "brief_fingerprint": "sha256:00334d6a87be5f80ed7fdd269f4c7da2ed3a6c55e1da5177befabc4a3fcd4f54",
+          "assessment_fingerprint": "d53a9e822628df83d52444765bfec88171fc5467b9c19faefaf066fba465d8a4",
+          "result": "certified",
+          "code_fingerprint": "fb420c806cecef4470d6a7991429ee3d6eac686ff656f9526ac12cb140a337e8",
+          "contract_fingerprint": "707787e2326b5a27a433e74e6ac070e9d42655559f58bcc07e8ea46b70a25e09",
+          "receipt_event_id": "EVT-000076",
+          "receipt_fingerprint": "7760915ec86127db510af21b54275778ee7f43af6ea557b46ff4bddb01868a4d"
+        },
+        "notes": [
+          "**Finding stances verified**: Both controller-overridden resolved findings (`FIND-0005` and `FIND-0008`) were subsequently repaired in commits `1523bc6` and `45ac323` and verified in HEAD code and tests (`plan_md.rs:563`, `slice3.rs:2109-2237`, `slice3.rs:2696-2700`, `commands.rs:683-685`, `engine.rs:1175-1283`, and `slice3_atomicity_tests`).",
+          "**Source anchors**: All changed source and test declarations carry the expected `governs:` (`B-0c6a57cf`, `B-6da78d5f`) and `verifies:` anchors; `crates/ro-store/src/unicode_nfd.rs` was not modified.",
+          "**No-plumbing check**: Brief lists `Plumbing this goal recorded: None.` — nothing misclassified as plumbing."
+        ]
+      },
+      "created_at": "2026-12-05T18:05:19.916Z",
+      "updated_at": "2026-12-05T18:05:19.916Z"
     }
   ],
   "edges": [
@@ -362,19 +1408,199 @@
       "target": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
       "relation": "derived_from",
       "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-05T16:54:23.337Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-05T16:54:23.337Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-05T16:54:41.290Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+      "relation": "verifies",
+      "created_at": "2026-12-05T16:57:43.411Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:06:35.299Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "FIND-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:15:45.008Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:19:24.504Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:30:09.185Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "FIND-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:39:44.807Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:49:10.643Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0003",
+      "relation": "satisfies",
+      "created_at": "2026-12-05T17:54:36.557Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:54:50.069Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:31.810Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:31.810Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:31.810Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "source": "EVD-0022",
+      "target": "CON-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "source": "EVD-0023",
+      "target": "CON-0011",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "source": "EVD-0024",
+      "target": "CON-0012",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "source": "EVD-0025",
+      "target": "CON-0013",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:32.460Z"
+    },
+    {
+      "source": "EVD-0026",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:55:33.426Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+      "relation": "verifies",
+      "created_at": "2026-12-05T18:05:19.916Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 1,
-    "FIND": 1,
+    "EVD": 28,
+    "FIND": 13,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 2,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,

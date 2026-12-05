@@ -5567,3 +5567,228 @@ fn custom_cli_coder_empty_read_only_allowed_and_before_you_accept_includes_secon
         accept_report.unlinked_behaviors
     );
 }
+
+// verifies: B-0c6a57cf
+#[test]
+fn batch_2b_slice_3_constraint_matching_header_drift_and_drop_guards() {
+    use ro_core::engine::{IdeaRefineInput, PlanCreateInput};
+    use ro_core::types::PlanSliceAction;
+
+    let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let clock = TestClock(1_796_500_000);
+    let tty = OkTtyReader;
+    let eng = RoEngine::init(
+        dir.path(),
+        "s3-edge",
+        Some("REPO-S3-EDGE".to_string()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .unwrap()
+    .with_tty_reader(&tty);
+
+    eng.area_add("AREA-1", "Core", "desc").unwrap();
+    eng.area_confirm(
+        "AREA-1",
+        "agent",
+        home.path(),
+        ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        },
+    )
+    .unwrap();
+    eng.outcome_add("O-A", "Outcome A", Some("AREA-1".to_string()), vec![])
+        .unwrap();
+    eng.outcome_confirm(
+        "O-A",
+        "agent",
+        home.path(),
+        ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        },
+    )
+    .unwrap();
+    eng.outcome_add("O-B", "Outcome B", Some("AREA-1".to_string()), vec![])
+        .unwrap();
+    eng.outcome_confirm(
+        "O-B",
+        "agent",
+        home.path(),
+        ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        },
+    )
+    .unwrap();
+
+    eng.idea_capture("IDEA-C", "Constraints Idea", "need", vec![])
+        .unwrap();
+    eng.idea_refine(
+        "IDEA-C",
+        IdeaRefineInput {
+            constraints: vec![
+                "Shared prefix: alpha rule".to_string(),
+                "Shared prefix: beta rule".to_string(),
+            ],
+            ..IdeaRefineInput::default()
+        },
+    )
+    .unwrap();
+
+    let plan = eng
+        .plan_create_paired(PlanCreateInput {
+            id: "PLAN-C".to_string(),
+            title: "Constraints Plan".to_string(),
+            idea_id: Some("IDEA-C".to_string()),
+            resolves: vec![],
+            summary: "test".to_string(),
+        })
+        .unwrap();
+
+    // 1. Ambiguous Constraint: fragment refuses with invalid_argument and zero goals created.
+    let md_ambig = r#"Plan: Constraints Plan
+===============================================================================
+
+> Status: draft
+> Idea: IDEA-C
+> Preserves: —
+> Retires: —
+
+## Concept
+
+C
+
+## Workflows
+
+W
+
+## Specifications
+
+### Acceptance criteria
+
+**Slice 1: Ambiguous**
+Outcome: O-A, O-B
+Constraint: Shared prefix
+1. Crit.
+"#;
+    fs::write(dir.path().join(".ro/plans/PLAN-C.md"), md_ambig).unwrap();
+    eng.plan_approve(
+        &plan.id,
+        "agent",
+        home.path(),
+        ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        },
+    )
+    .unwrap();
+    eng.plan_ready(
+        &plan.id,
+        1,
+        "agent",
+        home.path(),
+        ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        eng.plan_emit(&plan.id, Some(1), false, "agent")
+            .unwrap_err()
+            .code_str(),
+        "invalid_argument"
+    );
+    assert!(eng.goal_list().unwrap().is_empty());
+
+    // 2. Unmatched Constraint: fragment refuses with invalid_argument.
+    let md_unmatched = md_ambig.replace("Constraint: Shared prefix", "Constraint: nonexistent");
+    fs::write(dir.path().join(".ro/plans/PLAN-C.md"), &md_unmatched).unwrap();
+    eng.plan_approve(
+        &plan.id,
+        "agent",
+        home.path(),
+        ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        },
+    )
+    .unwrap();
+    eng.plan_ready(
+        &plan.id,
+        1,
+        "agent",
+        home.path(),
+        ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        eng.plan_emit(&plan.id, Some(1), false, "agent")
+            .unwrap_err()
+            .code_str(),
+        "invalid_argument"
+    );
+
+    // 3. Header/metadata Preserves drift refuses with approval_stale.
+    let md_drifted = md_unmatched
+        .replace("Constraint: nonexistent", "Constraint: alpha rule")
+        .replace("> Preserves: —", "> Preserves: B-DRIFT");
+    fs::write(dir.path().join(".ro/plans/PLAN-C.md"), &md_drifted).unwrap();
+    assert_eq!(
+        eng.plan_approve(
+            &plan.id,
+            "agent",
+            home.path(),
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .unwrap_err()
+        .code_str(),
+        "approval_stale"
+    );
+
+    // 4. Exact constraint match + secondary outcome O-B emitted cleanly, and plan drop refuses while goal is in-flight!
+    let md_ok = md_drifted.replace("> Preserves: B-DRIFT", "> Preserves: —");
+    fs::write(dir.path().join(".ro/plans/PLAN-C.md"), &md_ok).unwrap();
+    eng.plan_approve(
+        &plan.id,
+        "agent",
+        home.path(),
+        ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        },
+    )
+    .unwrap();
+    eng.plan_ready(
+        &plan.id,
+        1,
+        "agent",
+        home.path(),
+        ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        },
+    )
+    .unwrap();
+    let res = eng.plan_emit(&plan.id, Some(1), false, "agent").unwrap();
+    assert_eq!(res.emitted_goals.len(), 1);
+    assert_eq!(res.emitted_goals[0].goal.outcome_id, "O-A");
+    assert_eq!(res.emitted_goals[0].detail.secondary_outcomes, vec!["O-B"]);
+    assert_eq!(
+        res.emitted_goals[0].detail.constraints,
+        vec!["Shared prefix: alpha rule"]
+    );
+    assert_eq!(
+        eng.plan_drop(&plan.id, "try drop while active")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+    // Out-of-range slice action refused
+    assert_eq!(
+        eng.plan_slice_action(&plan.id, 99, PlanSliceAction::Drop, None)
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+}
+
