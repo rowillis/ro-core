@@ -240,13 +240,13 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify Slice 4 `.ro/tests.json` & targeted registry/`test all`/`test prune`/`test-inputs` dispatch, read-only rung write confinement (`ReadonlyHarnessViolation`), merge-gate `hooks install|run` (chained `pre-push`, `# ro-managed-hook` vs `# gdd-managed-hook`, `GITHEAD_<sha>`/`MERGE_HEAD`, WIP push skip, squash merge on `pre-push` to `main`), `ro models list|check|probe|resolve|set` (`--rung`) & `ro config` pinning, fault-injected `ExecutableFileBusy` (`ETXTBSY`) backoff (`<= 6` attempts + cap exhaustion), and implicit-invariant proof matrix",
-      "status": "failed",
+      "status": "ready",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
         "priority": 50,
         "capability": "verify",
-        "retry_count": 0,
+        "retry_count": 1,
         "retry_limit": 3,
         "paths": [
           "crates/ro-exec/tests/con03_exec.rs",
@@ -258,7 +258,7 @@
         "plan_row": 273
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T18:43:54.482Z"
+      "updated_at": "2026-12-05T18:59:04.771Z"
     },
     {
       "id": "SRC-0001",
