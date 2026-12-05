@@ -508,7 +508,7 @@
       "id": "FIND-0005",
       "type": "finding",
       "title": "CLI ro work done passes literal 'completed' when --claim/--why is omitted alongside --changed-paths, overwriting a prior work item claim instead of letting RoEngine::work_done preserve item.claim (crates/ro-cli/src/commands.rs); cmd_work unrecognized-subcommand help also omits waive. Effort to fix: Trivial (2 lines in commands.rs + 1 assertion in ro_cli_e2e.rs, ~5 min).",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -533,10 +533,11 @@
           },
           "at": "2026-12-05T14:01:37.607Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Passed trimmed summary directly to RoEngine::work_done in crates/ro-cli/src/commands.rs so omitting --claim/--why alongside --changed-paths preserves prior item.claim (while fresh items still default to 'completed' in engine), added 'waive' to cmd_work unrecognized-subcommand help, and added red-then-green regression assertions in crates/ro-cli/tests/ro_cli_e2e.rs (batch_2b_slice_2_cli_end_to_end)."
       },
       "created_at": "2026-12-05T14:01:37.607Z",
-      "updated_at": "2026-12-05T14:01:37.607Z"
+      "updated_at": "2026-12-05T14:20:57.856Z"
     },
     {
       "id": "EVD-0004",
@@ -571,6 +572,23 @@
       },
       "created_at": "2026-12-05T14:16:15.509Z",
       "updated_at": "2026-12-05T14:16:15.509Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test pass for FIND-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0005",
+        "fingerprint": "f826538cd5064240d78a58219d0c6faa18d46ffc2a5c4f58f208406cde752dae",
+        "summary": "TDD red-then-green in ro_cli_e2e.rs (failed before fix with claim='completed' instead of 'second pass'); after fix in crates/ro-cli/src/commands.rs: cargo test -p ro-cli --test ro_cli_e2e batch_2b_slice_2_cli_end_to_end -- --exact (1 passed) and batch_2a_slice_3_evidence_findings_and_work_lifecycle_e2e -- --exact (1 passed).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T14:20:41.822Z",
+      "updated_at": "2026-12-05T14:20:41.822Z"
     }
   ],
   "edges": [
@@ -729,11 +747,17 @@
       "target": "FIND-0004",
       "relation": "verifies",
       "created_at": "2026-12-05T14:16:15.509Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "FIND-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-05T14:20:41.822Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 6,
+    "EVD": 7,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,

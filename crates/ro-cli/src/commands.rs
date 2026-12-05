@@ -1303,9 +1303,8 @@ fn cmd_work(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                     "work done requires a non-empty --claim/--why summary or at least one --changed/--changed-paths path",
                 ));
             }
-            let claim = if summary.is_empty() { "completed" } else { summary };
             let actor = args.opt("actor").unwrap_or("cli");
-            let rec = engine.work_done(goal_id, work_id, changed, claim, actor)?;
+            let rec = engine.work_done(goal_id, work_id, changed, summary, actor)?;
             Ok(CommandOutput::new(
                 format!("Work {} done: {}", rec.id, rec.title),
                 json!({ "command": "work.done", "work": rec }),
@@ -1372,7 +1371,7 @@ fn cmd_work(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized work subcommand {other:?}; expected add, start, block, unblock, fail, retry, supersede, done, list"
+            "unrecognized work subcommand {other:?}; expected add, start, block, unblock, fail, retry, supersede, done, waive, list"
         ))),
     }
 }

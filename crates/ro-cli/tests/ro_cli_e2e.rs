@@ -7921,6 +7921,31 @@ fn batch_2b_slice_2_cli_end_to_end() {
         "work done pass 2 cumulative",
     );
     assert_eq!(done2["work"]["changed_paths"], json!(["src/a.rs", "src/b.rs"]));
+    assert_eq!(done2["work"]["claim"], "second pass");
+    fs::write(ws.join("src/c.rs"), "pub fn c() {}\n").unwrap();
+    let done3 = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["work", "done", "--goal", "GOAL-S2", "--node", &w1_id, "--changed-paths", "src/c.rs", "--json"],
+        ),
+        "work done pass 3 preserves prior claim when --claim/--why omitted",
+    );
+    assert_eq!(done3["work"]["changed_paths"], json!(["src/a.rs", "src/b.rs", "src/c.rs"]));
+    assert_eq!(done3["work"]["claim"], "second pass");
+    let bad_work = assert_err_json(
+        &run_ro(ws, h, &["work", "bogus", "--json"]),
+        "invalid_argument",
+        "unrecognized work subcommand lists waive",
+    );
+    let bad_work_msg = bad_work
+        .pointer("/error/message")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    assert!(
+        bad_work_msg.contains("waive"),
+        "expected unrecognized work subcommand help to mention waive, got: {bad_work_msg}"
+    );
 
     let ww_proof = sign("work.waive", "GOAL-S2", &format!("{w2_id}:deferred to follow-up"));
     let waived_w = assert_ok_json(
