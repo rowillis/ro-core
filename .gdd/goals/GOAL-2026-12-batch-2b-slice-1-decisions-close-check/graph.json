@@ -4391,6 +4391,65 @@
       },
       "created_at": "2026-12-05T05:16:23.943Z",
       "updated_at": "2026-12-05T05:16:23.943Z"
+    },
+    {
+      "id": "EVD-0064",
+      "type": "evidence",
+      "title": "Independent proposal support for PROP-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "proposal_assessment",
+        "subject_id": "DEC-0002",
+        "proposal_id": "PROP-0002",
+        "proposal_digest": "e74db6ea8d2d1b0fd4e2cee86d55d90545800219218fbd42386f43c16003ac05",
+        "reviewed_fingerprint": "9e10ec8e6e0b75460592c7d23b9d5828489c0ae7966a596f30a4ef756e005a88",
+        "provenance": {
+          "producer": {
+            "run_id": "EVT-000145",
+            "role": "planner",
+            "rung": {
+              "provider": "gemini",
+              "model": "claude-opus-5-5-medium",
+              "reasoning": "medium"
+            }
+          },
+          "reviewer": {
+            "run_id": "RUN-42b18a01-6db5-4761-9810-05fcec7f8036",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            },
+            "role": "advisor"
+          },
+          "diversity": "different_family_or_vendor",
+          "tried": [
+            {
+              "rung": {
+                "provider": "gemini",
+                "model": "claude-opus-5-5-high",
+                "reasoning": "high"
+              },
+              "outcome": "unreachable: producer family; a diverse advisor is reachable"
+            },
+            {
+              "rung": {
+                "provider": "claude",
+                "model": "claude-opus-5-5",
+                "reasoning": "high"
+              },
+              "outcome": "exited 0"
+            }
+          ],
+          "rotation": null
+        },
+        "request_id": "REQ-523cf527-b822-4d86-9a19-3ce277c3cb2e",
+        "report_fingerprint": "1cce4dd252a514b1294bcd6ce3e30bd2595a75c2de9ed3327448d9776f3c0764",
+        "stdout_fingerprint": "69abc2d93cc5b1106926c48e44bf597177dd262333cc8d00ba91d538f21875c5",
+        "admissible": true
+      },
+      "created_at": "2026-12-05T05:16:45.152Z",
+      "updated_at": "2026-12-05T05:16:45.152Z"
     }
   ],
   "edges": [
@@ -4985,7 +5044,7 @@
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 64,
+    "EVD": 65,
     "FIND": 35,
     "DEC": 3,
     "RISK": 1,
