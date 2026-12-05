@@ -642,6 +642,7 @@ pub fn pushed_goal_branches(
         }
 
         let known_old = !is_zero_sha(old_sha) && commit_exists(workspace, old_sha);
+        let old_is_ancestor_of_new = known_old && is_ancestor(workspace, old_sha, new_sha);
         let range: Vec<String> = if known_old {
             vec![format!("{old_sha}..{new_sha}")]
         } else if let Some(rem) = remote.filter(|r| !r.trim().is_empty()) {
@@ -665,20 +666,36 @@ pub fn pushed_goal_branches(
                 continue;
             }
 
-            let base_ref = if known_old { old_sha } else { new_sha };
-            let base_out = run_git(workspace, &["merge-base", tip, base_ref], None)?;
+            // Diff each branch relative to its merge-base with `new_sha` so unpushed main commits
+            // already in `old_sha..new_sha` are excluded from the branch's net diff. If `new_sha`
+            // is itself an ancestor of `tip` (`base == new_sha`), the branch is strictly downstream
+            // of the pushed commit and cannot be carried by it. On non-fast-forward pushes, prefer
+            // `merge-base(tip, old_sha)` when it is strictly newer than `merge-base(tip, new_sha)`.
+            let base_out = run_git(workspace, &["merge-base", tip, new_sha], None)?;
             if !base_out.success {
                 continue;
             }
-            let base = base_out.stdout.trim();
-            if base.is_empty() {
+            let mut base = base_out.stdout.trim().to_string();
+            if base.is_empty() || base == new_sha {
                 continue;
+            }
+            if known_old && !old_is_ancestor_of_new {
+                let old_base_out = run_git(workspace, &["merge-base", tip, old_sha], None)?;
+                if old_base_out.success {
+                    let old_base = old_base_out.stdout.trim();
+                    if !old_base.is_empty()
+                        && old_base != base
+                        && is_ancestor(workspace, &base, old_base)
+                    {
+                        base = old_base.to_string();
+                    }
+                }
             }
 
             // 1. Changed-path blob equality (handles conflict-resolved / context-shifted squashes)
             let mut raw_args = vec!["diff", "--raw", "--no-abbrev"];
             raw_args.extend_from_slice(DIFF_FLAGS);
-            raw_args.push(base);
+            raw_args.push(base.as_str());
             raw_args.push(tip);
             let branch_raw = run_git_required(workspace, &raw_args, None, "diff --raw")?;
             let branch_blobs = changed_blobs(&branch_raw);
@@ -697,7 +714,7 @@ pub fn pushed_goal_branches(
             // 2. Stable net-diff patch-id equality
             let mut diff_args = vec!["diff"];
             diff_args.extend_from_slice(DIFF_FLAGS);
-            diff_args.push(base);
+            diff_args.push(base.as_str());
             diff_args.push(tip);
             let branch_diff = run_git_required(workspace, &diff_args, None, "diff")?;
             if let Some(branch_patch) = patch_id_of(workspace, &branch_diff)? {

@@ -9657,5 +9657,294 @@ fn seeded_property_rotated_run_ladder_readonly_confinement_and_models_set_pinnin
     }
 }
 
+// verifies: B-a5ec6a00
+#[test]
+fn slice4_hooks_pre_push_unmerged_wip_goal_from_unpushed_main_not_carried() {
+    use ro_cli::hooks::pushed_goal_branches;
+
+    let home = TempDir::new().unwrap();
+    let remote_bare = TempDir::new().unwrap();
+    run_git_in(remote_bare.path(), &["init", "--bare", "-b", "main"]);
+
+    let dir = TempDir::new().unwrap();
+    let ws = dir.path();
+    init_clean_git_repo(ws);
+    seed_unclosed_ro_goal_in_repo(ws, home.path(), "GOAL-MAIN-BASE");
+    mark_ro_goal_cancelled_in_repo(ws, home.path(), "GOAL-MAIN-BASE");
+    fs::write(ws.join("notes.txt"), "v0\n").unwrap();
+    run_git_in(ws, &["add", "."]);
+    run_git_in(ws, &["commit", "-m", "base main commit"]);
+    run_git_in(
+        ws,
+        &[
+            "remote",
+            "add",
+            "origin",
+            remote_bare.path().to_str().unwrap(),
+        ],
+    );
+    run_git_in(ws, &["push", "-u", "origin", "main"]);
+    let m0 = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+
+    // Case 1: Local unpushed commit M1 on main, then unmerged WIP goal/GOAL-WIP-CUT cut from M1
+    fs::write(ws.join("notes.txt"), "v1\n").unwrap();
+    run_git_in(ws, &["add", "notes.txt"]);
+    run_git_in(ws, &["commit", "-m", "unpushed main commit M1"]);
+    let m1 = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+
+    run_git_in(ws, &["checkout", "-b", "goal/GOAL-WIP-CUT"]);
+    seed_unclosed_ro_goal_in_repo(ws, home.path(), "GOAL-WIP-CUT");
+    fs::write(ws.join("wip_cut.txt"), "wip from M1\n").unwrap();
+    run_git_in(ws, &["add", "."]);
+    run_git_in(ws, &["commit", "-m", "wip goal cut from unpushed M1"]);
+    let wip_cut_sha = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+
+    run_git_in(ws, &["checkout", "main"]);
+    let push_m0_m1 = format!("refs/heads/main {m1} refs/heads/main {m0}\n");
+    let carried_cut = pushed_goal_branches(ws, "main", Some("origin"), &push_m0_m1).unwrap();
+    assert!(
+        carried_cut.is_empty(),
+        "unmerged WIP goal cut from unpushed main M1 must not be detected as carried: {carried_cut:?}"
+    );
+    let out_cut = run_ro_with_stdin_and_env(
+        ws,
+        home.path(),
+        &["hooks", "run", "--hook", "pre-push", "--remote", "origin", "--json"],
+        &push_m0_m1,
+        &[],
+    );
+    let json_cut = assert_ok_json(&out_cut, "pre-push main M0..M1 with WIP cut from M1");
+    assert_eq!(json_cut["passed"], json!(true));
+    assert_eq!(json_cut["skipped"], json!("no_inflight_goal"));
+    assert_eq!(json_cut["checked"], json!([]));
+
+    // Case 2: Sibling workflow — WIP goal/GOAL-WIP-MERGED cut from M0 merges local unpushed main M1
+    run_git_in(ws, &["checkout", "-b", "goal/GOAL-WIP-MERGED", &m0]);
+    seed_unclosed_ro_goal_in_repo(ws, home.path(), "GOAL-WIP-MERGED");
+    fs::write(ws.join("wip_merged.txt"), "wip from M0\n").unwrap();
+    run_git_in(ws, &["add", "."]);
+    run_git_in(ws, &["commit", "-m", "wip goal cut from M0"]);
+    run_git_in(ws, &["merge", "--no-edit", "main"]);
+    run_git_in(ws, &["checkout", "main"]);
+
+    let carried_merged = pushed_goal_branches(ws, "main", Some("origin"), &push_m0_m1).unwrap();
+    assert!(
+        carried_merged.is_empty(),
+        "unmerged WIP goal that merged unpushed main M1 must not be detected as carried: {carried_merged:?}"
+    );
+    let out_merged = run_ro_with_stdin_and_env(
+        ws,
+        home.path(),
+        &["hooks", "run", "--hook", "pre-push", "--remote", "origin", "--json"],
+        &push_m0_m1,
+        &[],
+    );
+    let json_merged = assert_ok_json(&out_merged, "pre-push main M0..M1 with WIP having merged M1");
+    assert_eq!(json_merged["passed"], json!(true));
+    assert_eq!(json_merged["skipped"], json!("no_inflight_goal"));
+    assert_eq!(json_merged["checked"], json!([]));
+
+    // Case 3: Another unpushed commit M2 on main (so merge-base(tip, M2) = M1 != M2); neither WIP is carried
+    fs::write(ws.join("extra_main.txt"), "main commit M2\n").unwrap();
+    run_git_in(ws, &["add", "extra_main.txt"]);
+    run_git_in(ws, &["commit", "-m", "unpushed main commit M2"]);
+    let m2 = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+    let push_m0_m2 = format!("refs/heads/main {m2} refs/heads/main {m0}\n");
+    let carried_m2 = pushed_goal_branches(ws, "main", Some("origin"), &push_m0_m2).unwrap();
+    assert!(
+        carried_m2.is_empty(),
+        "unmerged WIP goals from M1 must not be detected when pushing M0..M2: {carried_m2:?}"
+    );
+    let out_m2 = run_ro_with_stdin_and_env(
+        ws,
+        home.path(),
+        &["hooks", "run", "--hook", "pre-push", "--remote", "origin", "--json"],
+        &push_m0_m2,
+        &[],
+    );
+    let json_m2 = assert_ok_json(&out_m2, "pre-push main M0..M2 with unmerged WIPs from M1");
+    assert_eq!(json_m2["passed"], json!(true));
+    assert_eq!(json_m2["skipped"], json!("no_inflight_goal"));
+
+    // Case 4: Positive control — actually squash-merging goal/GOAL-WIP-CUT onto M2 detects ONLY GOAL-WIP-CUT
+    run_git_in(ws, &["merge", "--squash", "goal/GOAL-WIP-CUT"]);
+    run_git_in(ws, &["commit", "-m", "squash goal/GOAL-WIP-CUT onto M2"]);
+    let s3 = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+    let push_m0_s3 = format!("refs/heads/main {s3} refs/heads/main {m0}\n");
+    let carried_s3 = pushed_goal_branches(ws, "main", Some("origin"), &push_m0_s3).unwrap();
+    assert_eq!(
+        carried_s3,
+        vec![("goal/GOAL-WIP-CUT".to_string(), wip_cut_sha)],
+        "only squash-merged goal/GOAL-WIP-CUT should be detected as carried"
+    );
+    let out_s3 = run_ro_with_stdin_and_env(
+        ws,
+        home.path(),
+        &["hooks", "run", "--hook", "pre-push", "--remote", "origin", "--json"],
+        &push_m0_s3,
+        &[],
+    );
+    assert_eq!(out_s3.status.code(), Some(1));
+    let json_s3: Value = serde_json::from_slice(&out_s3.stdout).expect("squash fail json");
+    assert_eq!(json_s3["ok"], json!(false));
+    assert_eq!(json_s3["error"]["code"], json!("close_gate_refused"));
+    assert_eq!(json_s3["checked"].as_array().unwrap().len(), 1);
+    assert_eq!(json_s3["checked"][0]["branch"], json!("goal/GOAL-WIP-CUT"));
+
+    // Case 5: Non-fast-forward force-push (rewritten M0 -> M1_amend) with unmerged WIP cut from M0
+    run_git_in(ws, &["reset", "--hard", &m0]);
+    fs::write(ws.join("amended.txt"), "amended main\n").unwrap();
+    run_git_in(ws, &["add", "amended.txt"]);
+    run_git_in(ws, &["commit", "--amend", "-m", "amended M0"]);
+    let m0_amend = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+    run_git_in(ws, &["branch", "-D", "goal/GOAL-WIP-CUT"]);
+    run_git_in(ws, &["branch", "-D", "goal/GOAL-WIP-MERGED"]);
+    run_git_in(ws, &["checkout", "-b", "goal/GOAL-AMEND-WIP", &m0]);
+    fs::write(ws.join("amend_wip.txt"), "independent wip\n").unwrap();
+    run_git_in(ws, &["add", "amend_wip.txt"]);
+    run_git_in(ws, &["commit", "-m", "wip off original M0"]);
+    run_git_in(ws, &["checkout", "main"]);
+    let push_force = format!("refs/heads/main {m0_amend} refs/heads/main {m0}\n");
+    let carried_force = pushed_goal_branches(ws, "main", Some("origin"), &push_force).unwrap();
+    assert!(
+        carried_force.is_empty(),
+        "force-push amending M0 must not falsely carry unmerged WIP branched from M0: {carried_force:?}"
+    );
+}
+
+// verifies: B-a5ec6a00
+#[test]
+fn seeded_property_hooks_pre_push_carried_goal_detection_with_unpushed_main() {
+    use rand::rngs::StdRng;
+    use rand::{Rng, SeedableRng};
+    use ro_cli::hooks::pushed_goal_branches;
+    use std::collections::BTreeSet;
+
+    let mut rng = StdRng::seed_from_u64(0x51C4_D001);
+
+    for trial in 0..12 {
+        let remote_bare = TempDir::new().unwrap();
+        run_git_in(remote_bare.path(), &["init", "--bare", "-b", "main"]);
+        let dir = TempDir::new().unwrap();
+        let ws = dir.path();
+        init_clean_git_repo(ws);
+        fs::write(ws.join("shared.txt"), format!("base-{trial}\n")).unwrap();
+        run_git_in(ws, &["add", "."]);
+        run_git_in(ws, &["commit", "-m", "M0"]);
+        run_git_in(
+            ws,
+            &[
+                "remote",
+                "add",
+                "origin",
+                remote_bare.path().to_str().unwrap(),
+            ],
+        );
+        run_git_in(ws, &["push", "-u", "origin", "main"]);
+        let m0 = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+
+        // Build 1..=3 unpushed main commits (M1..Mk), mutating shared.txt and per-commit files.
+        let n_main = rng.gen_range(1..=3);
+        let mut main_shas = vec![m0.clone()];
+        for step in 1..=n_main {
+            fs::write(ws.join("shared.txt"), format!("main-{trial}-{step}\n")).unwrap();
+            fs::write(
+                ws.join(format!("main_{step}.txt")),
+                format!("m-{trial}-{step}\n"),
+            )
+            .unwrap();
+            run_git_in(ws, &["add", "."]);
+            run_git_in(ws, &["commit", "-m", &format!("M{step}")]);
+            main_shas.push(run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string());
+        }
+
+        // Create 1..=3 goal/* branches cut from arbitrary points in M0..Mk, optionally merging a
+        // later unpushed main commit, and randomly unmerged (0), regular-merged (1), or squashed (2).
+        let n_goals = rng.gen_range(1..=3);
+        let mut expected_carried: BTreeSet<String> = BTreeSet::new();
+        let mut plan: Vec<(String, u8)> = Vec::new();
+
+        for g in 0..n_goals {
+            let branch = format!("goal/GOAL-PROP-{trial}-{g}");
+            let cut_idx = rng.gen_range(0..main_shas.len());
+            run_git_in(ws, &["checkout", "-b", &branch, &main_shas[cut_idx]]);
+            fs::write(
+                ws.join(format!("goal_{g}.txt")),
+                format!("goal-work-{trial}-{g}\n"),
+            )
+            .unwrap();
+            // Occasionally test a WIP branch cut from tip M_k that reverts shared.txt to M_{k-1}
+            if cut_idx == main_shas.len() - 1 && main_shas.len() >= 3 && rng.gen_bool(0.4) {
+                fs::write(
+                    ws.join("shared.txt"),
+                    format!("main-{trial}-{}\n", main_shas.len() - 2),
+                )
+                .unwrap();
+            }
+            run_git_in(ws, &["add", "."]);
+            run_git_in(ws, &["commit", "-m", &format!("work on {branch}")]);
+
+            // Optionally merge a later unpushed main commit into the goal branch
+            if cut_idx + 1 < main_shas.len() && rng.gen_bool(0.5) {
+                let merge_idx = rng.gen_range((cut_idx + 1)..main_shas.len());
+                run_git_in(ws, &["merge", "--no-edit", &main_shas[merge_idx]]);
+            }
+
+            let action: u8 = rng.gen_range(0..3); // 0=unmerged WIP, 1=merge --no-ff, 2=merge --squash
+            plan.push((branch, action));
+        }
+
+        run_git_in(ws, &["checkout", "main"]);
+        for (branch, action) in &plan {
+            match action {
+                0 => {}
+                1 => {
+                    // Only merge if clean (avoid artificial shared.txt conflict from the revert probe)
+                    let ok = Command::new("git")
+                        .current_dir(ws)
+                        .args(["merge", "--no-ff", "--no-edit", branch])
+                        .output()
+                        .unwrap()
+                        .status
+                        .success();
+                    if ok {
+                        expected_carried.insert(branch.clone());
+                    } else {
+                        run_git_in(ws, &["merge", "--abort"]);
+                    }
+                }
+                2 => {
+                    let ok = Command::new("git")
+                        .current_dir(ws)
+                        .args(["merge", "--squash", branch])
+                        .output()
+                        .unwrap()
+                        .status
+                        .success();
+                    if ok {
+                        run_git_in(ws, &["commit", "-m", &format!("squash {branch}")]);
+                        expected_carried.insert(branch.clone());
+                    } else {
+                        run_git_in(ws, &["reset", "--hard", "HEAD"]);
+                    }
+                }
+                _ => unreachable!(),
+            }
+        }
+
+        let new_sha = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+        let stdin = format!("refs/heads/main {new_sha} refs/heads/main {m0}\n");
+        let actual: BTreeSet<String> = pushed_goal_branches(ws, "main", Some("origin"), &stdin)
+            .unwrap()
+            .into_iter()
+            .map(|(b, _)| b)
+            .collect();
+        assert_eq!(
+            actual, expected_carried,
+            "trial {trial}: mismatch between detected carried goal branches and ground truth (plan={plan:?})"
+        );
+    }
+}
+
 
 

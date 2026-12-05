@@ -1570,7 +1570,7 @@
       "id": "FIND-0005",
       "type": "finding",
       "title": "pushed_goal_branches (crates/ro-cli/src/hooks.rs:668-695) computes squash-merge base_ref against old_sha instead of new_sha, causing pre-push to main to falsely detect and refuse unmerged WIP goal/* branches cut from (or having merged) an unpushed main commit. Effort to fix: Small (~20-30 min, crates/ro-cli/src/hooks.rs + regression tests in crates/ro-cli/tests/ro_cli_e2e.rs).",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -1622,10 +1622,20 @@
           "producer": null,
           "at": "2026-12-05T19:20:50.624Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "Updated pushed_goal_branches in crates/ro-cli/src/hooks.rs to compute squash-merge diff base from merge-base(tip, new_sha) (skipping base == new_sha and preferring strictly newer merge-base(tip, old_sha) on non-fast-forward pushes), updated invariant I6 in docs/invariants/batch-2b-slice-4.md, and added regression + seeded property tests in crates/ro-cli/tests/ro_cli_e2e.rs.",
+          "evidence": [
+            "EVD-0024"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-05T19:27:15.305Z"
+        },
+        "resolution": "Updated pushed_goal_branches in crates/ro-cli/src/hooks.rs to compute squash-merge diff base from merge-base(tip, new_sha) (skipping base == new_sha and preferring strictly newer merge-base(tip, old_sha) on non-fast-forward pushes), updated invariant I6 in docs/invariants/batch-2b-slice-4.md, and added regression + seeded property tests in crates/ro-cli/tests/ro_cli_e2e.rs."
       },
       "created_at": "2026-12-05T19:20:50.624Z",
-      "updated_at": "2026-12-05T19:20:50.624Z"
+      "updated_at": "2026-12-05T19:27:15.305Z"
     },
     {
       "id": "FIND-0006",
@@ -1685,6 +1695,23 @@
       },
       "created_at": "2026-12-05T19:20:50.624Z",
       "updated_at": "2026-12-05T19:20:50.624Z"
+    },
+    {
+      "id": "EVD-0024",
+      "type": "evidence",
+      "title": "test pass for FIND-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0005",
+        "fingerprint": "72bba9e406f83071bedd14ca3f3df08734c010b04753bdf646b80c112876d6e4",
+        "summary": "TDD verified: slice4_hooks_pre_push_unmerged_wip_goal_from_unpushed_main_not_carried and seeded_property_hooks_pre_push_carried_goal_detection_with_unpushed_main failed before fix and passed after. cargo test --offline -p ro-cli --test ro_cli_e2e hooks (5/5), cargo test --offline -p ro-cli --lib (23/23), and ./gdd surfaces check (clean) passed.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T19:26:24.950Z",
+      "updated_at": "2026-12-05T19:26:24.950Z"
     }
   ],
   "edges": [
@@ -1963,11 +1990,17 @@
       "target": "REV-0001",
       "relation": "derived_from",
       "created_at": "2026-12-05T19:20:50.624Z"
+    },
+    {
+      "source": "EVD-0024",
+      "target": "FIND-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:26:24.950Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 24,
+    "EVD": 25,
     "FIND": 7,
     "DEC": 1,
     "RISK": 1,
