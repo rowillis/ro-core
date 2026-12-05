@@ -1,0 +1,237 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+  "revision": 1,
+  "digest": "bacb2d6e6a1eda67d0c71a5beba8c6c25ed73f2075f42d1ae6f0b933753b8b58",
+  "created_at": "2026-12-05T13:51:10.618Z",
+  "updated_at": "2026-12-05T13:51:10.618Z",
+  "initial_selection": {
+    "by": "agent",
+    "at": "2026-12-05T13:51:10.618Z",
+    "reason": null,
+    "imported_run_id": null,
+    "kind": "agent"
+  },
+  "entries": [
+    {
+      "entry_id": "T-f1c42dca",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs",
+          "crates/ro-core/tests/batch_2a_minor_findings_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_2_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_1_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_2_properties.rs",
+          "crates/ro-core/tests/ro_core_engine.rs"
+        ],
+        "entry_pattern": "crates/ro-core/tests/*.rs"
+      },
+      "status": "PENDING",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "c577421df660f3f5893254670a9abff22c75d56aa3027b7116910631c784603b",
+      "history": [
+        {
+          "at": "2026-12-05T13:51:10.618Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-b13d67b5",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-mcp/tests/ro_mcp_con02.rs"
+        ],
+        "entry_pattern": "crates/ro-mcp/tests/*.rs"
+      },
+      "status": "PENDING",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "a08523c76d632846069a89b06104af6b2fa5223658c2e914ef4ea92d5330b725",
+      "history": [
+        {
+          "at": "2026-12-05T13:51:10.618Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-12d562c8",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs"
+        ],
+        "entry_pattern": "crates/ro-cli/tests/*.rs"
+      },
+      "status": "PENDING",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "9f574f31af1d360c7329fedc571b18d30df43a02f19a1f91d441cbf772c3317b",
+      "history": [
+        {
+          "at": "2026-12-05T13:51:10.618Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-4d461794",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+          "crates/ro-integration-tests/tests/windows_fs.rs"
+        ],
+        "entry_pattern": "crates/ro-integration-tests/tests/*.rs"
+      },
+      "status": "PENDING",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "0ffe09e8ed172924b31a017cc46f5eb52add55f1deaa512dcc07f213d158bc58",
+      "history": [
+        {
+          "at": "2026-12-05T13:51:10.618Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-8f1a067a",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-cli/src/args.rs"
+        ],
+        "entry_pattern": "crates/ro-cli/src/args.rs"
+      },
+      "status": "PENDING",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "31f6c974ea3ca2a802367f712622bca24ec4444d928fe97404068a089ed91e8c",
+      "history": [
+        {
+          "at": "2026-12-05T13:51:10.618Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-e305375d",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-core/src/engine.rs"
+        ],
+        "entry_pattern": "crates/ro-core/src/engine.rs"
+      },
+      "status": "PENDING",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "8d569dc8ad78fec0726a46c0674642600f9c65447aa9eae2b5945c951caa3d25",
+      "history": [
+        {
+          "at": "2026-12-05T13:51:10.618Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-bf361078",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-core/src/adversarial.rs"
+        ],
+        "entry_pattern": "crates/ro-core/src/adversarial.rs"
+      },
+      "status": "PENDING",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "f6c8defc6ae23be8294d1ddf80b8f1feb4701d17e7598ce0f1931ef3e40907c1",
+      "history": [
+        {
+          "at": "2026-12-05T13:51:10.618Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
+    }
+  ],
+  "removed": []
+}
