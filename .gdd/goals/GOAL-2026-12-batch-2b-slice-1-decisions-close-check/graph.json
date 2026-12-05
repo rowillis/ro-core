@@ -2144,7 +2144,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-05T04:43:09.136Z"
         },
-        "resolution": "ParsedArgs::parse now refuses a repeated single-value option (closed REPEATABLE_OPTIONS set keeps append behavior) and conflicting repeated boolean flags with invalid_argument, in args.rs; so --trigger a --trigger b, --human true --human false and --no-human --no-human=false no longer silently keep the last value. Test added in args.rs."
+        "resolution": "ParsedArgs::parse now refuses a repeated single-value option (closed REPEATABLE_OPTIONS set keeps append behavior) and conflicting repeated boolean flags with invalid_argument, in args.rs; so --trigger a --trigger b, --human true --human false and --no-human --no-human=false no longer silently keep the last value. Test added in args.rs.",
+        "independent_assessment": {
+          "finding_id": "FIND-0009",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Naming several triggers or repeating --human is ordinary CLI use of decide request.",
+            "evidence": [
+              {
+                "kind": "command",
+                "reference": "ro decide request --goal G --question Q --option a --option b --trigger destructive_or_irreversible_effect --trigger material_intent_change --no-human --json",
+                "input_origin": "CLI usage SC-0001 describes",
+                "expected": "invalid_argument",
+                "observed": "Refused at parse: --trigger is not in REPEATABLE_OPTIONS (args.rs:150-179,349)"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-bab8093f",
+            "rationale": "Before the fix, the last-wins behavior let a reserved person-tier trigger be dropped and the decision settled without a person, which breaks the human gating the outcome promises.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:6923-6939",
+                "input_origin": "Reserved trigger gating",
+                "expected": "Reserved trigger forces requires_human",
+                "observed": "Gating depends on the parsed trigger value"
+              }
+            ]
+          },
+          "rationale": "The coder's fix holds. Repeated single-value options are refused (args.rs:169-179), and conflicting repeated bool flags are refused (args.rs:183-196). The test at args.rs:585 covers --trigger, --human, --no-human and --goal. One leftover case, --option on resolve/answer, is listed as a non-blocking minor finding because the receipt or proof is tied to the kept option.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-cli/src/args.rs:150-196,585-605",
+              "input_origin": "Repair",
+              "expected": "Refusal plus test",
+              "observed": "Present"
+            },
+            {
+              "kind": "record",
+              "reference": "Gates at HEAD",
+              "input_origin": "T-8f1a067a",
+              "expected": "Pass",
+              "observed": "run_pass"
+            }
+          ],
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        }
       },
       "created_at": "2026-12-05T04:40:15.334Z",
       "updated_at": "2026-12-05T04:43:09.136Z"
@@ -2199,7 +2248,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-05T04:44:33.115Z"
         },
-        "resolution": "proposal_assess_record now returns approval_stale for a Stale (e.g. force-reassessed) proposal before the generic invalid_argument status check; regression test added in batch_2b_slice_1.rs."
+        "resolution": "proposal_assess_record now returns approval_stale for a Stale (e.g. force-reassessed) proposal before the generic invalid_argument status check; regression test added in batch_2b_slice_1.rs.",
+        "independent_assessment": {
+          "finding_id": "FIND-0010",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Force-reassessing and then submitting a report already prepared is the reuse case SC-0002 names.",
+            "evidence": [
+              {
+                "kind": "command",
+                "reference": "ro decide reassess --goal G --force && ro proposal assess --goal G --proposal PROP-0001 --report r.txt --json",
+                "input_origin": "Reassess-then-reuse usage SC-0002 describes",
+                "expected": "approval_stale",
+                "observed": "approval_stale (engine.rs:4607-4611)"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-bab8093f",
+            "rationale": "SC-0002 names approval_stale as the code for reuse after --force. Callers act on codes, so the wrong code broke a stated rule even though the reuse was still refused.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:4607-4616",
+                "input_origin": "Refusal code",
+                "expected": "approval_stale before invalid_argument",
+                "observed": "Ordered correctly"
+              }
+            ]
+          },
+          "rationale": "The coder's fix holds. A Stale proposal returns approval_stale before the generic status check, and the test at batch_2b_slice_1.rs:508 asserts it. The sibling paths (proposal_assess_brief at engine.rs:4523-4527 and resolve at engine.rs:4762-4766) also return approval_stale.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/tests/batch_2b_slice_1.rs:508-532",
+              "input_origin": "Regression test",
+              "expected": "Asserts approval_stale",
+              "observed": "Present"
+            },
+            {
+              "kind": "record",
+              "reference": "Gates at HEAD",
+              "input_origin": "T-e305375d",
+              "expected": "Pass",
+              "observed": "run_pass"
+            }
+          ],
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        }
       },
       "created_at": "2026-12-05T04:40:15.334Z",
       "updated_at": "2026-12-05T04:44:33.115Z"
@@ -2254,7 +2352,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-05T04:46:44.392Z"
         },
-        "resolution": "check_bound_authorization now recomputes decision_context_digest against live goal state and refuses with approval_stale when it differs from the assessment or proposal digest; decide reassess now also re-marks consumed receipts whose bound authorization is unspent when the context changed. Regression test bound_amend_is_stale_when_context_changes_after_resolve added."
+        "resolution": "check_bound_authorization now recomputes decision_context_digest against live goal state and refuses with approval_stale when it differs from the assessment or proposal digest; decide reassess now also re-marks consumed receipts whose bound authorization is unspent when the context changed. Regression test bound_amend_is_stale_when_context_changes_after_resolve added.",
+        "independent_assessment": {
+          "finding_id": "FIND-0011",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Two bound amend decisions on one goal, or a person's amend between resolve and the bound amend, is ordinary use.",
+            "evidence": [
+              {
+                "kind": "command",
+                "reference": "ro goal amend --goal G --decision DEC-0001 --proposal PROP-0001 && ro goal amend --goal G --decision DEC-0002 --proposal PROP-0002 --json",
+                "input_origin": "Usage SC-0003 describes",
+                "expected": "Second amend approval_stale",
+                "observed": "Digest recomputed against live state; mismatch gives approval_stale (engine.rs:7057-7064)"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-bab8093f",
+            "rationale": "Before the fix, an approval made for an older goal context could still change the outcome or scope without a person, against SC-0003(ii) and B-b2d1516b.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:5084-5094",
+                "input_origin": "Bound amend path",
+                "expected": "Payload applied only when context is current",
+                "observed": "Guarded by check_bound_authorization"
+              }
+            ]
+          },
+          "rationale": "The coder's fix holds. check_bound_authorization recomputes the context digest, and reassess re-marks consumed receipts whose approval is still unused when the context changed (engine.rs:4963-4974). The test at batch_2b_slice_1.rs:536 covers both the with-reassess and without-reassess paths and asserts the payload was not applied.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/tests/batch_2b_slice_1.rs:536-600",
+              "input_origin": "Regression test",
+              "expected": "approval_stale and no payload applied",
+              "observed": "Present"
+            },
+            {
+              "kind": "record",
+              "reference": "Gates at HEAD",
+              "input_origin": "T-e305375d",
+              "expected": "Pass",
+              "observed": "run_pass"
+            }
+          ],
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        }
       },
       "created_at": "2026-12-05T04:40:15.334Z",
       "updated_at": "2026-12-05T04:46:44.392Z"
@@ -2309,7 +2456,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-05T04:48:36.690Z"
         },
-        "resolution": "discover_goal no longer swallows a failed git log: inside a git work tree, a --head revision that names no commit is refused with invalid_argument (non-git dirs and unborn HEAD still yield no_goal). Regression test close_check_hook_ci_unresolvable_head_is_refused_not_no_goal added."
+        "resolution": "discover_goal no longer swallows a failed git log: inside a git work tree, a --head revision that names no commit is refused with invalid_argument (non-git dirs and unborn HEAD still yield no_goal). Regression test close_check_hook_ci_unresolvable_head_is_refused_not_no_goal added.",
+        "independent_assessment": {
+          "finding_id": "FIND-0012",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "A CI job passing a revision missing from a shallow clone is realistic.",
+            "evidence": [
+              {
+                "kind": "command",
+                "reference": "git checkout --detach && ro close-check --source ci --head deadbeefdeadbeef --json; echo $?",
+                "input_origin": "CI invocation",
+                "expected": "invalid_argument, exit 1",
+                "observed": "invalid_argument (engine.rs:5525-5538)"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-bab8093f",
+            "rationale": "Before the fix, the close gate passed for a revision it never inspected, which breaks the HEAD-bound close checks the outcome promises.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:2841-2849",
+                "input_origin": "no_goal branch",
+                "expected": "Reached only when no goal applies",
+                "observed": "Unresolvable revision refused before no_goal"
+              }
+            ]
+          },
+          "rationale": "The coder's fix holds. Inside a git work tree, an unresolvable revision is refused; non-git directories and an unborn HEAD still give no_goal. The test at ro-cli/src/tests/batch_2b_slice_1.rs:437 checks both hook and ci, plus the no_goal case for HEAD without a trailer.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-cli/src/tests/batch_2b_slice_1.rs:437-462",
+              "input_origin": "Regression test",
+              "expected": "invalid_argument for no-such-rev; no_goal exit 0 for HEAD",
+              "observed": "Present"
+            },
+            {
+              "kind": "record",
+              "reference": "Gates at HEAD",
+              "input_origin": "T-8f1a067a",
+              "expected": "Pass",
+              "observed": "run_pass"
+            }
+          ],
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        }
       },
       "created_at": "2026-12-05T04:40:15.334Z",
       "updated_at": "2026-12-05T04:48:36.690Z"
@@ -2378,7 +2574,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-05T04:53:05.762Z"
         },
-        "resolution": "status reads every goal.json strictly and a targeted goal's detail/events strictly at any status; before_you_accept, next, audit and close-check use strict detail (no empty fallback); all event reads refuse a missing events.jsonl (io_error); migration writes an empty events.jsonl. Tests in batch_2b_slice_1.rs."
+        "resolution": "status reads every goal.json strictly and a targeted goal's detail/events strictly at any status; before_you_accept, next, audit and close-check use strict detail (no empty fallback); all event reads refuse a missing events.jsonl (io_error); migration writes an empty events.jsonl. Tests in batch_2b_slice_1.rs.",
+        "independent_assessment": {
+          "finding_id": "FIND-0013",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Missing or corrupt canonical store files are the input SC-0005 itself names.",
+            "evidence": [
+              {
+                "kind": "command",
+                "reference": "ro goal pause --goal G --why x && rm .ro/goals/G/detail.json && ro status --goal G --json; echo $?",
+                "input_origin": "Missing canonical file",
+                "expected": "io_error, non-zero",
+                "observed": "io_error (engine.rs:215-221,5849-5853)"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-bab8093f",
+            "rationale": "Before the fix, status showed empty or stale data with exit 0, which makes 'non-swallowing status' false.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:199-203,5855-5860",
+                "input_origin": "Strict reads",
+                "expected": "Corrupt/missing goal.json and events.jsonl refused",
+                "observed": "Refused"
+              }
+            ]
+          },
+          "rationale": "The coder's fix holds. status reads every goal.json strictly, and a targeted goal's detail and events at any status. before_you_accept, next, audit and close-check use the strict detail read, and a missing events.jsonl is io_error. Tests are at batch_2b_slice_1.rs:1024-1084. Commands that change a goal still use the lenient reader; that predates the goal, sits outside SC-0005, and is listed as a minor finding.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/engine.rs:188-273,372,3666,3790-3791,5842-5875,7307",
+              "input_origin": "Repair",
+              "expected": "Strict reads on all named paths",
+              "observed": "Present"
+            },
+            {
+              "kind": "record",
+              "reference": "Gates at HEAD",
+              "input_origin": "T-e305375d",
+              "expected": "Pass",
+              "observed": "run_pass"
+            }
+          ],
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        }
       },
       "created_at": "2026-12-05T04:40:15.334Z",
       "updated_at": "2026-12-05T04:53:05.762Z"
@@ -2433,7 +2678,56 @@
           "actor": "controller",
           "recorded_at": "2026-12-05T04:54:43.441Z"
         },
-        "resolution": "goal cancel's Reopen fan-out now leaves a Carried source finding unchanged (note unchanged_target_resolved) when its linked target finding on the cancelled goal is already Resolved; only non-resolved carried findings are reopened. Regression test cancel_does_not_reopen_carried_findings_whose_target_is_resolved added."
+        "resolution": "goal cancel's Reopen fan-out now leaves a Carried source finding unchanged (note unchanged_target_resolved) when its linked target finding on the cancelled goal is already Resolved; only non-resolved carried findings are reopened. Regression test cancel_does_not_reopen_carried_findings_whose_target_is_resolved added.",
+        "independent_assessment": {
+          "finding_id": "FIND-0014",
+          "disposition": "fixed",
+          "reasonable": {
+            "status": "met",
+            "rationale": "Carrying a finding, resolving the carried copy and later cancelling the target goal is ordinary use.",
+            "evidence": [
+              {
+                "kind": "command",
+                "reference": "ro finding carry --goal S --id FIND-0001 --to G --why later && ro finding resolve --goal G --id FIND-000n --resolution done && ro goal cancel --goal G --why dropped --approver P --proof X && ro finding list --goal S --json",
+                "input_origin": "Usage SC-0006 describes",
+                "expected": "S/FIND-0001 not reopened",
+                "observed": "Left Carried with note unchanged_target_resolved (engine.rs:5306-5316)"
+              }
+            ]
+          },
+          "impact": {
+            "status": "met",
+            "target_id": "O-bab8093f",
+            "rationale": "SC-0006 limits reopening to non-resolved carries. Reopening a resolved one changed the source goal beyond that limit and dropped its link to the resolving finding.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:5306-5320",
+                "input_origin": "Cancel fan-out",
+                "expected": "Only non-resolved carries reopened",
+                "observed": "Implemented"
+              }
+            ]
+          },
+          "rationale": "The coder's fix holds. The Reopen branch checks whether the target finding is Resolved before clear_carry_fields. The test at batch_2b_slice_1.rs:702 asserts one carry was left alone, one was reopened, and the notes were recorded.",
+          "evidence": [
+            {
+              "kind": "code",
+              "reference": "crates/ro-core/src/tests/batch_2b_slice_1.rs:702-726",
+              "input_origin": "Regression test",
+              "expected": "Resolved target left Carried; unresolved reopened",
+              "observed": "Present"
+            },
+            {
+              "kind": "record",
+              "reference": "Gates at HEAD",
+              "input_origin": "T-e305375d",
+              "expected": "Pass",
+              "observed": "run_pass"
+            }
+          ],
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        }
       },
       "created_at": "2026-12-05T04:40:15.334Z",
       "updated_at": "2026-12-05T04:54:43.441Z"
@@ -2952,6 +3246,683 @@
       },
       "created_at": "2026-12-05T04:57:23.887Z",
       "updated_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "id": "FIND-0015",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: `goal cancel` and `goal accept` write the goal's new status before updating the source goals and recording the event (engine.rs:5220, 4200). A decision-route `goal amend` writes the new outcome before marking the authorization used (engine.rs:5092, 5107). A lock timeout or read error in between leaves things half-done. Fan-out also takes the source goals' locks while holding the target's, so two cancels whose findings were carried into each other wait on each other until the lock times out. To reproduce: run two `ro goal cancel` commands at once on goals A and B, each with findings carried into the other.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`goal cancel` and `goal accept` write the goal's new status before updating the source goals and recording the event (engine.rs:5220, 4200). A decision-route `goal amend` writes the new outcome before marking the authorization used (engine.rs:5092, 5107). A lock timeout or read error in between leaves things half-done. Fan-out also takes the source goals' locks while holding the target's, so two cancels whose findings were carried into each other wait on each other until the lock times out. To reproduce: run two `ro goal cancel` commands at once on goals A and B, each with findings carried into the other.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0016",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: `--goal` makes `--branch` be ignored, even an invalid or conflicting one (engine.rs:5456). `ro goal close --goal A --id B` closes A. Reproduce: `ro close-check --goal GOAL-1 --branch main`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`--goal` makes `--branch` be ignored, even an invalid or conflicting one (engine.rs:5456). `ro goal close --goal A --id B` closes A. Reproduce: `ro close-check --goal GOAL-1 --branch main`.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0017",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: On a terminal goal, a human-route `goal amend` checks the approval proof before checking the status (engine.rs:5041, 5046), so the proof is recorded and then refused. Reproduce: `ro goal amend --goal <cancelled> --criterion X --approver P --proof <proof>`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "On a terminal goal, a human-route `goal amend` checks the approval proof before checking the status (engine.rs:5041, 5046), so the proof is recorded and then refused. Reproduce: `ro goal amend --goal <cancelled> --criterion X --approver P --proof <proof>`.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0018",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: `--recommend`, the resolve `--option`, and the assessor's `recommended_option` are compared as typed, while stored options are trimmed and normalized (engine.rs:4435, 4635). Reproduce: `ro decide propose ... --recommend \"a \"`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "`--recommend`, the resolve `--option`, and the assessor's `recommended_option` are compared as typed, while stored options are trimmed and normalized (engine.rs:4435, 4635). Reproduce: `ro decide propose ... --recommend \"a \"`.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0019",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: **Repeated single-value options, one leftover case.** The list of options that may repeat (`args.rs:150-167`) applies to every command. So `--option` on `decide resolve`/`answer` (`commands.rs:1446`) still quietly keeps the last value, while a repeated `--choice` is refused. Nothing unsafe follows: the PASS receipt or CON-01 proof is tied to the option that is kept.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "**Repeated single-value options, one leftover case.** The list of options that may repeat (`args.rs:150-167`) applies to every command. So `--option` on `decide resolve`/`answer` (`commands.rs:1446`) still quietly keeps the last value, while a repeated `--choice` is refused. Nothing unsafe follows: the PASS receipt or CON-01 proof is tied to the option that is kept.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0020",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: Reproduce: `ro decide resolve --goal G --id DEC-0001 --option a --option b --proposal PROP-0001 --assessment PASS-0001 --json`",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Reproduce: `ro decide resolve --goal G --id DEC-0001 --option a --option b --proposal PROP-0001 --assessment PASS-0001 --json`",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0021",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: Effort to fix: Small (per-command check plus one test).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Effort to fix: Small (per-command check plus one test).",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0022",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: **Same root cause, outside this goal.** `finding carry --to` (`commands.rs:2228`) and `config digest --path` (`commands.rs:1752`) also keep the last value.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "**Same root cause, outside this goal.** `finding carry --to` (`commands.rs:2228`) and `config digest --path` (`commands.rs:1752`) also keep the last value.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0023",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: Reproduce: `ro finding carry --goal S --id FIND-0001 --to G1 --to G2 --why x --json`",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Reproduce: `ro finding carry --goal S --id FIND-0001 --to G1 --to G2 --why x --json`",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0024",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: Effort to fix: Small, and can be done in the same change as the item above.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Effort to fix: Small, and can be done in the same change as the item above.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0025",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: **Proposals nothing can use.** `decide propose --action work_waive|finding_waive|behavior_retire` records an approval for that action (`engine.rs:5438-5456`). But no command accepts `--decision/--proposal` to use it: `finding waive` (`commands.rs:2186`) and `behavior retire` (`commands.rs:1311`) refuse `--proposal`. The refusal is safe; the approval just leads nowhere.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "**Proposals nothing can use.** `decide propose --action work_waive|finding_waive|behavior_retire` records an approval for that action (`engine.rs:5438-5456`). But no command accepts `--decision/--proposal` to use it: `finding waive` (`commands.rs:2186`) and `behavior retire` (`commands.rs:1311`) refuse `--proposal`. The refusal is safe; the approval just leads nowhere.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0026",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: Reproduce: `ro finding waive --goal G --id FIND-0001 --decision DEC-0001 --proposal PROP-0001 --why w --json`",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Reproduce: `ro finding waive --goal G --id FIND-0001 --decision DEC-0001 --proposal PROP-0001 --why w --json`",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0027",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: Effort to fix: Medium.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Effort to fix: Medium.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0028",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: **Commands that change a goal still rebuild a missing `detail.json` silently, and this predates the goal.** The lenient reader (`engine.rs:5609-5616`) rebuilds it as an empty detail and then writes it. That hides the damage from the stricter status and audit checks.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "**Commands that change a goal still rebuild a missing `detail.json` silently, and this predates the goal.** The lenient reader (`engine.rs:5609-5616`) rebuilds it as an empty detail and then writes it. That hides the damage from the stricter status and audit checks.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0029",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: Reproduce: `rm .ro/goals/G/detail.json && ro decide request --goal G --question Q --option a --option b --json && ro status --goal G --json`",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Reproduce: `rm .ro/goals/G/detail.json && ro decide request --goal G --question Q --option a --option b --json && ro status --goal G --json`",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0030",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: Effort to fix: Small.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Effort to fix: Small.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0031",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: **Behavior retirement takes no person's approval, and this predates the goal and belongs to another goal's outcome (O-c69e92fb).** `behavior retire` (`commands.rs:1310-1313`) accepts only `--id`.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "**Behavior retirement takes no person's approval, and this predates the goal and belongs to another goal's outcome (O-c69e92fb).** `behavior retire` (`commands.rs:1310-1313`) accepts only `--id`.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0032",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: Reproduce: `ro behavior retire --id B-xxxxxxxx --json`",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Reproduce: `ro behavior retire --id B-xxxxxxxx --json`",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0033",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: Effort to fix: Small to Medium.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Effort to fix: Small to Medium.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "FIND-0034",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-1-decisions-close-check: **Repeated single-value options, one leftover case.** The list of options allowed to repeat (`args.rs:150-167`) applies to every command. So `--option` on `decide resolve`/`answer` (`commands.rs:1446`) still quietly keeps the last value, while a repeated `--choice` is refused. Nothing unsafe follows: the PASS receipt or CON-01 proof is tied to the option that is kept.",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "**Repeated single-value options, one leftover case.** The list of options allowed to repeat (`args.rs:150-167`) applies to every command. So `--option` on `decide resolve`/`answer` (`commands.rs:1446`) still quietly keeps the last value, while a repeated `--choice` is refused. Nothing unsafe follows: the PASS receipt or CON-01 proof is tied to the option that is kept.",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+          "round": 1,
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T05:10:48.235Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T05:10:48.235Z",
+      "updated_at": "2026-12-05T05:10:48.235Z"
+    },
+    {
+      "id": "EVD-0062",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "fingerprint": "efd3d91ce4b33d87edd3b731b1c8fde01ecde38780fb0213fea752d68b616078",
+        "summary": "Certifier PASS verdict on Slice 1 at clean HEAD ce77f04 after Round 1 FIND-0009..FIND-0014 repairs and 7/7 PASS registry run RUN-20261205T045624Z-d35c9ff4.",
+        "references": [],
+        "admissible": true,
+        "producer": "claude-sonnet-5-5-high",
+        "certifier": "claude-opus-5-5",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:75d3dc7e43320fc0784f2715898f77b1fc494db34b050fe48d73a6c247c96e54",
+          "brief_fingerprint": "sha256:9382e5cab9ae47f216563673eaf5b0bf0057f1fb76a40536d0259e2fabdeb017",
+          "assessment_fingerprint": "ecd2087d042f7f17310a70bc11ebfb7154b472c3806554b30fc65b0d4f6dc654",
+          "result": "certified",
+          "code_fingerprint": "85fcf332f77f58370d234094fa4d9dc10c5378772ebf17223a89d233ce70a11e",
+          "contract_fingerprint": "fbd74d46df89241fc4f89edec7475e66993d32f52dc675dbfa69fbfe27a63064",
+          "receipt_event_id": "EVT-000135",
+          "receipt_fingerprint": "1a89a24920f3cdbb34a1506dcb61f0f2da5f5f39254009944b39df29980596d8"
+        },
+        "scope_gaps": [
+          "Repeating a single-value flag (`--trigger`, `--human`, `--goal`) is a normal CLI habit that the goal's own decide request usage invites, but no input form says what should happen.",
+          "Corrupt or missing store files under `.ro/goals/<id>/` (the repository's own `.ro/`) are named only for `ro status`. Nothing says what `ro audit` or `close-check` should do with them."
+        ],
+        "notes": [
+          "`deferred_runtime` is in the allowed category set but no audit issue ever produces it. Unrecognized issue messages fall back to `goal_integrity`, and no current message reaches that fallback.",
+          "`Ro-Goal` trailers are matched case-sensitively on any line of the commit message, not just the trailer block. A lowercase `ro-goal:` is not found (`no_goal` in hook or ci), and a body line that quotes another trailer makes the commit ambiguous, which is refused.",
+          "`close-check --head` uses `git worktree add`, which can run the repository's `post-checkout` hook inside the temporary worktree. Its working directory is that temporary copy, which is cleaned up afterwards, so I did not count this as a write to the workspace.",
+          "`decide reassess --id DEC-0001` without `--goal` applies to that decision number in every open goal. With `--force` this over-invalidates, which errs toward caution.",
+          "If `goal accept` finds the carried copy Waived or Ignored, the source finding stays Carried and no fan-out note is written.",
+          "Mixing `--criterion` with `--criteria` on `goal amend` puts all `--criterion` values first, regardless of command-line order (commands.rs:777).",
+          "`read_goal_detail_in` (`engine.rs:5842`) now just calls `read_goal_detail_strict_in`. Two names for one job is small structural debt.",
+          "After the FIND-0014 fix, when goal G is cancelled and a source finding's copy on G is already Resolved, the source finding stays `Carried`, pointing at the cancelled G. SC-0006 doesn't say what should happen here, and it errs toward keeping the record.",
+          "Plain `ro status` without `--goal` does not read `detail.json` for Paused or Satisfied goals unless `next` picks one. It never reads a broken file and then ignores the error, so SC-0005 still holds.",
+          "The `crates/ro-store` tests (relevant to CON-0005 and CON-0006) are not in this goal's test registry. This goal changed nothing in `ro-store`.",
+          "An assessment submitted with `proposal assess --report` proves independence only through the `assessor_actor` name the report gives itself. That is exactly what SC-0002 asks for.",
+          "The auxiliary observations retained from the review carry forward, except the six `coder:` gaps, which I withdraw as repaired."
+        ]
+      },
+      "created_at": "2026-12-05T05:11:08.576Z",
+      "updated_at": "2026-12-05T05:11:08.576Z"
+    },
+    {
+      "id": "DEC-0001",
+      "type": "decision",
+      "title": "The certifier listed a scope gap: \"Repeating a single-value flag (`--trigger`, `--human`, `--goal`) is a normal CLI habit that the goal's own decide request usage invites, but no input form says what should happen.\". Does the scope the goal's Input forms state stand?",
+      "status": "pending",
+      "attributes": {
+        "question": "The certifier listed a scope gap: \"Repeating a single-value flag (`--trigger`, `--human`, `--goal`) is a normal CLI habit that the goal's own decide request usage invites, but no input form says what should happen.\". Does the scope the goal's Input forms state stand?",
+        "trigger": "material_intent_change",
+        "options": [
+          "The scope stands as stated",
+          "Widen the scope",
+          "File it for later"
+        ],
+        "recommendation": null,
+        "choice": null,
+        "routing": "assessment",
+        "scope_gap": "Repeating a single-value flag (`--trigger`, `--human`, `--goal`) is a normal CLI habit that the goal's own decide request usage invites, but no input form says what should happen.",
+        "evidence_id": "EVD-0062"
+      },
+      "created_at": "2026-12-05T05:11:08.576Z",
+      "updated_at": "2026-12-05T05:11:08.576Z"
+    },
+    {
+      "id": "DEC-0002",
+      "type": "decision",
+      "title": "The certifier listed a scope gap: \"Corrupt or missing store files under `.ro/goals/<id>/` (the repository's own `.ro/`) are named only for `ro status`. Nothing says what `ro audit` or `close-check` should do with them.\". Does the scope the goal's Input forms state stand?",
+      "status": "pending",
+      "attributes": {
+        "question": "The certifier listed a scope gap: \"Corrupt or missing store files under `.ro/goals/<id>/` (the repository's own `.ro/`) are named only for `ro status`. Nothing says what `ro audit` or `close-check` should do with them.\". Does the scope the goal's Input forms state stand?",
+        "trigger": "material_intent_change",
+        "options": [
+          "The scope stands as stated",
+          "Widen the scope",
+          "File it for later"
+        ],
+        "recommendation": null,
+        "choice": null,
+        "routing": "assessment",
+        "scope_gap": "Corrupt or missing store files under `.ro/goals/<id>/` (the repository's own `.ro/`) are named only for `ro status`. Nothing says what `ro audit` or `close-check` should do with them.",
+        "evidence_id": "EVD-0062"
+      },
+      "created_at": "2026-12-05T05:11:08.576Z",
+      "updated_at": "2026-12-05T05:11:08.576Z"
     }
   ],
   "edges": [
@@ -3536,13 +4507,19 @@
       "target": "CON-0012",
       "relation": "verifies",
       "created_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "source": "EVD-0062",
+      "target": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+      "relation": "verifies",
+      "created_at": "2026-12-05T05:11:08.576Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 62,
-    "FIND": 15,
-    "DEC": 1,
+    "EVD": 63,
+    "FIND": 35,
+    "DEC": 3,
     "RISK": 1,
     "HYP": 1,
     "REQ": 1,
