@@ -2539,6 +2539,419 @@
       },
       "created_at": "2026-12-05T04:54:36.554Z",
       "updated_at": "2026-12-05T04:54:36.554Z"
+    },
+    {
+      "id": "EVD-0042",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "fingerprint": "sha256:8796da6df6f0b39a743071182192f7bb6d51785368a06b3843f0aabb5ee51523",
+        "commit": "d35c9ff4d90207c16dea94ec034be749d85714a4",
+        "dirty": false,
+        "tests": 4,
+        "passed": 4,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 48396,
+        "run_id": "RUN-20261205T045624Z-d35c9ff4",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 16,
+        "registry_digest": "7ba3605476bdb9028665079ead5b21d782774fcd283165fd589cabf9caff4cab",
+        "entries_pass": 7,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 7,
+        "summary": "Controller ran 4 selected registry entries and scored 4 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "efd3d91ce4b33d87edd3b731b1c8fde01ecde38780fb0213fea752d68b616078"
+      },
+      "created_at": "2026-12-05T04:56:24.734Z",
+      "updated_at": "2026-12-05T04:56:24.734Z"
+    },
+    {
+      "id": "EVD-0043",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "8c359bb68ab0144c0654793de25c48c15986ccaf0642675a1a07977b24e914e1",
+        "summary": "All SC-0001..SC-0007 requirements re-verified after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test pass and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS, dirty: false).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:57:23.269Z",
+      "updated_at": "2026-12-05T04:57:23.269Z"
+    },
+    {
+      "id": "EVD-0044",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "141aa4b1a20e58407a04205d002deb5b4501a931fd720bcfb75c03043e427161",
+        "summary": "All SC-0001..SC-0007 requirements re-verified after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test pass and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS, dirty: false).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:57:23.269Z",
+      "updated_at": "2026-12-05T04:57:23.269Z"
+    },
+    {
+      "id": "EVD-0045",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "237ad02685c6b83ec53ccc0d144a8d63b3a9af8748c46b7298881dd1778d7ce0",
+        "summary": "All SC-0001..SC-0007 requirements re-verified after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test pass and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS, dirty: false).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:57:23.269Z",
+      "updated_at": "2026-12-05T04:57:23.269Z"
+    },
+    {
+      "id": "EVD-0046",
+      "type": "evidence",
+      "title": "test pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "0c761d4aa45bf0c450c91b5a8581127ac92bbb69460a7390bccd5630d0732293",
+        "summary": "All SC-0001..SC-0007 requirements re-verified after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test pass and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS, dirty: false).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:57:23.269Z",
+      "updated_at": "2026-12-05T04:57:23.269Z"
+    },
+    {
+      "id": "EVD-0047",
+      "type": "evidence",
+      "title": "test pass for SC-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0005",
+        "fingerprint": "c4fd6997327c5cdbd1e9a1945883e33126228d05a5833f4e493a40fd61bd8f32",
+        "summary": "All SC-0001..SC-0007 requirements re-verified after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test pass and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS, dirty: false).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:57:23.269Z",
+      "updated_at": "2026-12-05T04:57:23.269Z"
+    },
+    {
+      "id": "EVD-0048",
+      "type": "evidence",
+      "title": "test pass for SC-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0006",
+        "fingerprint": "d8b60bcf2acbe6f3974070fe4bc0d3f6bfe5e4cb6e65a3b3d1bf47ae91c20bc2",
+        "summary": "All SC-0001..SC-0007 requirements re-verified after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test pass and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS, dirty: false).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:57:23.269Z",
+      "updated_at": "2026-12-05T04:57:23.269Z"
+    },
+    {
+      "id": "EVD-0049",
+      "type": "evidence",
+      "title": "test pass for SC-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0007",
+        "fingerprint": "99c02fd4e98895c072a62aabdd5c74dd55a87ab5ba2c9804b276c8dcdba572a5",
+        "summary": "All SC-0001..SC-0007 requirements re-verified after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test pass and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS, dirty: false).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:57:23.269Z",
+      "updated_at": "2026-12-05T04:57:23.269Z"
+    },
+    {
+      "id": "EVD-0050",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "ff13124d1b66c20a1999d9dfaf222cd90c0c1cc670772df880f9664b8b1d95a6",
+        "summary": "All CON-0001..CON-0012 preserved behaviors re-verified intact after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test --offline --workspace --quiet and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:bf8b703303e2c5def1bcf8b04f9e626a6e72200533be112b36593b62e18ee2df"
+      },
+      "created_at": "2026-12-05T04:57:23.887Z",
+      "updated_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "id": "EVD-0051",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "1dc640b5c17b0fb68b4756135e5be49a57e1930df320367b76f8a54fe7acc05c",
+        "summary": "All CON-0001..CON-0012 preserved behaviors re-verified intact after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test --offline --workspace --quiet and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:7f9289e34e9b7077fb48487b4547d779a8b108f039039583dbf3b9ee4ee55129"
+      },
+      "created_at": "2026-12-05T04:57:23.887Z",
+      "updated_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "id": "EVD-0052",
+      "type": "evidence",
+      "title": "test pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "0b1a50741683e047337c7b774aa45400714905295e26829b2ccf3049c7dcaac0",
+        "summary": "All CON-0001..CON-0012 preserved behaviors re-verified intact after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test --offline --workspace --quiet and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:defb82e14d3da92ff6a13ecdd0ee88ea84e480ee850dd08c9352c8ab6b0448c8"
+      },
+      "created_at": "2026-12-05T04:57:23.887Z",
+      "updated_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "id": "EVD-0053",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "c61b90553f35e60995dc1cae86e385b293bd54c0e4f01b70071cceccff03cd65",
+        "summary": "All CON-0001..CON-0012 preserved behaviors re-verified intact after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test --offline --workspace --quiet and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f69dbc0b1748b382d2e3a1a9bf7fa8141bb6a63c7c2cbd25f10bc38e9e74ea6a"
+      },
+      "created_at": "2026-12-05T04:57:23.887Z",
+      "updated_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "id": "EVD-0054",
+      "type": "evidence",
+      "title": "test pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "c70a3d5fb99f8883ac90b92d75e4639fd11492f04339e45f0786a16d4c38ab10",
+        "summary": "All CON-0001..CON-0012 preserved behaviors re-verified intact after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test --offline --workspace --quiet and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e616921dc96e167a532ae1798a6ba0512d23e18c7020eff5753cf1708f65d8ab"
+      },
+      "created_at": "2026-12-05T04:57:23.887Z",
+      "updated_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "id": "EVD-0055",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "61b78a83456d11521855e9d3ca31b44c80e79a5293da67747a8a41239d4f90a3",
+        "summary": "All CON-0001..CON-0012 preserved behaviors re-verified intact after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test --offline --workspace --quiet and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:07d3b63193d0068d5f0924c24d97d66a39ce5fb90e19e1189fd83541a73566c4"
+      },
+      "created_at": "2026-12-05T04:57:23.887Z",
+      "updated_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "id": "EVD-0056",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "cceecbbeec06016b283282bc85df821c40fc17b667e61e68bce9f6c3bc6f0494",
+        "summary": "All CON-0001..CON-0012 preserved behaviors re-verified intact after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test --offline --workspace --quiet and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:d2d94c465e7bb8b5b7e2419e90a65a25f4f9a7c2b34a2f6b5deb8fd0cba57886"
+      },
+      "created_at": "2026-12-05T04:57:23.887Z",
+      "updated_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "id": "EVD-0057",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "b854e67626a98d25e5a47ad9cff0d4943c390fbc83894a4d9bc75b77218c0449",
+        "summary": "All CON-0001..CON-0012 preserved behaviors re-verified intact after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test --offline --workspace --quiet and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:17537b5bab751db6a435236a18c0fdc1e6096f68c14c2298537d3049df42fde1"
+      },
+      "created_at": "2026-12-05T04:57:23.887Z",
+      "updated_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "id": "EVD-0058",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "b4067b33112a989513d0a7055a066d2a7b180b278874bf1701ae9aab612e6578",
+        "summary": "All CON-0001..CON-0012 preserved behaviors re-verified intact after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test --offline --workspace --quiet and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:bf8b703303e2c5def1bcf8b04f9e626a6e72200533be112b36593b62e18ee2df"
+      },
+      "created_at": "2026-12-05T04:57:23.887Z",
+      "updated_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "id": "EVD-0059",
+      "type": "evidence",
+      "title": "test pass for CON-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0010",
+        "fingerprint": "9c21f7ec1acc393f419b019d31558d9e7d8d924cb04f2d6834484bd82ea604ba",
+        "summary": "All CON-0001..CON-0012 preserved behaviors re-verified intact after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test --offline --workspace --quiet and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:211f7e919e046d0ff2335889e2983d476a5cc352e09e4deb8fc9e645aa1fe3d8"
+      },
+      "created_at": "2026-12-05T04:57:23.887Z",
+      "updated_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "id": "EVD-0060",
+      "type": "evidence",
+      "title": "test pass for CON-0011",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0011",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "All CON-0001..CON-0012 preserved behaviors re-verified intact after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test --offline --workspace --quiet and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:a34f8ee4c67ad204c0453d1449dfa18deb8c5f9ad9558c000e298390ccf9e194"
+      },
+      "created_at": "2026-12-05T04:57:23.887Z",
+      "updated_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "id": "EVD-0061",
+      "type": "evidence",
+      "title": "test pass for CON-0012",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0012",
+        "fingerprint": "b3b91c390192742ae3a7b506b8b39758ffe190a9a5ba89e4f3945ca04f80b1fb",
+        "summary": "All CON-0001..CON-0012 preserved behaviors re-verified intact after FIND-0009..FIND-0014 repairs (3095fa1) by clean-HEAD full workspace cargo test --offline --workspace --quiet and controller test run RUN-20261205T045624Z-d35c9ff4 (7/7 groups PASS).",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T045624Z-d35c9ff4.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:4bb28a7ceda5ff482f87960545797c164ac2167b9c50f3498f30ab31e4386e02"
+      },
+      "created_at": "2026-12-05T04:57:23.887Z",
+      "updated_at": "2026-12-05T04:57:23.887Z"
     }
   ],
   "edges": [
@@ -3003,11 +3416,131 @@
       "target": "FIND-0014",
       "relation": "verifies",
       "created_at": "2026-12-05T04:54:36.554Z"
+    },
+    {
+      "source": "EVD-0042",
+      "target": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:56:24.734Z"
+    },
+    {
+      "source": "EVD-0043",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.269Z"
+    },
+    {
+      "source": "EVD-0044",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.269Z"
+    },
+    {
+      "source": "EVD-0045",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.269Z"
+    },
+    {
+      "source": "EVD-0046",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.269Z"
+    },
+    {
+      "source": "EVD-0047",
+      "target": "SC-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.269Z"
+    },
+    {
+      "source": "EVD-0048",
+      "target": "SC-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.269Z"
+    },
+    {
+      "source": "EVD-0049",
+      "target": "SC-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.269Z"
+    },
+    {
+      "source": "EVD-0050",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "source": "EVD-0051",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "source": "EVD-0052",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "source": "EVD-0053",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "source": "EVD-0054",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "source": "EVD-0055",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "source": "EVD-0056",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "source": "EVD-0057",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "source": "EVD-0058",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "source": "EVD-0059",
+      "target": "CON-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "source": "EVD-0060",
+      "target": "CON-0011",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.887Z"
+    },
+    {
+      "source": "EVD-0061",
+      "target": "CON-0012",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:57:23.887Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 42,
+    "EVD": 62,
     "FIND": 15,
     "DEC": 1,
     "RISK": 1,
