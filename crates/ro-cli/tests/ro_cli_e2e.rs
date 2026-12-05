@@ -780,7 +780,7 @@ fn all_25_commands_offline_human_and_json_parity_without_node() {
                 "--json",
             ],
         ),
-        "approval_out_of_band_required",
+        "human_approval_required",
         "decide resolve without proof",
     );
     // Sign CON-01 proof and resolve
@@ -816,7 +816,7 @@ fn all_25_commands_offline_human_and_json_parity_without_node() {
             h,
             &[
                 "decide",
-                "resolve",
+                "answer",
                 "--goal",
                 "GOAL-1",
                 "--id",
@@ -831,7 +831,7 @@ fn all_25_commands_offline_human_and_json_parity_without_node() {
                 &dec_proof_json,
             ],
         ),
-        &[&dec_id, "resolved"],
+        &[&dec_id, "answered"],
         "decide resolve with proof",
     );
     assert_ok_json(
@@ -861,6 +861,18 @@ fn all_25_commands_offline_human_and_json_parity_without_node() {
             ],
         ),
         "evidence record",
+    );
+    // Slice 1: audit/close require recorded evidence for every success criterion.
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "evidence", "record", "--goal", "GOAL-1", "--subject", "SC-0001", "--kind", "test",
+                "--verdict", "pass", "--summary", "All 25 commands pass", "--json",
+            ],
+        ),
+        "evidence record SC-0001",
     );
     assert_ok_json(
         &run_ro(ws, h, &["evidence", "list", "--goal", "GOAL-1", "--json"]),
@@ -2699,6 +2711,8 @@ fn find0012_strict_cli_arg_parsing_and_bool_flag_equals_values() {
                 "Auto decision?",
                 "--option",
                 "yes",
+                "--option",
+                "no",
                 "--no-human=true",
                 "--json",
             ],
@@ -2723,6 +2737,8 @@ fn find0012_strict_cli_arg_parsing_and_bool_flag_equals_values() {
                 "Human decision?",
                 "--option",
                 "yes",
+                "--option",
+                "no",
                 "--no-human=false",
                 "--json",
             ],
@@ -4863,6 +4879,42 @@ fn slice1_git_hygiene_preflight_behavior_defect_ladder_pin_and_surfaces_exit_cod
     );
     let f_term_id = f_open_for_terminal["finding"]["id"].as_str().unwrap().to_string();
 
+    // Slice 1: close verifies test/cert receipts match HEAD or a `.ro/`-only ancestor diff.
+    // Surfaces/behavior edits above changed non-.ro paths, so refresh receipts at a clean HEAD.
+    git(&["add", "-A"]);
+    git(&["commit", "-m", "pre-close clean state"]);
+    assert_ok_json(
+        &run_ro(ws, h, &["test", "run", "--goal", "GOAL-GIT", "--json"]),
+        "pre-close clean test run",
+    );
+    git(&["add", "-A"]);
+    git(&["commit", "-m", "pre-close record test run"]);
+    let pre_close_cert_proof = sign("certify.record", "GOAL-GIT", "Pass:pre-close cert");
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "certify",
+                "record",
+                "--goal",
+                "GOAL-GIT",
+                "--verdict",
+                "pass",
+                "--summary",
+                "pre-close cert",
+                "--actor",
+                "agent",
+                "--proof-json",
+                &pre_close_cert_proof,
+                "--json",
+            ],
+        ),
+        "pre-close certify record",
+    );
+    git(&["add", "-A"]);
+    git(&["commit", "-m", "pre-close record cert"]);
+
     assert_ok_json(&run_ro(ws, h, &["close", "--goal", "GOAL-GIT", "--json"]), "close goal");
     let rpt = assert_ok_json(
         &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-GIT", "--json"]),
@@ -5128,7 +5180,7 @@ fn slice2_cli_state_machine_uniqueness_and_read_views() {
             h,
             &[
                 "decide", "request", "--goal", "GOAL-1", "--id", "DEC-0001", "--question", "Pick?",
-                "--option", "a", "--no-human", "--json",
+                "--option", "a", "--option", "z", "--no-human", "--json",
             ],
         ),
         "decide request explicit",
@@ -5139,7 +5191,7 @@ fn slice2_cli_state_machine_uniqueness_and_read_views() {
             h,
             &[
                 "decide", "request", "--goal", "GOAL-1", "--id", "DEC-0001", "--question", "Dup?",
-                "--option", "a", "--no-human", "--json",
+                "--option", "a", "--option", "z", "--no-human", "--json",
             ],
         ),
         "invalid_state_transition",
@@ -5149,7 +5201,7 @@ fn slice2_cli_state_machine_uniqueness_and_read_views() {
         &run_ro(
             ws,
             h,
-            &["decide", "request", "--goal", "GOAL-1", "--question", "Next?", "--option", "b", "--no-human", "--json"],
+            &["decide", "request", "--goal", "GOAL-1", "--question", "Next?", "--option", "b", "--option", "c", "--no-human", "--json"],
         ),
         "decide request auto non-colliding",
     );
@@ -6193,6 +6245,10 @@ fn batch_2a_slice_2_detached_close_check_and_attempts_e2e() {
         &run_ro(ws, h, &["test", "run", "--goal", "GOAL-1", "--json"]),
         "test run",
     );
+    assert_ok_json(
+        &run_ro(ws, h, &["evidence", "record", "--goal", "GOAL-1", "--subject", "SC-0001", "--kind", "test", "--verdict", "pass", "--summary", "slice2 criterion covered", "--json"]),
+        "evidence record SC-0001",
+    );
     run_git(&["add", "-A"]);
     run_git(&["commit", "-m", "commit test run"]);
     let cert_proof = sign_con01("certify.record", "GOAL-1", "Pass:clean");
@@ -6640,7 +6696,24 @@ fn batch_2a_slice_3_evidence_findings_and_work_lifecycle_e2e() {
         &run_ro(ws, h, &["evidence", "record", "--goal", "GOAL-1", "--subject", "SC-0001", "--kind", "test", "--verdict", "pass", "--summary", "clean rerun", "--json"]),
         "evidence record 2",
     );
-    assert_ok_json(&run_ro(ws, h, &["audit", "--goal", "GOAL-1", "--json"]), "audit after fresh pass");
+    // Slice 1: audit now also requires a clean targeted test run and a certification receipt;
+    // before those exist, the only remaining audit reasons are those two (no evidence reason).
+    let audit_fresh = run_ro(ws, h, &["audit", "--goal", "GOAL-1", "--json"]);
+    let audit_fresh_err = assert_err_json(&audit_fresh, "audit_failed", "audit after fresh pass lacks test run + certification only");
+    let audit_fresh_reasons: Vec<String> = audit_fresh_err["error"]["reasons"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r.as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(
+        audit_fresh_reasons,
+        vec![
+            "no clean passing targeted test run recorded (dirty=false required)".to_string(),
+            "no certification recorded".to_string()
+        ],
+        "fresh admissible evidence clears the evidence/inadmissible reasons"
+    );
 
     // 3. Finding waive (with CON-01 proof for Blocking) + carry/uncarry CLI enforcement + report sections.
     let fb = assert_ok_json(
@@ -6659,7 +6732,7 @@ fn batch_2a_slice_3_evidence_findings_and_work_lifecycle_e2e() {
         .to_string();
     let dec_proof = sign_con01("decide.resolve", &dec, "waive");
     assert_ok_json(
-        &run_ro(ws, h, &["decide", "resolve", "--goal", "GOAL-1", "--id", &dec, "--option", "waive", "--rationale", &format!("Approved for {fb}"), "--proof-json", &dec_proof, "--json"]),
+        &run_ro(ws, h, &["decide", "answer", "--goal", "GOAL-1", "--id", &dec, "--option", "waive", "--rationale", &format!("Approved for {fb}"), "--proof-json", &dec_proof, "--json"]),
         "decide resolve",
     );
     // Blocking waive without proof must fail closed.
@@ -6758,7 +6831,7 @@ fn batch_2a_slice_3_evidence_findings_and_work_lifecycle_e2e() {
 
     // Waive fa & fa2 (Advisory) without CON-01 proof using a human-resolved DEC-* referencing fa & fa2.
     let dec_adv = assert_ok_json(
-        &run_ro(ws, h, &["decide", "request", "--goal", "GOAL-1", "--question", &format!("Waive {fa} and {fa2}?"), "--option", "waive", "--human", "true", "--json"]),
+        &run_ro(ws, h, &["decide", "request", "--goal", "GOAL-1", "--question", &format!("Waive {fa} and {fa2}?"), "--option", "waive", "--option", "keep", "--human", "true", "--json"]),
         "decide request adv",
     )["decision"]["id"]
         .as_str()
@@ -6766,7 +6839,7 @@ fn batch_2a_slice_3_evidence_findings_and_work_lifecycle_e2e() {
         .to_string();
     let dec_adv_proof = sign_con01("decide.resolve", &dec_adv, "waive");
     assert_ok_json(
-        &run_ro(ws, h, &["decide", "resolve", "--goal", "GOAL-1", "--id", &dec_adv, "--option", "waive", "--rationale", &format!("Approved for {fa} and {fa2}"), "--proof-json", &dec_adv_proof, "--json"]),
+        &run_ro(ws, h, &["decide", "answer", "--goal", "GOAL-1", "--id", &dec_adv, "--option", "waive", "--rationale", &format!("Approved for {fa} and {fa2}"), "--proof-json", &dec_adv_proof, "--json"]),
         "decide resolve adv",
     );
     for adv_id in [&fa, &fa2] {

@@ -6876,16 +6876,15 @@ pub fn resolve_requires_human(trigger: Option<&str>, explicit: Option<bool>) -> 
     }
 }
 
-/// Bound-text normalization: `\r\n -> \n` folding and trimming.
+/// Bound-text normalization: Unicode NFC composition, `\r\n -> \n` folding, and trimming.
 ///
-/// Unicode NFC composition is applied by the in-tree UAX #15 module scheduled for Slice 3;
-/// until then text is hashed in its recorded composition (identity for already-NFC input).
+/// NFC comes from the in-tree [`crate::unicode_nfc::to_nfc`] module (UAX #15).
 pub fn normalize_bound_text(raw: &str) -> String {
-    raw.replace("\r\n", "\n").trim().to_string()
+    crate::unicode_nfc::to_nfc(raw.replace("\r\n", "\n").trim())
 }
 
 fn digest_text(raw: &str) -> String {
-    raw.replace("\r\n", "\n")
+    crate::unicode_nfc::to_nfc(&raw.replace("\r\n", "\n"))
 }
 
 /// `sha256:<hex>` over UTF-8 `JSON.stringify([decision_id, options, outcome_id, criteria])`.

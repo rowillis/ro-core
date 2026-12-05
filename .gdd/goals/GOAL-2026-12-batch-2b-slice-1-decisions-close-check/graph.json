@@ -495,7 +495,7 @@
       "id": "FIND-0001",
       "type": "finding",
       "title": "context_digest and bound rationale fold CRLF and trim but do not apply Unicode NFC",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "risk",
         "blocking": false,
@@ -520,16 +520,17 @@
           },
           "at": "2026-12-05T03:45:39.325Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Implemented deterministic in-tree Unicode NFC normalization in crates/ro-core/src/unicode_nfc.rs wired into normalize_bound_text and context_digest while leaving crates/ro-store/src/unicode_nfd.rs untouched; verified via batch_2b_slice_1_properties (6/6) and ro-core lib tests (34/34)."
       },
       "created_at": "2026-12-05T03:45:39.325Z",
-      "updated_at": "2026-12-05T03:45:39.325Z"
+      "updated_at": "2026-12-05T04:03:20.119Z"
     },
     {
       "id": "FIND-0002",
       "type": "finding",
       "title": "WORK-0001 edited crates/ro-cli/src/acp.rs, outside its declared paths, to add the proposal-assessment advisor ladder",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "risk",
         "blocking": false,
@@ -554,16 +555,17 @@
           },
           "at": "2026-12-05T03:45:42.615Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Verified ro-cli/src/acp.rs proposal-assessment advisor ladder changes with offline stub-ladder test (ro proposal assess --mode ladder passing 4/4 in ro-cli --lib batch_2b_slice_1) alongside B-06ae8a8c/B-e4708bec checks."
       },
       "created_at": "2026-12-05T03:45:42.615Z",
-      "updated_at": "2026-12-05T03:45:42.615Z"
+      "updated_at": "2026-12-05T04:03:20.730Z"
     },
     {
       "id": "FIND-0003",
       "type": "finding",
       "title": "Six ro_cli_e2e.rs tests fail under the new Slice 1 rules and need updating in WORK-0002",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "risk",
         "blocking": false,
@@ -588,10 +590,11 @@
           },
           "at": "2026-12-05T03:45:45.505Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Updated the 6 failing ro_cli_e2e.rs tests and parity_32_1_3.rs GOAL-gates-1 for Slice 1 decision, audit, and close-evidence rules; full cargo test --offline --workspace passed (19/19 ro_cli_e2e, 7/7 parity_32_1_3, 6/6 batch_2b_slice_1_properties)."
       },
       "created_at": "2026-12-05T03:45:45.505Z",
-      "updated_at": "2026-12-05T03:45:45.505Z"
+      "updated_at": "2026-12-05T04:03:21.333Z"
     },
     {
       "id": "SRC-0001",
@@ -682,17 +685,61 @@
       "id": "WORK-0003",
       "type": "work_item",
       "title": "Resolve Slice 1 FIND-0001..0003: fix 6 ro_cli_e2e.rs tests and parity_32_1_3.rs GOAL-gates-1 audit gate ordering, implement deterministic in-tree Unicode NFC for context_digest & bound rationale (without touching unicode_nfd.rs / B-d348840a), add offline stub test for ro proposal assess --mode ladder, and create crates/ro-core/tests/batch_2b_slice_1_properties.rs with verifies anchors",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "engineering",
         "priority": 1,
         "capability": "implement",
         "retry_count": 0,
-        "retry_limit": 3
+        "retry_limit": 3,
+        "criterion_claim": {
+          "criterion": "SC-0002",
+          "claim": "Implemented in-tree UAX15 NFC for context_digest and bound rationale, added an offline stub-rung test for proposal assess --mode ladder, fixed the 6 e2e tests and parity audit ordering for Slice 1 rules, and added seeded property tests (SC-0007)",
+          "scope": "in",
+          "at": "2026-12-05T04:01:21.273Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-05T03:52:37.906Z",
-      "updated_at": "2026-12-05T03:52:37.906Z"
+      "updated_at": "2026-12-05T04:01:27.325Z"
+    },
+    {
+      "id": "SRC-0002",
+      "type": "source_change",
+      "title": "7 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/tests/batch_2b_slice_1.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/lib.rs",
+          "crates/ro-core/src/unicode_nfc.rs",
+          "crates/ro-core/tests/batch_2b_slice_1_properties.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-05T04:01:21.273Z",
+      "updated_at": "2026-12-05T04:01:21.273Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "test pass for WORK-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0003",
+        "fingerprint": "3045583e0dbfd37ca60d3ba842d4e943584df0aaac503c59b792e4a2cfb7cc4a",
+        "summary": "cargo test --offline: ro-cli --test ro_cli_e2e (19/19), ro-cli --lib batch_2b_slice_1 (4/4 incl. new proposal assess --mode ladder stub test), ro-core --lib (34/34 incl. unicode_nfc), ro-core --test batch_2b_slice_1_properties (6/6 seeded), ro-integration-tests --test parity_32_1_3 (7/7). Producer run; not independent.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:01:27.325Z",
+      "updated_at": "2026-12-05T04:01:27.325Z"
     }
   ],
   "edges": [
@@ -899,11 +946,23 @@
       "target": "SC-0007",
       "relation": "satisfies",
       "created_at": "2026-12-05T03:52:37.906Z"
+    },
+    {
+      "source": "WORK-0003",
+      "target": "SRC-0002",
+      "relation": "implements",
+      "created_at": "2026-12-05T04:01:21.273Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "WORK-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:01:27.325Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 8,
+    "EVD": 9,
     "FIND": 4,
     "DEC": 1,
     "RISK": 1,
@@ -911,7 +970,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 2,
+    "SRC": 3,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,

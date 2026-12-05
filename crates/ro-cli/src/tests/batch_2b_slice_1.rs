@@ -9,7 +9,8 @@ use ro_authority::verifier::ApprovalSubmission;
 use ro_core::clock::Clock;
 use ro_core::engine::{CreateGoalInput, RoEngine};
 use ro_core::types::RepoCapabilities;
-use serde_json::Value;
+use ro_exec::config_pin::ConfigKind;
+use serde_json::{json, Value};
 use suite_contracts::approval::ApprovalProof;
 use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
 use tempfile::TempDir;
@@ -236,4 +237,83 @@ fn lifecycle_audit_and_close_check_flags() {
     assert_eq!(cc.json["error"]["code"], "close_gate_refused");
     let missing = ro(ws, &["close-check", "--branch", "goal/GOAL-404", "--source", "hook"]).unwrap();
     assert_eq!(missing.json["outcome"], "no_goal");
+}
+
+/// Offline advisor stub: reads the brief on stdin with shell builtins only (the rung env is
+/// scrubbed), echoes the bound `Brief SHA-256` and `RO_REQUEST_ID` in a framed assessment.
+const ADVISOR_STUB_PASS: &str = r#"#!/bin/sh
+sha=
+while IFS= read -r line; do
+  case "$line" in
+    "Brief SHA-256: "*) sha="${line#Brief SHA-256: }" ;;
+  esac
+done
+printf 'RO_PROPOSAL_ASSESSMENT_BEGIN\n'
+printf '{"schema":"ro-proposal-assessment/1","request_id":"%s","brief_sha256":"%s","assessor_actor":"stub-advisor","verdict":"pass","outcome_preserving":true,"recommended_option":"a"}\n' "$RO_REQUEST_ID" "$sha"
+printf 'RO_PROPOSAL_ASSESSMENT_END\n'
+"#;
+
+/// Reachable rung that exits 0 without a frame (verdict shopping must refuse).
+const ADVISOR_STUB_SILENT: &str = "/usr/bin/true";
+
+#[test]
+fn proposal_assess_mode_ladder_runs_offline_stub_rung_end_to_end() {
+    let (dir, home) = setup();
+    let ws = dir.path();
+    ro(ws, &[
+        "decide", "request", "--goal", "GOAL-1", "--question", "Q?", "--option", "a", "--option", "b",
+        "--no-human",
+    ])
+    .unwrap();
+    let prop = ro(ws, &[
+        "decide", "propose", "--goal", "GOAL-1", "--decision", "DEC-0001", "--recommend", "a",
+        "--rationale", "safe", "--actor", "proposer",
+    ])
+    .unwrap();
+    let prop_id = prop.json["proposal"]["id"].as_str().unwrap().to_string();
+
+    let stub_dir = TempDir::new().unwrap();
+    let pin_models = |stub: Option<&str>| {
+        let command = match stub {
+            None => vec![ADVISOR_STUB_SILENT.to_string()],
+            Some(body) => {
+                use std::os::unix::fs::PermissionsExt;
+                let script = stub_dir.path().join("advisor_stub.sh");
+                std::fs::write(&script, body).unwrap();
+                std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                vec![script.to_string_lossy().into_owned()]
+            }
+        };
+        let cfg = json!({
+            "schema_version": "1.0",
+            "rungs": [{ "role": "advisor", "harness": "acp", "command": command }],
+        });
+        std::fs::write(ws.join(".ro/models.json"), serde_json::to_string_pretty(&cfg).unwrap()).unwrap();
+        let eng = RoEngine::open(ws, &CLOCK).unwrap().with_tty_reader(&TTY);
+        eng.config_pin(ConfigKind::Models, ".ro/models.json", "lead", home.path(), tty()).unwrap();
+    };
+
+    // A reachable rung that never emits a frame refuses and records nothing.
+    pin_models(None);
+    assert_eq!(
+        code(ro(ws, &["proposal", "assess", "--goal", "GOAL-1", "--proposal", &prop_id, "--mode", "ladder"])),
+        "invalid_argument"
+    );
+
+    // A framed pass from the offline stub rung is bound to the request and recorded.
+    pin_models(Some(ADVISOR_STUB_PASS));
+    let assessed = ro(ws, &["proposal", "assess", "--goal", "GOAL-1", "--proposal", &prop_id, "--mode", "ladder"]).unwrap();
+    assert_eq!(assessed.process_exit_code, 0);
+    let pass_id = assessed.json["assessment"]["id"].as_str().unwrap().to_string();
+    assert!(pass_id.starts_with("PASS-"));
+    assert_eq!(assessed.json["assessment"]["assessor_actor"], "stub-advisor");
+    assert_eq!(assessed.json["ladder"]["tried_rungs"][0]["status"], "reported");
+
+    let resolved = ro(ws, &[
+        "decide", "resolve", "--goal", "GOAL-1", "--id", "DEC-0001", "--choice", "a", "--proposal", &prop_id,
+        "--assessment", &pass_id,
+    ])
+    .unwrap();
+    assert_eq!(resolved.json["decision"]["status"], "resolved");
 }

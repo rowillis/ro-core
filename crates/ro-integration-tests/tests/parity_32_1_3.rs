@@ -905,9 +905,28 @@ fn gate_invariants_status_next_anchors_overlapping_behaviors_audit_tests_certify
     engine
         .finding_resolve("GOAL-gates-1", &blocking.id, "Fixed defect", "coder")
         .expect("finding_resolve");
-    assert_ok_json(
+    // Slice 1: audit additionally requires criterion/constraint evidence, a clean targeted test
+    // run and a certification, so with anchors & findings clean only those four reasons remain.
+    let audit_clean = assert_err_json(
         &run_ro(ws, h, &["audit", "--goal", "GOAL-gates-1", "--json"]),
-        "audit passes once anchors & findings are clean",
+        "audit_failed",
+        "audit with anchors & findings clean still lacks evidence, tests and certification",
+    );
+    let clean_reasons: Vec<&str> = audit_clean["error"]["reasons"]
+        .as_array()
+        .expect("reasons")
+        .iter()
+        .map(|r| r.as_str().unwrap_or(""))
+        .collect();
+    assert_eq!(
+        clean_reasons,
+        vec![
+            "criterion SC-0001 has no recorded evidence",
+            "constraint CON-01 has no recorded evidence",
+            "no clean passing targeted test run recorded (dirty=false required)",
+            "no certification recorded",
+        ],
+        "anchors & findings are clean; only evidence/test/certification reasons remain"
     );
 
     // Gate 5: `ro goal close` refuses on missing tests.
@@ -1053,6 +1072,24 @@ fn gate_invariants_status_next_anchors_overlapping_behaviors_audit_tests_certify
             false,
         )
         .expect("evidence_record");
+    for subject in ["SC-0001", "CON-01"] {
+        engine
+            .evidence_record(
+                "GOAL-gates-1",
+                subject,
+                EvidenceKind::Test,
+                EvidenceVerdict::Pass,
+                "Criterion/constraint evidence",
+                "coder",
+                Some("cafebabe".to_string()),
+                false,
+            )
+            .expect("criterion/constraint evidence_record");
+    }
+    assert_ok_json(
+        &run_ro(ws, h, &["audit", "--goal", "GOAL-gates-1", "--json"]),
+        "audit passes once evidence, test run and certification are recorded",
+    );
 
     let closed = assert_ok_json(
         &run_ro(ws, h, &["goal", "close", "--goal", "GOAL-gates-1", "--json"]),
