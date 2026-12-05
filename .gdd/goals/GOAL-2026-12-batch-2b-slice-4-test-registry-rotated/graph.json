@@ -17,189 +17,189 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "`.ro/tests.json` (`CON-04` pinned) accepts BOTH the closed multi-suite shell-free schema `{schema_version: \"1.0\", suites: [{id, command: string[], path_globs: string[], fallback_coarse: bool, api_key_env: string|null}], test_paths: string[], test_inputs_exclude: string[]}` AND the backwards-compatible shell-free single-command schema `{schema_version?: \"1.0\", command: string[], api_key_env?: string|null}` (normalizing legacy single-command `.ro/tests.json` internally into a single coarse default suite matching all workspace paths so `Keep` `B-06ae8a8c`, `parity_32_1_3.rs`, and `ro_cli_e2e.rs` remain unbroken while still rejecting unknown keys, mixing `command` + `suites`, empty commands, or shell-wrapped commands with `invalid_argument`); `ro test registry show|configure`, `ro test configure`, `ro test all [--goal <G>] [--rerun-failed] [--json]` (running all configured suites or only failed suites from the newest whole-suite run under `--rerun-failed` offline via shell-free argv execution, writing a commit-bound run receipt, updating `<G>`'s registry entries when `--goal <G>` is passed, and exiting `0` iff all executed suites pass else `1`), `ro test prune [--goal <G>] [--dry-run] [--json]` (deleting superseded older test-run receipt files while retaining each goal's newest run receipt and any standing close-gate receipt, writing nothing under `--dry-run`), `ro test run`, `ro test-paths`, and `ro test-inputs [set --add <GLOB>... | --remove <GLOB>...] [--json]` (listing built-in + repository excluded cache-folder globs `test_inputs_exclude`, with `set` updating them under `CON-01` + `CON-04` pinning) resolve changed workspace files via targeted multi-pattern suite mappings (with coarse-only fallback triggers cleanly distinguished from per-crate targets and legacy shell-form `.gdd/tests.json` entries preserved separately during migration without converting `.ro/` to shell execution), execute targeted tests offline via shell-free command specs with per-goal commit-bound pass/fail receipts, and fail closed with non-zero exit when any suite fails or unrecognized suite options are passed.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`.ro/tests.json` (`CON-04` pinned) accepts BOTH the closed multi-suite shell-free schema `{schema_version: \"1.0\", suites: [{id, command: string[], path_globs: string[], fallback_coarse: bool, api_key_env: string|null}], test_paths: string[], test_inputs_exclude: string[]}` AND the backwards-compatible shell-free single-command schema `{schema_version?: \"1.0\", command: string[], api_key_env?: string|null}` (normalizing legacy single-command `.ro/tests.json` internally into a single coarse default suite matching all workspace paths so `Keep` `B-06ae8a8c`, `parity_32_1_3.rs`, and `ro_cli_e2e.rs` remain unbroken while still rejecting unknown keys, mixing `command` + `suites`, empty commands, or shell-wrapped commands with `invalid_argument`); `ro test registry show|configure`, `ro test configure`, `ro test all [--goal <G>] [--rerun-failed] [--json]` (running all configured suites or only failed suites from the newest whole-suite run under `--rerun-failed` offline via shell-free argv execution, writing a commit-bound run receipt, updating `<G>`'s registry entries when `--goal <G>` is passed, and exiting `0` iff all executed suites pass else `1`), `ro test prune [--goal <G>] [--dry-run] [--json]` (deleting superseded older test-run receipt files while retaining each goal's newest run receipt and any standing close-gate receipt, writing nothing under `--dry-run`), `ro test run`, `ro test-paths`, and `ro test-inputs [set --add <GLOB>... | --remove <GLOB>...] [--json]` (listing built-in + repository excluded cache-folder globs `test_inputs_exclude`, with `set` updating them under `CON-01` + `CON-04` pinning) resolve changed workspace files via targeted multi-pattern suite mappings (with coarse-only fallback triggers cleanly distinguished from per-crate targets and legacy shell-form `.gdd/tests.json` entries preserved separately during migration without converting `.ro/` to shell execution), execute targeted tests offline via shell-free command specs with per-goal commit-bound pass/fail receipts, and fail closed with non-zero exit when any suite fails or unrecognized suite options are passed."
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.332Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "`ro run --role <ROLE> [--step <N>] [--plan <P>] [--goal <G>] [--head <REV>] [--max-steps <N>]` dispatches single-shot or bounded multi-step role runs over the role's rotated pinned model ladder: `--step <N>` is a 0-based rotation round index wrapped modulo the role's rotation/ladder length, `--max-steps <N>` caps dispatched steps (exiting `0` on wait state — where `ro next` returns `human_authorization_required == true` or `paused`/`blocked` — terminal state, or reaching the cap), and any tracked or untracked workspace file mutation during a read-only role fails closed with error code `readonly_harness_violation` and non-zero exit.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro run --role <ROLE> [--step <N>] [--plan <P>] [--goal <G>] [--head <REV>] [--max-steps <N>]` dispatches single-shot or bounded multi-step role runs over the role's rotated pinned model ladder: `--step <N>` is a 0-based rotation round index wrapped modulo the role's rotation/ladder length, `--max-steps <N>` caps dispatched steps (exiting `0` on wait state — where `ro next` returns `human_authorization_required == true` or `paused`/`blocked` — terminal state, or reaching the cap), and any tracked or untracked workspace file mutation during a read-only role fails closed with error code `readonly_harness_violation` and non-zero exit."
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.332Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "`ro hooks install [--force] [--json]` installs `pre-merge-commit`, `pre-commit`, and `pre-push` (marking each installed hook with `# ro-managed-hook`) into git's active hooks directory (honoring `core.hooksPath`), overwriting `# ro-managed-hook`-marked hooks cleanly while treating any existing hook lacking `# ro-managed-hook` (including legacy `# gdd-managed-hook` hooks) as non-`ro` — chaining a non-`ro` `pre-push` hook (such as `git lfs`) to `pre-push.chained` and running it first, and refusing `surface_unowned_conflict` (writing nothing) when `pre-merge-commit`/`pre-commit` holds a non-`ro` hook or `pre-push` holds a non-`ro` hook alongside an existing differing `pre-push.chained` unless `--force` backs up overwritten hooks to `.ro/hook-backups/<timestamp>/`; `ro hooks run --hook pre-merge-commit|pre-commit|pre-push [--remote <R>] [--json]` refuses unknown `--hook` values with `invalid_argument`, checks `pre-merge-commit` only on `main` (default branch) for carried `goal/*` branches and checks `pre-commit` only on `main` when a merge is in progress — collecting merge heads from `GITHEAD_<sha>` environment variables plus any commit SHAs in `MERGE_HEAD` (matching `gdd` `mergeHeads`, since git exports `GITHEAD_<sha>` before writing `MERGE_HEAD` when `pre-merge-commit` runs) and treating local `refs/heads/goal/*` or remote-tracking `refs/remotes/<remote>/goal/*` branches whose tip is newly reachable from those merge heads and not already reachable from `HEAD` on `main` as carried `goal/*` branches — and on `pre-push` checks ONLY pushes targeting `main` (or the remote's default branch) for newly carried local (`refs/heads/goal/*`) or remote-tracking (`refs/remotes/<remote>/goal/*`) goal branches via commit reachability OR squash-merge detection matching the branch's net diff or changed-path file contents using `ro close-check --source hook --head <REV> --branch goal/<id>`, exiting `0` cleanly (`skipped: no_inflight_goal`) when pushing unfinished WIP `goal/*` feature branches or when no newly carried eligible goal fails; model/config management commands preserve existing `ro models check` and `ro models probe` alongside `ro models list|show|resolve`, `ro models set --role <ROLE> --provider <PROV> --model <MODEL> [--rung <INDEX>] [--protocol exec|acp-v1] [--reasoning <LEVEL>] --approver <WHO> --proof <PROOF>` (selecting 0-based index `--rung <INDEX>` defaulting to `0` across that role's filtered rungs in `rungs` — not `rotate[role]` — mapping built-in harnesses `claude|codex|gemini|grok|acp` to `harness = <PROV>, provider = None` and any custom `<PROV>` to `provider = Some(<PROV>)` validated against `providers`, refusing out-of-range index, undeclared provider, or unknown role/protocol with `invalid_argument`, writing `.ro/models.json`, and atomically updating its `CON-04` pin under `CON-01` proof without altering other roles or rungs), `ro config show [--json]`, and `ro config set --key <default_retry_limit|max_run_steps|require_certification|require_test_registry> --value <VAL> --approver <WHO> --proof <PROOF>` (preserving existing `ro config digest|pin|verify|list`, storing repo-level defaults in `.ro/repo.json` under live `CON-01` human proof without adding a new `ConfigKind` per `Keep` `B-69609a91`, with per-goal settings taking precedence over repo-level defaults when present and refusing unrecognized keys or values without weakening digest/loopback constraints); and staged multi-process test spawns retry transient `ExecutableFileBusy` (`ETXTBSY`, `GOAL-2026-12-ro-e2e-staged-binary-etxtbsy/FIND-0004`) errors up to an explicit bounded cap (max 5 retries / 6 total attempts with bounded exponential backoff, recovering when transient `ETXTBSY` clears within the cap and returning the error cleanly upon cap exhaustion).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro hooks install [--force] [--json]` installs `pre-merge-commit`, `pre-commit`, and `pre-push` (marking each installed hook with `# ro-managed-hook`) into git's active hooks directory (honoring `core.hooksPath`), overwriting `# ro-managed-hook`-marked hooks cleanly while treating any existing hook lacking `# ro-managed-hook` (including legacy `# gdd-managed-hook` hooks) as non-`ro` — chaining a non-`ro` `pre-push` hook (such as `git lfs`) to `pre-push.chained` and running it first, and refusing `surface_unowned_conflict` (writing nothing) when `pre-merge-commit`/`pre-commit` holds a non-`ro` hook or `pre-push` holds a non-`ro` hook alongside an existing differing `pre-push.chained` unless `--force` backs up overwritten hooks to `.ro/hook-backups/<timestamp>/`; `ro hooks run --hook pre-merge-commit|pre-commit|pre-push [--remote <R>] [--json]` refuses unknown `--hook` values with `invalid_argument`, checks `pre-merge-commit` only on `main` (default branch) for carried `goal/*` branches and checks `pre-commit` only on `main` when a merge is in progress — collecting merge heads from `GITHEAD_<sha>` environment variables plus any commit SHAs in `MERGE_HEAD` (matching `gdd` `mergeHeads`, since git exports `GITHEAD_<sha>` before writing `MERGE_HEAD` when `pre-merge-commit` runs) and treating local `refs/heads/goal/*` or remote-tracking `refs/remotes/<remote>/goal/*` branches whose tip is newly reachable from those merge heads and not already reachable from `HEAD` on `main` as carried `goal/*` branches — and on `pre-push` checks ONLY pushes targeting `main` (or the remote's default branch) for newly carried local (`refs/heads/goal/*`) or remote-tracking (`refs/remotes/<remote>/goal/*`) goal branches via commit reachability OR squash-merge detection matching the branch's net diff or changed-path file contents using `ro close-check --source hook --head <REV> --branch goal/<id>`, exiting `0` cleanly (`skipped: no_inflight_goal`) when pushing unfinished WIP `goal/*` feature branches or when no newly carried eligible goal fails; model/config management commands preserve existing `ro models check` and `ro models probe` alongside `ro models list|show|resolve`, `ro models set --role <ROLE> --provider <PROV> --model <MODEL> [--rung <INDEX>] [--protocol exec|acp-v1] [--reasoning <LEVEL>] --approver <WHO> --proof <PROOF>` (selecting 0-based index `--rung <INDEX>` defaulting to `0` across that role's filtered rungs in `rungs` — not `rotate[role]` — mapping built-in harnesses `claude|codex|gemini|grok|acp` to `harness = <PROV>, provider = None` and any custom `<PROV>` to `provider = Some(<PROV>)` validated against `providers`, refusing out-of-range index, undeclared provider, or unknown role/protocol with `invalid_argument`, writing `.ro/models.json`, and atomically updating its `CON-04` pin under `CON-01` proof without altering other roles or rungs), `ro config show [--json]`, and `ro config set --key <default_retry_limit|max_run_steps|require_certification|require_test_registry> --value <VAL> --approver <WHO> --proof <PROOF>` (preserving existing `ro config digest|pin|verify|list`, storing repo-level defaults in `.ro/repo.json` under live `CON-01` human proof without adding a new `ConfigKind` per `Keep` `B-69609a91`, with per-goal settings taking precedence over repo-level defaults when present and refusing unrecognized keys or values without weakening digest/loopback constraints); and staged multi-process test spawns retry transient `ExecutableFileBusy` (`ETXTBSY`, `GOAL-2026-12-ro-e2e-staged-binary-etxtbsy/FIND-0004`) errors up to an explicit bounded cap (max 5 retries / 6 total attempts with bounded exponential backoff, recovering when transient `ETXTBSY` clears within the cap and returning the error cleanly upon cap exhaustion)."
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.332Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "Across arbitrary seeded test-registry, `ro run`, `hooks install|run` (chained `pre-push`, `# ro-managed-hook` vs `# gdd-managed-hook` conflict handling, `GITHEAD_<sha>`/`MERGE_HEAD` merge detection, WIP feature-branch skip, squash-merge detection on `pre-push` to `main`), `ro models`/`ro config` pinning, and transient `ExecutableFileBusy` (`ETXTBSY`) retry sequences, path-to-suite resolution stays deterministic without shell execution, read-only runs always abort with `readonly_harness_violation` on any workspace write, hook evaluations exit `0` only on valid pass/skip states, and transient `ExecutableFileBusy` retries recover within the bounded attempt cap (`<= 6`) and terminate cleanly when exhausted.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Across arbitrary seeded test-registry, `ro run`, `hooks install|run` (chained `pre-push`, `# ro-managed-hook` vs `# gdd-managed-hook` conflict handling, `GITHEAD_<sha>`/`MERGE_HEAD` merge detection, WIP feature-branch skip, squash-merge detection on `pre-push` to `main`), `ro models`/`ro config` pinning, and transient `ExecutableFileBusy` (`ETXTBSY`) retry sequences, path-to-suite resolution stays deterministic without shell execution, read-only runs always abort with `readonly_harness_violation` on any workspace write, hook evaluations exit `0` only on valid pass/skip states, and transient `ExecutableFileBusy` retries recover within the bounded attempt cap (`<= 6`) and terminate cleanly when exhausted."
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.332Z"
     },
     {
       "id": "CON-0001",
       "type": "constraint",
       "title": "Offline parity suite (`parity_32_1_3`) with compiled `acp_stub_agent` and vendored `gdd-v2` `32.1.3` snapshot validates deterministic `.gdd -> .ro` migration (including `migration_source_invalid`), enumerated `status`/`next`/`audit`/anchor/overlap/test/certify/`CON-01` close and accept gates, real `ro run` ACP v1 stdio lifecycle (`initialize` -> `session/new` -> `session/prompt` + `session/request_permission` plan/reject-all via `ReadOnlyGate`), brief caps (`run_brief_too_long`), release clock refusal + `FixedClock` `#[cfg(test)]` isolation, and native `CON-01`–`CON-04` invariants inside isolated tempdirs with Node absent from PATH.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Offline parity suite (`parity_32_1_3`) with compiled `acp_stub_agent` and vendored `gdd-v2` `32.1.3` snapshot validates deterministic `.gdd -> .ro` migration (including `migration_source_invalid`), enumerated `status`/`next`/`audit`/anchor/overlap/test/certify/`CON-01` close and accept gates, real `ro run` ACP v1 stdio lifecycle (`initialize` -> `session/new` -> `session/prompt` + `session/request_permission` plan/reject-all via `ReadOnlyGate`), brief caps (`run_brief_too_long`), release clock refusal + `FixedClock` `#[cfg(test)]` isolation, and native `CON-01`–`CON-04` invariants inside isolated tempdirs with Node absent from PATH.",
         "behavior_id": "B-06ae8a8c"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.971Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
         "behavior_id": "B-0d3e225c"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.971Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
         "behavior_id": "B-21d2e70d"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.971Z"
     },
     {
       "id": "CON-0004",
       "type": "constraint",
       "title": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
         "behavior_id": "B-362d9391"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.971Z"
     },
     {
       "id": "CON-0005",
       "type": "constraint",
       "title": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
         "behavior_id": "B-4c6f9b78"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.971Z"
     },
     {
       "id": "CON-0006",
       "type": "constraint",
       "title": "ZeroShellRunner supports piped stdin via CommandSpec::with_stdin without shells, and WorkspaceSnapshot fails closed with readonly_harness_violation on any read-only rung workspace mutation.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ZeroShellRunner supports piped stdin via CommandSpec::with_stdin without shells, and WorkspaceSnapshot fails closed with readonly_harness_violation on any read-only rung workspace mutation.",
         "behavior_id": "B-6e2d990a"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.971Z"
     },
     {
       "id": "CON-0007",
       "type": "constraint",
       "title": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
         "behavior_id": "B-821ddea9"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.971Z"
     },
     {
       "id": "CON-0008",
       "type": "constraint",
       "title": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
         "behavior_id": "B-8c960fe6"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.971Z"
     },
     {
       "id": "CON-0009",
       "type": "constraint",
       "title": "ro-exec spawns processes strictly via Command::new(exe).args(argv) refusing shell wrappers and env bypasses (shell_invocation_forbidden), enforces 6 KiB soft / 64 KiB hard brief bounds, rejects relative Windows PATH entries, and resolves .cmd/.bat shims without cmd.exe.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-exec spawns processes strictly via Command::new(exe).args(argv) refusing shell wrappers and env bypasses (shell_invocation_forbidden), enforces 6 KiB soft / 64 KiB hard brief bounds, rejects relative Windows PATH entries, and resolves .cmd/.bat shims without cmd.exe.",
         "behavior_id": "B-8f569804"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.971Z"
     },
     {
       "id": "CON-0010",
       "type": "constraint",
       "title": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
         "behavior_id": "B-b36e6199"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.971Z"
     },
     {
       "id": "CON-0011",
       "type": "constraint",
       "title": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
         "behavior_id": "B-c022dbe9"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.971Z"
     },
     {
       "id": "CON-0012",
       "type": "constraint",
       "title": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
         "behavior_id": "B-c9e94d51"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T19:09:41.971Z"
     },
     {
       "id": "WORK-0001",
@@ -240,7 +240,7 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify Slice 4 `.ro/tests.json` & targeted registry/`test all`/`test prune`/`test-inputs` dispatch, read-only rung write confinement (`ReadonlyHarnessViolation`), merge-gate `hooks install|run` (chained `pre-push`, `# ro-managed-hook` vs `# gdd-managed-hook`, `GITHEAD_<sha>`/`MERGE_HEAD`, WIP push skip, squash merge on `pre-push` to `main`), `ro models list|check|probe|resolve|set` (`--rung`) & `ro config` pinning, fault-injected `ExecutableFileBusy` (`ETXTBSY`) backoff (`<= 6` attempts + cap exhaustion), and implicit-invariant proof matrix",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -255,10 +255,17 @@
           "crates/ro-integration-tests/tests/parity_32_1_3.rs",
           "crates/ro-core/tests/batch_2b_slice_4_properties.rs"
         ],
-        "plan_row": 273
+        "plan_row": 273,
+        "criterion_claim": {
+          "criterion": "SC-0004",
+          "claim": "Independently verified Slice 4 (SC-0001..SC-0004, CON-0001..CON-0012, I1..I8, and FIND-0002..FIND-0004 resolutions) at HEAD 8b63fb0e against registry rev 6 controller gates (7/7 PASS exit-only) with zero source edits.",
+          "scope": "in",
+          "at": "2026-12-05T19:08:40.287Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T18:59:04.771Z"
+      "updated_at": "2026-12-05T19:08:53.075Z"
     },
     {
       "id": "SRC-0001",
@@ -551,6 +558,374 @@
       },
       "created_at": "2026-12-05T19:01:16.127Z",
       "updated_at": "2026-12-05T19:01:16.127Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test pass for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0002",
+        "fingerprint": "f0b68169161f4fe2ce2a9d65f9beaf71878f43d3621016dce4e82b2219712828",
+        "summary": "Advisor review at 8b63fb0e vs registry rev 6 (7/7 PASS exit-only: RUN-20261205T184016Z-7e9ea9e4, RUN-20261205T190116Z-ed85e4c0) & surfaces check clean: verified SC-0001..SC-0004, CON-0001..CON-0012, I1..I8, and FIND-0002..FIND-0004 fixes; cargo test --offline --list confirmed all cited unit/property/hook-E2E/ETXTBSY tests compile in gated targets with 0 #[ignore] and 0 un-gated tests in hooks.rs/runner.rs.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T19:08:53.075Z",
+      "updated_at": "2026-12-05T19:08:53.075Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "2e53fb26eecae7b46330393eb94adb0f6fb6fd652f7f83a0762a3555bb92c509",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 plus advisor verification EVD-0006 verify SC-0001..SC-0004 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T19:09:41.332Z",
+      "updated_at": "2026-12-05T19:09:41.332Z"
+    },
+    {
+      "id": "EVD-0008",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "3da9b19770b7b1ee5fda70299173737c8eb7729c5b7bc797df362132b6bf92d7",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 plus advisor verification EVD-0006 verify SC-0001..SC-0004 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T19:09:41.332Z",
+      "updated_at": "2026-12-05T19:09:41.332Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "36760db3c25add85c791620df35110de8a7c5df7d42ecc6516568911c5d072e3",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 plus advisor verification EVD-0006 verify SC-0001..SC-0004 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T19:09:41.332Z",
+      "updated_at": "2026-12-05T19:09:41.332Z"
+    },
+    {
+      "id": "EVD-0010",
+      "type": "evidence",
+      "title": "test pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "93035fa81d9e0ba6b1ab95a572bc81453019ce4453b09ff0830940e261fe77ec",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 plus advisor verification EVD-0006 verify SC-0001..SC-0004 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T19:09:41.332Z",
+      "updated_at": "2026-12-05T19:09:41.332Z"
+    },
+    {
+      "id": "EVD-0011",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "cb565fa53965ed42dddb2df49ce40ae83e4391e6ee3039f3c80a0a54249bc429",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 verify all 12 preserved behaviors CON-0001..CON-0012 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:bdb6da1db993ca1bb94a0bf6e80375cdcf5ba34cd0c2af66bf3f6f7ebad273c2"
+      },
+      "created_at": "2026-12-05T19:09:41.971Z",
+      "updated_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "ff13124d1b66c20a1999d9dfaf222cd90c0c1cc670772df880f9664b8b1d95a6",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 verify all 12 preserved behaviors CON-0001..CON-0012 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:b98d67a1fae93351089daffb7dd5cb5116b4f1b2bbd000c630780dbe0fde0590"
+      },
+      "created_at": "2026-12-05T19:09:41.971Z",
+      "updated_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "id": "EVD-0013",
+      "type": "evidence",
+      "title": "test pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "1dc640b5c17b0fb68b4756135e5be49a57e1930df320367b76f8a54fe7acc05c",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 verify all 12 preserved behaviors CON-0001..CON-0012 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:b6bf03867588c5a6c59f92259c07ed30de23bef739e247094fdae6b35c10fb04"
+      },
+      "created_at": "2026-12-05T19:09:41.971Z",
+      "updated_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "0b1a50741683e047337c7b774aa45400714905295e26829b2ccf3049c7dcaac0",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 verify all 12 preserved behaviors CON-0001..CON-0012 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:a2f3891e49df49812611a109f421df12c49bff139610feb4e68d47f0adfaa758"
+      },
+      "created_at": "2026-12-05T19:09:41.971Z",
+      "updated_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "test pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "c61b90553f35e60995dc1cae86e385b293bd54c0e4f01b70071cceccff03cd65",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 verify all 12 preserved behaviors CON-0001..CON-0012 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:7d20b18a4a0896b20eac4bced9e5e8b42d249277023c1ce4bcdbc7dcdd2a5df3"
+      },
+      "created_at": "2026-12-05T19:09:41.971Z",
+      "updated_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "b0d173c4d6d83136addd9dec1aacb19dfecadf05ed01dca514301c3702f203b0",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 verify all 12 preserved behaviors CON-0001..CON-0012 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:0d1114add1dc4433d39a8c90f9ca66fc0864eecdbff8b519bea4431c909ab8e3"
+      },
+      "created_at": "2026-12-05T19:09:41.971Z",
+      "updated_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "cceecbbeec06016b283282bc85df821c40fc17b667e61e68bce9f6c3bc6f0494",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 verify all 12 preserved behaviors CON-0001..CON-0012 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f1a7ef322e4b9caf8b2888011ac4f640dd075b77873bcf39eac9793c31901382"
+      },
+      "created_at": "2026-12-05T19:09:41.971Z",
+      "updated_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "b854e67626a98d25e5a47ad9cff0d4943c390fbc83894a4d9bc75b77218c0449",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 verify all 12 preserved behaviors CON-0001..CON-0012 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:694b35f52f991583494c534eb4800bd97d1eec43e9659346d55e024d7c6f6243"
+      },
+      "created_at": "2026-12-05T19:09:41.971Z",
+      "updated_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "0766d165b96b4cbc4a5222e078d5f098137158f78b1d88b81d59ee03e4be4203",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 verify all 12 preserved behaviors CON-0001..CON-0012 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:372175728e40fad8f75dfeac572c8bbf0cab5c39878931fa002dafcd4fdd4c87"
+      },
+      "created_at": "2026-12-05T19:09:41.971Z",
+      "updated_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "test pass for CON-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0010",
+        "fingerprint": "b4067b33112a989513d0a7055a066d2a7b180b278874bf1701ae9aab612e6578",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 verify all 12 preserved behaviors CON-0001..CON-0012 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:b98d67a1fae93351089daffb7dd5cb5116b4f1b2bbd000c630780dbe0fde0590"
+      },
+      "created_at": "2026-12-05T19:09:41.971Z",
+      "updated_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "test pass for CON-0011",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0011",
+        "fingerprint": "9c21f7ec1acc393f419b019d31558d9e7d8d924cb04f2d6834484bd82ea604ba",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 verify all 12 preserved behaviors CON-0001..CON-0012 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:8a8828c96725e46e55b844dabd14ced872838859709a389bf1049ac3a573c63d"
+      },
+      "created_at": "2026-12-05T19:09:41.971Z",
+      "updated_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "id": "EVD-0022",
+      "type": "evidence",
+      "title": "test pass for CON-0012",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0012",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T190116Z-ed85e4c0 verify all 12 preserved behaviors CON-0001..CON-0012 at 8b63fb0",
+        "references": [
+          "EVD-0005",
+          "EVD-0006"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:307da1efabf809acac141f6b67829145ceaa4bcf02d3d6bd7ff2e66fcf1419e7"
+      },
+      "created_at": "2026-12-05T19:09:41.971Z",
+      "updated_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "id": "EVD-0023",
+      "type": "evidence",
+      "title": "independent_review pass for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "WORK-0002",
+        "fingerprint": "f0b68169161f4fe2ce2a9d65f9beaf71878f43d3621016dce4e82b2219712828",
+        "summary": "Independent advisor verification WORK-0002 (gemini-4-neon-high) passed at 8b63fb0 with 0 open findings",
+        "references": [
+          "EVD-0006"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T19:09:42.835Z",
+      "updated_at": "2026-12-05T19:09:42.835Z"
     }
   ],
   "edges": [
@@ -703,11 +1078,125 @@
       "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
       "relation": "verifies",
       "created_at": "2026-12-05T19:01:16.127Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "SC-0004",
+      "relation": "satisfies",
+      "created_at": "2026-12-05T19:08:40.287Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:08:53.075Z"
+    },
+    {
+      "source": "EVD-0007",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.332Z"
+    },
+    {
+      "source": "EVD-0008",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.332Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.332Z"
+    },
+    {
+      "source": "EVD-0010",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.332Z"
+    },
+    {
+      "source": "EVD-0011",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "source": "EVD-0013",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "source": "EVD-0014",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "CON-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "CON-0011",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "source": "EVD-0022",
+      "target": "CON-0012",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:41.971Z"
+    },
+    {
+      "source": "EVD-0023",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:09:42.835Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 6,
+    "EVD": 24,
     "FIND": 5,
     "DEC": 1,
     "RISK": 1,
