@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0",
+  "id": "B-0c6a57cf",
+  "statement": "ro implements the durable open-remainder idea lifecycle (capture, refine, evaluate, rename, park, reopen, discard, to-plan, defect-rooted to-goal/promote with migrated_from_gdd: false), paired three-level markdown/JSON plan lifecycle (new/create, specify with zero Keep/Retire overlap, v1-digest CON-01 approve and slice ready/unready, slice defer/drop/undrop, all-or-nothing --all and --slice emit with per-slice Constraint matching and confirmed outcome resolution, to-goal, drop, remainder-checked close), goal cancel slice reopening, and ro next Rows 20-22 (approve_plan, ready_plan_slice, emit_plan_slice) with populated plan_slices_pending.",
+  "status": "active",
+  "applies_to": ["crates/ro-core/src/types.rs","crates/ro-core/src/engine/slice3.rs","crates/ro-core/src/engine.rs","crates/ro-cli/src/args.rs","crates/ro-cli/src/commands.rs"],
+  "creation": {
+    "at": "2026-12-05T16:51:01.392Z",
+    "head_commit": "c1a43743340ebdaf409c6593c4474080ee5d3743",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:95ed231993825f6e07b247f3af0498573b4c2d6ab20494a1a3f5962764a64e6a",
+    "declarations": []
+  },
+  "supports": ["O-560e9004"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three"
+  },
+  "created_at": "2026-12-05T16:51:01.392Z",
+  "updated_at": "2026-12-05T16:53:11.043Z",
+  "file_grain": [
+    {
+      "path": "crates/ro-core/src/types.rs",
+      "why": "Rust source not declaration-parsed by controller; IdeaRecord evaluations/questions/assumptions/options/links, PlanRecord digest/slice ledger, and GoalDetail provenance anchored with governs: B-0c6a57cf."
+    },
+    {
+      "path": "crates/ro-core/src/engine/slice3.rs",
+      "why": "Rust source not declaration-parsed by controller; Slice 3 idea/plan lifecycle, goal cancel slice reopening, and plan_slices_pending collector anchored with governs: B-0c6a57cf."
+    },
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Rust source not declaration-parsed by controller; ro next Rows 20-22, goal_cancel slice reopening, and Slice 3 delegations anchored with governs: B-0c6a57cf."
+    },
+    {
+      "path": "crates/ro-cli/src/args.rs",
+      "why": "Rust source not declaration-parsed by controller; closed Slice 3 idea and plan option/flag tables anchored with governs: B-0c6a57cf."
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "Rust source not declaration-parsed by controller; cmd_idea and cmd_plan subcommand dispatch and flag validation anchored with governs: B-0c6a57cf."
+    }
+  ],
+  "amended_by": [
+    "GOAL-2026-12-batch-2b-slice-3-durable-idea-three"
+  ],
+  "last_amended": {
+    "at": "2026-12-05T16:53:11.043Z",
+    "goal_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three"
+  }
+}

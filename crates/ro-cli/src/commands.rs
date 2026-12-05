@@ -16,7 +16,8 @@ use ro_core::adversarial::AdversarialRole;
 use ro_core::clock::{Clock, SystemClock};
 use ro_core::engine::{
     BehaviorRetireInput, CreateGoalInput, DecideRequestInput, EscalationInput, FindingWaiveInput,
-    GoalAmendInput, ProposeInput, RoEngine, WaiverRoute, WorkWaiveInput,
+    GoalAmendInput, IdeaEvaluateInput, IdeaRefineInput, IdeaToGoalInput, PlanCreateInput,
+    ProposeInput, RoEngine, WaiverRoute, WorkWaiveInput,
 };
 use ro_core::types::CloseCheckSource;
 use ro_core::handoff::parse_handoff_json;
@@ -25,8 +26,8 @@ use ro_core::traceability::{
 };
 use ro_core::types::{
     build_effort_to_fix, validate_optional_consequence, BehaviorConflictKind, EvidenceKind,
-    EvidenceVerdict,
-    FindingSeverity, IdeaStatus, RepoCapabilities, RO_CORE_VERSION,
+    EvidenceVerdict, FindingSeverity, IdeaStatus, PlanSliceAction, RepoCapabilities,
+    RO_CORE_VERSION,
 };
 use ro_exec::config_pin::{compute_sha256_digest, ConfigKind, ConfigPinStore};
 use ro_store::atomic::atomic_write_bytes;
@@ -593,47 +594,327 @@ fn cmd_outcome(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     }
 }
 
+fn resolve_plan_id<'a>(args: &'a ParsedArgs) -> Result<&'a str, CliError> {
+    match (args.opt("plan"), args.opt("id")) {
+        (Some(p), Some(i)) if p != i => Err(CliError::invalid_argument(format!(
+            "conflicting --plan {p:?} and --id {i:?}; supply one"
+        ))),
+        (Some(p), _) | (_, Some(p)) => Ok(p),
+        (None, None) => Err(CliError::invalid_argument(
+            "missing required option --plan <PLAN-ID> (or --id <PLAN-ID>)".to_string(),
+        )),
+    }
+}
+
+fn parse_slice_arg(raw: &str) -> Result<u32, CliError> {
+    let n = raw.trim().parse::<u32>().map_err(|_| {
+        CliError::invalid_argument(format!("invalid --slice {raw:?}; expected a positive integer"))
+    })?;
+    if n == 0 {
+        return Err(CliError::invalid_argument(
+            "invalid --slice 0; expected a positive integer >= 1".to_string(),
+        ));
+    }
+    Ok(n)
+}
+
+fn resolve_why_or_reason<'a>(
+    args: &'a ParsedArgs,
+    required: bool,
+    label: &str,
+) -> Result<Option<&'a str>, CliError> {
+    match (args.opt("why"), args.opt("reason")) {
+        (Some(w), Some(r)) if w.trim() != r.trim() => Err(CliError::invalid_argument(format!(
+            "conflicting --why and --reason on {label}; supply one"
+        ))),
+        (Some(v), _) | (_, Some(v)) => Ok(Some(v)),
+        (None, None) if required => Err(CliError::invalid_argument(format!(
+            "missing required option --why <TEXT> on {label}"
+        ))),
+        (None, None) => Ok(None),
+    }
+}
+
+// governs: B-0c6a57cf
 fn cmd_idea(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let clock = SystemClock;
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
         Some("capture") | Some("add") => {
-            args.validate("idea capture", 2, &["id", "title", "description", "tag"], &[], false)?;
+            args.validate(
+                "idea capture",
+                2,
+                &[
+                    "id",
+                    "title",
+                    "description",
+                    "need",
+                    "tag",
+                    "constraint",
+                    "assumption",
+                    "question",
+                    "outcome",
+                ],
+                &[],
+                false,
+            )?;
             let id = args.req_opt("id")?;
             let title = args.req_opt("title")?;
-            let desc = args.opt("description").unwrap_or("");
+            let desc = args
+                .opt("need")
+                .or_else(|| args.opt("description"))
+                .unwrap_or("");
             let tags = args.opt_all("tag");
-            let rec = engine.idea_capture(id, title, desc, tags)?;
+            let mut rec = engine.idea_capture(id, title, desc, tags)?;
+            let constraints = args.opt_all("constraint");
+            let assumptions = args.opt_all("assumption");
+            let questions = args.opt_all("question");
+            let outcomes = args.opt_all("outcome");
+            if !constraints.is_empty()
+                || !assumptions.is_empty()
+                || !questions.is_empty()
+                || !outcomes.is_empty()
+            {
+                rec = engine.idea_refine(
+                    &rec.id,
+                    IdeaRefineInput {
+                        assumptions,
+                        questions,
+                        constraints,
+                        outcomes,
+                        ..IdeaRefineInput::default()
+                    },
+                )?;
+            }
             Ok(CommandOutput::new(
                 format!("Idea {} active: {}", rec.id, rec.title),
                 json!({ "command": "idea.capture", "idea": rec }),
             ))
         }
-        Some("park") => {
-            args.validate("idea park", 2, &["id"], &[], false)?;
+        Some("show") => {
+            args.validate("idea show", 2, &["id"], &[], false)?;
             let id = args.req_opt("id")?;
-            let rec = engine.idea_set_status(id, IdeaStatus::Parked)?;
+            let rec = engine.idea_show(id)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Idea {} [{}] rev={}: {}",
+                    rec.id,
+                    format!("{:?}", rec.status).to_lowercase(),
+                    rec.revision,
+                    rec.title
+                ),
+                json!({ "command": "idea.show", "idea": rec }),
+            ))
+        }
+        Some("refine") => {
+            args.validate(
+                "idea refine",
+                2,
+                &[
+                    "id",
+                    "title",
+                    "need",
+                    "description",
+                    "assumption",
+                    "question",
+                    "answer",
+                    "constraint",
+                    "option",
+                    "outcome",
+                    "outcome-id",
+                    "tag",
+                ],
+                &["clear-constraints", "clear-outcomes"],
+                false,
+            )?;
+            let id = args.req_opt("id")?;
+            let rec = engine.idea_refine(
+                id,
+                IdeaRefineInput {
+                    title: args.opt("title").map(str::to_string),
+                    need: args.opt("need").map(str::to_string),
+                    description: args.opt("description").map(str::to_string),
+                    assumptions: args.opt_all("assumption"),
+                    questions: args.opt_all("question"),
+                    answers: args.opt_all("answer"),
+                    constraints: args.opt_all("constraint"),
+                    clear_constraints: args.has_flag("clear-constraints"),
+                    options: args.opt_all("option"),
+                    outcomes: args.opt_all("outcome"),
+                    clear_outcomes: args.has_flag("clear-outcomes"),
+                    outcome_ids: args.opt_all("outcome-id"),
+                    tags: args.opt_all("tag"),
+                },
+            )?;
+            Ok(CommandOutput::new(
+                format!("Idea {} refined (rev={}): {}", rec.id, rec.revision, rec.title),
+                json!({ "command": "idea.refine", "idea": rec }),
+            ))
+        }
+        Some("evaluate") => {
+            args.validate(
+                "idea evaluate",
+                2,
+                &[
+                    "id",
+                    "focus",
+                    "dimension",
+                    "recommendation",
+                    "summary",
+                    "question",
+                ],
+                &[],
+                false,
+            )?;
+            let id = args.req_opt("id")?;
+            let focus = args.req_opt("focus")?.to_string();
+            let recommendation = args.req_opt("recommendation")?.to_string();
+            let summary = args.req_opt("summary")?.to_string();
+            let dimensions = args.opt_all("dimension");
+            let questions = args.opt_all("question");
+            let (rec, eval) = engine.idea_evaluate(
+                id,
+                IdeaEvaluateInput {
+                    focus,
+                    dimensions,
+                    recommendation,
+                    summary,
+                    questions,
+                },
+            )?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Idea {} evaluated {} (rev={}): {}",
+                    rec.id, eval.id, rec.revision, eval.recommendation
+                ),
+                json!({ "command": "idea.evaluate", "idea": rec, "evaluation": eval }),
+            ))
+        }
+        Some("rename") => {
+            args.validate("idea rename", 2, &["id", "to", "slug"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let new_id = match (args.opt("to"), args.opt("slug")) {
+                (Some(_), Some(_)) => {
+                    return Err(CliError::invalid_argument(
+                        "pass either --to <NEW-ID> or --slug <SLUG>, not both".to_string(),
+                    ));
+                }
+                (Some(to), None) => to.to_string(),
+                (None, Some(slug_raw)) => {
+                    let s = ro_core::slugify_token(slug_raw);
+                    if s.is_empty() {
+                        return Err(CliError::invalid_argument(
+                            "--slug must contain alphanumeric characters".to_string(),
+                        ));
+                    }
+                    let existing = engine.idea_show(id)?;
+                    let ym = if existing.created_at.len() >= 7 {
+                        &existing.created_at[0..7]
+                    } else {
+                        "2026-01"
+                    };
+                    format!("IDEA-{ym}-{s}")
+                }
+                (None, None) => {
+                    return Err(CliError::invalid_argument(
+                        "idea rename requires --to <NEW-ID> or --slug <SLUG>".to_string(),
+                    ));
+                }
+            };
+            let rec = engine.idea_rename(id, &new_id)?;
+            Ok(CommandOutput::new(
+                format!("Idea {} renamed to {}: {}", id, rec.id, rec.title),
+                json!({ "command": "idea.rename", "former_id": id, "idea": rec }),
+            ))
+        }
+        Some("park") => {
+            args.validate("idea park", 2, &["id", "why"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let rec = engine.idea_park(id, args.opt("why"))?;
             Ok(CommandOutput::new(
                 format!("Idea {} parked: {}", rec.id, rec.title),
                 json!({ "command": "idea.park", "idea": rec }),
             ))
         }
-        Some("discard") => {
-            args.validate("idea discard", 2, &["id"], &[], false)?;
+        Some("reopen") => {
+            args.validate("idea reopen", 2, &["id", "why"], &[], false)?;
             let id = args.req_opt("id")?;
-            let rec = engine.idea_set_status(id, IdeaStatus::Discarded)?;
+            let rec = engine.idea_reopen(id, args.opt("why"))?;
+            Ok(CommandOutput::new(
+                format!("Idea {} reopened: {}", rec.id, rec.title),
+                json!({ "command": "idea.reopen", "idea": rec }),
+            ))
+        }
+        Some("discard") => {
+            args.validate("idea discard", 2, &["id", "why"], &[], false)?;
+            let id = args.req_opt("id")?;
+            let why = args.req_opt("why")?;
+            let rec = engine.idea_discard(id, why)?;
             Ok(CommandOutput::new(
                 format!("Idea {} discarded: {}", rec.id, rec.title),
                 json!({ "command": "idea.discard", "idea": rec }),
             ))
         }
-        Some("promote") => {
-            args.validate("idea promote", 2, &["id"], &[], false)?;
+        Some("to-plan") => {
+            args.validate("idea to-plan", 2, &["id", "slug", "plan", "title"], &[], false)?;
             let id = args.req_opt("id")?;
-            let rec = engine.idea_set_status(id, IdeaStatus::Promoted)?;
+            let (idea, plan) = engine.idea_to_plan(
+                id,
+                args.opt("slug"),
+                args.opt("plan"),
+                args.opt("title"),
+            )?;
             Ok(CommandOutput::new(
-                format!("Idea {} promoted: {}", rec.id, rec.title),
-                json!({ "command": "idea.promote", "idea": rec }),
+                format!("Idea {} peeled plan {}: {}", idea.id, plan.id, plan.title),
+                json!({ "command": "idea.to_plan", "idea": idea, "plan": plan }),
+            ))
+        }
+        Some("to-goal") | Some("promote") => {
+            args.validate(
+                "idea to-goal",
+                2,
+                &[
+                    "id",
+                    "goal",
+                    "from-defect",
+                    "outcome",
+                    "title",
+                    "criterion",
+                    "criteria",
+                    "actor",
+                ],
+                &[],
+                false,
+            )?;
+            let id = args.req_opt("id")?;
+            let from_defect = args.req_opt("from-defect")?.to_string();
+            let outcome_id = args.req_opt("outcome")?.to_string();
+            let title = args.req_opt("title")?.to_string();
+            let mut criteria = args.opt_all("criterion");
+            criteria.extend(args.opt_all("criteria"));
+            let actor = args.opt("actor").unwrap_or("agent").to_string();
+            let (idea, view) = engine.idea_to_goal(
+                id,
+                IdeaToGoalInput {
+                    goal_id: args.opt("goal").map(str::to_string),
+                    from_defect,
+                    outcome_id,
+                    title,
+                    criteria,
+                    actor,
+                },
+            )?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Idea {} created defect-rooted goal {}: {}",
+                    idea.id, view.goal.goal_id, view.goal.title
+                ),
+                json!({
+                    "command": "idea.to_goal",
+                    "idea": idea,
+                    "goal": view.goal,
+                    "detail": view.detail,
+                }),
             ))
         }
         Some("status") => {
@@ -676,40 +957,138 @@ fn cmd_idea(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized idea subcommand {other:?}; expected capture, list, park, discard, promote, status"
+            "unrecognized idea subcommand {other:?}; expected capture, show, refine, evaluate, rename, park, reopen, discard, to-plan, to-goal, promote, status, list"
         ))),
     }
 }
 
+// governs: B-0c6a57cf
 fn cmd_plan(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let clock = SystemClock;
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
-        Some("create") | Some("add") => {
-            args.validate("plan create", 2, &["id", "title", "idea", "summary"], &[], false)?;
-            let id = args.req_opt("id")?;
-            let title = args.req_opt("title")?;
+        Some("new") | Some("create") | Some("add") => {
+            args.validate(
+                "plan create",
+                2,
+                &[
+                    "id",
+                    "plan",
+                    "title",
+                    "idea",
+                    "from-defect",
+                    "resolves",
+                    "summary",
+                    "slug",
+                ],
+                &[],
+                false,
+            )?;
+            let title = args.req_opt("title")?.to_string();
+            let id = match (args.opt("id"), args.opt("plan")) {
+                (Some(a), Some(b)) if a != b => {
+                    return Err(CliError::invalid_argument(format!(
+                        "conflicting --id {a:?} and --plan {b:?}"
+                    )));
+                }
+                (Some(p), _) | (_, Some(p)) => p.to_string(),
+                (None, None) => {
+                    let s = ro_core::slugify_token(args.opt("slug").unwrap_or(&title));
+                    if s.is_empty() {
+                        return Err(CliError::invalid_argument(
+                            "plan create requires --id <PLAN-ID> or alphanumeric --slug/--title"
+                                .to_string(),
+                        ));
+                    }
+                    let now = ro_core::now_iso8601(&clock);
+                    format!("{}-{s}", &now[0..7])
+                }
+            };
             let idea_id = args.opt("idea").map(str::to_string);
-            let summary = args.opt("summary").unwrap_or("");
-            let rec = engine.plan_create(id, title, idea_id, summary)?;
+            let summary = args.opt("summary").unwrap_or("").to_string();
+            let mut resolves = args.opt_all("resolves");
+            if let Some(d) = args.opt("from-defect") {
+                if !resolves.iter().any(|x| x == d) {
+                    resolves.push(d.to_string());
+                }
+            }
+            let rec = engine.plan_create_paired(PlanCreateInput {
+                id,
+                title,
+                idea_id,
+                resolves,
+                summary,
+            })?;
             Ok(CommandOutput::new(
                 format!("Plan {} draft: {}", rec.id, rec.title),
                 json!({ "command": "plan.create", "plan": rec }),
+            ))
+        }
+        Some("show") => {
+            args.validate("plan show", 2, &["plan", "id"], &[], false)?;
+            let id = resolve_plan_id(args)?;
+            let (rec, live_digest, approval_state) = engine.plan_show(id)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Plan {} [{}] approval={}: {}",
+                    rec.id,
+                    format!("{:?}", rec.status).to_lowercase(),
+                    approval_state,
+                    rec.title
+                ),
+                json!({
+                    "command": "plan.show",
+                    "plan": rec,
+                    "v1_digest": live_digest,
+                    "approval_state": approval_state,
+                }),
+            ))
+        }
+        Some("specify") => {
+            args.validate(
+                "plan specify",
+                2,
+                &["plan", "id", "preserves", "retires"],
+                &[],
+                false,
+            )?;
+            let id = resolve_plan_id(args)?;
+            let preserves = args.opt_all("preserves");
+            let retires = args.opt_all("retires");
+            let rec = engine.plan_specify(id, preserves, retires)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Plan {} specified (preserves={}, retires={})",
+                    rec.id,
+                    rec.preserves.len(),
+                    rec.retires.len()
+                ),
+                json!({ "command": "plan.specify", "plan": rec }),
             ))
         }
         Some("approve") => {
             args.validate(
                 "plan approve",
                 2,
-                &["id", "actor", "approver", "proof", "proof-json"],
+                &[
+                    "plan",
+                    "id",
+                    "reviewed",
+                    "actor",
+                    "approver",
+                    "proof",
+                    "proof-json",
+                ],
                 &[],
                 false,
             )?;
-            let id = args.req_opt("id")?;
+            let id = resolve_plan_id(args)?;
+            let reviewed = args.opt("reviewed");
             let actor = args.opt("actor").unwrap_or("agent");
             let home = args.resolve_home()?;
             let submission = parse_approval_submission(args)?;
-            let (rec, receipt) = engine.plan_approve(id, actor, &home, submission)?;
+            let (rec, receipt) =
+                engine.plan_approve_with_reviewed(id, reviewed, actor, &home, submission)?;
             Ok(CommandOutput::new(
                 format!(
                     "Plan {} approved by {} (receipt={}): {}",
@@ -718,9 +1097,133 @@ fn cmd_plan(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 json!({ "command": "plan.approve", "plan": rec, "receipt": receipt }),
             ))
         }
+        Some("ready") => {
+            args.validate(
+                "plan ready",
+                2,
+                &[
+                    "plan",
+                    "id",
+                    "slice",
+                    "actor",
+                    "approver",
+                    "proof",
+                    "proof-json",
+                ],
+                &[],
+                false,
+            )?;
+            let id = resolve_plan_id(args)?;
+            let slice = parse_slice_arg(args.req_opt("slice")?)?;
+            let actor = args.opt("actor").unwrap_or("agent");
+            let home = args.resolve_home()?;
+            let submission = parse_approval_submission(args)?;
+            let (rec, receipt) = engine.plan_ready(id, slice, actor, &home, submission)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Plan {} slice {} ready by {} (receipt={})",
+                    rec.id, slice, receipt.approver_id, receipt.receipt_id
+                ),
+                json!({
+                    "command": "plan.ready",
+                    "plan": rec,
+                    "slice": slice,
+                    "receipt": receipt,
+                }),
+            ))
+        }
+        Some("unready") => {
+            args.validate("plan unready", 2, &["plan", "id", "slice"], &[], false)?;
+            let id = resolve_plan_id(args)?;
+            let slice = args.opt("slice").map(parse_slice_arg).transpose()?;
+            let rec = engine.plan_unready(id, slice)?;
+            Ok(CommandOutput::new(
+                format!("Plan {} slice readiness cleared", rec.id),
+                json!({ "command": "plan.unready", "plan": rec, "slice": slice }),
+            ))
+        }
+        Some("slice") => {
+            args.validate(
+                "plan slice",
+                2,
+                &["plan", "id", "slice", "action", "why", "reason"],
+                &[],
+                false,
+            )?;
+            let id = resolve_plan_id(args)?;
+            let slice = parse_slice_arg(args.req_opt("slice")?)?;
+            let action = PlanSliceAction::parse(args.req_opt("action")?)?;
+            let why = resolve_why_or_reason(args, false, "plan slice")?;
+            let rec = engine.plan_slice_action(id, slice, action, why)?;
+            Ok(CommandOutput::new(
+                format!("Plan {} slice {} updated", rec.id, slice),
+                json!({ "command": "plan.slice", "plan": rec, "slice": slice }),
+            ))
+        }
+        Some("emit") => {
+            args.validate(
+                "plan emit",
+                2,
+                &["plan", "id", "slice", "actor"],
+                &["all"],
+                false,
+            )?;
+            let id = resolve_plan_id(args)?;
+            let slice = args.opt("slice").map(parse_slice_arg).transpose()?;
+            let emit_all = args.has_flag("all");
+            let actor = args.opt("actor").unwrap_or("agent");
+            let res = engine.plan_emit(id, slice, emit_all, actor)?;
+            let emitted_ids: Vec<&str> = res
+                .emitted_goals
+                .iter()
+                .map(|g| g.goal.goal_id.as_str())
+                .collect();
+            Ok(CommandOutput::new(
+                format!(
+                    "Plan {} emitted {} goal(s): {}",
+                    res.plan.id,
+                    emitted_ids.len(),
+                    emitted_ids.join(", ")
+                ),
+                json!({
+                    "command": "plan.emit",
+                    "plan": res.plan,
+                    "emitted_goals": res.emitted_goals,
+                    "resolved_outcomes": res.resolved_outcomes,
+                }),
+            ))
+        }
+        Some("to-goal") => {
+            args.validate("plan to-goal", 2, &["plan", "id", "goal", "actor"], &[], false)?;
+            let id = resolve_plan_id(args)?;
+            let actor = args.opt("actor").unwrap_or("agent");
+            let (rec, view) = engine.plan_to_goal(id, args.opt("goal"), actor)?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Plan {} converted to goal {}: {}",
+                    rec.id, view.goal.goal_id, view.goal.title
+                ),
+                json!({
+                    "command": "plan.to_goal",
+                    "plan": rec,
+                    "goal": view.goal,
+                    "detail": view.detail,
+                }),
+            ))
+        }
+        Some("drop") => {
+            args.validate("plan drop", 2, &["plan", "id", "why", "reason"], &[], false)?;
+            let id = resolve_plan_id(args)?;
+            let why = resolve_why_or_reason(args, true, "plan drop")?.expect("required why");
+            let rec = engine.plan_drop(id, why)?;
+            Ok(CommandOutput::new(
+                format!("Plan {} dropped: {}", rec.id, rec.title),
+                json!({ "command": "plan.drop", "plan": rec }),
+            ))
+        }
         Some("close") => {
-            args.validate("plan close", 2, &["id"], &[], false)?;
-            let id = args.req_opt("id")?;
+            args.validate("plan close", 2, &["plan", "id"], &[], false)?;
+            let id = resolve_plan_id(args)?;
             let rec = engine.plan_close(id)?;
             Ok(CommandOutput::new(
                 format!("Plan {} closed: {}", rec.id, rec.title),
@@ -752,7 +1255,7 @@ fn cmd_plan(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized plan subcommand {other:?}; expected create, list, approve, close"
+            "unrecognized plan subcommand {other:?}; expected new, create, show, specify, approve, ready, unready, slice, emit, to-goal, drop, close, list"
         ))),
     }
 }

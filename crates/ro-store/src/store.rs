@@ -1,5 +1,5 @@
 //! Canonical `.ro/` store layout, typed records, and locked durable operations.
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-f8c74d39
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-f8c74d39, B-6da78d5f
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -385,6 +385,49 @@ impl RoStore {
     pub fn rebuild_index(&self) -> Result<RebuildStats, StoreError> {
         let _guard = self.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         self.index.rebuild_from_canonical_unlocked(&self.ro_dir)
+    }
+
+    /// Canonical path to an idea JSON file under `.ro/ideas/<idea_id>.json`.
+    pub fn idea_json_path(&self, idea_id: &str) -> Result<PathBuf, StoreError> {
+        validate_safe_id("idea_id", idea_id)?;
+        Ok(self.ro_dir.join("ideas").join(format!("{idea_id}.json")))
+    }
+
+    /// Canonical path to a plan metadata JSON file under `.ro/plans/<plan_id>.json`.
+    pub fn plan_json_path(&self, plan_id: &str) -> Result<PathBuf, StoreError> {
+        validate_safe_id("plan_id", plan_id)?;
+        Ok(self.ro_dir.join("plans").join(format!("{plan_id}.json")))
+    }
+
+    /// Canonical path to a plan markdown document under `.ro/plans/<plan_id>.md`.
+    pub fn plan_markdown_path(&self, plan_id: &str) -> Result<PathBuf, StoreError> {
+        validate_safe_id("plan_id", plan_id)?;
+        Ok(self.ro_dir.join("plans").join(format!("{plan_id}.md")))
+    }
+
+    /// Atomically persists paired plan markdown content at `.ro/plans/<plan_id>.md`.
+    /// Caller must hold `.store.lock`.
+    pub fn write_plan_markdown_locked(
+        &self,
+        plan_id: &str,
+        markdown: &str,
+    ) -> Result<PathBuf, StoreError> {
+        let path = self.plan_markdown_path(plan_id)?;
+        crate::atomic::atomic_write_bytes(&path, markdown.as_bytes())?;
+        Ok(path)
+    }
+
+    /// Reads paired plan markdown content from `.ro/plans/<plan_id>.md` if present.
+    pub fn read_plan_markdown(&self, plan_id: &str) -> Result<Option<String>, StoreError> {
+        let path = self.plan_markdown_path(plan_id)?;
+        if !path.is_file() {
+            return Ok(None);
+        }
+        let bytes = fs::read(&path)?;
+        let text = String::from_utf8(bytes).map_err(|err| StoreError::SchemaViolation {
+            detail: format!("plan markdown {} is not valid UTF-8: {err}", path.display()),
+        })?;
+        Ok(Some(text))
     }
 }
 

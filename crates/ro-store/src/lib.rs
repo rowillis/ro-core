@@ -1,4 +1,5 @@
 //! Durable local `.ro/` store, OS kernel FD locks, SQLite WAL index, and strict zip validation.
+// governs: B-6da78d5f
 
 pub use suite_contracts;
 
@@ -8,8 +9,10 @@ pub mod contracts;
 pub mod error;
 pub mod index;
 pub mod lock;
+pub mod plan_md;
 pub mod safe_fs;
 pub mod store;
+pub mod unicode_nfc;
 mod unicode_nfd;
 
 #[cfg(test)]

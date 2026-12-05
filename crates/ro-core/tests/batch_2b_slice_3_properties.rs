@@ -1,0 +1,1001 @@
+//! Deterministic unit and seeded property tests for Batch 2B Slice 3 (`O-560e9004`):
+//! durable open-remainder ideas, three-level paired markdown/JSON plan lifecycle,
+//! `planApprovalDigest`-exact `v1` staleness gating, all-or-nothing `--all` emission,
+//! per-slice `Constraint:` mapping, `goal cancel` slice reopening, and `ro next` Rows 20–22.
+
+// verifies: B-0c6a57cf, B-6da78d5f
+use std::fs;
+use std::path::Path;
+
+use rand::rngs::StdRng;
+use rand::{Rng, SeedableRng};
+use ro_authority::tty::InteractiveConfirmationReader;
+use ro_authority::verifier::ApprovalSubmission;
+use ro_core::clock::Clock;
+use ro_core::engine::{
+    IdeaEvaluateInput, IdeaRefineInput, IdeaToGoalInput, PlanCreateInput, RoEngine,
+};
+use ro_core::types::{
+    EvaluationAssessment, IdeaStatus, PlanDisposition, PlanSliceAction, PlanSliceState, PlanStatus,
+    RepoCapabilities,
+};
+use ro_store::plan_md::{parse_plan_markdown, plan_approval_digest_v1};
+use ro_store::store::GoalStatus;
+use suite_contracts::approval::ApprovalProof;
+use tempfile::TempDir;
+
+struct FixedClock(u64);
+impl Clock for FixedClock {
+    fn now_unix_secs(&self) -> u64 {
+        self.0
+    }
+}
+
+struct AlwaysApproveTty;
+impl InteractiveConfirmationReader for AlwaysApproveTty {
+    fn confirm(
+        &self,
+        req: &ro_authority::tty::TtyPromptRequest<'_>,
+        now_unix_secs: u64,
+    ) -> Result<ApprovalProof, ro_authority::error::AuthorityError> {
+        Ok(ApprovalProof::TtyInteractiveAck {
+            approver_id: req.approver_id.to_string(),
+            ack_at: now_unix_secs,
+        })
+    }
+}
+
+fn human() -> ApprovalSubmission {
+    ApprovalSubmission::InteractiveTty {
+        approver_id: "rodney".to_string(),
+    }
+}
+
+fn init_repo(clock: &'static FixedClock, tty: &'static AlwaysApproveTty) -> (TempDir, TempDir, RoEngine<'static>) {
+    let dir = TempDir::new().expect("ws tempdir");
+    let home = TempDir::new().expect("home tempdir");
+    let eng = RoEngine::init(
+        dir.path(),
+        "slice3-test",
+        Some("REPO-S3".to_string()),
+        RepoCapabilities::default(),
+        clock,
+    )
+    .expect("init")
+    .with_tty_reader(tty);
+    (dir, home, eng)
+}
+
+fn setup_confirmed_outcome(eng: &RoEngine<'_>, home: &Path, area_id: &str, outcome_id: &str, stmt: &str) {
+    let _ = eng.area_add(area_id, "Delivery", "desc");
+    let _ = eng.area_confirm(area_id, "agent", home, human());
+    eng.outcome_add(outcome_id, stmt, Some(area_id.to_string()), vec![])
+        .expect("outcome_add");
+    eng.outcome_confirm(outcome_id, "agent", home, human())
+        .expect("outcome_confirm");
+}
+
+fn write_plan_md(ws: &Path, plan_id: &str, content: &str) {
+    let p = ws.join(".ro").join("plans").join(format!("{plan_id}.md"));
+    fs::write(p, content).expect("write plan md");
+}
+
+fn read_plan_md(ws: &Path, plan_id: &str) -> String {
+    let p = ws.join(".ro").join("plans").join(format!("{plan_id}.md"));
+    fs::read_to_string(p).expect("read plan md")
+}
+
+static CLOCK: FixedClock = FixedClock(1_796_480_000);
+static TTY: AlwaysApproveTty = AlwaysApproveTty;
+
+#[test]
+fn closed_parsers_refuse_unrecognized_inputs_rule_17() {
+    assert_eq!(EvaluationAssessment::parse("supported").unwrap(), EvaluationAssessment::Supported);
+    assert_eq!(EvaluationAssessment::parse("uncertain").unwrap(), EvaluationAssessment::Uncertain);
+    assert_eq!(
+        EvaluationAssessment::parse("contradicted").unwrap(),
+        EvaluationAssessment::Contradicted
+    );
+    for bad in ["", "yes", "maybe", "SUPPORTED", "unknown"] {
+        assert_eq!(
+            EvaluationAssessment::parse(bad).unwrap_err().code_str(),
+            "invalid_argument",
+            "must refuse {bad:?}"
+        );
+    }
+    assert_eq!(PlanSliceAction::parse("defer").unwrap(), PlanSliceAction::Defer);
+    assert_eq!(PlanSliceAction::parse("drop").unwrap(), PlanSliceAction::Drop);
+    assert_eq!(PlanSliceAction::parse("undrop").unwrap(), PlanSliceAction::Undrop);
+    for bad in ["", "emit", "close", "DEFER", "cancel"] {
+        assert_eq!(
+            PlanSliceAction::parse(bad).unwrap_err().code_str(),
+            "invalid_argument",
+            "must refuse {bad:?}"
+        );
+    }
+}
+
+#[test]
+fn idea_lifecycle_refine_evaluate_rename_park_reopen_discard_to_plan_to_goal() {
+    let (_ws, home, eng) = init_repo(&CLOCK, &TTY);
+    setup_confirmed_outcome(&eng, home.path(), "AREA-1", "O-CONF", "Confirmed outcome");
+    eng.outcome_add("O-PROP", "Proposed outcome", Some("AREA-1".to_string()), vec![])
+        .unwrap();
+    eng.behavior_add("B-DEF1", "O-CONF", "Behavior with defect", vec!["src/**".to_string()])
+        .unwrap();
+    let bug = eng
+        .bug_report(
+            "Crash on empty input",
+            "Parser panics on empty input",
+            Some("B-DEF1"),
+            None,
+            Some("blocking"),
+            None,
+            "agent",
+        )
+        .unwrap();
+
+    // Capture & refine
+    let idea = eng
+        .idea_capture("IDEA-2026-12-alpha", "Alpha Idea", "Initial need", vec!["core".to_string()])
+        .unwrap();
+    assert_eq!(idea.revision, 1);
+
+    let refined = eng
+        .idea_refine(
+            "IDEA-2026-12-alpha",
+            IdeaRefineInput {
+                need: Some("Sharper need".to_string()),
+                assumptions: vec!["Offline first|supported".to_string()],
+                questions: vec!["Which hash?".to_string()],
+                constraints: vec!["Zero external crates".to_string(), "Keep NFD byte-identical".to_string()],
+                options: vec!["In-tree NFC|Self-contained table".to_string()],
+                outcomes: vec!["Durable plans".to_string()],
+                outcome_ids: vec!["O-CONF".to_string()],
+                ..IdeaRefineInput::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(refined.revision, 2);
+    assert_eq!(refined.assumptions.len(), 1);
+    assert_eq!(refined.open_questions.len(), 1);
+    assert_eq!(refined.constraints.len(), 2);
+    assert_eq!(refined.solution_options.len(), 1);
+
+    // Answer question
+    let answered = eng
+        .idea_refine(
+            "IDEA-2026-12-alpha",
+            IdeaRefineInput {
+                answers: vec!["Q-0001|SHA-256 over canonical JSON".to_string()],
+                ..IdeaRefineInput::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(answered.open_questions[0].answer.as_deref(), Some("SHA-256 over canonical JSON"));
+
+    // Evaluate invalid inputs refused
+    assert_eq!(
+        eng.idea_evaluate(
+            "IDEA-2026-12-alpha",
+            IdeaEvaluateInput {
+                focus: " ".to_string(),
+                dimensions: vec!["fit|supported|good".to_string()],
+                recommendation: "continue".to_string(),
+                summary: "ok".to_string(),
+                questions: vec![],
+            },
+        )
+        .unwrap_err()
+        .code_str(),
+        "invalid_argument"
+    );
+    assert_eq!(
+        eng.idea_evaluate(
+            "IDEA-2026-12-alpha",
+            IdeaEvaluateInput {
+                focus: "Risk".to_string(),
+                dimensions: vec!["fit|bogus|good".to_string()],
+                recommendation: "continue".to_string(),
+                summary: "ok".to_string(),
+                questions: vec![],
+            },
+        )
+        .unwrap_err()
+        .code_str(),
+        "invalid_argument"
+    );
+
+    // Valid evaluation appends EVAL-0001 and bumps revision
+    let (after_e1, e1) = eng
+        .idea_evaluate(
+            "IDEA-2026-12-alpha",
+            IdeaEvaluateInput {
+                focus: "Feasibility".to_string(),
+                dimensions: vec![
+                    "offline|supported|Zero network needed".to_string(),
+                    "complexity|uncertain|NFC table size".to_string(),
+                ],
+                recommendation: "continue".to_string(),
+                summary: "Proceed to plan".to_string(),
+                questions: vec!["Does Windows handle CRLF?".to_string()],
+            },
+        )
+        .unwrap();
+    assert_eq!(e1.id, "EVAL-0001");
+    assert_eq!(after_e1.revision, 3);
+    assert_eq!(after_e1.evaluations.len(), 1);
+    assert_eq!(after_e1.open_questions.len(), 2);
+
+    // Second evaluation preserves EVAL-0001 verbatim and allocates EVAL-0002
+    let (after_e2, e2) = eng
+        .idea_evaluate(
+            "IDEA-2026-12-alpha",
+            IdeaEvaluateInput {
+                focus: "Security".to_string(),
+                dimensions: vec!["con01|supported|Proof enforced".to_string()],
+                recommendation: "continue".to_string(),
+                summary: "Safe".to_string(),
+                questions: vec![],
+            },
+        )
+        .unwrap();
+    assert_eq!(e2.id, "EVAL-0002");
+    assert_eq!(after_e2.evaluations.len(), 2);
+    assert_eq!(after_e2.evaluations[0], e1);
+
+    // Refine preserves prior evaluations
+    let after_ref = eng
+        .idea_refine(
+            "IDEA-2026-12-alpha",
+            IdeaRefineInput {
+                need: Some("Even sharper need".to_string()),
+                ..IdeaRefineInput::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(after_ref.evaluations.len(), 2);
+
+    // Rename succeeds BEFORE any plan/goal links exist
+    let renamed = eng
+        .idea_rename("IDEA-2026-12-alpha", "IDEA-2026-12-beta")
+        .unwrap();
+    assert_eq!(renamed.id, "IDEA-2026-12-beta");
+    assert_eq!(renamed.former_ids, vec!["IDEA-2026-12-alpha"]);
+
+    // to-plan peels paired plan, appends to plan_ids, keeps idea Active
+    let (idea_after_plan, plan) = eng
+        .idea_to_plan("IDEA-2026-12-beta", Some("stream-plan"), None, None)
+        .unwrap();
+    assert_eq!(idea_after_plan.status, IdeaStatus::Active);
+    assert_eq!(idea_after_plan.plan_ids, vec![plan.id.clone()]);
+    assert!(plan.markdown_path.is_some());
+
+    // Rename now refused because plan link exists
+    assert_eq!(
+        eng.idea_rename("IDEA-2026-12-beta", "IDEA-2026-12-gamma")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+
+    // Park transitions Active -> Parked and parks linked unclosed plans
+    let parked = eng.idea_park("IDEA-2026-12-beta", Some("waiting on review")).unwrap();
+    assert_eq!(parked.status, IdeaStatus::Parked);
+    let (plan_parked, _, _) = eng.plan_show(&plan.id).unwrap();
+    assert_eq!(plan_parked.disposition, Some(PlanDisposition::Parked));
+
+    // Evaluate and park on Parked idea refused with invalid_state_transition
+    assert_eq!(
+        eng.idea_park("IDEA-2026-12-beta", None).unwrap_err().code_str(),
+        "invalid_state_transition"
+    );
+    assert_eq!(
+        eng.idea_evaluate(
+            "IDEA-2026-12-beta",
+            IdeaEvaluateInput {
+                focus: "Check".to_string(),
+                dimensions: vec!["x|supported|y".to_string()],
+                recommendation: "continue".to_string(),
+                summary: "s".to_string(),
+                questions: vec![],
+            },
+        )
+        .unwrap_err()
+        .code_str(),
+        "invalid_state_transition"
+    );
+
+    // Reopen transitions Parked -> Active, preserves questions/evals/links, unparks plan
+    let reopened = eng.idea_reopen("IDEA-2026-12-beta", Some("resumed")).unwrap();
+    assert_eq!(reopened.status, IdeaStatus::Active);
+    assert_eq!(reopened.evaluations.len(), 2);
+    assert_eq!(reopened.open_questions.len(), 2);
+    assert_eq!(reopened.plan_ids, vec![plan.id.clone()]);
+    let (plan_unparked, _, _) = eng.plan_show(&plan.id).unwrap();
+    assert_eq!(plan_unparked.disposition, None);
+    // Reopen on Active refused
+    assert_eq!(
+        eng.idea_reopen("IDEA-2026-12-beta", None).unwrap_err().code_str(),
+        "invalid_state_transition"
+    );
+
+    // to-goal refuses missing --from-defect or unconfirmed outcome
+    assert_eq!(
+        eng.idea_to_goal(
+            "IDEA-2026-12-beta",
+            IdeaToGoalInput {
+                goal_id: None,
+                from_defect: "".to_string(),
+                outcome_id: "O-CONF".to_string(),
+                title: "Bad".to_string(),
+                criteria: vec!["c1".to_string()],
+                actor: "agent".to_string(),
+            },
+        )
+        .unwrap_err()
+        .code_str(),
+        "invalid_argument"
+    );
+    assert_eq!(
+        eng.idea_to_goal(
+            "IDEA-2026-12-beta",
+            IdeaToGoalInput {
+                goal_id: None,
+                from_defect: bug.id.clone(),
+                outcome_id: "O-PROP".to_string(),
+                title: "Unconfirmed".to_string(),
+                criteria: vec!["c1".to_string()],
+                actor: "agent".to_string(),
+            },
+        )
+        .unwrap_err()
+        .code_str(),
+        "invalid_state_transition"
+    );
+
+    // Valid defect-rooted to-goal creates Active goal with migrated_from_gdd: false, keeps idea Active
+    let (idea_with_goal, goal_view) = eng
+        .idea_to_goal(
+            "IDEA-2026-12-beta",
+            IdeaToGoalInput {
+                goal_id: Some("GOAL-DEF-FIX-1".to_string()),
+                from_defect: bug.id.clone(),
+                outcome_id: "O-CONF".to_string(),
+                title: "Fix empty input panic".to_string(),
+                criteria: vec!["Parser handles empty input".to_string()],
+                actor: "agent".to_string(),
+            },
+        )
+        .unwrap();
+    assert_eq!(idea_with_goal.status, IdeaStatus::Active);
+    assert_eq!(idea_with_goal.goal_ids, vec!["GOAL-DEF-FIX-1"]);
+    assert_eq!(goal_view.goal.status, GoalStatus::Active);
+    assert!(!goal_view.detail.migrated_from_gdd);
+    assert_eq!(goal_view.detail.from_defect.as_deref(), Some(bug.id.as_str()));
+
+    // Discard refuses while linked goal is in-flight
+    assert_eq!(
+        eng.idea_discard("IDEA-2026-12-beta", "no longer needed")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+
+    // Cancel goal -> discard now succeeds -> reopen transitions Discarded -> Active preserving links!
+    eng.goal_cancel("GOAL-DEF-FIX-1", "superseded", "agent", home.path(), human())
+        .unwrap();
+    let discarded = eng.idea_discard("IDEA-2026-12-beta", "parked permanently").unwrap();
+    assert_eq!(discarded.status, IdeaStatus::Discarded);
+    let reopened2 = eng.idea_reopen("IDEA-2026-12-beta", Some("actually needed")).unwrap();
+    assert_eq!(reopened2.status, IdeaStatus::Active);
+    assert_eq!(reopened2.goal_ids, vec!["GOAL-DEF-FIX-1"]);
+    assert_eq!(reopened2.evaluations.len(), 2);
+}
+
+#[test]
+fn plan_lifecycle_digest_staleness_all_or_nothing_constraints_next_and_cancel_reopen() {
+    let (ws, home, eng) = init_repo(&CLOCK, &TTY);
+    setup_confirmed_outcome(&eng, home.path(), "AREA-1", "O-S1", "Outcome for slice one");
+    setup_confirmed_outcome(&eng, home.path(), "AREA-1", "O-S2", "Outcome for slice two");
+    eng.outcome_add("O-UNCONF", "Unconfirmed outcome", Some("AREA-1".to_string()), vec![])
+        .unwrap();
+    eng.behavior_add("B-KEEP1", "O-S1", "Preserved behavior", vec!["src/**".to_string()])
+        .unwrap();
+    eng.behavior_add("B-RET1", "O-S1", "Retired behavior", vec!["src/**".to_string()])
+        .unwrap();
+
+    // Idea with two constraints
+    eng.idea_capture("IDEA-STREAM", "Stream Idea", "Need", vec![])
+        .unwrap();
+    eng.idea_refine(
+        "IDEA-STREAM",
+        IdeaRefineInput {
+            constraints: vec![
+                "Zero external crate additions in Cargo.lock".to_string(),
+                "Keep unicode_nfd.rs byte-identical".to_string(),
+            ],
+            ..IdeaRefineInput::default()
+        },
+    )
+    .unwrap();
+
+    // Peel paired plan
+    let (_idea, plan) = eng
+        .idea_to_plan("IDEA-STREAM", None, Some("PLAN-STREAM"), Some("Stream Plan"))
+        .unwrap();
+
+    // plan specify refuses overlap
+    assert_eq!(
+        eng.plan_specify(
+            &plan.id,
+            vec!["B-KEEP1".to_string()],
+            vec!["B-KEEP1".to_string()],
+        )
+        .unwrap_err()
+        .code_str(),
+        "invalid_argument"
+    );
+
+    // Author three-level markdown with 3 slices, per-slice Constraint:, and slice-routed Work rows
+    let authored_md = r#"Plan: Stream Plan
+===============================================================================
+
+> Status: draft
+> Idea: IDEA-STREAM
+> Preserves: —
+> Retires: —
+
+## Concept
+
+Three-level stream plan with Café NFC text.
+
+## Workflows
+
+Approve -> Ready -> Emit -> Cancel -> Reopen.
+
+## Specifications
+
+### Acceptance criteria
+
+**Slice 1: First Part**
+Outcome: O-S1
+Constraint: Cargo.lock
+1. First slice criterion A.
+2. First slice criterion B.
+
+**Slice 2: Second Part**
+Outcome: Outcome for slice two (O-S2)
+Constraint: unicode_nfd.rs
+1. Second slice criterion A.
+
+**Slice 3: Optional Part**
+Outcome: O-S2
+1. Third slice criterion A.
+
+### Work
+
+- **Implement first part** — implement — `crates/ro-core/src/a.rs` — slice 1
+- **Verify first part** — verify — `crates/ro-core/tests/a.rs` — slice 1
+- **Implement second part** — implement — `crates/ro-core/src/b.rs` — slice 2
+- **Implement third part** — implement — `crates/ro-core/src/c.rs` — slice 3
+"#;
+    write_plan_md(ws.path(), &plan.id, authored_md);
+
+    // Specify disjoint preserves/retires
+    eng.plan_specify(
+        &plan.id,
+        vec!["B-KEEP1".to_string()],
+        vec!["B-RET1".to_string()],
+    )
+    .unwrap();
+
+    // ro next with zero non-terminal goals -> Row 20 approve_plan + populated plan_slices_pending
+    let n20 = eng.next(None).unwrap();
+    assert_eq!(n20.action, "approve_plan");
+    assert!(n20.human_authorization_required);
+    assert_eq!(n20.plan_slices_pending.len(), 3);
+    assert_eq!(n20.plan_slices_pending[0]["state"], "unapproved");
+
+    // Unapproved plan ready / emit / to-goal refuse with human_approval_required and zero goals
+    assert_eq!(
+        eng.plan_ready(&plan.id, 1, "agent", home.path(), human())
+            .unwrap_err()
+            .code_str(),
+        "human_approval_required"
+    );
+    assert_eq!(
+        eng.plan_emit(&plan.id, Some(1), false, "agent")
+            .unwrap_err()
+            .code_str(),
+        "human_approval_required"
+    );
+    assert!(eng.goal_list().unwrap().is_empty());
+
+    // Wrong --reviewed digest refuses with approval_stale
+    assert_eq!(
+        eng.plan_approve_with_reviewed(
+            &plan.id,
+            Some("sha256:0000000000000000000000000000000000000000000000000000000000000000"),
+            "agent",
+            home.path(),
+            human(),
+        )
+        .unwrap_err()
+        .code_str(),
+        "approval_stale"
+    );
+
+    // Approve with exact live v1 digest
+    let live_digest = plan_approval_digest_v1(&parse_plan_markdown(&read_plan_md(ws.path(), &plan.id)).unwrap());
+    let (approved, _) = eng
+        .plan_approve_with_reviewed(&plan.id, Some(&live_digest), "agent", home.path(), human())
+        .unwrap();
+    assert_eq!(approved.approved_v1_digest.as_deref(), Some(live_digest.as_str()));
+
+    // ro next -> Row 21 ready_plan_slice
+    let n21 = eng.next(None).unwrap();
+    assert_eq!(n21.action, "ready_plan_slice");
+    assert!(n21.human_authorization_required);
+    assert_eq!(n21.plan_slices_pending[0]["state"], "unready");
+
+    // Ready slice 1 (markdown unchanged)
+    let md_before_ready = read_plan_md(ws.path(), &plan.id);
+    eng.plan_ready(&plan.id, 1, "agent", home.path(), human())
+        .unwrap();
+    assert_eq!(read_plan_md(ws.path(), &plan.id), md_before_ready);
+
+    // ro next -> Row 22 emit_plan_slice (slice 1 ready, slices 2 & 3 unready)
+    let n22 = eng.next(None).unwrap();
+    assert_eq!(n22.action, "emit_plan_slice");
+    assert!(!n22.human_authorization_required);
+    assert_eq!(n22.plan_slices_pending[0]["state"], "ready");
+    assert_eq!(n22.plan_slices_pending[1]["state"], "unready");
+
+    // Mixed ready/unready `--all` refuses human_approval_required with ZERO goals created!
+    assert_eq!(
+        eng.plan_emit(&plan.id, None, true, "agent")
+            .unwrap_err()
+            .code_str(),
+        "human_approval_required"
+    );
+    assert!(eng.goal_list().unwrap().is_empty());
+
+    // Drop slice 3; defer then ready slice 2; test unready clears without editing markdown
+    eng.plan_slice_action(&plan.id, 3, PlanSliceAction::Drop, Some("not needed"))
+        .unwrap();
+    eng.plan_ready(&plan.id, 2, "agent", home.path(), human())
+        .unwrap();
+    eng.plan_unready(&plan.id, Some(2)).unwrap();
+    assert_eq!(read_plan_md(ws.path(), &plan.id), md_before_ready);
+    assert_eq!(
+        eng.plan_emit(&plan.id, Some(2), false, "agent")
+            .unwrap_err()
+            .code_str(),
+        "human_approval_required"
+    );
+    eng.plan_ready(&plan.id, 2, "agent", home.path(), human())
+        .unwrap();
+
+    // Edit markdown after approval/readiness -> approval_stale on ready & emit with ZERO goals!
+    let edited_md = md_before_ready.replace("Three-level stream plan", "Edited stream plan");
+    write_plan_md(ws.path(), &plan.id, &edited_md);
+    assert_eq!(
+        eng.plan_ready(&plan.id, 1, "agent", home.path(), human())
+            .unwrap_err()
+            .code_str(),
+        "approval_stale"
+    );
+    assert_eq!(
+        eng.plan_emit(&plan.id, Some(1), false, "agent")
+            .unwrap_err()
+            .code_str(),
+        "approval_stale"
+    );
+    assert!(eng.goal_list().unwrap().is_empty());
+
+    // Re-approve & re-ready slices 1 and 2 on edited markdown
+    let new_digest = plan_approval_digest_v1(&parse_plan_markdown(&edited_md).unwrap());
+    assert_ne!(new_digest, live_digest);
+    eng.plan_approve_with_reviewed(&plan.id, Some(&new_digest), "agent", home.path(), human())
+        .unwrap();
+    // Stale ready grant from prior digest still refuses approval_stale
+    assert_eq!(
+        eng.plan_emit(&plan.id, Some(1), false, "agent")
+            .unwrap_err()
+            .code_str(),
+        "approval_stale"
+    );
+    eng.plan_ready(&plan.id, 1, "agent", home.path(), human()).unwrap();
+    eng.plan_ready(&plan.id, 2, "agent", home.path(), human()).unwrap();
+
+    // Emit `--all` emits slices 1 and 2 (skipping dropped slice 3) with exact field mapping
+    let emitted = eng.plan_emit(&plan.id, None, true, "agent").unwrap();
+    assert_eq!(emitted.emitted_goals.len(), 2);
+    let g1 = &emitted.emitted_goals[0];
+    let g2 = &emitted.emitted_goals[1];
+    assert_eq!(g1.goal.outcome_id, "O-S1");
+    assert_eq!(g1.detail.criteria.len(), 2);
+    assert_eq!(g1.detail.work_items.len(), 2);
+    assert_eq!(g1.detail.preserved_behaviors, vec!["B-KEEP1"]);
+    assert_eq!(
+        g1.detail.constraints,
+        vec!["Zero external crate additions in Cargo.lock"]
+    );
+    assert!(!g1.detail.migrated_from_gdd);
+
+    assert_eq!(g2.goal.outcome_id, "O-S2");
+    assert_eq!(g2.detail.work_items.len(), 1);
+    assert_eq!(
+        g2.detail.constraints,
+        vec!["Keep unicode_nfd.rs byte-identical"]
+    );
+
+    // Re-emitting slice 1 refuses invalid_state_transition (zero duplicate goals)
+    assert_eq!(
+        eng.plan_emit(&plan.id, Some(1), false, "agent")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+    // Undrop slice 3 -> plan close refuses while slice 3 is pending!
+    eng.plan_slice_action(&plan.id, 3, PlanSliceAction::Undrop, Some("actually needed"))
+        .unwrap();
+    assert_eq!(
+        eng.plan_close(&plan.id).unwrap_err().code_str(),
+        "invalid_state_transition"
+    );
+    // Drop slice 3 again -> zero pending slices remain -> plan close succeeds!
+    eng.plan_slice_action(&plan.id, 3, PlanSliceAction::Drop, Some("confirmed unneeded"))
+        .unwrap();
+    // Cancel g2 -> slice 2 reopens to unemitted with cancelled_goal = g2, reappears in plan_slices_pending and blocks plan_close!
+    eng.goal_cancel(&g2.goal.goal_id, "needs rework", "agent", home.path(), human())
+        .unwrap();
+    let (plan_after_cancel, _, _) = eng.plan_show(&plan.id).unwrap();
+    let s2 = plan_after_cancel.slices.get(&2).unwrap();
+    assert_eq!(s2.state, PlanSliceState::Unemitted);
+    assert_eq!(s2.cancelled_goal.as_deref(), Some(g2.goal.goal_id.as_str()));
+    assert_eq!(
+        eng.plan_close(&plan.id).unwrap_err().code_str(),
+        "invalid_state_transition"
+    );
+
+    // Cancel g1 too so zero non-terminal goals exist -> ro next surfaces reopened slice 1 as ready_plan_slice!
+    eng.goal_cancel(&g1.goal.goal_id, "rework 1", "agent", home.path(), human())
+        .unwrap();
+    let n_reopen = eng.next(None).unwrap();
+    assert_eq!(n_reopen.action, "ready_plan_slice");
+    assert_eq!(n_reopen.plan_slices_pending.len(), 2);
+    assert_eq!(
+        n_reopen.plan_slices_pending[0]["cancelled_goal"],
+        g1.goal.goal_id.as_str()
+    );
+
+    // Re-ready and re-emit reopened slice 1 -> creates a new unique goal ID cleanly!
+    eng.plan_ready(&plan.id, 1, "agent", home.path(), human()).unwrap();
+    let reemitted = eng.plan_emit(&plan.id, Some(1), false, "agent").unwrap();
+    assert_eq!(reemitted.emitted_goals.len(), 1);
+    assert_ne!(reemitted.emitted_goals[0].goal.goal_id, g1.goal.goal_id);
+    // Defer slice 2 -> zero pending slices -> plan close succeeds!
+    eng.plan_slice_action(&plan.id, 2, PlanSliceAction::Defer, Some("later batch"))
+        .unwrap();
+    let closed = eng.plan_close(&plan.id).unwrap();
+    assert_eq!(closed.status, PlanStatus::Closed);
+}
+
+#[test]
+fn plan_to_goal_and_plan_drop_enforce_approval_staleness_and_inflight_guards() {
+    let (ws, home, eng) = init_repo(&CLOCK, &TTY);
+    setup_confirmed_outcome(&eng, home.path(), "AREA-1", "O-ONE", "Single goal outcome");
+    eng.outcome_add("O-DRAFT", "Unconfirmed", Some("AREA-1".to_string()), vec![])
+        .unwrap();
+
+    let plan = eng
+        .plan_create_paired(PlanCreateInput {
+            id: "PLAN-SINGLE".to_string(),
+            title: "Single Goal Plan".to_string(),
+            idea_id: None,
+            resolves: vec![],
+            summary: "Direct conversion".to_string(),
+        })
+        .unwrap();
+
+    let md_unconfirmed = r#"Plan: Single Goal Plan
+===============================================================================
+
+> Status: draft
+> Preserves: —
+> Retires: —
+
+## Concept
+
+Single concept.
+
+## Workflows
+
+Single workflow.
+
+## Specifications
+
+### Acceptance criteria
+
+Outcome: O-DRAFT
+1. First criterion.
+
+### Work
+
+- **Do work** — implement — `src/lib.rs`
+"#;
+    write_plan_md(ws.path(), &plan.id, md_unconfirmed);
+
+    // Unapproved plan to-goal refuses human_approval_required
+    assert_eq!(
+        eng.plan_to_goal(&plan.id, None, "agent")
+            .unwrap_err()
+            .code_str(),
+        "human_approval_required"
+    );
+
+    // Approve -> unconfirmed outcome refuses invalid_state_transition with zero goals
+    eng.plan_approve(&plan.id, "agent", home.path(), human()).unwrap();
+    assert_eq!(
+        eng.plan_to_goal(&plan.id, None, "agent")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+    assert!(eng.goal_list().unwrap().is_empty());
+
+    // Edit to confirmed outcome -> stale approval refuses approval_stale
+    let md_confirmed = md_unconfirmed.replace("Outcome: O-DRAFT", "Outcome: Single goal outcome (O-ONE)");
+    write_plan_md(ws.path(), &plan.id, &md_confirmed);
+    assert_eq!(
+        eng.plan_to_goal(&plan.id, None, "agent")
+            .unwrap_err()
+            .code_str(),
+        "approval_stale"
+    );
+
+    // Re-approve -> plan to-goal succeeds with migrated_from_gdd: false
+    eng.plan_approve(&plan.id, "agent", home.path(), human()).unwrap();
+    let (converted_plan, goal) = eng.plan_to_goal(&plan.id, None, "agent").unwrap();
+    assert_eq!(converted_plan.status, PlanStatus::Closed);
+    assert_eq!(converted_plan.goal_id.as_deref(), Some(goal.goal.goal_id.as_str()));
+    assert!(!goal.detail.migrated_from_gdd);
+    assert_eq!(goal.goal.outcome_id, "O-ONE");
+    assert_eq!(goal.detail.work_items.len(), 1);
+
+    // Dropping already converted plan refuses invalid_state_transition
+    assert_eq!(
+        eng.plan_drop(&plan.id, "abandoned").unwrap_err().code_str(),
+        "invalid_state_transition"
+    );
+
+    // Fresh unconverted plan can be dropped with --why
+    let p2 = eng
+        .plan_create_paired(PlanCreateInput {
+            id: "PLAN-DROP".to_string(),
+            title: "Drop Me".to_string(),
+            idea_id: None,
+            resolves: vec![],
+            summary: "".to_string(),
+        })
+        .unwrap();
+    let dropped = eng.plan_drop(&p2.id, "superseded by new approach").unwrap();
+    assert_eq!(dropped.disposition, Some(PlanDisposition::Dropped));
+}
+
+#[test]
+fn seeded_idea_and_plan_lifecycle_invariants_property() {
+    let mut rng = StdRng::seed_from_u64(0x511C_E300_2026);
+    let (ws, home, eng) = init_repo(&CLOCK, &TTY);
+    setup_confirmed_outcome(&eng, home.path(), "AREA-P", "O-P1", "Prop outcome 1");
+    setup_confirmed_outcome(&eng, home.path(), "AREA-P", "O-P2", "Prop outcome 2");
+    eng.behavior_add("B-P1", "O-P1", "Behavior 1", vec!["src/**".to_string()])
+        .unwrap();
+    eng.behavior_add("B-P2", "O-P2", "Behavior 2", vec!["src/**".to_string()])
+        .unwrap();
+
+    eng.idea_capture("IDEA-PROP", "Prop Idea", "Initial need", vec![])
+        .unwrap();
+    eng.idea_refine(
+        "IDEA-PROP",
+        IdeaRefineInput {
+            constraints: vec!["Constraint Alpha".to_string(), "Constraint Beta".to_string()],
+            ..IdeaRefineInput::default()
+        },
+    )
+    .unwrap();
+
+    let (_idea, plan) = eng
+        .idea_to_plan("IDEA-PROP", None, Some("PLAN-PROP"), Some("Prop Plan"))
+        .unwrap();
+
+    let base_md = r#"Plan: Prop Plan
+===============================================================================
+
+> Status: draft
+> Idea: IDEA-PROP
+> Preserves: —
+> Retires: —
+
+## Concept
+
+Deterministic property test concept v0.
+
+## Workflows
+
+Workflow v0.
+
+## Specifications
+
+### Acceptance criteria
+
+**Slice 1: Alpha**
+Outcome: O-P1
+Constraint: Constraint Alpha
+1. Alpha holds.
+
+**Slice 2: Beta**
+Outcome: Prop outcome 2 (O-P2)
+Constraint: Constraint Beta
+1. Beta holds.
+
+### Work
+
+- **Work Alpha** — implement — `src/a.rs` — slice 1
+- **Work Beta** — implement — `src/b.rs` — slice 2
+"#;
+    write_plan_md(ws.path(), &plan.id, base_md);
+    eng.plan_specify(&plan.id, vec!["B-P1".to_string()], vec!["B-P2".to_string()])
+        .unwrap();
+
+    let mut md_rev = 0u32;
+    let mut expected_eval_count = 0usize;
+    let mut total_emitted_goals = 0usize;
+
+    for step in 0..80u32 {
+        let op = rng.gen_range(0..10u32);
+        match op {
+            0 => {
+                // Evaluate idea (must succeed iff Active, preserving prior evaluations)
+                let cur = eng.idea_show("IDEA-PROP").unwrap();
+                let res = eng.idea_evaluate(
+                    "IDEA-PROP",
+                    IdeaEvaluateInput {
+                        focus: format!("Focus {step}"),
+                        dimensions: vec!["dim|supported|rationale".to_string()],
+                        recommendation: "continue".to_string(),
+                        summary: format!("Summary {step}"),
+                        questions: vec![],
+                    },
+                );
+                if cur.status == IdeaStatus::Active {
+                    let (updated, _) = res.unwrap();
+                    expected_eval_count += 1;
+                    assert_eq!(updated.evaluations.len(), expected_eval_count);
+                    assert!(updated.revision > cur.revision);
+                } else {
+                    assert_eq!(res.unwrap_err().code_str(), "invalid_state_transition");
+                }
+            }
+            1 => {
+                // Toggle park / reopen
+                let cur = eng.idea_show("IDEA-PROP").unwrap();
+                if cur.status == IdeaStatus::Active {
+                    let p = eng.idea_park("IDEA-PROP", Some("pause")).unwrap();
+                    assert_eq!(p.status, IdeaStatus::Parked);
+                } else if cur.status == IdeaStatus::Parked {
+                    let r = eng.idea_reopen("IDEA-PROP", Some("resume")).unwrap();
+                    assert_eq!(r.status, IdeaStatus::Active);
+                    assert_eq!(r.evaluations.len(), expected_eval_count);
+                }
+            }
+            2 => {
+                // Mutate markdown slightly (makes any existing approval/ready stale)
+                let cur_md = read_plan_md(ws.path(), &plan.id);
+                md_rev += 1;
+                let next_md = cur_md.replace(
+                    &format!("concept v{}.", md_rev - 1),
+                    &format!("concept v{md_rev}."),
+                );
+                write_plan_md(ws.path(), &plan.id, &next_md);
+            }
+            3 => {
+                // Attempt approve
+                let _ = eng.plan_approve(&plan.id, "agent", home.path(), human());
+            }
+            4 => {
+                // Attempt ready slice 1 or 2
+                let s = if rng.gen_bool(0.5) { 1 } else { 2 };
+                let _ = eng.plan_ready(&plan.id, s, "agent", home.path(), human());
+            }
+            5 => {
+                // Attempt unready
+                let s = if rng.gen_bool(0.5) { Some(1) } else { Some(2) };
+                let _ = eng.plan_unready(&plan.id, s);
+            }
+            6 => {
+                // Attempt emit --slice or --all; verify zero goals created on refusal
+                let before_count = eng.goal_list().unwrap().len();
+                let res = if rng.gen_bool(0.5) {
+                    let s = if rng.gen_bool(0.5) { 1 } else { 2 };
+                    eng.plan_emit(&plan.id, Some(s), false, "agent")
+                } else {
+                    eng.plan_emit(&plan.id, None, true, "agent")
+                };
+                let after_count = eng.goal_list().unwrap().len();
+                match res {
+                    Ok(emitted) => {
+                        assert_eq!(after_count, before_count + emitted.emitted_goals.len());
+                        total_emitted_goals += emitted.emitted_goals.len();
+                    }
+                    Err(err) => {
+                        assert_eq!(after_count, before_count, "refusal must create zero goals");
+                        assert!(matches!(
+                            err.code_str(),
+                            "human_approval_required"
+                                | "approval_stale"
+                                | "invalid_state_transition"
+                        ));
+                    }
+                }
+            }
+            7 => {
+                // Cancel any active goal -> owning slice must reopen cleanly
+                let active: Vec<String> = eng
+                    .goal_list()
+                    .unwrap()
+                    .into_iter()
+                    .filter(|g| g.status == GoalStatus::Active)
+                    .map(|g| g.goal_id)
+                    .collect();
+                if let Some(gid) = active.first() {
+                    eng.goal_cancel(gid, "prop cancel", "agent", home.path(), human())
+                        .unwrap();
+                    let (p, _, _) = eng.plan_show(&plan.id).unwrap();
+                    assert!(
+                        !p.slices
+                            .values()
+                            .any(|e| e.state == PlanSliceState::Emitted && e.goal_id.as_deref() == Some(gid)),
+                        "cancelled goal must never stay Emitted in plan slice ledger"
+                    );
+                }
+            }
+            8 => {
+                // Overlapping specify must ALWAYS refuse
+                assert_eq!(
+                    eng.plan_specify(
+                        &plan.id,
+                        vec!["B-P1".to_string()],
+                        vec!["B-P1".to_string(), "B-P2".to_string()],
+                    )
+                    .unwrap_err()
+                    .code_str(),
+                    "invalid_argument"
+                );
+            }
+            _ => {
+                // Check ro next consistency
+                let n = eng.next(None).unwrap();
+                let has_inflight = eng
+                    .goal_list()
+                    .unwrap()
+                    .iter()
+                    .any(|g| !matches!(g.status, GoalStatus::Accepted | GoalStatus::Cancelled));
+                if !has_inflight && !n.plan_slices_pending.is_empty() {
+                    assert!(matches!(
+                        n.action.as_str(),
+                        "approve_plan" | "ready_plan_slice" | "emit_plan_slice"
+                    ));
+                }
+            }
+        }
+        // Global invariant: Keep and Retire behavior sets on plan never intersect.
+        let (p, _, _) = eng.plan_show(&plan.id).unwrap();
+        for bid in &p.preserves {
+            assert!(!p.retires.contains(bid));
+        }
+    }
+    assert!(total_emitted_goals <= eng.goal_list().unwrap().len());
+}

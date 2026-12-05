@@ -8243,9 +8243,9 @@ fn batch_2b_slice_2_cli_end_to_end() {
     assert_ok_json(&run_ro(ws, h, &["idea", "capture", "--id", "IDEA-PARKED", "--title", "Parked Idea", "--json"]), "idea parked");
     assert_ok_json(&run_ro(ws, h, &["idea", "park", "--id", "IDEA-PARKED", "--json"]), "park idea");
     assert_ok_json(&run_ro(ws, h, &["idea", "capture", "--id", "IDEA-DISCARDED", "--title", "Discarded Idea", "--json"]), "idea discarded");
-    assert_ok_json(&run_ro(ws, h, &["idea", "discard", "--id", "IDEA-DISCARDED", "--json"]), "discard idea");
+    assert_ok_json(&run_ro(ws, h, &["idea", "discard", "--id", "IDEA-DISCARDED", "--why", "obsolete", "--json"]), "discard idea");
     assert_ok_json(&run_ro(ws, h, &["idea", "capture", "--id", "IDEA-PROMOTED", "--title", "Promoted Idea", "--json"]), "idea promoted");
-    assert_ok_json(&run_ro(ws, h, &["idea", "promote", "--id", "IDEA-PROMOTED", "--json"]), "promote idea");
+    assert_ok_json(&run_ro(ws, h, &["idea", "status", "--id", "IDEA-PROMOTED", "--status", "promoted", "--json"]), "promote idea");
     let i_def = assert_ok_json(&run_ro(ws, h, &["idea", "list", "--json"]), "idea list default");
     let i_def_ids: Vec<&str> = i_def["ideas"]
         .as_array()
@@ -8346,5 +8346,315 @@ fn batch_2b_slice_2_cli_end_to_end() {
         );
     }
 }
+
+// verifies: B-0c6a57cf, B-6da78d5f
+#[test]
+fn batch_2b_slice_3_cli_end_to_end() {
+    let ws_dir = TempDir::new().unwrap();
+    let home_dir = TempDir::new().unwrap();
+    let ws = ws_dir.path();
+    let h = home_dir.path();
+
+    assert_ok_json(
+        &run_ro(ws, h, &["init", "--name", "slice3-cli", "--repo-id", "REPO-S3-CLI", "--json"]),
+        "init",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &["authority", "keygen", "--key-id", "rodney", "--passphrase-env", "RO_TEST_PASS", "--json"],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "keygen",
+    );
+    assert_ok_json(
+        &run_ro_with_env(
+            ws,
+            h,
+            &[
+                "authority", "enable-regulated", "--approver-id", "rodney", "--role", "lead",
+                "--key-id", "rodney", "--passphrase-env", "RO_TEST_PASS", "--json",
+            ],
+            &[("RO_TEST_PASS", "pw")],
+        ),
+        "enable-regulated",
+    );
+    let sign = |action: &str, subject: &str, payload: &str| -> String {
+        let sig = assert_ok_json(
+            &run_ro_with_env(
+                ws,
+                h,
+                &[
+                    "authority", "sign-action", "--action", action, "--subject", subject,
+                    "--payload", payload, "--key-id", "rodney", "--approver", "rodney",
+                    "--role", "lead", "--passphrase-env", "RO_TEST_PASS", "--json",
+                ],
+                &[("RO_TEST_PASS", "pw")],
+            ),
+            "sign-action",
+        );
+        serde_json::to_string(&sig["proof"]).unwrap()
+    };
+
+    // Setup confirmed outcome + behavior + standalone bug
+    assert_ok_json(&run_ro(ws, h, &["area", "add", "--id", "AREA-1", "--name", "Delivery", "--json"]), "area");
+    let area_proof = sign("area.confirm", "AREA-1", "AREA-1");
+    assert_ok_json(&run_ro(ws, h, &["area", "confirm", "--id", "AREA-1", "--proof-json", &area_proof, "--json"]), "area confirm");
+    assert_ok_json(&run_ro(ws, h, &["outcome", "add", "--id", "O-S3", "--statement", "Durable idea and plan lifecycle", "--area", "AREA-1", "--json"]), "outcome add");
+    let out_proof = sign("outcome.confirm", "O-S3", "O-S3");
+    assert_ok_json(&run_ro(ws, h, &["outcome", "confirm", "--id", "O-S3", "--proof-json", &out_proof, "--json"]), "outcome confirm");
+    assert_ok_json(&run_ro(ws, h, &["behavior", "add", "--id", "B-S3-KEEP", "--outcome", "O-S3", "--statement", "Keep behavior", "--applies-to", "src/**", "--json"]), "behavior add");
+    assert_ok_json(&run_ro(ws, h, &["behavior", "add", "--id", "B-S3-RET", "--outcome", "O-S3", "--statement", "Retire behavior", "--applies-to", "src/**", "--json"]), "behavior add 2");
+    let bug = assert_ok_json(
+        &run_ro(ws, h, &["bug", "report", "--title", "CLI defect", "--description", "Defect desc", "--behavior", "B-S3-KEEP", "--json"]),
+        "bug report",
+    );
+    let bug_id = bug["bug"]["id"].as_str().unwrap().to_string();
+
+    // 1. Idea capture -> refine -> evaluate -> rename -> park -> reopen -> to-goal (promote) -> to-plan
+    assert_ok_json(
+        &run_ro(ws, h, &["idea", "capture", "--id", "IDEA-RAW", "--title", "Raw Idea", "--need", "Need durable plans", "--json"]),
+        "idea capture",
+    );
+    let refined = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "idea", "refine", "--id", "IDEA-RAW",
+                "--assumption", "Zero external crates|supported",
+                "--question", "What about CRLF?",
+                "--constraint", "Keep Cargo.lock unchanged",
+                "--constraint", "Keep unicode_nfd.rs byte-identical",
+                "--option", "In-tree NFC|Self-contained table",
+                "--outcome", "Durable plans",
+                "--json",
+            ],
+        ),
+        "idea refine",
+    );
+    assert_eq!(refined["idea"]["revision"], 2);
+    assert_ok_json(
+        &run_ro(ws, h, &["idea", "refine", "--id", "IDEA-RAW", "--answer", "Q-0001|Fold CRLF to LF", "--json"]),
+        "idea refine answer",
+    );
+
+    // Invalid evaluation assessment refused
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "idea", "evaluate", "--id", "IDEA-RAW", "--focus", "Fit",
+                "--dimension", "speed|invalid_word|rationale", "--recommendation", "continue",
+                "--summary", "summary", "--json",
+            ],
+        ),
+        "invalid_argument",
+        "bad eval assessment",
+    );
+    let eval1 = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "idea", "evaluate", "--id", "IDEA-RAW", "--focus", "Fit",
+                "--dimension", "offline|supported|Zero network",
+                "--recommendation", "continue", "--summary", "Ready for plan",
+                "--question", "Check blocked composition?", "--json",
+            ],
+        ),
+        "idea evaluate",
+    );
+    assert_eq!(eval1["evaluation"]["id"], "EVAL-0001");
+    assert_eq!(eval1["idea"]["revision"], 3);
+
+    // Rename before links
+    let renamed = assert_ok_json(
+        &run_ro(ws, h, &["idea", "rename", "--id", "IDEA-RAW", "--to", "IDEA-DURABLE", "--json"]),
+        "idea rename",
+    );
+    assert_eq!(renamed["idea"]["id"], "IDEA-DURABLE");
+
+    // Promote without --from-defect refused
+    assert_err_json(
+        &run_ro(ws, h, &["idea", "promote", "--id", "IDEA-DURABLE", "--outcome", "O-S3", "--title", "Fix", "--criterion", "Works", "--json"]),
+        "invalid_argument",
+        "promote missing --from-defect",
+    );
+
+    // Promote / to-goal with --from-defect keeps idea Active & migrated_from_gdd: false
+    let promoted = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "idea", "promote", "--id", "IDEA-DURABLE", "--from-defect", &bug_id,
+                "--outcome", "O-S3", "--title", "Fix CLI defect", "--criterion", "Bug fixed", "--json",
+            ],
+        ),
+        "idea promote defect goal",
+    );
+    assert_eq!(promoted["idea"]["status"], "active");
+    let def_goal_id = promoted["goal"]["goal_id"].as_str().unwrap().to_string();
+    assert_eq!(promoted["detail"].get("migrated_from_gdd"), None);
+
+    // Discard refused while linked defect goal is in-flight
+    assert_err_json(
+        &run_ro(ws, h, &["idea", "discard", "--id", "IDEA-DURABLE", "--why", "nope", "--json"]),
+        "invalid_state_transition",
+        "discard refused while goal in-flight",
+    );
+
+    // Cancel defect goal so zero non-terminal goals exist for ro next Rows 20-22
+    let cancel_def_proof = sign("goal.cancel", &def_goal_id, "done testing defect goal");
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &["goal", "cancel", "--goal", &def_goal_id, "--why", "done testing defect goal", "--proof-json", &cancel_def_proof, "--json"],
+        ),
+        "cancel defect goal",
+    );
+
+    // Peel paired plan via idea to-plan
+    let peeled = assert_ok_json(
+        &run_ro(ws, h, &["idea", "to-plan", "--id", "IDEA-DURABLE", "--plan", "PLAN-S3", "--title", "Slice 3 CLI Plan", "--json"]),
+        "idea to-plan",
+    );
+    assert_eq!(peeled["idea"]["status"], "active");
+    assert!(ws.join(".ro/plans/PLAN-S3.md").is_file());
+    assert!(ws.join(".ro/plans/PLAN-S3.json").is_file());
+
+    // Author 2 slices in PLAN-S3.md
+    let md = r#"Plan: Slice 3 CLI Plan
+===============================================================================
+
+> Status: draft
+> Idea: IDEA-DURABLE
+> Preserves: —
+> Retires: —
+
+## Concept
+
+CLI test concept.
+
+## Workflows
+
+CLI test workflows.
+
+## Specifications
+
+### Acceptance criteria
+
+**Slice 1: First**
+Outcome: O-S3
+Constraint: Cargo.lock
+1. Criterion one.
+
+**Slice 2: Second**
+Outcome: Durable idea and plan lifecycle (O-S3)
+Constraint: unicode_nfd.rs
+1. Criterion two.
+
+### Work
+
+- **Build slice one** — implement — `src/one.rs` — slice 1
+- **Build slice two** — implement — `src/two.rs` — slice 2
+"#;
+    fs::write(ws.join(".ro/plans/PLAN-S3.md"), md).unwrap();
+
+    // plan specify overlap refused; disjoint succeeds
+    assert_err_json(
+        &run_ro(ws, h, &["plan", "specify", "--plan", "PLAN-S3", "--preserves", "B-S3-KEEP", "--retires", "B-S3-KEEP", "--json"]),
+        "invalid_argument",
+        "plan specify overlap",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["plan", "specify", "--plan", "PLAN-S3", "--preserves", "B-S3-KEEP", "--retires", "B-S3-RET", "--json"]),
+        "plan specify disjoint",
+    );
+
+    // ro next -> Row 20 approve_plan with populated plan_slices_pending
+    let next20 = assert_ok_json(&run_ro(ws, h, &["next", "--json"]), "next row 20");
+    assert_eq!(next20["next"]["action"], "approve_plan");
+    assert_eq!(next20["plan_slices_pending"].as_array().unwrap().len(), 2);
+    assert_eq!(next20["plan_slices_pending"][0]["state"], "unapproved");
+
+    // Get live digest via plan show and approve with --reviewed
+    let show = assert_ok_json(&run_ro(ws, h, &["plan", "show", "--plan", "PLAN-S3", "--json"]), "plan show");
+    let digest = show["v1_digest"].as_str().unwrap().to_string();
+    let app_proof = sign("plan.approve", "PLAN-S3", &format!("PLAN-S3:{digest}"));
+    assert_ok_json(
+        &run_ro(ws, h, &["plan", "approve", "--plan", "PLAN-S3", "--reviewed", &digest, "--proof-json", &app_proof, "--json"]),
+        "plan approve",
+    );
+
+    // ro next -> Row 21 ready_plan_slice
+    let next21 = assert_ok_json(&run_ro(ws, h, &["next", "--json"]), "next row 21");
+    assert_eq!(next21["next"]["action"], "ready_plan_slice");
+    assert_eq!(next21["plan_slices_pending"][0]["state"], "unready");
+
+    // Ready slice 1 -> ro next -> Row 22 emit_plan_slice
+    let ready1_proof = sign("plan.ready", "PLAN-S3", &format!("PLAN-S3:1:{digest}"));
+    assert_ok_json(
+        &run_ro(ws, h, &["plan", "ready", "--plan", "PLAN-S3", "--slice", "1", "--proof-json", &ready1_proof, "--json"]),
+        "plan ready slice 1",
+    );
+    let next22 = assert_ok_json(&run_ro(ws, h, &["next", "--json"]), "next row 22");
+    assert_eq!(next22["next"]["action"], "emit_plan_slice");
+    assert_eq!(next22["plan_slices_pending"][0]["state"], "ready");
+
+    // Mixed ready/unready `--all` refuses human_approval_required with zero emitted goals
+    assert_err_json(
+        &run_ro(ws, h, &["plan", "emit", "--plan", "PLAN-S3", "--all", "--json"]),
+        "human_approval_required",
+        "emit --all mixed ready/unready refused",
+    );
+
+    // Emit slice 1 cleanly
+    let emit1 = assert_ok_json(
+        &run_ro(ws, h, &["plan", "emit", "--plan", "PLAN-S3", "--slice", "1", "--json"]),
+        "plan emit slice 1",
+    );
+    let g1_id = emit1["emitted_goals"][0]["goal"]["goal_id"].as_str().unwrap().to_string();
+    assert_eq!(
+        emit1["emitted_goals"][0]["detail"]["constraints"],
+        json!(["Keep Cargo.lock unchanged"])
+    );
+    assert_eq!(
+        emit1["emitted_goals"][0]["detail"]["preserved_behaviors"],
+        json!(["B-S3-KEEP"])
+    );
+
+    // Cancel emitted goal -> slice 1 reopens to unemitted with cancelled_goal
+    let cancel1_proof = sign("goal.cancel", &g1_id, "rework slice 1");
+    assert_ok_json(
+        &run_ro(ws, h, &["goal", "cancel", "--goal", &g1_id, "--why", "rework slice 1", "--proof-json", &cancel1_proof, "--json"]),
+        "cancel g1",
+    );
+    let next_reopen = assert_ok_json(&run_ro(ws, h, &["next", "--json"]), "next after cancel");
+    assert_eq!(next_reopen["next"]["action"], "ready_plan_slice");
+    assert_eq!(next_reopen["plan_slices_pending"][0]["cancelled_goal"], g1_id);
+
+    // plan slice --action bogus refused (Rule 17); drop slices 1 & 2 -> plan close succeeds!
+    assert_err_json(
+        &run_ro(ws, h, &["plan", "slice", "--plan", "PLAN-S3", "--slice", "1", "--action", "bogus", "--json"]),
+        "invalid_argument",
+        "bad slice action",
+    );
+    assert_ok_json(&run_ro(ws, h, &["plan", "slice", "--plan", "PLAN-S3", "--slice", "1", "--action", "drop", "--why", "dropped 1", "--json"]), "drop 1");
+    assert_err_json(&run_ro(ws, h, &["plan", "close", "--plan", "PLAN-S3", "--json"]), "invalid_state_transition", "close refused while slice 2 pending");
+    assert_ok_json(&run_ro(ws, h, &["plan", "slice", "--plan", "PLAN-S3", "--slice", "2", "--action", "drop", "--why", "dropped 2", "--json"]), "drop 2");
+    let closed = assert_ok_json(&run_ro(ws, h, &["plan", "close", "--plan", "PLAN-S3", "--json"]), "plan close");
+    assert_eq!(closed["plan"]["status"], "closed");
+
+    // plan new + plan drop
+    assert_ok_json(&run_ro(ws, h, &["plan", "new", "--id", "PLAN-NEW", "--title", "Fresh Plan", "--json"]), "plan new");
+    let dropped = assert_ok_json(&run_ro(ws, h, &["plan", "drop", "--plan", "PLAN-NEW", "--why", "abandoned", "--json"]), "plan drop");
+    assert_eq!(dropped["plan"]["disposition"], "dropped");
+}
+
 
 

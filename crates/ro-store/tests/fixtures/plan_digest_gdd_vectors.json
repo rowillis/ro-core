@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0",
+  "gdd_version": "32.1.3",
+  "vectors": [
+    {
+      "name": "ascii_basic_stream_plan",
+      "markdown": "Plan: Basic Stream Plan\n===============================================================================\n\n> Status: draft\n> Idea: IDEA-2026-12-demo\n\n## Concept\n\nBuild durable ideas and plans.\n\n## Workflows\n\nCapture -> Refine -> Plan -> Emit.\n\n## Specifications\n\n### Acceptance criteria\n\n**Slice 1: First slice**\nOutcome: Confirmed outcome (O-1)\n1. First criterion.\n\n### Work\n\n- **Build part one** — implement — `src/a.rs` — slice 1\n- **Verify part one** — verify — `tests/a.rs` — GOAL-2026-12-demo/WORK-0001",
+      "sections": {
+        "concept": "Build durable ideas and plans.",
+        "workflows": "Capture -> Refine -> Plan -> Emit.",
+        "specifications": "### Acceptance criteria\n\n**Slice 1: First slice**\nOutcome: Confirmed outcome (O-1)\n1. First criterion.\n\n### Work\n\n- **Build part one** — implement — `src/a.rs` — slice 1\n- **Verify part one** — verify — `tests/a.rs` — GOAL-2026-12-demo/WORK-0001"
+      },
+      "expected_v1_digest": "sha256:db766e257c148e449749cd2702eb5b9ba2204f9160ddc93caee70365eb605cc4"
+    },
+    {
+      "name": "crlf_and_whitespace_padded_work_rows",
+      "markdown": "Plan: Basic Stream Plan\r\n===============================================================================\r\n\r\n> Status: approved\r\n> Approved-By: Rodney Willis\r\n\r\n## Concept\r\n   \r\nBuild durable ideas and plans.   \r\n  \r\n## Workflows\r\n\r\nCapture -> Refine -> Plan -> Emit.\r\n   \r\n## Specifications\r\n\r\n### Acceptance criteria\r\n\r\n**Slice 1: First slice**\r\nOutcome: Confirmed outcome (O-1)\r\n1. First criterion.\r\n\r\n### Work\r\n\r\n- **Build part one** — implement — `src/a.rs` — slice 1   \r\n- **Verify part one** — verify — `tests/a.rs` — slice 1  ",
+      "sections": {
+        "concept": "Build durable ideas and plans.",
+        "workflows": "Capture -> Refine -> Plan -> Emit.",
+        "specifications": "### Acceptance criteria\n\n**Slice 1: First slice**\nOutcome: Confirmed outcome (O-1)\n1. First criterion.\n\n### Work\n\n- **Build part one** — implement — `src/a.rs` — slice 1   \n- **Verify part one** — verify — `tests/a.rs` — slice 1"
+      },
+      "expected_v1_digest": "sha256:db766e257c148e449749cd2702eb5b9ba2204f9160ddc93caee70365eb605cc4"
+    },
+    {
+      "name": "missing_workflows_section",
+      "markdown": "Plan: Missing Workflows\n===============================================================================\n\n> Status: draft\n\n## Concept\n\nOnly concept and specs.\n\n## Specifications\n\nSpec body here.",
+      "sections": {
+        "concept": "Only concept and specs.",
+        "workflows": "",
+        "specifications": "Spec body here."
+      },
+      "expected_v1_digest": "sha256:774bf8e9ea3ae4f1f753de21767349eeba306174b8d6e0bed4db644d914e880b"
+    },
+    {
+      "name": "unicode_nfc_latin_greek_hangul_cjk_decomposed",
+      "markdown": "Plan: Unicode Decomposed\n===============================================================================\n\n> Status: draft\n\n## Concept\n\nCafe\u0301 re\u0301sume\u0301 nai\u0308ve A\u030a \u212b a\u0301\u0323\n\n## Workflows\n\n\u0391\u0313\u0301 \u03c9\u0314\u0342 \u1112\u1161\u11ab\u1100\u1173\u11af \uf900\n\n## Specifications\n\n### Work\n\n- **Normalize Cafe\u0301** — implement — `src/nfc.rs` — slice 1",
+      "sections": {
+        "concept": "Cafe\u0301 re\u0301sume\u0301 nai\u0308ve A\u030a \u212b a\u0301\u0323",
+        "workflows": "\u0391\u0313\u0301 \u03c9\u0314\u0342 \u1112\u1161\u11ab\u1100\u1173\u11af \uf900",
+        "specifications": "### Work\n\n- **Normalize Cafe\u0301** — implement — `src/nfc.rs` — slice 1"
+      },
+      "expected_v1_digest": "sha256:28324905bfda63721aaff3ddd71a8e02e5bd7efe6763a1c8fef78f4dfddbbbcc"
+    },
+    {
+      "name": "unicode_nfc_latin_greek_hangul_cjk_composed",
+      "markdown": "Plan: Unicode Composed\n===============================================================================\n\n> Status: draft\n\n## Concept\n\nCaf\u00e9 r\u00e9sum\u00e9 na\u00efve \u00c5 \u00c5 \u1ea1\u0301\n\n## Workflows\n\n\u1f0c \u1f67 \ud55c\uae00 \u8c48\n\n## Specifications\n\n### Work\n\n- **Normalize Caf\u00e9** — implement — `src/nfc.rs` — GOAL-2026-12-u/WORK-0001",
+      "sections": {
+        "concept": "Caf\u00e9 r\u00e9sum\u00e9 na\u00efve \u00c5 \u00c5 \u1ea1\u0301",
+        "workflows": "\u1f0c \u1f67 \ud55c\uae00 \u8c48",
+        "specifications": "### Work\n\n- **Normalize Caf\u00e9** — implement — `src/nfc.rs` — GOAL-2026-12-u/WORK-0001"
+      },
+      "expected_v1_digest": "sha256:28324905bfda63721aaff3ddd71a8e02e5bd7efe6763a1c8fef78f4dfddbbbcc"
+    },
+    {
+      "name": "unicode_blocked_composition_and_exclusions",
+      "markdown": "Plan: Blocked and Exclusions\n===============================================================================\n\n> Status: draft\n\n## Concept\n\nA\u030b\u0301 \u1112\u0301\u1161 \u0958 \u0f43 \ufb1d \u2adc \u0344\n\n## Workflows\n\no\u0300\u031b \u2126 \u037e\n\n## Specifications\n\nExclusions stay decomposed: \u0915\u093c \u0f42\u0fb7 \u05d9\u05b4 \u2add\u0338 \u0308\u0301",
+      "sections": {
+        "concept": "A\u030b\u0301 \u1112\u0301\u1161 \u0958 \u0f43 \ufb1d \u2adc \u0344",
+        "workflows": "o\u0300\u031b \u2126 \u037e",
+        "specifications": "Exclusions stay decomposed: \u0915\u093c \u0f42\u0fb7 \u05d9\u05b4 \u2add\u0338 \u0308\u0301"
+      },
+      "expected_v1_digest": "sha256:ae4a71e64cd43a2f0c7cba7abae012073f261e82f0266fa8f3532a2e1adea0f2"
+    },
+    {
+      "name": "unicode_blocked_composition_and_exclusions_canonical",
+      "markdown": "Plan: Blocked and Exclusions Canonical\n===============================================================================\n\n> Status: draft\n\n## Concept\n\nA\u030b\u0301 \u1112\u0301\u1161 \u0915\u093c \u0f42\u0fb7 \u05d9\u05b4 \u2add\u0338 \u0308\u0301\n\n## Workflows\n\n\u1edd \u03a9 ;\n\n## Specifications\n\nExclusions stay decomposed: \u0958 \u0f43 \ufb1d \u2adc \u0344",
+      "sections": {
+        "concept": "A\u030b\u0301 \u1112\u0301\u1161 \u0915\u093c \u0f42\u0fb7 \u05d9\u05b4 \u2add\u0338 \u0308\u0301",
+        "workflows": "\u1edd \u03a9 ;",
+        "specifications": "Exclusions stay decomposed: \u0958 \u0f43 \ufb1d \u2adc \u0344"
+      },
+      "expected_v1_digest": "sha256:ae4a71e64cd43a2f0c7cba7abae012073f261e82f0266fa8f3532a2e1adea0f2"
+    },
+    {
+      "name": "defect_rooted_diagnosis_fix_verification",
+      "markdown": "Plan: Defect Fix Plan\n===============================================================================\n\n> Status: draft\n> Resolves: B-12345678\n\n## Diagnosis\n\nRoot cause found.\n\n## Fix\n\nPatch parser.\n\n## Verification\n\n### Work\n\n- **Fix parser** — implement — `src/parser.rs` — slice 1",
+      "sections": {
+        "concept": "Root cause found.",
+        "workflows": "Patch parser.",
+        "specifications": "### Work\n\n- **Fix parser** — implement — `src/parser.rs` — slice 1"
+      },
+      "expected_v1_digest": "sha256:fb12e5722a253bdc73db03977cea8757b78cb0bea2f9b44d71b35ef72fb39cc4"
+    },
+    {
+      "name": "work_row_in_workflows_not_stripped",
+      "markdown": "Plan: Work Row Outside Specs\n===============================================================================\n\n> Status: draft\n\n## Concept\n\nConcept.\n\n## Workflows\n\n### Work\n\n- **Not stripped here** — implement — `src/w.rs` — slice 1\n\n## Specifications\n\n### Work\n\n- **Stripped here** — implement — `src/s.rs` — slice 1",
+      "sections": {
+        "concept": "Concept.",
+        "workflows": "### Work\n\n- **Not stripped here** — implement — `src/w.rs` — slice 1",
+        "specifications": "### Work\n\n- **Stripped here** — implement — `src/s.rs` — slice 1"
+      },
+      "expected_v1_digest": "sha256:123bf0aacb0666f5d7e5afa1232f9a4e7d21b2b2204aecfc0a27ebe09b87529f"
+    }
+  ]
+}

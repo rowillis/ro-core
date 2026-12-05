@@ -1,5 +1,5 @@
 //! Canonical `.ro/` domain records and reports.
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4, B-f8c74d39
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4, B-f8c74d39, B-0c6a57cf
 
 use std::collections::BTreeMap;
 
@@ -161,6 +161,96 @@ impl IdeaStatus {
     }
 }
 
+fn default_revision() -> u32 {
+    1
+}
+
+/// Closed assessment enum shared by idea assumptions and evaluation dimensions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EvaluationAssessment {
+    Supported,
+    Uncertain,
+    Contradicted,
+}
+
+impl EvaluationAssessment {
+    pub fn parse(raw: &str) -> Result<Self, CoreError> {
+        match raw.trim() {
+            "supported" => Ok(Self::Supported),
+            "uncertain" => Ok(Self::Uncertain),
+            "contradicted" => Ok(Self::Contradicted),
+            _ => Err(CoreError::InvalidArgument {
+                detail: format!(
+                    "unrecognized assessment {raw:?}; expected supported, uncertain, or contradicted"
+                ),
+            }),
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Supported => "supported",
+            Self::Uncertain => "uncertain",
+            Self::Contradicted => "contradicted",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IdeaAssumption {
+    pub id: String,
+    pub statement: String,
+    pub assessment: EvaluationAssessment,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IdeaQuestionStatus {
+    Open,
+    Answered,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IdeaQuestion {
+    pub id: String,
+    pub question: String,
+    pub status: IdeaQuestionStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IdeaOption {
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvaluationDimension {
+    pub name: String,
+    pub assessment: EvaluationAssessment,
+    pub rationale: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IdeaEvaluation {
+    pub id: String,
+    pub idea_revision: u32,
+    pub focus: String,
+    pub dimensions: Vec<EvaluationDimension>,
+    pub recommendation: String,
+    pub summary: String,
+    pub conducted_at: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct IdeaRecord {
@@ -172,6 +262,38 @@ pub struct IdeaRecord {
     pub status: IdeaStatus,
     #[serde(default)]
     pub tags: Vec<String>,
+    #[serde(default = "default_revision")]
+    pub revision: u32,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub need: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub assumptions: Vec<IdeaAssumption>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub open_questions: Vec<IdeaQuestion>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub constraints: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub solution_options: Vec<IdeaOption>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub desired_outcomes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outcome_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub evaluations: Vec<IdeaEvaluation>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plan_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub goal_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub former_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub park_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub discard_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reopen_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub next_sequences: BTreeMap<String, u64>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -186,6 +308,100 @@ impl IdeaRecord {
             });
         }
         Ok(())
+    }
+
+    /// Allocates the next monotonic 4-digit sequence ID (`EVAL-0001`, `Q-0001`, `ASM-0001`, `OPT-0001`),
+    /// never colliding with any already-recorded ID in this idea.
+    pub fn next_seq_id(&mut self, prefix: &str, existing: &[&str]) -> String {
+        let mut next = *self.next_sequences.get(prefix).unwrap_or(&1);
+        for id in existing {
+            if let Some(suffix) = id.strip_prefix(&format!("{prefix}-")) {
+                if let Ok(n) = suffix.parse::<u64>() {
+                    if n >= next {
+                        next = n + 1;
+                    }
+                }
+            }
+        }
+        let allocated = format!("{prefix}-{next:04}");
+        self.next_sequences.insert(prefix.to_string(), next + 1);
+        allocated
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlanDisposition {
+    Parked,
+    Dropped,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlanSliceState {
+    Unemitted,
+    Deferred,
+    Dropped,
+    Emitted,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlanSliceAction {
+    Defer,
+    Drop,
+    Undrop,
+}
+
+impl PlanSliceAction {
+    pub fn parse(raw: &str) -> Result<Self, CoreError> {
+        match raw.trim() {
+            "defer" => Ok(Self::Defer),
+            "drop" => Ok(Self::Drop),
+            "undrop" => Ok(Self::Undrop),
+            _ => Err(CoreError::InvalidArgument {
+                detail: format!(
+                    "unrecognized plan slice action {raw:?}; expected defer, drop, or undrop"
+                ),
+            }),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanSliceLedger {
+    pub state: PlanSliceState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ready_v1_digest: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ready_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ready_receipt_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ready_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cancelled_goal: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<String>,
+}
+
+impl Default for PlanSliceLedger {
+    fn default() -> Self {
+        Self {
+            state: PlanSliceState::Unemitted,
+            ready_v1_digest: None,
+            ready_by: None,
+            ready_receipt_id: None,
+            ready_at: None,
+            goal_id: None,
+            cancelled_goal: None,
+            reason: None,
+            updated_at: None,
+        }
     }
 }
 
@@ -223,6 +439,32 @@ pub struct PlanRecord {
     pub summary: String,
     #[serde(default)]
     pub markdown_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub resolves: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub preserves: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub retires: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disposition: Option<PlanDisposition>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drop_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v1_digest: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved_v1_digest: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approval_receipt_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved_at: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub slices: BTreeMap<u32, PlanSliceLedger>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub legacy_ready_grants: Vec<serde_json::Value>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -895,6 +1137,18 @@ pub struct GoalDetail {
     /// goal listing a behavior blocks that behavior's retirement.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub preserved_behaviors: Vec<String>,
+    /// Originating idea ID when created from `idea to-goal` or a plan linked to an idea.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_idea_id: Option<String>,
+    /// Originating plan ID when emitted from `plan emit` or converted by `plan to-goal`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_plan_id: Option<String>,
+    /// Originating plan slice number (`N >= 1`) when emitted via `plan emit`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_plan_slice: Option<u32>,
+    /// Linked defect ID (`B-*` or `BUG-*`) for defect-rooted goals.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_defect: Option<String>,
 }
 
 impl GoalDetail {
@@ -932,6 +1186,10 @@ impl GoalDetail {
             assessments: Vec::new(),
             migrated_from_gdd: false,
             preserved_behaviors: Vec::new(),
+            source_idea_id: None,
+            source_plan_id: None,
+            source_plan_slice: None,
+            from_defect: None,
         }
     }
 

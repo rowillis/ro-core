@@ -206,7 +206,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement Slice 3 full idea lifecycle (`refine`/`evaluate`/`rename`/`reopen`/`park`/`discard`/`to-plan`/`to-goal` setting `migrated_from_gdd: false`), paired `.ro/plans/<plan-id>.md` + `.ro/plans/<plan-id>.json` three-level plan lifecycle (`new`/`create`/`specify`/`ready`/`unready`/`slice`/`emit`/`to-goal`/`drop`/`close` with `plan ready` approval check, all-or-nothing `--all`, per-slice `Constraint:` matching, outcome resolution, `goal cancel` slice reopening, and Slice 3 activation of `ro next` Rows 20–22 `approve_plan`/`ready_plan_slice`/`emit_plan_slice` + populated `plan_slices_pending`), and `planApprovalDigest`-exact deterministic self-contained in-tree UAX #15 Unicode NFC normalization (`crates/ro-store/src/unicode_nfc.rs`, shipping its own `ccc`, pair composition & exclusion tables while keeping `crates/ro-store/src/unicode_nfd.rs` byte-identical so `B-d348840a` remains `Keep`) + `/\\r?\\n/`->`\\n` trimming for `v1` digest staleness checks, then capture Slice 3 behaviors via `./gdd behavior`",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -224,10 +224,17 @@
           "crates/ro-cli/src/commands.rs",
           "docs/invariants/batch-2b-slice-3.md"
         ],
-        "plan_row": 269
+        "plan_row": 269,
+        "criterion_claim": {
+          "criterion": "SC-0001",
+          "claim": "Implemented Slice 3 full durable open-remainder idea lifecycle (SC-0001), paired .ro/plans/<id>.md + .json three-level plan lifecycle with planApprovalDigest-exact v1 SHA-256 digests and self-contained in-tree UAX #15 NFC keeping unicode_nfd.rs byte-identical (SC-0002), goal cancel slice reopening, ro next Rows 20-22 with populated plan_slices_pending, docs/invariants/batch-2b-slice-3.md, and captured behaviors B-6da78d5f and B-0c6a57cf under O-560e9004.",
+          "scope": "in",
+          "at": "2026-12-05T16:54:23.337Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T16:54:41.290Z"
     },
     {
       "id": "WORK-0002",
@@ -252,6 +259,56 @@
       },
       "created_at": "2026-12-05T02:54:19.669Z",
       "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "17 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/tests/ro_cli_e2e.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/engine/slice3.rs",
+          "crates/ro-core/src/lib.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-core/tests/batch_2b_slice_3_properties.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "crates/ro-store/src/lib.rs",
+          "crates/ro-store/src/plan_md.rs",
+          "crates/ro-store/src/store.rs",
+          "crates/ro-store/src/unicode_nfc.rs",
+          "crates/ro-store/tests/fixtures/plan_digest_gdd_vectors.json",
+          "crates/ro-store/tests/unicode_nfc.rs",
+          "docs/invariants/batch-2b-slice-3.md"
+        ],
+        "new_declarations": [],
+        "reused": {
+          "none": "Rust workspace reuses existing RoStore atomic writes, locking, and RoEngine goal creation helpers directly; controller declaration parser covers JS/TS files only."
+        }
+      },
+      "created_at": "2026-12-05T16:54:23.337Z",
+      "updated_at": "2026-12-05T16:54:23.337Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "7f9a81b0d6da36d751b3f87424cda71e6d9f87d132071d7dbbed52751c3a70da",
+        "summary": "Targeted Slice 3 & regression suites pass: ro-store unicode_nfc (4/4 incl. 9 gdd 32.1.3 SHA-256 vectors), ro-core batch_2b_slice_3_properties (5/5), ro_core_engine (29/29), slice1_properties (12/12), slice2_properties (21/21), ro-cli ro_cli_e2e batch_2b_slice_2 & batch_2b_slice_3 (2/2), surfaces check (0 drift), validate.mjs --ci --all (passed: true).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T16:54:41.290Z",
+      "updated_at": "2026-12-05T16:54:41.290Z"
     }
   ],
   "edges": [
@@ -362,11 +419,29 @@
       "target": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
       "relation": "derived_from",
       "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0001",
+      "relation": "satisfies",
+      "created_at": "2026-12-05T16:54:23.337Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-05T16:54:23.337Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-05T16:54:41.290Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 1,
+    "EVD": 2,
     "FIND": 1,
     "DEC": 1,
     "RISK": 1,
@@ -374,7 +449,7 @@
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 2,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,
