@@ -20,8 +20,8 @@ use ro_core::engine::{
     ProposeInput, RoEngine, WaiverRoute, WorkWaiveInput,
 };
 use ro_core::types::{
-    build_effort_to_fix, BugStatus, EffortLevel, FindingSeverity, FindingStatus, LifecycleStatus,
-    RepoCapabilities, WorkItemStatus,
+    build_effort_to_fix, BugStatus, EffortLevel, FindingSeverity, FindingStatus, IdeaStatus,
+    LifecycleStatus, PlanStatus, RepoCapabilities, WorkItemStatus,
 };
 use ro_store::store::{BehaviorStatus, GoalStatus};
 use suite_contracts::approval::ApprovalProof;
@@ -295,6 +295,18 @@ fn preserved_behaviors_block_retirement_while_goal_is_in_flight() {
     );
     // Historical references survive: the retired behavior is still listed.
     assert_eq!(eng.behavior_list(None, None, Some(BehaviorStatus::Retired)).unwrap().len(), 1);
+    // Preserving an already-retired behavior on goal create refuses fail-closed before mutating state.
+    assert_eq!(
+        code(eng.goal_create_with_preserves(
+            goal_input("GOAL-PRESERVE-RETIRED", "O-1"),
+            vec!["B-1".to_string()],
+        )),
+        "invalid_state_transition"
+    );
+    assert!(
+        eng.goal_get("GOAL-PRESERVE-RETIRED").is_err(),
+        "refused goal with retired --preserves must not persist"
+    );
 }
 
 #[test]
@@ -1194,5 +1206,448 @@ fn seeded_bugs_stranded_never_treats_carried_source_goals_as_remediation_propert
             );
             assert!(!row.carried_findings.is_empty());
         }
+    }
+}
+
+#[test]
+fn seeded_singular_history_list_views_property() {
+    let (_d, home, eng) = setup(&["GOAL-FINDINGS", "GOAL-CARRY-DST"]);
+    let mut rng = StdRng::seed_from_u64(0xB2B2_0004);
+
+    // Track canonical IDs and statuses across all singular list domains.
+    let mut goal_ids: Vec<String> = vec!["GOAL-FINDINGS".to_string(), "GOAL-CARRY-DST".to_string()];
+    let mut idea_ids: Vec<String> = Vec::new();
+    let mut plan_ids: Vec<String> = Vec::new();
+    let mut outcome_ids: Vec<String> = vec!["O-1".to_string(), "O-PROPOSED".to_string()];
+    let mut behavior_ids: Vec<String> = Vec::new();
+    let mut open_findings: Vec<String> = Vec::new();
+    let mut open_bugs: Vec<String> = Vec::new();
+
+    let mut next_goal = 1usize;
+    let mut next_idea = 1usize;
+    let mut next_plan = 1usize;
+    let mut next_outcome = 2usize;
+    let mut next_behavior = 1usize;
+
+    // Track observed coverage of every terminal/archived status and every finding status.
+    let mut seen_goal_accepted = false;
+    let mut seen_goal_cancelled = false;
+    let mut seen_idea_discarded = false;
+    let mut seen_idea_promoted = false;
+    let mut seen_plan_closed = false;
+    let mut seen_outcome_retired = false;
+    let mut seen_outcome_rejected = false;
+    let mut seen_behavior_retired = false;
+    let mut seen_finding_statuses: BTreeSet<&'static str> = BTreeSet::new();
+    let mut seen_bug_resolved = false;
+
+    for step in 0..120usize {
+        match rng.gen_range(0..7) {
+            0 => {
+                // Goals: create or transition across all statuses including Accepted/Cancelled.
+                if goal_ids.len() < 8 && (goal_ids.len() < 4 || rng.gen_bool(0.45)) {
+                    let gid = format!("GOAL-H{next_goal}");
+                    next_goal += 1;
+                    eng.goal_create(goal_input(&gid, "O-1")).unwrap();
+                    goal_ids.push(gid);
+                } else {
+                    let idx = rng.gen_range(2..goal_ids.len());
+                    let gid = &goal_ids[idx];
+                    let statuses = [
+                        GoalStatus::Active,
+                        GoalStatus::Paused,
+                        GoalStatus::Blocked,
+                        GoalStatus::AwaitingHuman,
+                        GoalStatus::Satisfied,
+                        GoalStatus::Accepted,
+                        GoalStatus::Cancelled,
+                    ];
+                    let next_st = statuses[rng.gen_range(0..statuses.len())];
+                    let mut rec = eng.store().read_goal(gid).unwrap();
+                    rec.status = next_st;
+                    eng.store().write_goal(&rec).unwrap();
+                    if next_st == GoalStatus::Accepted {
+                        seen_goal_accepted = true;
+                    }
+                    if next_st == GoalStatus::Cancelled {
+                        seen_goal_cancelled = true;
+                    }
+                }
+            }
+            1 => {
+                // Ideas: capture or transition across Active, Parked, Discarded, Promoted.
+                if idea_ids.len() < 8 && (idea_ids.is_empty() || rng.gen_bool(0.45)) {
+                    let iid = format!("IDEA-H{next_idea}");
+                    next_idea += 1;
+                    eng.idea_capture(&iid, &format!("Idea {step}"), "desc", vec![]).unwrap();
+                    idea_ids.push(iid);
+                } else {
+                    let iid = &idea_ids[rng.gen_range(0..idea_ids.len())];
+                    let cur = eng
+                        .idea_list()
+                        .unwrap()
+                        .into_iter()
+                        .find(|i| i.id == *iid)
+                        .unwrap();
+                    let next_opt = match cur.status {
+                        IdeaStatus::Active => Some(
+                            [IdeaStatus::Parked, IdeaStatus::Discarded, IdeaStatus::Promoted]
+                                [rng.gen_range(0..3)],
+                        ),
+                        IdeaStatus::Parked => Some(
+                            [IdeaStatus::Active, IdeaStatus::Discarded, IdeaStatus::Promoted]
+                                [rng.gen_range(0..3)],
+                        ),
+                        IdeaStatus::Discarded | IdeaStatus::Promoted => None,
+                    };
+                    if let Some(next_st) = next_opt {
+                        eng.idea_set_status(iid, next_st).unwrap();
+                        if next_st == IdeaStatus::Discarded {
+                            seen_idea_discarded = true;
+                        }
+                        if next_st == IdeaStatus::Promoted {
+                            seen_idea_promoted = true;
+                        }
+                    }
+                }
+            }
+            2 => {
+                // Plans: create, approve, or close.
+                if plan_ids.len() < 8 && (plan_ids.is_empty() || rng.gen_bool(0.45)) {
+                    let pid = format!("PLAN-H{next_plan}");
+                    next_plan += 1;
+                    eng.plan_create(&pid, &format!("Plan {step}"), None, "summary").unwrap();
+                    plan_ids.push(pid);
+                } else {
+                    let pid = &plan_ids[rng.gen_range(0..plan_ids.len())];
+                    let cur = eng
+                        .plan_list()
+                        .unwrap()
+                        .into_iter()
+                        .find(|p| p.id == *pid)
+                        .unwrap();
+                    match cur.status {
+                        PlanStatus::Draft => {
+                            eng.plan_approve(pid, "lead", home.path(), human()).unwrap();
+                        }
+                        PlanStatus::Approved => {
+                            eng.plan_close(pid).unwrap();
+                            seen_plan_closed = true;
+                        }
+                        PlanStatus::Closed => {}
+                    }
+                }
+            }
+            3 => {
+                // Outcomes: add Proposed, confirm, reject (Proposed only), or retire.
+                if outcome_ids.len() < 9 && (outcome_ids.len() < 4 || rng.gen_bool(0.45)) {
+                    let oid = format!("O-H{next_outcome}");
+                    next_outcome += 1;
+                    eng.outcome_add(&oid, &format!("Outcome {step}"), Some("AREA-1".to_string()), vec![])
+                        .unwrap();
+                    outcome_ids.push(oid);
+                } else {
+                    // Skip O-1 (has dependent goals).
+                    let idx = rng.gen_range(1..outcome_ids.len());
+                    let oid = &outcome_ids[idx];
+                    let cur = eng
+                        .outcome_list()
+                        .unwrap()
+                        .into_iter()
+                        .find(|o| o.id == *oid)
+                        .unwrap();
+                    match cur.status {
+                        LifecycleStatus::Proposed => match rng.gen_range(0..3) {
+                            0 => {
+                                eng.outcome_confirm(oid, "lead", home.path(), human()).unwrap();
+                            }
+                            1 => {
+                                eng.outcome_reject(oid, "rejected in seeded test", "lead", home.path(), human())
+                                    .unwrap();
+                                seen_outcome_rejected = true;
+                            }
+                            _ => {
+                                eng.outcome_retire(oid, "retired proposed", "lead", home.path(), None)
+                                    .unwrap();
+                                seen_outcome_retired = true;
+                            }
+                        },
+                        LifecycleStatus::Confirmed => {
+                            eng.outcome_retire(oid, "retired confirmed", "lead", home.path(), Some(human()))
+                                .unwrap();
+                            seen_outcome_retired = true;
+                        }
+                        LifecycleStatus::Retired | LifecycleStatus::Rejected => {}
+                    }
+                }
+            }
+            4 => {
+                // Behaviors: add Active or retire via human proof.
+                if behavior_ids.len() < 7 && (behavior_ids.is_empty() || rng.gen_bool(0.55)) {
+                    let bid = format!("B-H{next_behavior}");
+                    next_behavior += 1;
+                    eng.behavior_add(&bid, "O-1", format!("Beh {step}"), vec![format!("src/h{step}.rs")])
+                        .unwrap();
+                    behavior_ids.push(bid);
+                } else {
+                    let bid = &behavior_ids[rng.gen_range(0..behavior_ids.len())];
+                    let cur = eng
+                        .behavior_list(None, None, None)
+                        .unwrap()
+                        .into_iter()
+                        .find(|b| b.behavior_id == *bid)
+                        .unwrap();
+                    if cur.status != BehaviorStatus::Retired {
+                        eng.behavior_retire_authorized(BehaviorRetireInput {
+                            behavior_id: bid,
+                            goal_id: None,
+                            why: Some("retired in seeded property"),
+                            actor: "agent",
+                            route: WaiverRoute::Human { home_dir: home.path(), approval: human() },
+                        })
+                        .unwrap();
+                        seen_behavior_retired = true;
+                    }
+                }
+            }
+            5 => {
+                // Findings on GOAL-FINDINGS: add Open, or transition to Resolved/Ignored/Waived/Carried.
+                if open_findings.is_empty() || rng.gen_bool(0.45) {
+                    let f = eng
+                        .finding_add(
+                            "GOAL-FINDINGS",
+                            format!("Find {step}"),
+                            FindingSeverity::Advisory,
+                            "seeded",
+                            "agent",
+                        )
+                        .unwrap();
+                    open_findings.push(f.id);
+                    seen_finding_statuses.insert("open");
+                } else {
+                    let idx = rng.gen_range(0..open_findings.len());
+                    let fid = open_findings.remove(idx);
+                    match rng.gen_range(0..4) {
+                        0 => {
+                            eng.finding_resolve("GOAL-FINDINGS", &fid, "fixed", "agent").unwrap();
+                            seen_finding_statuses.insert("resolved");
+                        }
+                        1 => {
+                            eng.finding_ignore_verified(
+                                "GOAL-FINDINGS",
+                                &fid,
+                                "ignored minor",
+                                "agent",
+                                home.path(),
+                                None,
+                            )
+                            .unwrap();
+                            seen_finding_statuses.insert("ignored");
+                        }
+                        2 => {
+                            eng.finding_waive_authorized(FindingWaiveInput {
+                                goal_id: "GOAL-FINDINGS",
+                                finding_id: &fid,
+                                why: Some("waived in seeded property"),
+                                actor: "agent",
+                                route: WaiverRoute::Human { home_dir: home.path(), approval: human() },
+                            })
+                            .unwrap();
+                            seen_finding_statuses.insert("waived");
+                        }
+                        _ => {
+                            eng.finding_carry_to_goal(
+                                "GOAL-FINDINGS",
+                                &fid,
+                                "GOAL-CARRY-DST",
+                                "carried in seeded property",
+                                "agent",
+                            )
+                            .unwrap();
+                            seen_finding_statuses.insert("carried");
+                        }
+                    }
+                }
+            }
+            _ => {
+                // Standalone bugs: report Open or resolve.
+                if open_bugs.is_empty() || rng.gen_bool(0.5) {
+                    let b = eng
+                        .bug_report(&format!("Bug {step}"), "desc", None, None, None, None, "agent")
+                        .unwrap();
+                    open_bugs.push(b.id);
+                } else {
+                    let idx = rng.gen_range(0..open_bugs.len());
+                    let bid = open_bugs.remove(idx);
+                    eng.bug_resolve(&bid, "resolved", None, "agent").unwrap();
+                    seen_bug_resolved = true;
+                }
+            }
+        }
+
+        // Verify ALL singular --history list invariants after EVERY step.
+        // 1. Goals: default omits Accepted & Cancelled; --history includes all.
+        let all_goals = eng.goal_list().unwrap();
+        let g_def = eng.goal_list_with_history(false).unwrap();
+        let g_hist = eng.goal_list_with_history(true).unwrap();
+        let expected_g_def: Vec<String> = all_goals
+            .iter()
+            .filter(|g| !matches!(g.status, GoalStatus::Accepted | GoalStatus::Cancelled))
+            .map(|g| g.goal_id.clone())
+            .collect();
+        assert_eq!(
+            g_def.iter().map(|g| g.goal_id.clone()).collect::<Vec<_>>(),
+            expected_g_def,
+            "step {step}: goal default list mismatch"
+        );
+        assert_eq!(
+            g_hist.iter().map(|g| g.goal_id.clone()).collect::<Vec<_>>(),
+            all_goals.iter().map(|g| g.goal_id.clone()).collect::<Vec<_>>(),
+            "step {step}: goal --history list mismatch"
+        );
+
+        // 2. Ideas: default omits Discarded & Promoted; --history includes all.
+        let all_ideas = eng.idea_list().unwrap();
+        let i_def = eng.idea_list_with_history(false).unwrap();
+        let i_hist = eng.idea_list_with_history(true).unwrap();
+        let expected_i_def: Vec<String> = all_ideas
+            .iter()
+            .filter(|i| !matches!(i.status, IdeaStatus::Discarded | IdeaStatus::Promoted))
+            .map(|i| i.id.clone())
+            .collect();
+        assert_eq!(
+            i_def.iter().map(|i| i.id.clone()).collect::<Vec<_>>(),
+            expected_i_def,
+            "step {step}: idea default list mismatch"
+        );
+        assert_eq!(
+            i_hist.iter().map(|i| i.id.clone()).collect::<Vec<_>>(),
+            all_ideas.iter().map(|i| i.id.clone()).collect::<Vec<_>>(),
+            "step {step}: idea --history list mismatch"
+        );
+
+        // 3. Plans: default omits Closed; --history includes all.
+        let all_plans = eng.plan_list().unwrap();
+        let p_def = eng.plan_list_with_history(false).unwrap();
+        let p_hist = eng.plan_list_with_history(true).unwrap();
+        let expected_p_def: Vec<String> = all_plans
+            .iter()
+            .filter(|p| p.status != PlanStatus::Closed)
+            .map(|p| p.id.clone())
+            .collect();
+        assert_eq!(
+            p_def.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+            expected_p_def,
+            "step {step}: plan default list mismatch"
+        );
+        assert_eq!(
+            p_hist.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+            all_plans.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+            "step {step}: plan --history list mismatch"
+        );
+
+        // 4. Outcomes: default omits Retired & Rejected; --history includes all.
+        let all_outcomes = eng.outcome_list().unwrap();
+        let o_def = eng.outcome_list_with_history(false).unwrap();
+        let o_hist = eng.outcome_list_with_history(true).unwrap();
+        let expected_o_def: Vec<String> = all_outcomes
+            .iter()
+            .filter(|o| !matches!(o.status, LifecycleStatus::Retired | LifecycleStatus::Rejected))
+            .map(|o| o.id.clone())
+            .collect();
+        assert_eq!(
+            o_def.iter().map(|o| o.id.clone()).collect::<Vec<_>>(),
+            expected_o_def,
+            "step {step}: outcome default list mismatch"
+        );
+        assert_eq!(
+            o_hist.iter().map(|o| o.id.clone()).collect::<Vec<_>>(),
+            all_outcomes.iter().map(|o| o.id.clone()).collect::<Vec<_>>(),
+            "step {step}: outcome --history list mismatch"
+        );
+
+        // 5. Behaviors: default omits Retired; --history includes all; explicit --status retired returns Retired.
+        let all_behaviors = eng.behavior_list(None, None, None).unwrap();
+        let b_def = eng.behavior_list_with_history(None, None, None, false).unwrap();
+        let b_hist = eng.behavior_list_with_history(None, None, None, true).unwrap();
+        let b_explicit_ret = eng
+            .behavior_list_with_history(None, None, Some(BehaviorStatus::Retired), false)
+            .unwrap();
+        let expected_b_def: Vec<String> = all_behaviors
+            .iter()
+            .filter(|b| b.status != BehaviorStatus::Retired)
+            .map(|b| b.behavior_id.clone())
+            .collect();
+        let expected_b_ret: Vec<String> = all_behaviors
+            .iter()
+            .filter(|b| b.status == BehaviorStatus::Retired)
+            .map(|b| b.behavior_id.clone())
+            .collect();
+        assert_eq!(
+            b_def.iter().map(|b| b.behavior_id.clone()).collect::<Vec<_>>(),
+            expected_b_def,
+            "step {step}: behavior default list mismatch"
+        );
+        assert_eq!(
+            b_hist.iter().map(|b| b.behavior_id.clone()).collect::<Vec<_>>(),
+            all_behaviors.iter().map(|b| b.behavior_id.clone()).collect::<Vec<_>>(),
+            "step {step}: behavior --history list mismatch"
+        );
+        assert_eq!(
+            b_explicit_ret.iter().map(|b| b.behavior_id.clone()).collect::<Vec<_>>(),
+            expected_b_ret,
+            "step {step}: behavior explicit --status retired mismatch"
+        );
+
+        // 6. Findings: default returns ALL statuses (Open, Resolved, Ignored, Waived, Carried); --history is idempotent.
+        let all_findings = eng.goal_get("GOAL-FINDINGS").unwrap().detail.findings;
+        let f_def = eng.finding_list_with_history("GOAL-FINDINGS", false).unwrap();
+        let f_hist = eng.finding_list_with_history("GOAL-FINDINGS", true).unwrap();
+        assert_eq!(f_def.len(), all_findings.len(), "step {step}: finding default must return all statuses");
+        assert_eq!(
+            f_def.iter().map(|f| (&f.id, f.status)).collect::<Vec<_>>(),
+            all_findings.iter().map(|f| (&f.id, f.status)).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            f_hist.iter().map(|f| (&f.id, f.status)).collect::<Vec<_>>(),
+            f_def.iter().map(|f| (&f.id, f.status)).collect::<Vec<_>>(),
+            "step {step}: finding --history must be idempotent"
+        );
+
+        // 7. Bugs: default returns Open only; --history includes Resolved.
+        let all_bugs = eng.bug_list().unwrap();
+        let bug_def = eng.bug_list_with_history(false).unwrap();
+        let bug_hist = eng.bug_list_with_history(true).unwrap();
+        assert_eq!(
+            bug_def.iter().map(|b| b.id.clone()).collect::<Vec<_>>(),
+            all_bugs
+                .iter()
+                .filter(|b| b.status == BugStatus::Open)
+                .map(|b| b.id.clone())
+                .collect::<Vec<_>>(),
+            "step {step}: bug default list mismatch"
+        );
+        assert_eq!(
+            bug_hist.iter().map(|b| b.id.clone()).collect::<Vec<_>>(),
+            all_bugs.iter().map(|b| b.id.clone()).collect::<Vec<_>>(),
+            "step {step}: bug --history list mismatch"
+        );
+    }
+
+    // Confirm every terminal/archived status and all five finding statuses were exercised.
+    assert!(seen_goal_accepted, "seeded run must exercise Accepted goals");
+    assert!(seen_goal_cancelled, "seeded run must exercise Cancelled goals");
+    assert!(seen_idea_discarded, "seeded run must exercise Discarded ideas");
+    assert!(seen_idea_promoted, "seeded run must exercise Promoted ideas");
+    assert!(seen_plan_closed, "seeded run must exercise Closed plans");
+    assert!(seen_outcome_retired, "seeded run must exercise Retired outcomes");
+    assert!(seen_outcome_rejected, "seeded run must exercise Rejected outcomes");
+    assert!(seen_behavior_retired, "seeded run must exercise Retired behaviors");
+    assert!(seen_bug_resolved, "seeded run must exercise Resolved bugs");
+    for expected in ["open", "resolved", "ignored", "waived", "carried"] {
+        assert!(
+            seen_finding_statuses.contains(expected),
+            "seeded run must exercise finding status {expected}"
+        );
     }
 }

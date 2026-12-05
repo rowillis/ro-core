@@ -472,7 +472,7 @@
       "id": "FIND-0004",
       "type": "finding",
       "title": "Singular --history list filters and related Slice 2 edge cases lack failing-without-change assertions and seeded --history property coverage (crates/ro-cli/tests/ro_cli_e2e.rs, crates/ro-core/tests/batch_2b_slice_2_properties.rs, docs/invariants/batch-2b-slice-2.md I12). Effort to fix: Small (2 test files + 1 doc line, ~20 min).",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "blocking": true,
@@ -498,10 +498,11 @@
           },
           "at": "2026-12-05T14:01:26.838Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Delegated CLI --history filters to RoEngine::*_list_with_history (slice2.rs, commands.rs), added seeded_singular_history_list_views_property & retired --preserves guard in batch_2b_slice_2_properties.rs, expanded batch_2b_slice_2_cli_end_to_end in ro_cli_e2e.rs (Accepted/Cancelled goals, Discarded/Promoted ideas, Closed plans, Retired/Rejected outcomes, Retired behaviors, all 5 finding statuses, retired --preserves create|start), and updated docs/invariants/batch-2b-slice-2.md I12."
       },
       "created_at": "2026-12-05T14:01:26.838Z",
-      "updated_at": "2026-12-05T14:01:26.838Z"
+      "updated_at": "2026-12-05T14:16:42.056Z"
     },
     {
       "id": "FIND-0005",
@@ -553,6 +554,23 @@
       },
       "created_at": "2026-12-05T14:07:10.279Z",
       "updated_at": "2026-12-05T14:07:10.279Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "test pass for FIND-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0004",
+        "fingerprint": "884a2bb6d595c93bd9bb0c9196622dffa7217d32720ddcd3f3625d0c7cc1ac6d",
+        "summary": "cargo test -p ro-core --test batch_2b_slice_2_properties (15/15 passed, incl. seeded_singular_history_list_views_property & retired --preserves guard); cargo test -p ro-cli --test ro_cli_e2e batch_2b_slice_2_cli_end_to_end (1/1 passed: default/--history for Accepted/Cancelled goals, Discarded/Promoted ideas, Closed plans, Retired/Rejected outcomes, Retired behaviors, Resolved bugs, all 5 finding statuses, retired --preserves on create|start); ./gdd surfaces check (71/0 drift).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T14:16:15.509Z",
+      "updated_at": "2026-12-05T14:16:15.509Z"
     }
   ],
   "edges": [
@@ -701,33 +719,21 @@
       "created_at": "2026-12-05T14:00:36.386Z"
     },
     {
-      "source": "WORK-0002",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T14:01:26.838Z"
-    },
-    {
-      "source": "SC-0004",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T14:01:26.838Z"
-    },
-    {
-      "source": "SC-0005",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T14:01:26.838Z"
-    },
-    {
       "source": "EVD-0004",
       "target": "FIND-0003",
       "relation": "verifies",
       "created_at": "2026-12-05T14:07:10.279Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "FIND-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-05T14:16:15.509Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 5,
+    "EVD": 6,
     "FIND": 6,
     "DEC": 1,
     "RISK": 1,

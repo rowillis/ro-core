@@ -26,11 +26,11 @@ use ro_core::traceability::{
 use ro_core::types::{
     build_effort_to_fix, validate_optional_consequence, BehaviorConflictKind, EvidenceKind,
     EvidenceVerdict,
-    FindingSeverity, IdeaStatus, LifecycleStatus, RepoCapabilities, RO_CORE_VERSION,
+    FindingSeverity, IdeaStatus, RepoCapabilities, RO_CORE_VERSION,
 };
 use ro_exec::config_pin::{compute_sha256_digest, ConfigKind, ConfigPinStore};
 use ro_store::atomic::atomic_write_bytes;
-use ro_store::store::{BehaviorStatus, GoalStatus};
+use ro_store::store::BehaviorStatus;
 use serde_json::{json, Value};
 use suite_contracts::approval::{ApprovalProof, AuthorityPolicy, SoDMode};
 use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
@@ -565,12 +565,7 @@ fn cmd_outcome(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         }
         Some("list") | None => {
             args.validate("outcome list", 2, &[], &["history"], false)?;
-            let mut items = engine.outcome_list()?;
-            if !args.has_flag("history") {
-                items.retain(|o| {
-                    !matches!(o.status, LifecycleStatus::Retired | LifecycleStatus::Rejected)
-                });
-            }
+            let items = engine.outcome_list_with_history(args.has_flag("history"))?;
             let human = if items.is_empty() {
                 "Outcomes: none".to_string()
             } else {
@@ -658,10 +653,7 @@ fn cmd_idea(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         }
         Some("list") | None => {
             args.validate("idea list", 2, &[], &["history"], false)?;
-            let mut items = engine.idea_list()?;
-            if !args.has_flag("history") {
-                items.retain(|i| !matches!(i.status, IdeaStatus::Discarded | IdeaStatus::Promoted));
-            }
+            let items = engine.idea_list_with_history(args.has_flag("history"))?;
             let human = if items.is_empty() {
                 "Ideas: none".to_string()
             } else {
@@ -737,10 +729,7 @@ fn cmd_plan(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         }
         Some("list") | None => {
             args.validate("plan list", 2, &[], &["history"], false)?;
-            let mut items = engine.plan_list()?;
-            if !args.has_flag("history") {
-                items.retain(|p| p.status != ro_core::types::PlanStatus::Closed);
-            }
+            let items = engine.plan_list_with_history(args.has_flag("history"))?;
             let human = if items.is_empty() {
                 "Plans: none".to_string()
             } else {
@@ -844,10 +833,7 @@ fn cmd_goal(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         }
         Some("list") | None => {
             args.validate("goal list", 2, &[], &["history"], false)?;
-            let mut goals = engine.goal_list()?;
-            if !args.has_flag("history") {
-                goals.retain(|g| !matches!(g.status, GoalStatus::Accepted | GoalStatus::Cancelled));
-            }
+            let goals = engine.goal_list_with_history(args.has_flag("history"))?;
             let human = if goals.is_empty() {
                 "Goals: none".to_string()
             } else {
@@ -1567,10 +1553,9 @@ fn cmd_behavior(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 }
                 None => None,
             };
-            let mut items = engine.behavior_list(applies_to, outcome_id, status)?;
-            if args.opt("status").is_none() && !args.has_flag("history") {
-                items.retain(|b| b.status != BehaviorStatus::Retired);
-            }
+            let include_history = args.has_flag("history") || args.opt("status").is_some();
+            let items =
+                engine.behavior_list_with_history(applies_to, outcome_id, status, include_history)?;
             let non_retired_ids: std::collections::BTreeSet<&str> = items
                 .iter()
                 .filter(|b| b.status != BehaviorStatus::Retired)
@@ -1748,10 +1733,7 @@ fn cmd_bug(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         }
         Some("list") | None => {
             args.validate("bug list", 2, &[], &["history"], false)?;
-            let mut bugs = engine.bug_list()?;
-            if !args.has_flag("history") {
-                bugs.retain(|b| b.status == ro_core::types::BugStatus::Open);
-            }
+            let bugs = engine.bug_list_with_history(args.has_flag("history"))?;
             let human = if bugs.is_empty() {
                 "Bugs: none".to_string()
             } else {
@@ -2797,12 +2779,11 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             args.validate("finding list", 2, &["goal"], &["history"], false)?;
             // `--history` is accepted idempotently: finding list already returns every status.
             let goal_id = args.req_opt("goal")?;
-            let view = engine.goal_get(goal_id)?;
-            let human = if view.detail.findings.is_empty() {
+            let findings = engine.finding_list_with_history(goal_id, args.has_flag("history"))?;
+            let human = if findings.is_empty() {
                 format!("Goal {goal_id} findings: none")
             } else {
-                view.detail
-                    .findings
+                findings
                     .iter()
                     .map(|f| {
                         format!(
@@ -2822,7 +2803,7 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             };
             Ok(CommandOutput::new(
                 human,
-                json!({ "command": "finding.list", "goal_id": goal_id, "findings": view.detail.findings }),
+                json!({ "command": "finding.list", "goal_id": goal_id, "findings": findings }),
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(

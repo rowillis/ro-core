@@ -7637,9 +7637,20 @@ fn batch_2b_slice_2_cli_end_to_end() {
     assert_err_json(&run_ro(ws, h, &["area", "merge", "--from", "AREA-2", "--into", "AREA-2", "--json"]), "invalid_argument", "self merge");
     assert_ok_json(&run_ro(ws, h, &["area", "merge", "--from", "AREA-2", "--into", "AREA-ONE", "--json"]), "area merge");
 
-    // 2. Outcome confirm, amend, reject (Proposed only), and singular --history on outcome list.
+    // 2. Outcome confirm, amend, reject (Proposed only), retire, and singular --history on outcome list.
     let o1_conf = sign("outcome.confirm", "O-1", "O-1");
     assert_ok_json(&run_ro(ws, h, &["outcome", "confirm", "--id", "O-1", "--proof-json", &o1_conf, "--json"]), "confirm O-1");
+    assert_ok_json(
+        &run_ro(ws, h, &["outcome", "add", "--id", "O-RET", "--statement", "Outcome to retire", "--area", "AREA-ONE", "--json"]),
+        "outcome O-RET",
+    );
+    let oret_conf = sign("outcome.confirm", "O-RET", "O-RET");
+    assert_ok_json(&run_ro(ws, h, &["outcome", "confirm", "--id", "O-RET", "--proof-json", &oret_conf, "--json"]), "confirm O-RET");
+    let oret_proof = sign("outcome.retire", "O-RET", "superseded");
+    assert_ok_json(
+        &run_ro(ws, h, &["outcome", "retire", "--id", "O-RET", "--why", "superseded", "--proof-json", &oret_proof, "--json"]),
+        "retire O-RET",
+    );
     let rej_proof = sign("outcome.reject", "O-PROP", "out of scope");
     assert_err_json(
         &run_ro(ws, h, &["outcome", "reject", "--outcome", "O-1", "--reason", "nope", "--proof-json", &rej_proof, "--json"]),
@@ -7651,9 +7662,25 @@ fn batch_2b_slice_2_cli_end_to_end() {
         "reject O-PROP",
     );
     let o_default = assert_ok_json(&run_ro(ws, h, &["outcome", "list", "--json"]), "outcome list default");
-    assert_eq!(o_default["outcomes"].as_array().unwrap().len(), 1);
+    let o_def_ids: Vec<&str> = o_default["outcomes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(o_def_ids, vec!["O-1"], "default outcome list omits both Rejected and Retired");
     let o_hist = assert_ok_json(&run_ro(ws, h, &["outcome", "list", "--history", "--json"]), "outcome list --history");
-    assert_eq!(o_hist["outcomes"].as_array().unwrap().len(), 2);
+    let o_hist_pairs: Vec<(&str, &str)> = o_hist["outcomes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| (o["id"].as_str().unwrap(), o["status"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        o_hist_pairs,
+        vec![("O-1", "confirmed"), ("O-PROP", "rejected"), ("O-RET", "retired")],
+        "outcome list --history includes Confirmed, Rejected, and Retired deterministically"
+    );
 
     // 3. Behaviors + goal start --preserves + finding add/show/list (--effort, --scope-note, --effort-note).
     assert_ok_json(
@@ -7747,6 +7774,119 @@ fn batch_2b_slice_2_cli_end_to_end() {
     let md = acc["report"]["markdown"].as_str().unwrap();
     assert!(md.contains("Effort to fix"));
     assert!(md.contains("small (1 file (~10 min))"));
+
+    // Verify `ro finding list --goal <G>` returns ALL 5 statuses (Open, Resolved, Ignored,
+    // Waived, Carried) by default without `--history` AND identically with `--history`.
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal", "create", "--id", "GOAL-LIVE", "--title", "Live active goal", "--outcome", "O-1",
+                "--provenance", "planned", "--deliverable", "DEL-01@v1", "--owner", "rodney",
+                "--criterion", "Stays active", "--json",
+            ],
+        ),
+        "create GOAL-LIVE",
+    );
+    let f3 = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding", "add", "--goal", "GOAL-S2", "--title", "Ignored finding",
+                "--severity", "blocking", "--why", "will ignore", "--json",
+            ],
+        ),
+        "finding add f3",
+    );
+    let f3_id = f3["finding"]["id"].as_str().unwrap().to_string();
+    let f4 = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding", "add", "--goal", "GOAL-S2", "--title", "Waived finding",
+                "--severity", "advisory", "--why", "will waive", "--json",
+            ],
+        ),
+        "finding add f4",
+    );
+    let f4_id = f4["finding"]["id"].as_str().unwrap().to_string();
+    let f5 = assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding", "add", "--goal", "GOAL-S2", "--title", "Carried finding",
+                "--severity", "advisory", "--why", "will carry", "--json",
+            ],
+        ),
+        "finding add f5",
+    );
+    let f5_id = f5["finding"]["id"].as_str().unwrap().to_string();
+    assert_ok_json(
+        &run_ro(ws, h, &["finding", "resolve", "--goal", "GOAL-S2", "--id", &f2_id, "--resolution", "fixed", "--json"]),
+        "resolve f2",
+    );
+    let ign_proof = sign("finding.ignore", "GOAL-S2", &format!("{f3_id}:known minor"));
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding", "ignore", "--goal", "GOAL-S2", "--id", &f3_id,
+                "--why", "known minor", "--proof-json", &ign_proof, "--json",
+            ],
+        ),
+        "ignore f3",
+    );
+    let fw_proof = sign("finding.waive", "GOAL-S2", &format!("{f4_id}:waived minor"));
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding", "waive", "--goal", "GOAL-S2", "--id", &f4_id,
+                "--why", "waived minor", "--proof-json", &fw_proof, "--json",
+            ],
+        ),
+        "waive f4",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "finding", "carry", "--goal", "GOAL-S2", "--id", &f5_id,
+                "--to", "GOAL-LIVE", "--why", "deferred", "--json",
+            ],
+        ),
+        "carry f5",
+    );
+    let f_list_default = assert_ok_json(
+        &run_ro(ws, h, &["finding", "list", "--goal", "GOAL-S2", "--json"]),
+        "finding list default all statuses",
+    );
+    let f_list_hist = assert_ok_json(
+        &run_ro(ws, h, &["finding", "list", "--goal", "GOAL-S2", "--history", "--json"]),
+        "finding list --history all statuses",
+    );
+    let default_statuses: std::collections::BTreeSet<&str> = f_list_default["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["status"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        default_statuses,
+        std::collections::BTreeSet::from(["open", "resolved", "ignored", "waived", "carried"]),
+        "finding list without --history must return all five statuses"
+    );
+    assert_eq!(
+        f_list_hist["findings"], f_list_default["findings"],
+        "finding list --history must be idempotent with default finding list"
+    );
 
     // 4. Justified work done with --changed-paths/--why aliases & cumulative merging + work waive.
     let w1 = assert_ok_json(
@@ -7908,6 +8048,27 @@ fn batch_2b_slice_2_cli_end_to_end() {
     let b_hist = assert_ok_json(&run_ro(ws, h, &["behavior", "list", "--history", "--json"]), "behavior list --history");
     assert_eq!(b_hist["behaviors"].as_array().unwrap().len(), 2);
 
+    // `goal create` and `goal start` must refuse `--preserves` targeting a retired behavior fail-closed.
+    for (subcmd, gid) in [("create", "GOAL-BAD-PRESERVE-CREATE"), ("start", "GOAL-BAD-PRESERVE-START")] {
+        assert_err_json(
+            &run_ro(
+                ws,
+                h,
+                &[
+                    "goal", subcmd, "--id", gid, "--title", "Bad preserves", "--outcome", "O-1",
+                    "--provenance", "planned", "--deliverable", "DEL-01@v1", "--owner", "rodney",
+                    "--preserves", "B-RET", "--json",
+                ],
+            ),
+            "invalid_state_transition",
+            &format!("goal {subcmd} --preserves retired behavior refused"),
+        );
+        assert!(
+            !ws.join(".ro/goals").join(gid).exists(),
+            "refused {gid} must not persist on disk"
+        );
+    }
+
     // 6. Standalone bug report / list / resolve and bugs [--stranded].
     let bug1 = assert_ok_json(
         &run_ro(
@@ -7943,24 +8104,222 @@ fn batch_2b_slice_2_cli_end_to_end() {
     let b_after_resolve = assert_ok_json(&run_ro(ws, h, &["behavior", "list", "--json"]), "behavior list after bug resolve");
     assert_eq!(b_after_resolve["behaviors"][0]["status"], "active");
 
-    // 7. Singular --history on goal/idea/plan lists and refusal of top-level plural aliases.
+    // 7. Singular --history on goal/idea/plan/bug lists and refusal of top-level plural aliases.
+    // Drive GOAL-ACC to Accepted alongside Cancelled GOAL-S2 and Active GOAL-LIVE.
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal", "create", "--id", "GOAL-ACC", "--title", "Goal to accept", "--outcome", "O-1",
+                "--provenance", "planned", "--deliverable", "DEL-01@v1", "--owner", "rodney",
+                "--criterion", "Done", "--json",
+            ],
+        ),
+        "create GOAL-ACC",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "evidence", "record", "--goal", "GOAL-ACC", "--subject", "SC-0001",
+                "--kind", "test", "--verdict", "pass", "--summary", "verified", "--json",
+            ],
+        ),
+        "evidence GOAL-ACC",
+    );
+    let tests_cfg = ws.join(".ro/tests.json");
+    write_json(
+        &tests_cfg,
+        &json!({
+            "schema_version": "1.0",
+            "command": ["/bin/echo", "ok"]
+        }),
+    );
+    let tests_digest = assert_ok_json(
+        &run_ro(ws, h, &["config", "digest", "--kind", "tests", "--path", ".ro/tests.json", "--json"]),
+        "tests digest",
+    );
+    let tests_pin_proof = sign("config.pin", "tests", tests_digest["sha256"].as_str().unwrap());
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "config", "pin", "--kind", "tests", "--path", ".ro/tests.json",
+                "--actor", "agent", "--proof-json", &tests_pin_proof, "--json",
+            ],
+        ),
+        "pin tests config",
+    );
+    assert_ok_json(
+        &run_ro(ws, h, &["test", "run", "--goal", "GOAL-ACC", "--config", ".ro/tests.json", "--json"]),
+        "test run GOAL-ACC",
+    );
+    let cert_proof = sign("certify.record", "GOAL-ACC", "Pass:certified");
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "certify", "record", "--goal", "GOAL-ACC", "--verdict", "pass",
+                "--summary", "certified", "--actor", "agent", "--proof-json", &cert_proof, "--json",
+            ],
+        ),
+        "certify record GOAL-ACC",
+    );
+    assert_ok_json(&run_ro(ws, h, &["close", "--goal", "GOAL-ACC", "--json"]), "close GOAL-ACC");
+    let acc_rpt = assert_ok_json(
+        &run_ro(ws, h, &["goal", "acceptance-report", "--goal", "GOAL-ACC", "--json"]),
+        "acceptance-report GOAL-ACC",
+    );
+    let acc_digest = acc_rpt["report"]["digest"].as_str().unwrap();
+    let acc_proof = sign("goal.accept", "GOAL-ACC", &format!("GOAL-ACC:{acc_digest}"));
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal", "accept", "--goal", "GOAL-ACC", "--actor", "agent",
+                "--reviewed", acc_digest, "--proof-json", &acc_proof, "--json",
+            ],
+        ),
+        "accept GOAL-ACC",
+    );
     let cancel_proof = sign("goal.cancel", "GOAL-S2", "done with test");
     assert_ok_json(
         &run_ro(ws, h, &["goal", "cancel", "--goal", "GOAL-S2", "--why", "done with test", "--proof-json", &cancel_proof, "--json"]),
         "cancel GOAL-S2",
     );
     let g_def = assert_ok_json(&run_ro(ws, h, &["goal", "list", "--json"]), "goal list default");
-    assert!(g_def["goals"].as_array().unwrap().is_empty());
+    let g_def_ids: Vec<&str> = g_def["goals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|g| g["goal_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(g_def_ids, vec!["GOAL-LIVE"], "default goal list omits both Accepted and Cancelled");
     let g_hist = assert_ok_json(&run_ro(ws, h, &["goal", "list", "--history", "--json"]), "goal list --history");
-    assert_eq!(g_hist["goals"].as_array().unwrap().len(), 1);
+    let g_hist_pairs: Vec<(&str, &str)> = g_hist["goals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|g| (g["goal_id"].as_str().unwrap(), g["status"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        g_hist_pairs,
+        vec![("GOAL-ACC", "accepted"), ("GOAL-LIVE", "active"), ("GOAL-S2", "cancelled")],
+        "goal list --history includes Accepted, Active, and Cancelled deterministically"
+    );
 
-    assert_ok_json(&run_ro(ws, h, &["idea", "capture", "--id", "IDEA-1", "--title", "Idea One", "--json"]), "idea capture");
-    assert_ok_json(&run_ro(ws, h, &["idea", "list", "--history", "--json"]), "idea list --history");
-    assert_ok_json(&run_ro(ws, h, &["plan", "create", "--id", "PLAN-1", "--title", "Plan One", "--json"]), "plan create");
-    assert_ok_json(&run_ro(ws, h, &["plan", "list", "--history", "--json"]), "plan list --history");
-    assert_err_json(&run_ro(ws, h, &["goals", "--json"]), "invalid_argument", "plural goals refused");
-    assert_err_json(&run_ro(ws, h, &["ideas", "--json"]), "invalid_argument", "plural ideas refused");
-    assert_err_json(&run_ro(ws, h, &["outcomes", "--json"]), "invalid_argument", "plural outcomes refused");
+    // Ideas: Active and Parked remain in default list; Discarded and Promoted are omitted until --history.
+    assert_ok_json(&run_ro(ws, h, &["idea", "capture", "--id", "IDEA-ACTIVE", "--title", "Active Idea", "--json"]), "idea active");
+    assert_ok_json(&run_ro(ws, h, &["idea", "capture", "--id", "IDEA-PARKED", "--title", "Parked Idea", "--json"]), "idea parked");
+    assert_ok_json(&run_ro(ws, h, &["idea", "park", "--id", "IDEA-PARKED", "--json"]), "park idea");
+    assert_ok_json(&run_ro(ws, h, &["idea", "capture", "--id", "IDEA-DISCARDED", "--title", "Discarded Idea", "--json"]), "idea discarded");
+    assert_ok_json(&run_ro(ws, h, &["idea", "discard", "--id", "IDEA-DISCARDED", "--json"]), "discard idea");
+    assert_ok_json(&run_ro(ws, h, &["idea", "capture", "--id", "IDEA-PROMOTED", "--title", "Promoted Idea", "--json"]), "idea promoted");
+    assert_ok_json(&run_ro(ws, h, &["idea", "promote", "--id", "IDEA-PROMOTED", "--json"]), "promote idea");
+    let i_def = assert_ok_json(&run_ro(ws, h, &["idea", "list", "--json"]), "idea list default");
+    let i_def_ids: Vec<&str> = i_def["ideas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        i_def_ids,
+        vec!["IDEA-ACTIVE", "IDEA-PARKED"],
+        "default idea list omits Discarded and Promoted"
+    );
+    let i_hist = assert_ok_json(&run_ro(ws, h, &["idea", "list", "--history", "--json"]), "idea list --history");
+    let i_hist_pairs: Vec<(&str, &str)> = i_hist["ideas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| (i["id"].as_str().unwrap(), i["status"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        i_hist_pairs,
+        vec![
+            ("IDEA-ACTIVE", "active"),
+            ("IDEA-DISCARDED", "discarded"),
+            ("IDEA-PARKED", "parked"),
+            ("IDEA-PROMOTED", "promoted"),
+        ],
+        "idea list --history includes Discarded and Promoted deterministically"
+    );
+
+    // Plans: Draft and Approved remain in default list; Closed is omitted until --history.
+    assert_ok_json(&run_ro(ws, h, &["plan", "create", "--id", "PLAN-DRAFT", "--title", "Draft Plan", "--json"]), "plan draft");
+    assert_ok_json(&run_ro(ws, h, &["plan", "create", "--id", "PLAN-APPROVED", "--title", "Approved Plan", "--json"]), "plan approved");
+    let plan_app_proof = sign("plan.approve", "PLAN-APPROVED", "PLAN-APPROVED");
+    assert_ok_json(
+        &run_ro(ws, h, &["plan", "approve", "--id", "PLAN-APPROVED", "--proof-json", &plan_app_proof, "--json"]),
+        "approve plan",
+    );
+    assert_ok_json(&run_ro(ws, h, &["plan", "create", "--id", "PLAN-CLOSED", "--title", "Closed Plan", "--json"]), "plan closed");
+    let plan_close_app_proof = sign("plan.approve", "PLAN-CLOSED", "PLAN-CLOSED");
+    assert_ok_json(
+        &run_ro(ws, h, &["plan", "approve", "--id", "PLAN-CLOSED", "--proof-json", &plan_close_app_proof, "--json"]),
+        "approve plan before close",
+    );
+    assert_ok_json(&run_ro(ws, h, &["plan", "close", "--id", "PLAN-CLOSED", "--json"]), "close plan");
+    let p_def = assert_ok_json(&run_ro(ws, h, &["plan", "list", "--json"]), "plan list default");
+    let p_def_ids: Vec<&str> = p_def["plans"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        p_def_ids,
+        vec!["PLAN-APPROVED", "PLAN-DRAFT"],
+        "default plan list omits Closed"
+    );
+    let p_hist = assert_ok_json(&run_ro(ws, h, &["plan", "list", "--history", "--json"]), "plan list --history");
+    let p_hist_pairs: Vec<(&str, &str)> = p_hist["plans"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| (p["id"].as_str().unwrap(), p["status"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        p_hist_pairs,
+        vec![
+            ("PLAN-APPROVED", "approved"),
+            ("PLAN-CLOSED", "closed"),
+            ("PLAN-DRAFT", "draft"),
+        ],
+        "plan list --history includes Closed deterministically"
+    );
+
+    // Standalone bugs: default omits Resolved BUG-0001; --history includes both BUG-0001 and BUG-0002.
+    let bug_def = assert_ok_json(&run_ro(ws, h, &["bug", "list", "--json"]), "bug list default");
+    let bug_def_ids: Vec<&str> = bug_def["bugs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(bug_def_ids, vec!["BUG-0002"]);
+    let bug_hist = assert_ok_json(&run_ro(ws, h, &["bug", "list", "--history", "--json"]), "bug list --history");
+    let bug_hist_ids: Vec<&str> = bug_hist["bugs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(bug_hist_ids, vec!["BUG-0001", "BUG-0002"]);
+
+    for plural in ["goals", "ideas", "plans", "outcomes", "behaviors", "findings"] {
+        assert_err_json(
+            &run_ro(ws, h, &[plural, "--json"]),
+            "invalid_argument",
+            &format!("plural {plural} refused"),
+        );
+    }
 }
 
 

@@ -1187,4 +1187,82 @@ impl<'a> RoEngine<'a> {
         }
         Ok((rec, receipt))
     }
+
+    // -----------------------------------------------------------------------
+    // Singular --history list views (B-357ca283)
+    // -----------------------------------------------------------------------
+
+    /// Lists goals, omitting terminal (`Accepted`, `Cancelled`) entries unless `include_history` is set.
+    pub fn goal_list_with_history(&self, include_history: bool) -> Result<Vec<GoalRecord>, CoreError> {
+        let mut goals = self.goal_list()?;
+        if !include_history {
+            goals.retain(|g| !matches!(g.status, GoalStatus::Accepted | GoalStatus::Cancelled));
+        }
+        Ok(goals)
+    }
+
+    /// Lists ideas, omitting `Discarded` and `Promoted` entries unless `include_history` is set.
+    pub fn idea_list_with_history(&self, include_history: bool) -> Result<Vec<IdeaRecord>, CoreError> {
+        let mut items = self.idea_list()?;
+        if !include_history {
+            items.retain(|i| !matches!(i.status, IdeaStatus::Discarded | IdeaStatus::Promoted));
+        }
+        Ok(items)
+    }
+
+    /// Lists plans, omitting `Closed` entries unless `include_history` is set.
+    pub fn plan_list_with_history(&self, include_history: bool) -> Result<Vec<PlanRecord>, CoreError> {
+        let mut items = self.plan_list()?;
+        if !include_history {
+            items.retain(|p| p.status != PlanStatus::Closed);
+        }
+        Ok(items)
+    }
+
+    /// Lists outcomes, omitting `Retired` and `Rejected` entries unless `include_history` is set.
+    pub fn outcome_list_with_history(
+        &self,
+        include_history: bool,
+    ) -> Result<Vec<OutcomeRecord>, CoreError> {
+        let mut items = self.outcome_list()?;
+        if !include_history {
+            items.retain(|o| !matches!(o.status, LifecycleStatus::Retired | LifecycleStatus::Rejected));
+        }
+        Ok(items)
+    }
+
+    /// Lists behaviors, omitting `Retired` entries by default unless `include_history` is set or
+    /// an explicit `status` filter is supplied.
+    pub fn behavior_list_with_history(
+        &self,
+        applies_to: Option<&str>,
+        outcome_id: Option<&str>,
+        status: Option<BehaviorStatus>,
+        include_history: bool,
+    ) -> Result<Vec<BehaviorRecord>, CoreError> {
+        let mut items = self.behavior_list(applies_to, outcome_id, status)?;
+        if status.is_none() && !include_history {
+            items.retain(|b| b.status != BehaviorStatus::Retired);
+        }
+        Ok(items)
+    }
+
+    /// Lists all findings on `goal_id` across every status (`Open`, `Resolved`, `Ignored`,
+    /// `Waived`, `Carried`), accepting `include_history` idempotently.
+    pub fn finding_list_with_history(
+        &self,
+        goal_id: &str,
+        _include_history: bool,
+    ) -> Result<Vec<FindingRecord>, CoreError> {
+        Ok(self.goal_get(goal_id)?.detail.findings)
+    }
+
+    /// Lists standalone bugs, omitting `Resolved` entries unless `include_history` is set.
+    pub fn bug_list_with_history(&self, include_history: bool) -> Result<Vec<BugRecord>, CoreError> {
+        let mut bugs = self.bug_list()?;
+        if !include_history {
+            bugs.retain(|b| b.status == BugStatus::Open);
+        }
+        Ok(bugs)
+    }
 }
