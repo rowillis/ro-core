@@ -752,3 +752,142 @@ fn workspace_snapshot_fails_closed_on_tree_mutation() {
         .expect_err("workspace mutation must fail closed");
     assert_eq!(err.code(), ExecErrorCode::ReadonlyHarnessViolation);
 }
+
+// verifies: B-c759af3d
+#[test]
+fn etxtbsy_retry_recovers_within_cap_and_records_exponential_backoff() {
+    use ro_exec::runner::{
+        etxtbsy_backoff_delay, retry_on_etxtbsy_with_seam, ETXTBSY_BASE_BACKOFF_MS,
+        ETXTBSY_MAX_ATTEMPTS, ETXTBSY_MAX_BACKOFF_MS, ETXTBSY_MAX_RETRIES,
+    };
+    use std::time::Duration;
+
+    for faults in 0..=ETXTBSY_MAX_RETRIES {
+        let mut sleeps = Vec::new();
+        let res = retry_on_etxtbsy_with_seam(
+            |attempt| {
+                if attempt < faults {
+                    Err(std::io::Error::new(
+                        std::io::ErrorKind::ExecutableFileBusy,
+                        "synthetic ETXTBSY",
+                    ))
+                } else {
+                    Ok(attempt)
+                }
+            },
+            |d| sleeps.push(d),
+        );
+        let (ok_attempt, total_attempts) = res.unwrap_or_else(|(e, a)| {
+            panic!("expected recovery for {faults} faults, got err={e} attempts={a}")
+        });
+        assert_eq!(ok_attempt, faults);
+        assert_eq!(total_attempts, faults + 1);
+        assert!(total_attempts <= ETXTBSY_MAX_ATTEMPTS);
+        assert_eq!(sleeps.len(), faults);
+        for (idx, d) in sleeps.iter().enumerate() {
+            assert_eq!(*d, etxtbsy_backoff_delay(idx));
+            assert!(*d >= Duration::from_millis(ETXTBSY_BASE_BACKOFF_MS));
+            assert!(*d <= Duration::from_millis(ETXTBSY_MAX_BACKOFF_MS));
+        }
+    }
+}
+
+// verifies: B-c759af3d
+#[test]
+fn etxtbsy_retry_returns_error_cleanly_upon_cap_exhaustion() {
+    use ro_exec::runner::{
+        is_etxtbsy, retry_on_etxtbsy_with_seam, ETXTBSY_MAX_ATTEMPTS, ETXTBSY_MAX_RETRIES,
+    };
+    use std::time::Duration;
+
+    let mut sleeps = Vec::new();
+    let (err, attempts) = retry_on_etxtbsy_with_seam::<(), _, _>(
+        |_| {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::ExecutableFileBusy,
+                "synthetic ETXTBSY",
+            ))
+        },
+        |d| sleeps.push(d),
+    )
+    .unwrap_err();
+    assert_eq!(attempts, ETXTBSY_MAX_ATTEMPTS);
+    assert_eq!(sleeps.len(), ETXTBSY_MAX_RETRIES);
+    assert!(is_etxtbsy(&err));
+    assert_eq!(
+        sleeps,
+        vec![
+            Duration::from_millis(10),
+            Duration::from_millis(20),
+            Duration::from_millis(40),
+            Duration::from_millis(80),
+            Duration::from_millis(160),
+        ]
+    );
+}
+
+// verifies: B-c759af3d
+#[test]
+fn non_etxtbsy_error_fails_fast_on_first_attempt_with_zero_retries() {
+    use ro_exec::runner::retry_on_etxtbsy_with_seam;
+
+    let mut sleeps = Vec::new();
+    let (err, attempts) = retry_on_etxtbsy_with_seam::<(), _, _>(
+        |_| Err(std::io::Error::new(std::io::ErrorKind::NotFound, "missing")),
+        |d| sleeps.push(d),
+    )
+    .unwrap_err();
+    assert_eq!(attempts, 1);
+    assert!(sleeps.is_empty());
+    assert_eq!(err.kind(), std::io::ErrorKind::NotFound);
+}
+
+// verifies: B-c759af3d
+#[test]
+fn seeded_property_etxtbsy_retry_bounds_across_arbitrary_fault_sequences() {
+    use ro_exec::runner::{
+        etxtbsy_backoff_delay, is_etxtbsy, retry_on_etxtbsy_with_seam, ETXTBSY_MAX_ATTEMPTS,
+        ETXTBSY_MAX_RETRIES,
+    };
+
+    let mut state: u64 = 0x51C4_E7B5_9001;
+    let mut next_u64 = || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
+
+    for trial in 0..100 {
+        let faults = (next_u64() % 14) as usize;
+        let mut sleeps = Vec::new();
+        let res = retry_on_etxtbsy_with_seam(
+            |attempt| {
+                if attempt < faults {
+                    Err(std::io::Error::new(
+                        std::io::ErrorKind::ExecutableFileBusy,
+                        format!("busy trial={trial}"),
+                    ))
+                } else {
+                    Ok(attempt)
+                }
+            },
+            |d| sleeps.push(d),
+        );
+        if faults <= ETXTBSY_MAX_RETRIES {
+            let (ok_at, attempts) = res.expect("must recover within cap");
+            assert_eq!(ok_at, faults);
+            assert_eq!(attempts, faults + 1);
+            assert!(attempts <= ETXTBSY_MAX_ATTEMPTS);
+            assert_eq!(sleeps.len(), faults);
+            for (i, d) in sleeps.iter().enumerate() {
+                assert_eq!(*d, etxtbsy_backoff_delay(i));
+            }
+        } else {
+            let (err, attempts) = res.expect_err("must exhaust cleanly");
+            assert!(is_etxtbsy(&err));
+            assert_eq!(attempts, ETXTBSY_MAX_ATTEMPTS);
+            assert_eq!(sleeps.len(), ETXTBSY_MAX_RETRIES);
+        }
+    }
+}

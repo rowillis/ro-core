@@ -1,4 +1,5 @@
 //! `CON-03` zero-shell `Command::new(exe).args(argv)` subprocess runner and brief size guard.
+// governs: B-c759af3d
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -321,7 +322,7 @@ impl ZeroShellRunner {
         }
 
         let Some(ref stdin_payload) = spec.stdin_data else {
-            let output = cmd.output()?;
+            let output = retry_on_etxtbsy(|| cmd.output())?;
             return Ok(CommandOutput {
                 exit_code: output.status.code(),
                 success: output.status.success(),
@@ -330,7 +331,7 @@ impl ZeroShellRunner {
             });
         };
 
-        let mut child = cmd.spawn()?;
+        let mut child = retry_on_etxtbsy(|| cmd.spawn())?;
         let mut child_stdin = child.stdin.take();
         let mut child_stdout = child.stdout.take();
         let mut child_stderr = child.stderr.take();
@@ -390,4 +391,66 @@ impl ZeroShellRunner {
             stderr: String::from_utf8_lossy(&stderr_bytes).into_owned(),
         })
     }
+}
+
+/// Maximum retry count after the initial attempt on transient `ExecutableFileBusy` (`ETXTBSY`).
+pub const ETXTBSY_MAX_RETRIES: usize = 5;
+
+/// Maximum total spawn attempts (`1 initial + 5 retries = 6`).
+pub const ETXTBSY_MAX_ATTEMPTS: usize = ETXTBSY_MAX_RETRIES + 1;
+
+/// Base exponential backoff delay in milliseconds for transient `ETXTBSY` retries.
+pub const ETXTBSY_BASE_BACKOFF_MS: u64 = 10;
+
+/// Maximum cap on a single backoff sleep duration in milliseconds.
+pub const ETXTBSY_MAX_BACKOFF_MS: u64 = 160;
+
+/// Returns true iff `err` represents a transient `ExecutableFileBusy` (`ETXTBSY`, Unix errno 26).
+/// On Windows, Win32 error 26 (`ERROR_NOT_DOS_DISK`) is intentionally excluded.
+pub fn is_etxtbsy(err: &std::io::Error) -> bool {
+    err.kind() == std::io::ErrorKind::ExecutableFileBusy
+        || (cfg!(unix) && err.raw_os_error() == Some(26))
+}
+
+/// Bounded exponential backoff delay for retry index `retry_idx` (`0..ETXTBSY_MAX_RETRIES`).
+pub fn etxtbsy_backoff_delay(retry_idx: usize) -> std::time::Duration {
+    let shift = (retry_idx as u32).min(10);
+    let ms = ETXTBSY_BASE_BACKOFF_MS
+        .saturating_mul(1u64 << shift)
+        .min(ETXTBSY_MAX_BACKOFF_MS);
+    std::time::Duration::from_millis(ms)
+}
+
+/// Retries `op` on transient `ExecutableFileBusy` (`ETXTBSY`) up to `ETXTBSY_MAX_ATTEMPTS` (6)
+/// total attempts with bounded exponential backoff via an injectable sleep seam.
+/// Returns `Ok((val, attempts))` when recovery succeeds within the cap, or `Err((err, attempts))`
+/// immediately on attempt 1 for non-`ETXTBSY` errors or on attempt 6 when exhausted.
+pub fn retry_on_etxtbsy_with_seam<T, F, S>(
+    mut op: F,
+    mut on_sleep: S,
+) -> Result<(T, usize), (std::io::Error, usize)>
+where
+    F: FnMut(usize) -> std::io::Result<T>,
+    S: FnMut(std::time::Duration),
+{
+    for attempt in 0..ETXTBSY_MAX_ATTEMPTS {
+        match op(attempt) {
+            Ok(val) => return Ok((val, attempt + 1)),
+            Err(err) if is_etxtbsy(&err) && attempt + 1 < ETXTBSY_MAX_ATTEMPTS => {
+                on_sleep(etxtbsy_backoff_delay(attempt));
+            }
+            Err(err) => return Err((err, attempt + 1)),
+        }
+    }
+    unreachable!("loop returns on every path by ETXTBSY_MAX_ATTEMPTS - 1")
+}
+
+/// Retries `op` on transient `ExecutableFileBusy` (`ETXTBSY`) using `std::thread::sleep`.
+pub fn retry_on_etxtbsy<T, F>(mut op: F) -> std::io::Result<T>
+where
+    F: FnMut() -> std::io::Result<T>,
+{
+    retry_on_etxtbsy_with_seam(|_| op(), std::thread::sleep)
+        .map(|(v, _)| v)
+        .map_err(|(e, _)| e)
 }

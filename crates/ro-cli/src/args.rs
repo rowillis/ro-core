@@ -1,6 +1,6 @@
 //! Zero-dependency ergonomic CLI argument parser with `--json` anywhere and
 //! `CON-02` hard refusal of `--now` on compiled non-test `ro` binaries.
-// governs: B-29645faa, B-945b55cd, B-65bcbba4, B-f8c74d39, B-0c6a57cf
+// governs: B-29645faa, B-945b55cd, B-65bcbba4, B-f8c74d39, B-0c6a57cf, B-a5ec6a00
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -24,6 +24,8 @@ const BOOL_FLAGS: &[&str] = &[
     "stranded",
     "clear-constraints",
     "clear-outcomes",
+    "rerun-failed",
+    "fallback-coarse",
 ];
 
 /// Closed set of multi-value options: `--options a b` consumes every following token that does
@@ -36,6 +38,7 @@ const MULTI_VALUE_OPTIONS: &[&str] = &["options", "criteria"];
 const KNOWN_OPTIONS: &[&str] = &[
     "action",
     "actor",
+    "add",
     "against",
     "answer",
     "api-key-env",
@@ -81,16 +84,20 @@ const KNOWN_OPTIONS: &[&str] = &[
     "handoff",
     "harness",
     "head",
+    "hook",
     "human",
     "id",
     "idea",
     "into",
+    "key",
     "key-id",
     "keystore-dir",
     "kind",
     "max-bytes",
+    "max-steps",
     "metric",
     "mode",
+    "model",
     "models-config",
     "name",
     "need",
@@ -114,13 +121,18 @@ const KNOWN_OPTIONS: &[&str] = &[
     "proof",
     "proof-json",
     "proposal",
+    "protocol",
     "provenance",
+    "provider",
     "question",
     "rationale",
     "reason",
+    "reasoning",
     "recommend",
     "recommendation",
     "reconciliation-ref",
+    "remote",
+    "remove",
     "repo-id",
     "report",
     "repro",
@@ -131,6 +143,7 @@ const KNOWN_OPTIONS: &[&str] = &[
     "retry-limit",
     "reviewed",
     "role",
+    "rung",
     "scope-note",
     "severity",
     "slice",
@@ -138,7 +151,9 @@ const KNOWN_OPTIONS: &[&str] = &[
     "source",
     "statement",
     "status",
+    "step",
     "subject",
+    "suite",
     "summary",
     "supports",
     "tag",
@@ -149,6 +164,7 @@ const KNOWN_OPTIONS: &[&str] = &[
     "tracker",
     "trigger",
     "ttl",
+    "value",
     "verdict",
     "why",
 ];
@@ -174,6 +190,7 @@ pub fn detect_wants_json(args: &[String]) -> bool {
 /// value-taking option given twice is refused rather than silently keeping the last value.
 // governs: B-362d9391
 const REPEATABLE_OPTIONS: &[&str] = &[
+    "add",
     "answer",
     "applies-to",
     "assumption",
@@ -193,8 +210,10 @@ const REPEATABLE_OPTIONS: &[&str] = &[
     "outcome",
     "outcome-id",
     "path",
+    "pattern",
     "preserves",
     "question",
+    "remove",
     "resolves",
     "retires",
     "supports",
@@ -656,5 +675,200 @@ mod tests {
                 .unwrap_or_else(|e| panic!("expected option --{flag} to be registered: {e:?}"));
             assert_eq!(parsed.opt(flag), Some("val"));
         }
+    }
+
+    #[test]
+    fn slice4_cli_commands_end_to_end() {
+        use ro_authority::digest::compute_action_digest;
+        use ro_authority::keystore::{
+            generate_nonce, sign_authority_policy, sign_person_token, EncryptedFileKeyStore,
+            KeyStore,
+        };
+        use ro_authority::verifier::AuthorityVerifier;
+        use ro_core::clock::SystemClock;
+        use ro_core::engine::slice4::{config_set_action_digest, test_inputs_set_action_digest};
+        use ro_core::engine::RoEngine;
+        use ro_core::types::ConfigSetKey;
+        use serde_json::{json, Value};
+        use std::fs;
+        use suite_contracts::approval::{ApprovalProof, AuthorityPolicy, SoDMode};
+        use suite_contracts::CONTRACT_SCHEMA_VERSION;
+        use tempfile::TempDir;
+
+        let ws = TempDir::new().unwrap();
+        let home = TempDir::new().unwrap();
+        let w = ws.path().to_str().unwrap().to_string();
+        let h = home.path().to_str().unwrap().to_string();
+
+        let call = |extra: &[&str]| -> crate::CliOutcome {
+            let mut argv = vec!["--workspace".to_string(), w.clone(), "--home".to_string(), h.clone()];
+            argv.extend(extra.iter().map(|s| (*s).to_string()));
+            crate::run_cli(&argv)
+        };
+        let call_ok = |extra: &[&str]| -> Value {
+            let out = call(extra);
+            assert_eq!(out.exit_code, 0, "expected 0 for {extra:?}, stderr={}", out.stderr);
+            serde_json::from_str(&out.stdout).expect("valid json stdout")
+        };
+
+        // Init repo + regulated key for CON-01 proofs
+        call_ok(&["init", "--name", "s4-repo", "--repo-id", "s4-repo", "--json"]);
+        let clock = SystemClock;
+        let engine = RoEngine::open(ws.path(), &clock).unwrap();
+        let ks = EncryptedFileKeyStore::new(home.path().join(".ro/keys"), "pw");
+        let pub_key = ks.generate_key("alice").unwrap();
+        let mut policy = AuthorityPolicy {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            repo_id: "s4-repo".into(),
+            sod_mode: SoDMode::Regulated,
+            trusted_approver_keys: BTreeMap::from([("alice".into(), pub_key)]),
+            trusted_suite_issuer_keys: BTreeMap::new(),
+            four_eyes_roles: BTreeMap::new(),
+            policy_signature_hex: String::new(),
+        };
+        sign_authority_policy(&ks, "alice", &mut policy).unwrap();
+        let verifier = AuthorityVerifier::from_home_dir(engine.store(), "s4-repo", home.path(), &clock).unwrap();
+        verifier.enable_regulated(&policy, true).unwrap();
+
+        let now = ro_core::clock::Clock::now_unix_secs(&clock);
+        let proof_json_for = |digest: String| -> String {
+            let tok = sign_person_token(&ks, "alice", "alice", "lead", digest, now, now + 600, generate_nonce()).unwrap();
+            serde_json::to_string(&ApprovalProof::PersonSigned(tok)).unwrap()
+        };
+
+        // Create area, confirmed outcome, and goal
+        call_ok(&["area", "add", "--id", "AREA-1", "--name", "Area 1", "--json"]);
+        call_ok(&["outcome", "add", "--id", "O-1", "--statement", "Outcome 1", "--area", "AREA-1", "--json"]);
+        let out_proof = proof_json_for(compute_action_digest("outcome.confirm", "O-1", b"O-1"));
+        call_ok(&["outcome", "confirm", "--id", "O-1", "--actor", "agent", "--proof-json", &out_proof, "--json"]);
+        call_ok(&[
+            "goal", "create", "--id", "GOAL-1", "--title", "Slice 4 Goal",
+            "--outcome", "O-1", "--criterion", "c1", "--provenance", "unlinked",
+            "--owner", "alice", "--break-glass-reason", "test", "--json",
+        ]);
+        call_ok(&[
+            "work", "add", "--goal", "GOAL-1", "--title", "Core work",
+            "--kind", "engineering", "--capability", "implement",
+            "--path", "crates/ro-core/src/lib.rs", "--json",
+        ]);
+
+        // 1. ro config show & ro config set
+        let cfg_show = call_ok(&["config", "show", "--json"]);
+        assert_eq!(cfg_show["effective_defaults"]["default_retry_limit"], 3);
+        let cfg_proof = proof_json_for(config_set_action_digest(ConfigSetKey::DefaultRetryLimit, "5"));
+        let cfg_set = call_ok(&[
+            "config", "set", "--key", "default_retry_limit", "--value", "5",
+            "--approver", "alice", "--proof-json", &cfg_proof, "--json",
+        ]);
+        assert_eq!(cfg_set["defaults"]["default_retry_limit"], 5);
+
+        // 2. ro test configure (multi-suite via --payload) + test-paths + test-inputs set
+        #[cfg(unix)]
+        let (ok_cmd, fail_cmd) = (json!(["true"]), json!(["false"]));
+        #[cfg(windows)]
+        let (ok_cmd, fail_cmd) = (json!(["where", "where"]), json!(["where", "nonexistent_ro_bin_xyz"]));
+
+        let tests_payload = json!({
+            "schema_version": "1.0",
+            "suites": [
+                { "id": "core", "command": ok_cmd, "path_globs": ["crates/ro-core/**"], "fallback_coarse": false, "api_key_env": null },
+                { "id": "cli", "command": fail_cmd, "path_globs": ["crates/ro-cli/**"], "fallback_coarse": false, "api_key_env": null },
+                { "id": "all", "command": ok_cmd, "path_globs": ["Cargo.toml", "**"], "fallback_coarse": true, "api_key_env": null }
+            ],
+            "test_paths": [],
+            "test_inputs_exclude": []
+        })
+        .to_string();
+        let tests_sha = ro_exec::config_pin::compute_sha256_digest(tests_payload.as_bytes());
+        let tcfg_proof = proof_json_for(compute_action_digest("test.configure", ".ro/tests.json", tests_sha.as_bytes()));
+        call_ok(&[
+            "test", "configure", "--payload", &tests_payload,
+            "--approver", "alice", "--proof-json", &tcfg_proof, "--json",
+        ]);
+
+        // test-paths resolves GOAL-1 (crates/ro-core/src/lib.rs) -> targeted [core]
+        let tp = call_ok(&["test-paths", "--goal", "GOAL-1", "--json"]);
+        assert_eq!(tp["mode"], "targeted");
+        assert_eq!(tp["coarse_fallback"], false);
+        assert_eq!(tp["selected_suites"].as_array().unwrap().len(), 1);
+        assert_eq!(tp["selected_suites"][0]["id"], "core");
+
+        // test-inputs list & set
+        let ti_list = call_ok(&["test-inputs", "--json"]);
+        assert!(ti_list["builtin"].as_array().unwrap().len() >= 2);
+        let ti_proof = proof_json_for(test_inputs_set_action_digest(".ro/tests.json", &["**/cache/**".into()], &[]));
+        let ti_set = call_ok(&[
+            "test-inputs", "set", "--add", "**/cache/**",
+            "--approver", "alice", "--proof-json", &ti_proof, "--json",
+        ]);
+        assert_eq!(ti_set["repository"], json!(["**/cache/**"]));
+
+        // test registry configure & show
+        let reg_cfg = call_ok(&["test", "registry", "configure", "--goal", "GOAL-1", "--json"]);
+        assert_eq!(reg_cfg["mode"], "targeted");
+        let reg_show = call_ok(&["test", "registry", "show", "--goal", "GOAL-1", "--json"]);
+        assert_eq!(reg_show["entry_count"], 1);
+
+        // test run (targeted core -> passes!)
+        let trun = call_ok(&["test", "run", "--goal", "GOAL-1", "--json"]);
+        assert_eq!(trun["mode"], "targeted");
+        assert_eq!(trun["run"]["passed"], true);
+
+        // test all -> cli fails so exit code is 1 with ok=false
+        let tall = call(&["test", "all", "--goal", "GOAL-1", "--json"]);
+        assert_eq!(tall.exit_code, 1);
+        let tall_json: Value = serde_json::from_str(&tall.stdout).unwrap();
+        assert_eq!(tall_json["ok"], false);
+        assert_eq!(tall_json["suites"].as_array().unwrap().len(), 3);
+
+        // test all --rerun-failed -> runs ONLY failed suite `cli`
+        let trerun = call(&["test", "all", "--goal", "GOAL-1", "--rerun-failed", "--json"]);
+        assert_eq!(trerun.exit_code, 1);
+        let trerun_json: Value = serde_json::from_str(&trerun.stdout).unwrap();
+        assert_eq!(trerun_json["suites"].as_array().unwrap().len(), 1);
+        assert_eq!(trerun_json["suites"][0]["suite_id"], "cli");
+
+        // test prune --dry-run keeps newest + standing close-gate receipt and writes nothing
+        let tprune_dry = call_ok(&["test", "prune", "--goal", "GOAL-1", "--dry-run", "--json"]);
+        assert_eq!(tprune_dry["dry_run"], true);
+        assert_eq!(tprune_dry["would_delete"].as_array().unwrap().len(), 1);
+        assert_eq!(tprune_dry["retained"].as_array().unwrap().len(), 2);
+
+        // 3. ro run --max-steps exits 0 cleanly on wait state when goal is paused
+        let models_json = json!({
+            "schema_version": "1.0",
+            "rungs": [
+                { "id": "c0", "role": "coder", "harness": "claude", "protocol": "exec", "model": "m0", "command": ok_cmd },
+                { "id": "c1", "role": "coder", "harness": "codex", "protocol": "exec", "model": "m1", "command": ok_cmd }
+            ]
+        });
+        let m_bytes = serde_json::to_vec_pretty(&models_json).unwrap();
+        fs::write(ws.path().join(".ro/models.json"), &m_bytes).unwrap();
+        let m_sha = ro_exec::config_pin::compute_sha256_digest(&m_bytes);
+        let m_proof = proof_json_for(compute_action_digest("config.pin", "models", m_sha.as_bytes()));
+        call_ok(&[
+            "config", "pin", "--kind", "models", "--path", ".ro/models.json",
+            "--actor", "agent", "--proof-json", &m_proof, "--json",
+        ]);
+
+        // models show & models resolve --step 1 (wraps to c1)
+        let m_show = call_ok(&["models", "show", "--role", "coder", "--json"]);
+        assert_eq!(m_show["rungs"].as_array().unwrap().len(), 2);
+        let m_res = call_ok(&["models", "resolve", "--role", "coder", "--step", "1", "--json"]);
+        assert_eq!(m_res["rung_index"], 1);
+        assert_eq!(m_res["selected"]["id"], "c1");
+
+        // ro run --max-steps 2 on active goal executes 2 rotated steps and stops at cap with exit 0
+        let run_cap = call_ok(&["run", "--role", "coder", "--goal", "GOAL-1", "--max-steps", "2", "--json"]);
+        assert_eq!(run_cap["stop_reason"], "max_steps_reached");
+        assert_eq!(run_cap["steps_executed"], 2);
+        assert_eq!(run_cap["steps"][0]["rung_index"], 0);
+        assert_eq!(run_cap["steps"][1]["rung_index"], 1);
+
+        // Pause goal -> ro run --max-steps 2 stops immediately in wait_state with 0 steps and exit 0
+        call_ok(&["goal", "pause", "--goal", "GOAL-1", "--why", "waiting", "--json"]);
+        let run_wait = call_ok(&["run", "--role", "coder", "--goal", "GOAL-1", "--max-steps", "2", "--json"]);
+        assert_eq!(run_wait["stop_reason"], "wait_state");
+        assert_eq!(run_wait["steps_executed"], 0);
     }
 }

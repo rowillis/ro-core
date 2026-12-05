@@ -26,8 +26,9 @@ use ro_exec::endpoint::ValidatedEndpointUrl;
 use ro_exec::env::EnvAllowlist;
 use ro_exec::readonly::{HarnessKind, ReadOnlyGate, ReadOnlyRequest, ReadOnlyRole};
 use ro_exec::runner::{
-    check_run_brief_size, BriefSizeStatus, CommandSpec, ZeroShellRunner, RUN_BRIEF_HARD_CAP_BYTES,
-    RUN_BRIEF_SOFT_TARGET_BYTES,
+    check_run_brief_size, etxtbsy_backoff_delay, is_etxtbsy, retry_on_etxtbsy,
+    retry_on_etxtbsy_with_seam, BriefSizeStatus, CommandSpec, ZeroShellRunner, ETXTBSY_MAX_ATTEMPTS,
+    ETXTBSY_MAX_RETRIES, RUN_BRIEF_HARD_CAP_BYTES, RUN_BRIEF_SOFT_TARGET_BYTES,
 };
 use ro_exec::scratch::ScratchDir;
 use ro_integration_tests::FixedClock;
@@ -232,6 +233,14 @@ fn path_without_node() -> String {
     }
 }
 
+fn output_with_etxtbsy_retry(cmd: &mut Command, label: &str) -> Output {
+    retry_on_etxtbsy(|| cmd.output()).unwrap_or_else(|err| panic!("{label}: {err:?}"))
+}
+
+fn spawn_with_etxtbsy_retry(cmd: &mut Command, label: &str) -> std::process::Child {
+    retry_on_etxtbsy(|| cmd.spawn()).unwrap_or_else(|err| panic!("{label}: {err:?}"))
+}
+
 fn run_ro(cwd: &Path, home: &Path, args: &[&str]) -> Output {
     let mut cmd = Command::new(&compiled_bins().ro);
     cmd.current_dir(cwd)
@@ -239,7 +248,7 @@ fn run_ro(cwd: &Path, home: &Path, args: &[&str]) -> Output {
         .env("HOME", home)
         .env("USERPROFILE", home)
         .args(args);
-    cmd.output().expect("spawn compiled ro binary")
+    output_with_etxtbsy_retry(&mut cmd, "spawn compiled ro binary")
 }
 
 fn assert_ok_json(out: &Output, label: &str) -> Value {
@@ -1601,7 +1610,8 @@ fn carried_32_1_3_security_invariants_acp_stdio_permission_tokenizer_brief_cap_a
     assert_eq!(synth_exec["exit_code"], 0);
 
     // Real compiled `ro mcp serve --json` handles notifications, returns MCP content arrays, and exits silent on EOF
-    let mut mcp_child = Command::new(&compiled_bins().ro)
+    let mut mcp_cmd = Command::new(&compiled_bins().ro);
+    mcp_cmd
         .args([
             "--workspace",
             &ws.display().to_string(),
@@ -1613,9 +1623,8 @@ fn carried_32_1_3_security_invariants_acp_stdio_permission_tokenizer_brief_cap_a
         ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("spawn ro mcp serve");
+        .stderr(Stdio::piped());
+    let mut mcp_child = spawn_with_etxtbsy_retry(&mut mcp_cmd, "spawn ro mcp serve");
     {
         let mut mcp_in = mcp_child.stdin.take().expect("mcp stdin");
         let frames = [
@@ -1982,13 +1991,13 @@ fn carried_32_1_3_security_invariants_acp_stdio_permission_tokenizer_brief_cap_a
 
     //    - Compiled non-test `ro-mcp` binary rejects `--now` and JSON-RPC `now`/`clock` fields
     //      with `test_clock_unavailable_in_release_build`.
-    let mcp_flag = Command::new(&compiled_bins().ro_mcp)
+    let mut mcp_flag_cmd = Command::new(&compiled_bins().ro_mcp);
+    mcp_flag_cmd
         .arg("--workspace")
         .arg(ws)
         .arg("--now")
-        .arg("2026-01-01T00:00:00Z")
-        .output()
-        .expect("spawn ro-mcp --now");
+        .arg("2026-01-01T00:00:00Z");
+    let mcp_flag = output_with_etxtbsy_retry(&mut mcp_flag_cmd, "spawn ro-mcp --now");
     assert!(!mcp_flag.status.success());
     let mcp_flag_text = format!(
         "{}{}",
@@ -2000,16 +2009,16 @@ fn carried_32_1_3_security_invariants_acp_stdio_permission_tokenizer_brief_cap_a
         "expected test_clock_unavailable_in_release_build: {mcp_flag_text}"
     );
 
-    let mut child = Command::new(&compiled_bins().ro_mcp)
+    let mut ro_mcp_cmd = Command::new(&compiled_bins().ro_mcp);
+    ro_mcp_cmd
         .arg("--workspace")
         .arg(ws)
         .arg("--home")
         .arg(h)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("spawn ro-mcp stdio");
+        .stderr(Stdio::piped());
+    let mut child = spawn_with_etxtbsy_retry(&mut ro_mcp_cmd, "spawn ro-mcp stdio");
     {
         let stdin = child.stdin.as_mut().expect("stdin");
         writeln!(
@@ -2539,4 +2548,61 @@ fn slice2_e2e_finding_consequence_and_acceptance_report_output() {
     let written = fs::read_to_string(w.join("docs/accept-s2.md")).expect("read written report");
     assert!(written.contains("Leaves sample warning in backlog"));
     assert_eq!(written, report_json["report"]["markdown"].as_str().unwrap());
+}
+
+// verifies: B-e4708bec, B-c759af3d
+#[test]
+fn parity_staged_binary_etxtbsy_retry_fault_seam() {
+    // Fault-injected seam verifying FIND-0004: bounded retry (max 5 retries / 6 total attempts)
+    // with bounded exponential backoff recovers when transient ETXTBSY clears within cap,
+    // terminates cleanly on cap exhaustion, and fails fast on non-ETXTBSY errors.
+    for transient_faults in 0..=ETXTBSY_MAX_RETRIES {
+        let mut sleeps = Vec::new();
+        let (val, attempts) = retry_on_etxtbsy_with_seam(
+            |attempt| {
+                if attempt < transient_faults {
+                    Err(std::io::Error::new(
+                        std::io::ErrorKind::ExecutableFileBusy,
+                        "injected ETXTBSY",
+                    ))
+                } else {
+                    Ok(format!("spawn-ok-{attempt}"))
+                }
+            },
+            |d| sleeps.push(d),
+        )
+        .expect("transient ETXTBSY within cap must recover");
+        assert_eq!(val, format!("spawn-ok-{transient_faults}"));
+        assert_eq!(attempts, transient_faults + 1);
+        assert!(attempts <= ETXTBSY_MAX_ATTEMPTS);
+        assert_eq!(sleeps.len(), transient_faults);
+        for (i, d) in sleeps.iter().enumerate() {
+            assert_eq!(*d, etxtbsy_backoff_delay(i));
+        }
+    }
+
+    let mut exhausted_sleeps = Vec::new();
+    let (err, attempts) = retry_on_etxtbsy_with_seam::<(), _, _>(
+        |_| {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::ExecutableFileBusy,
+                "persistent ETXTBSY",
+            ))
+        },
+        |d| exhausted_sleeps.push(d),
+    )
+    .expect_err("persistent ETXTBSY must return Err cleanly upon cap exhaustion");
+    assert_eq!(attempts, ETXTBSY_MAX_ATTEMPTS);
+    assert_eq!(exhausted_sleeps.len(), ETXTBSY_MAX_RETRIES);
+    assert!(is_etxtbsy(&err));
+
+    let mut fast_fail_sleeps = Vec::new();
+    let (other_err, other_attempts) = retry_on_etxtbsy_with_seam::<(), _, _>(
+        |_| Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "denied")),
+        |d| fast_fail_sleeps.push(d),
+    )
+    .expect_err("non-ETXTBSY error must fail fast");
+    assert_eq!(other_attempts, 1);
+    assert!(fast_fail_sleeps.is_empty());
+    assert_eq!(other_err.kind(), std::io::ErrorKind::PermissionDenied);
 }

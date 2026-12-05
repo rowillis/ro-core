@@ -1,5 +1,5 @@
 //! Core `.ro/` offline delivery engine (`RoEngine`).
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4, B-f8c74d39, B-0c6a57cf
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4, B-f8c74d39, B-0c6a57cf, B-a5ec6a00
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -56,11 +56,12 @@ use crate::types::{
     FindingSeverity, FindingStatus, GoalDetail, GoalView, IdeaRecord, IdeaStatus, LifecycleStatus,
     MigrationReport, NextAction, OutcomeDetailView, OutcomeRecord, PlanRecord, PlanStatus,
     PreflightReport, RepoCapabilities, RepoConfig, StatusReport, TestRegistryEntry, TestRunRecord,
-    WorkItemRecord, WorkItemStatus, DEFAULT_WORK_RETRY_LIMIT,
+    WorkItemRecord, WorkItemStatus,
 };
 
 mod slice2;
 pub mod slice3;
+pub mod slice4;
 pub use slice3::{
     slugify_token, IdeaEvaluateInput, IdeaRefineInput, IdeaToGoalInput, PlanCreateInput,
     PlanEmitResult,
@@ -128,6 +129,7 @@ impl<'a> RoEngine<'a> {
             description: String::new(),
             default_branch: "main".to_string(),
             capabilities,
+            defaults: crate::types::RepoDefaults::default(),
             created_at: now.clone(),
             updated_at: now,
         };
@@ -1330,7 +1332,7 @@ impl<'a> RoEngine<'a> {
                 });
             }
             Some(n) => n,
-            None => DEFAULT_WORK_RETRY_LIMIT,
+            None => self.effective_default_retry_limit(),
         };
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let goal = self.store.read_goal(goal_id)?;
@@ -6677,6 +6679,9 @@ fn latest_test_run_issues(
     events: &[EventRecord],
     expected_head_sha: Option<&str>,
 ) -> Vec<String> {
+    if !slice4::effective_require_test_registry_in(&workspace_root.join(".ro"), detail) {
+        return Vec::new();
+    }
     let mut issues = Vec::new();
     let Some(latest) = detail.test_runs.last() else {
         issues.push(
@@ -6729,6 +6734,9 @@ fn certification_issues(
     events: &[EventRecord],
     expected_head_sha: Option<&str>,
 ) -> Vec<String> {
+    if !slice4::effective_require_certification_in(&workspace_root.join(".ro"), detail) {
+        return Vec::new();
+    }
     let mut issues = Vec::new();
     let Some(cert) = &detail.certification else {
         issues.push("no certification recorded".to_string());

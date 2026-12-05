@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "kind": "goal",
+    "id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated"
+  },
+  "node_id": "WORK-0002",
+  "round": null,
+  "role": "advisor",
+  "provider": "gemini",
+  "model": "gemini-4-neon-high",
+  "reasoning": null,
+  "source": "read",
+  "attribution": "given",
+  "backfilled": false,
+  "started_at": "2026-12-05T18:41:52.000Z",
+  "ended_at": "2026-12-05T18:42:13.000Z",
+  "tokens": {
+    "input": 57025,
+    "cache_read": 74042,
+    "output": 2272
+  },
+  "as_reported": {
+    "input_tokens": 57025,
+    "cache_read_tokens": 74042,
+    "output_tokens": 2272
+  },
+  "turns": 3,
+  "turn_lines": [
+    {
+      "n": 1,
+      "tokens": {
+        "input": 24600,
+        "cache_read": 0,
+        "output": 709
+      },
+      "started_at": "2026-12-05T18:41:52.000Z",
+      "ended_at": "2026-12-05T18:41:52.000Z",
+      "duration_ms": 0
+    },
+    {
+      "n": 2,
+      "tokens": {
+        "input": 24839,
+        "cache_read": 24601,
+        "output": 1041
+      },
+      "started_at": "2026-12-05T18:41:52.000Z",
+      "ended_at": "2026-12-05T18:42:01.000Z",
+      "duration_ms": 9000
+    },
+    {
+      "n": 3,
+      "tokens": {
+        "input": 7586,
+        "cache_read": 49441,
+        "output": 522
+      },
+      "started_at": "2026-12-05T18:42:01.000Z",
+      "ended_at": "2026-12-05T18:42:13.000Z",
+      "duration_ms": 12000
+    }
+  ],
+  "tool_uses": 11,
+  "time_ms": {
+    "model": 21000
+  },
+  "worker": {
+    "session_id": "f0730752-855e-4a46-bf56-59273d97514d"
+  },
+  "transcript_sha256": "b7dc7ffd299f707d366a9988e23ad89d3618504a0d7e61547a1a1a6c55154922",
+  "recorded_by": "controller",
+  "recorded_at": "2026-12-05T18:41:49.135Z"
+}

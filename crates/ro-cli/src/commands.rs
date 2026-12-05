@@ -1,5 +1,5 @@
 //! Command handlers for all Stream 1 `ro` CLI commands with human-readable and `--json` parity.
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-c85c32f6, B-945b55cd, B-65bcbba4, B-f8c74d39
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-c85c32f6, B-945b55cd, B-65bcbba4, B-f8c74d39, B-a5ec6a00
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,7 +13,12 @@ use ro_authority::trust_root::read_authority_history;
 use ro_authority::verifier::{ApprovalSubmission, AuthorityVerifier};
 use ro_core::acceptance::is_metadata_rel_path;
 use ro_core::adversarial::AdversarialRole;
-use ro_core::clock::{Clock, SystemClock};
+use ro_core::clock::{now_iso8601, Clock, SystemClock};
+use ro_core::engine::slice4::{
+    effective_test_inputs_exclude, effective_test_paths, parse_tests_config_value,
+    resolve_test_suites, serialize_tests_config, validate_shell_free_argv,
+    BUILTIN_TEST_INPUT_EXCLUSIONS, BUILTIN_TEST_PATTERNS,
+};
 use ro_core::engine::{
     BehaviorRetireInput, CreateGoalInput, DecideRequestInput, EscalationInput, FindingWaiveInput,
     GoalAmendInput, IdeaEvaluateInput, IdeaRefineInput, IdeaToGoalInput, PlanCreateInput,
@@ -22,16 +27,16 @@ use ro_core::engine::{
 use ro_core::types::CloseCheckSource;
 use ro_core::handoff::parse_handoff_json;
 use ro_core::traceability::{
-    read_rel_path_within_workspace, resolve_rel_path_within_workspace,
+    read_rel_path_within_workspace, resolve_rel_path_within_workspace, validate_applies_to_pattern,
 };
 use ro_core::types::{
     build_effort_to_fix, validate_optional_consequence, BehaviorConflictKind, EvidenceKind,
     EvidenceVerdict, FindingSeverity, IdeaStatus, PlanSliceAction, RepoCapabilities,
-    RO_CORE_VERSION,
+    SuiteRunResult, TestSuiteConfig, TestsConfigFile, DEFAULT_WORK_RETRY_LIMIT, RO_CORE_VERSION,
 };
 use ro_exec::config_pin::{compute_sha256_digest, ConfigKind, ConfigPinStore};
 use ro_store::atomic::atomic_write_bytes;
-use ro_store::store::BehaviorStatus;
+use ro_store::store::{BehaviorStatus, GoalStatus, STORE_SCHEMA_VERSION};
 use serde_json::{json, Value};
 use suite_contracts::approval::{ApprovalProof, AuthorityPolicy, SoDMode};
 use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
@@ -39,11 +44,13 @@ use suite_contracts::CONTRACT_SCHEMA_VERSION;
 
 use crate::acp::{
     detect_git_head_commit, detect_git_hygiene, execute_acp_run, execute_adversarial_ladder,
-    load_and_validate_models_config, load_pinned_certification_config, load_pinned_command_config,
-    probe_endpoint, run_zero_shell, with_detached_git_worktree, AcpRunParams, AdversarialRunParams,
-    AgentHarness, AgentRole, CertifyMode,
+    load_and_validate_models_config, load_pinned_certification_config, load_pinned_tests_config,
+    models_set_rung, probe_endpoint, run_zero_shell, select_rotated_rungs_for_step,
+    with_detached_git_worktree, AcpRunParams, AdversarialRunParams, AgentHarness, AgentRole,
+    CertifyMode,
 };
 use crate::args::ParsedArgs;
+use crate::hooks::{hooks_install, hooks_run, hooks_run_error_payload};
 use crate::{CliError, CommandOutput};
 
 pub fn dispatch(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
@@ -89,6 +96,9 @@ pub fn dispatch(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         "evidence" => cmd_evidence(args),
         "finding" => cmd_finding(args),
         "test" => cmd_test(args),
+        "test-paths" => cmd_test_paths(args),
+        "test-inputs" => cmd_test_inputs(args),
+        "hooks" => cmd_hooks(args),
         "review" => cmd_review(args),
         "certify" => cmd_certify(args),
         "audit" => cmd_audit(args),
@@ -136,11 +146,14 @@ COMMANDS:
   bugs               List defect behaviors and defect-rooted goals (--stranded)
   decide             Request, propose, resolve, answer, reassess, and list decisions (CON-01)
   proposal           Assess outcome-preserving decision proposals independently
-  config             Digest, pin, verify, and list execution configs (CON-04)
+  config             Show, set repo defaults, digest, pin, verify, and list execution configs (CON-04)
   authority          Inspect trust root, generate Ed25519 keys, enable Regulated mode, sign actions
   evidence           Record, mark inadmissible, and list verification evidence
   finding            Add, show, resolve, ignore, waive, carry, uncarry, and list findings
-  test               Register, list, and run zero-shell targeted tests
+  test               Configure, list, run, rerun, and prune shell-free targeted test suites
+  test-paths         List or resolve file-to-test-suite mappings and test-file patterns
+  test-inputs        List or set excluded test-runner cache folder globs (CON-01/CON-04)
+  hooks              Install or run git merge/push close-check hooks
   review             Assemble briefs or run independent read-only advisor reviews
   certify            Assemble briefs, run rotated/command certification, or record results
   audit              Audit one goal (--goal) or all non-terminal goals (--all [--history])
@@ -148,8 +161,8 @@ COMMANDS:
   close-check        Read-only close-gate check (--goal|--branch|Ro-Goal trailer, --head REV, --source cli|hook|ci)
   close-attempts     List immutable close-attempt receipts chronologically
   close              Close an active goal (alias for `goal close`)
-  models             List, check, and probe configured model endpoints (CON-04)
-  run                Execute a zero-shell ACP/agent rung (CON-03/CON-04)
+  models             List, show, check, probe, resolve, and set pinned model rungs (CON-01/CON-04)
+  run                Execute a zero-shell rotated ACP/agent ladder with read-only write guard (CON-03/CON-04)
   surfaces           Check and sync manifest-owned agent surfaces (CON-06)
   mcp                Run the capability-scoped workspace-jailed MCP server (CON-02)
   migrate-from-gdd   Deterministically import a legacy .gdd/ snapshot into .ro/
@@ -2710,6 +2723,88 @@ fn cmd_config(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 }),
             ))
         }
+        Some("show") => {
+            args.validate("config show", 2, &[], &[], false)?;
+            let repo = engine.repo_config()?;
+            let pin_path = engine.store().ro_dir().join("config-pins.json");
+            let pins = if pin_path.is_file() {
+                ConfigPinStore::load_from_file(&pin_path)?
+            } else {
+                ConfigPinStore::new()
+            };
+            let eff_retry = repo
+                .defaults
+                .default_retry_limit
+                .unwrap_or(DEFAULT_WORK_RETRY_LIMIT);
+            let eff_cert = repo.defaults.require_certification.unwrap_or(true);
+            let eff_tests = repo.defaults.require_test_registry.unwrap_or(true);
+            let human = format!(
+                "Repo {} ({})\n  default_branch: {}\n  default_retry_limit: {}\n  max_run_steps: {}\n  require_certification: {}\n  require_test_registry: {}\n  pins: {}",
+                repo.repo_name,
+                repo.repo_id,
+                repo.default_branch,
+                eff_retry,
+                repo.defaults
+                    .max_run_steps
+                    .map(|n| n.to_string())
+                    .unwrap_or_else(|| "unset".to_string()),
+                eff_cert,
+                eff_tests,
+                pins.pins.len()
+            );
+            Ok(CommandOutput::new(
+                human,
+                json!({
+                    "command": "config.show",
+                    "repo_id": repo.repo_id,
+                    "repo_name": repo.repo_name,
+                    "default_branch": repo.default_branch,
+                    "defaults": repo.defaults,
+                    "effective_defaults": {
+                        "default_retry_limit": eff_retry,
+                        "max_run_steps": repo.defaults.max_run_steps,
+                        "require_certification": eff_cert,
+                        "require_test_registry": eff_tests,
+                    },
+                    "pins": pins,
+                }),
+            ))
+        }
+        Some("set") => {
+            args.validate(
+                "config set",
+                2,
+                &["key", "value", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
+            let key = args.req_opt("key")?;
+            let value = args.req_opt("value")?;
+            let actor = args.opt("actor").unwrap_or("agent");
+            let home = args.resolve_home()?;
+            let submission = parse_approval_submission(args)?;
+            let (repo, receipt) = engine.config_set(
+                key,
+                value,
+                actor,
+                &home,
+                args.opt("approver"),
+                submission,
+            )?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Set repo default {key}={value} (receipt={})",
+                    receipt.receipt_id
+                ),
+                json!({
+                    "command": "config.set",
+                    "key": key,
+                    "value": value,
+                    "defaults": repo.defaults,
+                    "receipt": receipt,
+                }),
+            ))
+        }
         Some("list") | None => {
             args.validate("config list", 2, &[], &[], false)?;
             let pin_path = engine.store().ro_dir().join("config-pins.json");
@@ -2733,7 +2828,7 @@ fn cmd_config(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized config subcommand {other:?}; expected digest, pin, verify, list"
+            "unrecognized config subcommand {other:?}; expected show, set, digest, pin, verify, list"
         ))),
     }
 }
@@ -3315,10 +3410,429 @@ fn cmd_finding(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     }
 }
 
+fn execute_suites_zero_shell(
+    workspace_root: &Path,
+    suites: &[TestSuiteConfig],
+    goal_id: Option<&str>,
+) -> Result<Vec<SuiteRunResult>, CliError> {
+    let mut results = Vec::with_capacity(suites.len());
+    for suite in suites {
+        let mut ro_vars = vec![("RO_TEST_SUITE_ID", suite.id.clone())];
+        if let Some(gid) = goal_id {
+            ro_vars.push(("RO_GOAL_ID", gid.to_string()));
+        }
+        let out = run_zero_shell(
+            workspace_root,
+            &suite.command,
+            suite.api_key_env.as_deref(),
+            &ro_vars,
+        )?;
+        results.push(SuiteRunResult {
+            suite_id: suite.id.clone(),
+            command: suite.command.clone(),
+            exit_code: out.exit_code,
+            passed: out.success,
+            stdout: out.stdout,
+            stderr: out.stderr,
+        });
+    }
+    Ok(results)
+}
+
 fn cmd_test(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let clock = SystemClock;
     let engine = open_engine(args, &clock)?;
     match args.subcommand(1) {
+        Some("registry") => match args.subcommand(2) {
+            Some("show") | None => {
+                args.validate("test registry show", 3, &["goal"], &[], false)?;
+                let goal_id = args.req_opt("goal")?;
+                let view = engine.goal_get(goal_id)?;
+                let human = if view.detail.test_registry.is_empty() {
+                    format!("Goal {goal_id} test registry: none")
+                } else {
+                    view.detail
+                        .test_registry
+                        .iter()
+                        .map(|t| format!("{} pattern={} cmd={}", t.id, t.pattern, t.command.join(" ")))
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                };
+                Ok(CommandOutput::new(
+                    human,
+                    json!({
+                        "command": "test.registry.show",
+                        "goal_id": goal_id,
+                        "entry_count": view.detail.test_registry.len(),
+                        "test_registry": view.detail.test_registry,
+                        "test_runs": view.detail.test_runs,
+                    }),
+                ))
+            }
+            Some("configure") => {
+                args.validate(
+                    "test registry configure",
+                    3,
+                    &["goal", "pattern", "covers", "config", "actor"],
+                    &[],
+                    true,
+                )?;
+                let goal_id = args.req_opt("goal")?;
+                let actor = args.opt("actor").unwrap_or("cli");
+                if let Some(pattern) = args.opt("pattern") {
+                    if args.passthrough.is_empty() {
+                        return Err(CliError::invalid_argument(
+                            "test registry configure with --pattern requires a shell-free command after `--`",
+                        ));
+                    }
+                    let covers = args.opt_all("covers");
+                    let (entry, created) = engine.test_registry_upsert(
+                        goal_id,
+                        pattern,
+                        args.passthrough.clone(),
+                        covers,
+                        actor,
+                    )?;
+                    return Ok(CommandOutput::new(
+                        format!(
+                            "Configured test registry {} for {} pattern={}",
+                            entry.id, goal_id, entry.pattern
+                        ),
+                        json!({
+                            "command": "test.registry.configure",
+                            "goal_id": goal_id,
+                            "created": created,
+                            "entries": [entry],
+                        }),
+                    ));
+                }
+
+                if !args.passthrough.is_empty() {
+                    return Err(CliError::invalid_argument(
+                        "passthrough command after `--` requires --pattern on `test registry configure`",
+                    ));
+                }
+                let cfg_path = args.opt("config").unwrap_or(".ro/tests.json");
+                let (cfg, _) = load_pinned_tests_config(&engine, cfg_path)?;
+                let changed = engine.goal_changed_paths(goal_id)?;
+                let resolution = resolve_test_suites(&cfg, &changed);
+                let covers = args.opt_all("covers");
+                let mut entries = Vec::new();
+                for suite in &resolution.selected_suites {
+                    let pat = if suite.path_globs.is_empty() {
+                        "**".to_string()
+                    } else {
+                        suite.path_globs.join(",")
+                    };
+                    let (entry, _) = engine.test_registry_upsert(
+                        goal_id,
+                        &pat,
+                        suite.command.clone(),
+                        covers.clone(),
+                        actor,
+                    )?;
+                    entries.push(entry);
+                }
+                Ok(CommandOutput::new(
+                    format!(
+                        "Configured {} test registry entry(ies) for {} (mode={})",
+                        entries.len(),
+                        goal_id,
+                        resolution.mode
+                    ),
+                    json!({
+                        "command": "test.registry.configure",
+                        "goal_id": goal_id,
+                        "mode": resolution.mode,
+                        "coarse_fallback": resolution.coarse_fallback,
+                        "entries": entries,
+                    }),
+                ))
+            }
+            Some(other) => Err(CliError::invalid_argument(format!(
+                "unrecognized test registry subcommand {other:?}; expected show, configure"
+            ))),
+        },
+        Some("configure") => {
+            args.validate(
+                "test configure",
+                2,
+                &[
+                    "config",
+                    "from",
+                    "payload",
+                    "suite",
+                    "pattern",
+                    "api-key-env",
+                    "actor",
+                    "approver",
+                    "proof",
+                    "proof-json",
+                ],
+                &["fallback-coarse"],
+                true,
+            )?;
+            let cfg_path = args.opt("config").unwrap_or(".ro/tests.json");
+            let actor = args.opt("actor").unwrap_or("agent");
+            let home = args.resolve_home()?;
+            let submission = parse_approval_submission(args)?;
+
+            let (new_bytes, action_payload, parsed_cfg) = if let Some(from_path) = args.opt("from") {
+                if args.opt("payload").is_some() || args.opt("suite").is_some() || !args.passthrough.is_empty() {
+                    return Err(CliError::invalid_argument(
+                        "--from cannot be combined with --payload, --suite, or `-- <cmd>`",
+                    ));
+                }
+                let raw = fs::read(from_path).map_err(|e| {
+                    CliError::io(format!("failed to read --from {from_path:?}: {e}"))
+                })?;
+                let val: Value = serde_json::from_slice(&raw).map_err(|e| {
+                    CliError::invalid_argument(format!("invalid JSON in {from_path:?}: {e}"))
+                })?;
+                let parsed = parse_tests_config_value(&val, cfg_path)?;
+                let canonical = serialize_tests_config(&parsed)?;
+                let raw_sha = compute_sha256_digest(&raw);
+                (canonical, raw_sha, parsed)
+            } else if let Some(raw_payload) = args.opt("payload") {
+                if args.opt("suite").is_some() || !args.passthrough.is_empty() {
+                    return Err(CliError::invalid_argument(
+                        "--payload cannot be combined with --suite or `-- <cmd>`",
+                    ));
+                }
+                let val: Value = serde_json::from_str(raw_payload).map_err(|e| {
+                    CliError::invalid_argument(format!("invalid --payload JSON: {e}"))
+                })?;
+                let parsed = parse_tests_config_value(&val, cfg_path)?;
+                let canonical = serialize_tests_config(&parsed)?;
+                let raw_sha = compute_sha256_digest(raw_payload.as_bytes());
+                (canonical, raw_sha, parsed)
+            } else {
+                let suite_id = args.opt("suite").unwrap_or("default").trim();
+                if suite_id.is_empty() {
+                    return Err(CliError::invalid_argument("--suite must not be empty"));
+                }
+                if args.passthrough.is_empty() {
+                    return Err(CliError::invalid_argument(
+                        "test configure requires `--from <PATH>`, `--payload <JSON>`, or `-- <shell-free command...>`",
+                    ));
+                }
+                validate_shell_free_argv(&args.passthrough, "test configure")?;
+                let mut patterns = args.opt_all("pattern");
+                if patterns.is_empty() {
+                    patterns.push("**".to_string());
+                }
+                for pat in &patterns {
+                    validate_applies_to_pattern(pat.trim())?;
+                }
+                let fallback_coarse = args.has_flag("fallback-coarse");
+                let api_key_env = args.opt("api-key-env").map(str::to_string);
+
+                let target_abs = resolve_rel_path_within_workspace(engine.workspace_root(), cfg_path)?;
+                let mut cfg = if target_abs.is_file() {
+                    let (existing, _) = load_pinned_tests_config(&engine, cfg_path)?;
+                    existing
+                } else {
+                    TestsConfigFile {
+                        schema_version: STORE_SCHEMA_VERSION.to_string(),
+                        suites: Vec::new(),
+                        test_paths: Vec::new(),
+                        test_inputs_exclude: Vec::new(),
+                        normalized_from_legacy_single: false,
+                    }
+                };
+                let new_suite = TestSuiteConfig {
+                    id: suite_id.to_string(),
+                    command: args.passthrough.clone(),
+                    path_globs: patterns.iter().map(|p| p.trim().to_string()).collect(),
+                    fallback_coarse,
+                    api_key_env,
+                };
+                if let Some(slot) = cfg.suites.iter_mut().find(|s| s.id == suite_id) {
+                    *slot = new_suite;
+                } else {
+                    cfg.suites.push(new_suite);
+                }
+                let canonical = serialize_tests_config(&cfg)?;
+                let check_val: Value = serde_json::from_slice(&canonical)
+                    .map_err(|e| CliError::invalid_argument(e.to_string()))?;
+                let parsed = parse_tests_config_value(&check_val, cfg_path)?;
+                let sig_payload = format!(
+                    "{suite_id}:{}:{fallback_coarse}:{}",
+                    patterns.join(","),
+                    args.passthrough.join(" ")
+                );
+                (canonical, sig_payload, parsed)
+            };
+
+            let (pin, receipt) = engine.write_and_pin_config(
+                ConfigKind::Tests,
+                cfg_path,
+                &new_bytes,
+                "test.configure",
+                cfg_path,
+                &action_payload,
+                &format!("Configure and pin tests config at {cfg_path}"),
+                actor,
+                &home,
+                args.opt("approver"),
+                submission,
+            )?;
+
+            Ok(CommandOutput::new(
+                format!(
+                    "Configured and pinned {} ({} suite(s), sha256={})",
+                    cfg_path,
+                    parsed_cfg.suites.len(),
+                    pin.sha256
+                ),
+                json!({
+                    "command": "test.configure",
+                    "path": cfg_path,
+                    "suites": parsed_cfg.suites,
+                    "test_paths": parsed_cfg.test_paths,
+                    "test_inputs_exclude": parsed_cfg.test_inputs_exclude,
+                    "pin": pin,
+                    "receipt": receipt,
+                }),
+            ))
+        }
+        Some("all") => {
+            args.validate(
+                "test all",
+                2,
+                &["goal", "config", "commit", "actor"],
+                &["rerun-failed", "dirty"],
+                false,
+            )?;
+            let goal_id = args.opt("goal");
+            let actor = args.opt("actor").unwrap_or("cli");
+            let rerun_failed = args.has_flag("rerun-failed");
+            let cfg_path = args.opt("config").unwrap_or(".ro/tests.json");
+            let (cfg, _) = load_pinned_tests_config(&engine, cfg_path)?;
+            let git = detect_git_hygiene(engine.workspace_root());
+            let dirty = args.has_flag("dirty") || git.dirty;
+            let commit_sha = args.opt("commit").map(str::to_string).or(git.head_commit);
+
+            let suites_to_run: Vec<TestSuiteConfig> = if rerun_failed {
+                let newest = engine
+                    .test_load_newest_whole_suite_run(goal_id)?
+                    .ok_or_else(|| {
+                        CliError::Core(ro_core::error::CoreError::NotFound {
+                            detail: "no prior whole-suite test run found for --rerun-failed"
+                                .to_string(),
+                        })
+                    })?;
+                let failed_ids: std::collections::BTreeSet<String> = newest
+                    .suites
+                    .iter()
+                    .filter(|s| !s.passed)
+                    .map(|s| s.suite_id.clone())
+                    .collect();
+                if failed_ids.is_empty() {
+                    return Ok(CommandOutput::new(
+                        format!(
+                            "No failed suites in newest run {}; nothing to rerun",
+                            newest.receipt_id
+                        ),
+                        json!({
+                            "command": "test.all",
+                            "rerun_failed": true,
+                            "prior_receipt_id": newest.receipt_id,
+                            "skipped": "no_failed_suites",
+                            "passed": true,
+                            "suites": [],
+                        }),
+                    ));
+                }
+                let selected: Vec<TestSuiteConfig> = cfg
+                    .suites
+                    .iter()
+                    .filter(|s| failed_ids.contains(&s.id))
+                    .cloned()
+                    .collect();
+                if selected.is_empty() {
+                    return Err(CliError::invalid_argument(format!(
+                        "failed suite(s) {:?} from run {} no longer exist in {cfg_path}",
+                        failed_ids, newest.receipt_id
+                    )));
+                }
+                selected
+            } else {
+                cfg.suites.clone()
+            };
+
+            let results =
+                execute_suites_zero_shell(engine.workspace_root(), &suites_to_run, goal_id)?;
+            let all_passed = !results.is_empty() && results.iter().all(|r| r.passed);
+            let kind = if rerun_failed { "rerun_failed" } else { "all" };
+            let (receipt, goal_run) = engine.test_record_run_receipt(
+                kind,
+                goal_id,
+                results.clone(),
+                dirty,
+                commit_sha,
+                actor,
+                if goal_id.is_some() {
+                    Some(&suites_to_run)
+                } else {
+                    None
+                },
+            )?;
+
+            let human = format!(
+                "Test {} {} passed={} dirty={} suites={}",
+                kind,
+                receipt.receipt_id,
+                all_passed,
+                dirty,
+                results.len()
+            );
+            let payload = json!({
+                "command": "test.all",
+                "rerun_failed": rerun_failed,
+                "passed": all_passed,
+                "dirty": dirty,
+                "goal_id": goal_id,
+                "receipt": receipt,
+                "run": goal_run,
+                "suites": results,
+            });
+            if all_passed {
+                Ok(CommandOutput::new(human, payload))
+            } else {
+                Ok(CommandOutput::with_failure(human, payload, 1))
+            }
+        }
+        Some("prune") => {
+            args.validate("test prune", 2, &["goal"], &["dry-run"], false)?;
+            let goal_id = args.opt("goal");
+            let dry_run = args.has_flag("dry-run");
+            let report = engine.test_prune(goal_id, dry_run)?;
+            let human = if dry_run {
+                format!(
+                    "Test prune (dry-run): would_delete={} retained={}",
+                    report.would_delete.len(),
+                    report.retained.len()
+                )
+            } else {
+                format!(
+                    "Test prune: deleted={} retained={}",
+                    report.deleted.len(),
+                    report.retained.len()
+                )
+            };
+            Ok(CommandOutput::new(
+                human,
+                json!({
+                    "command": "test.prune",
+                    "dry_run": report.dry_run,
+                    "goal_id": report.goal_id,
+                    "deleted": report.deleted,
+                    "would_delete": report.would_delete,
+                    "retained": report.retained,
+                }),
+            ))
+        }
         Some("register") => {
             args.validate(
                 "test register",
@@ -3371,7 +3885,7 @@ fn cmd_test(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
             args.validate(
                 "test run",
                 2,
-                &["goal", "actor", "commit", "config"],
+                &["goal", "actor", "commit", "config", "path"],
                 &["dirty"],
                 true,
             )?;
@@ -3389,48 +3903,436 @@ fn cmd_test(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 )));
             }
             let cfg_path = args.opt("config").unwrap_or(".ro/tests.json");
-            let cfg = load_pinned_command_config(&engine, ConfigKind::Tests, cfg_path)?;
-            let (argv, api_key_env) = (cfg.command, cfg.api_key_env);
-
-            let out = run_zero_shell(
+            let (cfg, _) = load_pinned_tests_config(&engine, cfg_path)?;
+            let explicit_paths = args.opt_all("path");
+            let changed_paths = if !explicit_paths.is_empty() {
+                explicit_paths
+            } else {
+                engine.goal_changed_paths(goal_id)?
+            };
+            let resolution = resolve_test_suites(&cfg, &changed_paths);
+            let results = execute_suites_zero_shell(
                 engine.workspace_root(),
-                &argv,
-                api_key_env.as_deref(),
-                &[("RO_GOAL_ID", goal_id.to_string())],
+                &resolution.selected_suites,
+                Some(goal_id),
             )?;
-            let summary = format!(
-                "exit={:?} stdout={}",
-                out.exit_code,
-                out.stdout.trim()
-            );
-            let run_rec = engine.test_record_run(
-                goal_id,
-                out.success,
+            let all_passed = !results.is_empty() && results.iter().all(|r| r.passed);
+            let (receipt, run_rec_opt) = engine.test_record_run_receipt(
+                &resolution.mode,
+                Some(goal_id),
+                results.clone(),
                 dirty,
                 commit_sha,
-                summary,
                 actor,
+                None,
             )?;
+            let run_rec = run_rec_opt.expect("goal_id was Some");
+
+            let agg_exit = if all_passed {
+                results.first().and_then(|r| r.exit_code).or(Some(0))
+            } else {
+                results
+                    .iter()
+                    .find(|r| !r.passed)
+                    .and_then(|r| r.exit_code)
+                    .or(Some(1))
+            };
+            let agg_stdout = results
+                .iter()
+                .map(|r| r.stdout.as_str())
+                .collect::<Vec<_>>()
+                .join("");
+            let agg_stderr = results
+                .iter()
+                .map(|r| r.stderr.as_str())
+                .collect::<Vec<_>>()
+                .join("");
+
             let human = format!(
-                "Test run {} for {} passed={} dirty={}",
-                run_rec.run_id, goal_id, run_rec.passed, run_rec.dirty
+                "Test run {} for {} mode={} passed={} dirty={} suites={}",
+                run_rec.run_id,
+                goal_id,
+                resolution.mode,
+                run_rec.passed,
+                run_rec.dirty,
+                results.len()
             );
             let payload = json!({
                 "command": "test.run",
+                "mode": resolution.mode,
+                "coarse_fallback": resolution.coarse_fallback,
+                "coarse_trigger_paths": resolution.coarse_trigger_paths,
+                "excluded_paths": resolution.excluded_paths,
                 "run": run_rec,
-                "exit_code": out.exit_code,
-                "stdout": out.stdout,
-                "stderr": out.stderr,
+                "receipt": receipt,
+                "suites": results,
+                "exit_code": agg_exit,
+                "stdout": agg_stdout,
+                "stderr": agg_stderr,
             });
-            if out.success {
+            if all_passed {
                 Ok(CommandOutput::new(human, payload))
             } else {
                 Ok(CommandOutput::with_failure(human, payload, 1))
             }
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized test subcommand {other:?}; expected register, list, run"
+            "unrecognized test subcommand {other:?}; expected registry, configure, all, prune, register, list, run"
         ))),
+    }
+}
+
+fn cmd_test_paths(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("set") => {
+            args.validate(
+                "test-paths set",
+                2,
+                &["add", "remove", "config", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
+            let cfg_path = args.opt("config").unwrap_or(".ro/tests.json");
+            let mut adds: Vec<String> = args
+                .opt_all("add")
+                .into_iter()
+                .map(|s| s.trim().to_string())
+                .collect();
+            let mut removes: Vec<String> = args
+                .opt_all("remove")
+                .into_iter()
+                .map(|s| s.trim().to_string())
+                .collect();
+            adds.sort();
+            adds.dedup();
+            removes.sort();
+            removes.dedup();
+            if adds.is_empty() && removes.is_empty() {
+                return Err(CliError::invalid_argument(
+                    "test-paths set requires at least one --add <GLOB> or --remove <GLOB>",
+                ));
+            }
+            for p in adds.iter().chain(removes.iter()) {
+                validate_applies_to_pattern(p)?;
+                if BUILTIN_TEST_PATTERNS.contains(&p.as_str()) {
+                    return Err(CliError::invalid_argument(format!(
+                        "{p:?} is a built-in test pattern and cannot be added or removed"
+                    )));
+                }
+            }
+            for p in &adds {
+                if removes.contains(p) {
+                    return Err(CliError::invalid_argument(format!(
+                        "{p:?} cannot appear in both --add and --remove"
+                    )));
+                }
+            }
+            let (mut cfg, _) = load_pinned_tests_config(&engine, cfg_path)?;
+            let mut set: std::collections::BTreeSet<String> =
+                cfg.test_paths.into_iter().collect();
+            for p in &adds {
+                set.insert(p.clone());
+            }
+            for p in &removes {
+                set.remove(p);
+            }
+            cfg.test_paths = set.into_iter().collect();
+            let new_bytes = serialize_tests_config(&cfg)?;
+            let sig_payload = format!("add={};remove={}", adds.join(","), removes.join(","));
+            let actor = args.opt("actor").unwrap_or("agent");
+            let home = args.resolve_home()?;
+            let submission = parse_approval_submission(args)?;
+            let (pin, receipt) = engine.write_and_pin_config(
+                ConfigKind::Tests,
+                cfg_path,
+                &new_bytes,
+                "test_paths.set",
+                cfg_path,
+                &sig_payload,
+                &format!("Update test_paths in {cfg_path}"),
+                actor,
+                &home,
+                args.opt("approver"),
+                submission,
+            )?;
+            let effective = effective_test_paths(&cfg.test_paths);
+            Ok(CommandOutput::new(
+                format!(
+                    "Updated test_paths in {} ({} effective pattern(s))",
+                    cfg_path,
+                    effective.len()
+                ),
+                json!({
+                    "command": "test-paths.set",
+                    "path": cfg_path,
+                    "builtin": BUILTIN_TEST_PATTERNS,
+                    "repository": cfg.test_paths,
+                    "effective": effective,
+                    "pin": pin,
+                    "receipt": receipt,
+                }),
+            ))
+        }
+        _ => {
+            // Allow optional positional file paths in addition to `--path` and `--goal`.
+            args.validate(
+                "test-paths",
+                usize::MAX,
+                &["goal", "path", "config"],
+                &[],
+                false,
+            )?;
+            let cfg_path = args.opt("config").unwrap_or(".ro/tests.json");
+            let cfg_abs = resolve_rel_path_within_workspace(engine.workspace_root(), cfg_path)?;
+            let maybe_cfg = if cfg_abs.is_file() {
+                Some(load_pinned_tests_config(&engine, cfg_path)?.0)
+            } else {
+                None
+            };
+
+            let mut target_paths = args.opt_all("path");
+            if args.positionals.len() > 1 {
+                target_paths.extend(args.positionals[1..].iter().cloned());
+            }
+            if let Some(gid) = args.opt("goal") {
+                target_paths.extend(engine.goal_changed_paths(gid)?);
+            }
+
+            let repo_patterns = maybe_cfg
+                .as_ref()
+                .map(|c| c.test_paths.clone())
+                .unwrap_or_default();
+            let effective = effective_test_paths(&repo_patterns);
+
+            let resolution = maybe_cfg
+                .as_ref()
+                .filter(|_| !target_paths.is_empty() || args.opt("goal").is_some())
+                .map(|c| resolve_test_suites(c, &target_paths));
+
+            let human = if let Some(ref res) = resolution {
+                let names: Vec<&str> = res
+                    .selected_suites
+                    .iter()
+                    .map(|s| s.id.as_str())
+                    .collect();
+                format!(
+                    "Test paths resolution: mode={} coarse_fallback={} suites=[{}]",
+                    res.mode,
+                    res.coarse_fallback,
+                    names.join(", ")
+                )
+            } else {
+                format!("Test paths ({} effective pattern(s))", effective.len())
+            };
+
+            let mut payload = json!({
+                "command": "test-paths",
+                "source": if maybe_cfg.is_some() { "repository" } else { "built-in" },
+                "builtin": BUILTIN_TEST_PATTERNS,
+                "repository": repo_patterns,
+                "effective": effective,
+            });
+            if let Some(res) = resolution {
+                payload["mode"] = json!(res.mode);
+                payload["coarse_fallback"] = json!(res.coarse_fallback);
+                payload["coarse_trigger_paths"] = json!(res.coarse_trigger_paths);
+                payload["excluded_paths"] = json!(res.excluded_paths);
+                payload["selected_suites"] = json!(res.selected_suites);
+                payload["per_path"] = json!(res.per_path);
+            }
+            Ok(CommandOutput::new(human, payload))
+        }
+    }
+}
+
+fn cmd_test_inputs(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    let engine = open_engine(args, &clock)?;
+    match args.subcommand(1) {
+        Some("set") => {
+            args.validate(
+                "test-inputs set",
+                2,
+                &["add", "remove", "config", "actor", "approver", "proof", "proof-json"],
+                &[],
+                false,
+            )?;
+            let cfg_path = args.opt("config").unwrap_or(".ro/tests.json");
+            let mut adds: Vec<String> = args
+                .opt_all("add")
+                .into_iter()
+                .map(|s| s.trim().to_string())
+                .collect();
+            let mut removes: Vec<String> = args
+                .opt_all("remove")
+                .into_iter()
+                .map(|s| s.trim().to_string())
+                .collect();
+            adds.sort();
+            adds.dedup();
+            removes.sort();
+            removes.dedup();
+            if adds.is_empty() && removes.is_empty() {
+                return Err(CliError::invalid_argument(
+                    "test-inputs set requires at least one --add <GLOB> or --remove <GLOB>",
+                ));
+            }
+            for p in adds.iter().chain(removes.iter()) {
+                validate_applies_to_pattern(p)?;
+                if BUILTIN_TEST_INPUT_EXCLUSIONS.contains(&p.as_str()) {
+                    return Err(CliError::invalid_argument(format!(
+                        "{p:?} is a built-in test-input exclusion and cannot be added or removed"
+                    )));
+                }
+            }
+            for p in &adds {
+                if removes.contains(p) {
+                    return Err(CliError::invalid_argument(format!(
+                        "{p:?} cannot appear in both --add and --remove"
+                    )));
+                }
+            }
+            let (mut cfg, _) = load_pinned_tests_config(&engine, cfg_path)?;
+            let mut set: std::collections::BTreeSet<String> =
+                cfg.test_inputs_exclude.into_iter().collect();
+            for p in &adds {
+                set.insert(p.clone());
+            }
+            for p in &removes {
+                set.remove(p);
+            }
+            cfg.test_inputs_exclude = set.into_iter().collect();
+            let new_bytes = serialize_tests_config(&cfg)?;
+            let sig_payload = format!("add={};remove={}", adds.join(","), removes.join(","));
+            let actor = args.opt("actor").unwrap_or("agent");
+            let home = args.resolve_home()?;
+            let submission = parse_approval_submission(args)?;
+            let (pin, receipt) = engine.write_and_pin_config(
+                ConfigKind::Tests,
+                cfg_path,
+                &new_bytes,
+                "test_inputs.set",
+                cfg_path,
+                &sig_payload,
+                &format!("Update test_inputs_exclude in {cfg_path}"),
+                actor,
+                &home,
+                args.opt("approver"),
+                submission,
+            )?;
+            let effective = effective_test_inputs_exclude(&cfg.test_inputs_exclude);
+            Ok(CommandOutput::new(
+                format!(
+                    "Updated test_inputs_exclude in {} ({} effective glob(s))",
+                    cfg_path,
+                    effective.len()
+                ),
+                json!({
+                    "command": "test-inputs.set",
+                    "path": cfg_path,
+                    "builtin": BUILTIN_TEST_INPUT_EXCLUSIONS,
+                    "repository": cfg.test_inputs_exclude,
+                    "effective": effective,
+                    "pin": pin,
+                    "receipt": receipt,
+                }),
+            ))
+        }
+        None => {
+            args.validate("test-inputs", 1, &["config"], &[], false)?;
+            let cfg_path = args.opt("config").unwrap_or(".ro/tests.json");
+            let cfg_abs = resolve_rel_path_within_workspace(engine.workspace_root(), cfg_path)?;
+            let repo_excludes = if cfg_abs.is_file() {
+                load_pinned_tests_config(&engine, cfg_path)?.0.test_inputs_exclude
+            } else {
+                Vec::new()
+            };
+            let effective = effective_test_inputs_exclude(&repo_excludes);
+            Ok(CommandOutput::new(
+                format!("Test input exclusions ({} effective glob(s))", effective.len()),
+                json!({
+                    "command": "test-inputs",
+                    "builtin": BUILTIN_TEST_INPUT_EXCLUSIONS,
+                    "repository": repo_excludes,
+                    "effective": effective,
+                }),
+            ))
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized test-inputs subcommand {other:?}; expected set or no subcommand"
+        ))),
+    }
+}
+
+fn cmd_hooks(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
+    let clock = SystemClock;
+    match args.subcommand(1) {
+        Some("install") => {
+            args.validate("hooks install", 2, &[], &["force"], false)?;
+            let ws = args.resolve_workspace()?;
+            let force = args.has_flag("force");
+            let current_exe = std::env::current_exe().ok();
+            let now = now_iso8601(&clock);
+            let res = hooks_install(&ws, force, current_exe.as_deref(), &now)?;
+            let human = format!(
+                "Installed {} ro-managed git hook(s) in {}",
+                res.hooks.len(),
+                res.hooks_dir
+            );
+            Ok(CommandOutput::new(
+                human,
+                json!({
+                    "command": "hooks.install",
+                    "hooks_dir": res.hooks_dir,
+                    "hooks": res.hooks,
+                    "chained_pre_push": res.chained_pre_push,
+                    "backups": res.backups,
+                }),
+            ))
+        }
+        Some("run") => {
+            args.validate("hooks run", 2, &["hook", "remote"], &[], false)?;
+            let ws = args.resolve_workspace()?;
+            let hook = args.req_opt("hook")?;
+            let remote = args.opt("remote");
+            let mut stdin_data = String::new();
+            if hook == "pre-push" {
+                use std::io::Read;
+                let _ = std::io::stdin().read_to_string(&mut stdin_data);
+            }
+            let env_vars: Vec<(String, String)> = std::env::vars().collect();
+            let res = hooks_run(&ws, hook, remote, &stdin_data, &env_vars)?;
+            let human = if let Some(ref skip) = res.skipped {
+                format!("Hook {} skipped ({skip})", res.hook)
+            } else if res.passed {
+                format!("Hook {} passed ({} branch(es) checked)", res.hook, res.checked.len())
+            } else {
+                format!("Hook {} failed ({} branch(es) checked)", res.hook, res.checked.len())
+            };
+            let mut payload = json!({
+                "command": "hooks.run",
+                "hook": res.hook,
+                "passed": res.passed,
+                "checked": res.checked,
+            });
+            if let Some(ref skip) = res.skipped {
+                payload["skipped"] = json!(skip);
+            }
+            if res.passed {
+                Ok(CommandOutput::new(human, payload))
+            } else {
+                payload["error"] = hooks_run_error_payload(&res);
+                Ok(CommandOutput::with_failure(human, payload, 1))
+            }
+        }
+        Some(other) => Err(CliError::invalid_argument(format!(
+            "unrecognized hooks subcommand {other:?}; expected install, run"
+        ))),
+        None => Err(CliError::invalid_argument(
+            "missing hooks subcommand; expected install or run",
+        )),
     }
 }
 
@@ -4004,6 +4906,181 @@ fn cmd_models(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 }),
             ))
         }
+        Some("show") => {
+            args.validate("models show", 2, &["role", "config"], &[], false)?;
+            let engine = open_engine(args, &clock)?;
+            let cfg_path = args.opt("config").unwrap_or(".ro/models.json");
+            let (cfg, sha256) = load_and_validate_models_config(&engine, cfg_path)?;
+            if let Some(raw_role) = args.opt("role") {
+                let role = AgentRole::parse(raw_role)?;
+                let filtered: Vec<Value> = cfg
+                    .rungs
+                    .iter()
+                    .filter(|r| r.role == role.as_str())
+                    .enumerate()
+                    .map(|(idx, r)| json!({ "rung_index": idx, "rung": r }))
+                    .collect();
+                let rotate = cfg.rotate.get(role.as_str()).cloned().unwrap_or_default();
+                let human = format!(
+                    "Models role={} ({cfg_path}): {} rung(s)",
+                    role.as_str(),
+                    filtered.len()
+                );
+                return Ok(CommandOutput::new(
+                    human,
+                    json!({
+                        "command": "models.show",
+                        "path": cfg_path,
+                        "sha256": sha256,
+                        "role": role.as_str(),
+                        "rungs": filtered,
+                        "rotate": rotate,
+                        "providers": cfg.providers,
+                    }),
+                ));
+            }
+            let human = format!(
+                "Models ({cfg_path}): {} rung(s), {} provider(s)",
+                cfg.rungs.len(),
+                cfg.providers.len()
+            );
+            Ok(CommandOutput::new(
+                human,
+                json!({
+                    "command": "models.show",
+                    "path": cfg_path,
+                    "sha256": sha256,
+                    "rungs": cfg.rungs,
+                    "rotate": cfg.rotate,
+                    "providers": cfg.providers,
+                }),
+            ))
+        }
+        Some("resolve") => {
+            args.validate(
+                "models resolve",
+                2,
+                &["role", "step", "harness", "config"],
+                &[],
+                false,
+            )?;
+            let engine = open_engine(args, &clock)?;
+            let role = AgentRole::parse(args.req_opt("role")?)?;
+            let step: usize = args
+                .opt("step")
+                .map(|s| {
+                    s.parse::<usize>()
+                        .map_err(|_| CliError::invalid_argument(format!("invalid --step: {s:?}")))
+                })
+                .transpose()?
+                .unwrap_or(0);
+            let harness = args.opt("harness").map(AgentHarness::parse).transpose()?;
+            let cfg_path = args.opt("config").unwrap_or(".ro/models.json");
+            let (cfg, sha256) = load_and_validate_models_config(&engine, cfg_path)?;
+            let ordered = select_rotated_rungs_for_step(&cfg, role, step, harness)?;
+            let (selected_idx, selected_rung) = ordered[0];
+            let ladder: Vec<Value> = ordered
+                .iter()
+                .map(|(idx, r)| {
+                    json!({
+                        "rung_index": idx,
+                        "label": r.display_label(*idx),
+                        "rung": r,
+                    })
+                })
+                .collect();
+            let human = format!(
+                "Resolved role={} step={} -> {} (index={})",
+                role.as_str(),
+                step,
+                selected_rung.display_label(selected_idx),
+                selected_idx
+            );
+            Ok(CommandOutput::new(
+                human,
+                json!({
+                    "command": "models.resolve",
+                    "path": cfg_path,
+                    "sha256": sha256,
+                    "role": role.as_str(),
+                    "step": step,
+                    "rung_index": selected_idx,
+                    "selected": selected_rung,
+                    "ladder": ladder,
+                }),
+            ))
+        }
+        Some("set") => {
+            args.validate(
+                "models set",
+                2,
+                &[
+                    "role",
+                    "provider",
+                    "model",
+                    "rung",
+                    "protocol",
+                    "reasoning",
+                    "config",
+                    "actor",
+                    "approver",
+                    "proof",
+                    "proof-json",
+                ],
+                &[],
+                false,
+            )?;
+            let engine = open_engine(args, &clock)?;
+            let role = args.req_opt("role")?;
+            let provider = args.req_opt("provider")?;
+            let model = args.req_opt("model")?;
+            let rung_index: usize = args
+                .opt("rung")
+                .map(|s| {
+                    s.parse::<usize>()
+                        .map_err(|_| CliError::invalid_argument(format!("invalid --rung: {s:?}")))
+                })
+                .transpose()?
+                .unwrap_or(0);
+            let cfg_path = args.opt("config").unwrap_or(".ro/models.json");
+            let actor = args.opt("actor").unwrap_or("agent");
+            let home = args.resolve_home()?;
+            let submission = parse_approval_submission(args)?;
+            let (updated, pin, receipt) = models_set_rung(
+                &engine,
+                cfg_path,
+                role,
+                rung_index,
+                provider,
+                model,
+                args.opt("protocol"),
+                args.opt("reasoning"),
+                actor,
+                &home,
+                args.opt("approver"),
+                submission,
+            )?;
+            Ok(CommandOutput::new(
+                format!(
+                    "Updated {}[{}] -> harness={} provider={:?} model={:?} (sha256={})",
+                    updated.role,
+                    rung_index,
+                    updated.harness,
+                    updated.provider,
+                    updated.model,
+                    pin.sha256
+                ),
+                json!({
+                    "command": "models.set",
+                    "path": cfg_path,
+                    "role": updated.role,
+                    "rung_index": rung_index,
+                    "rung": updated,
+                    "pin": pin,
+                    "receipt": receipt,
+                }),
+            ))
+        }
         Some("list") | None => {
             args.validate("models list", 2, &["config"], &[], false)?;
             let engine = open_engine(args, &clock)?;
@@ -4032,11 +5109,13 @@ fn cmd_models(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                     "path": cfg_path,
                     "sha256": sha256,
                     "rungs": cfg.rungs,
+                    "rotate": cfg.rotate,
+                    "providers": cfg.providers,
                 }),
             ))
         }
         Some(other) => Err(CliError::invalid_argument(format!(
-            "unrecognized models subcommand {other:?}; expected list, check, probe"
+            "unrecognized models subcommand {other:?}; expected list, show, check, probe, resolve, set"
         ))),
     }
 }
@@ -4048,6 +5127,10 @@ fn cmd_run(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         &[
             "role",
             "harness",
+            "step",
+            "max-steps",
+            "plan",
+            "head",
             "brief",
             "brief-file",
             "goal",
@@ -4065,6 +5148,41 @@ fn cmd_run(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
     let engine = open_engine(args, &clock)?;
     let role = AgentRole::parse(args.opt("role").unwrap_or("coder"))?;
     let harness = args.opt("harness").map(AgentHarness::parse).transpose()?;
+    let base_step: usize = args
+        .opt("step")
+        .map(|s| {
+            s.parse::<usize>()
+                .map_err(|_| CliError::invalid_argument(format!("invalid --step: {s:?}")))
+        })
+        .transpose()?
+        .unwrap_or(0);
+    let explicit_max_steps: Option<usize> = args
+        .opt("max-steps")
+        .map(|s| {
+            let n = s
+                .parse::<usize>()
+                .map_err(|_| CliError::invalid_argument(format!("invalid --max-steps: {s:?}")))?;
+            if n == 0 {
+                return Err(CliError::invalid_argument(
+                    "--max-steps must be at least 1",
+                ));
+            }
+            Ok(n)
+        })
+        .transpose()?;
+
+    let plan_id = args.opt("plan");
+    if plan_id.is_some() && !matches!(role, AgentRole::Advisor | AgentRole::Planner) {
+        return Err(CliError::invalid_argument(format!(
+            "--plan is allowed only for advisor or planner roles (got role={})",
+            role.as_str()
+        )));
+    }
+    let head_rev = args.opt("head");
+    let goal_id = args.opt("goal");
+    let work_id = args.opt("node");
+    let has_explicit_brief = args.opt("brief").is_some() || args.opt("brief-file").is_some();
+
     let brief = if let Some(b) = args.opt("brief") {
         if b.trim().is_empty() {
             return Err(CliError::invalid_argument("--brief must not be empty"));
@@ -4080,14 +5198,136 @@ fn cmd_run(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
         }
         content
     } else {
-        synthesize_run_brief(&engine, role, args.opt("goal"), args.opt("node"))?
+        synthesize_run_brief(&engine, role, goal_id, work_id, plan_id)?
     };
+
+    // Multi-step mode activates when `--max-steps` is explicitly passed, OR when repo default
+    // `max_run_steps` is set and `--goal` is targeted without an explicit one-shot `--brief`.
+    let repo_max_steps = engine.repo_config().ok().and_then(|c| c.defaults.max_run_steps);
+    let multi_step_cap = if let Some(n) = explicit_max_steps {
+        Some(n)
+    } else if !has_explicit_brief && goal_id.is_some() {
+        repo_max_steps
+    } else {
+        None
+    };
+
+    if let Some(max_steps) = multi_step_cap {
+        let mut steps_out = Vec::new();
+        let mut stop_reason = "max_steps_reached".to_string();
+        let mut last_next: Option<Value> = None;
+
+        for offset in 0..max_steps {
+            let next = engine.next(goal_id)?;
+            let next_val = serde_json::to_value(&next).unwrap_or(Value::Null);
+            let is_wait = next.human_authorization_required
+                || matches!(
+                    next.action.as_str(),
+                    "paused" | "blocked" | "awaiting_human" | "accept_goal"
+                );
+            let is_terminal = next.action == "idle"
+                || goal_id.is_some_and(|gid| {
+                    engine
+                        .goal_get(gid)
+                        .ok()
+                        .is_some_and(|v| matches!(v.goal.status, GoalStatus::Accepted | GoalStatus::Cancelled))
+                });
+            if is_wait {
+                stop_reason = "wait_state".to_string();
+                last_next = Some(next_val);
+                break;
+            }
+            if is_terminal {
+                stop_reason = "terminal_state".to_string();
+                last_next = Some(next_val);
+                break;
+            }
+
+            let step_brief = if has_explicit_brief {
+                brief.clone()
+            } else {
+                synthesize_run_brief(&engine, role, goal_id, work_id, plan_id)?
+            };
+            let params = AcpRunParams {
+                role,
+                harness,
+                step: base_step.saturating_add(offset),
+                plan_id,
+                head_rev,
+                goal_id,
+                work_id,
+                brief: &step_brief,
+                config_path: args.opt("config"),
+                endpoint: args.opt("endpoint"),
+                api_key_env: args.opt("api-key-env"),
+                explicit_argv: &args.passthrough,
+                check_readonly_tool: args.opt("check-readonly-tool"),
+                check_readonly_cmd: args.opt("check-readonly-cmd"),
+                dry_run: args.has_flag("dry-run"),
+            };
+            let step_payload = execute_acp_run(&engine, &params)?;
+            let ok = step_payload
+                .get("success")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            steps_out.push(step_payload.clone());
+            if !params.dry_run && !ok {
+                let code = step_payload
+                    .get("exit_code")
+                    .and_then(Value::as_i64)
+                    .filter(|&c| (1..=255).contains(&c))
+                    .unwrap_or(1) as i32;
+                let payload = json!({
+                    "command": "run",
+                    "role": role.as_str(),
+                    "max_steps": max_steps,
+                    "steps_executed": steps_out.len(),
+                    "stop_reason": "step_failed",
+                    "steps": steps_out,
+                });
+                return Ok(CommandOutput::with_failure(
+                    format!(
+                        "Run role={} failed at step {}/{}",
+                        role.as_str(),
+                        steps_out.len(),
+                        max_steps
+                    ),
+                    payload,
+                    code,
+                ));
+            }
+        }
+
+        let human = format!(
+            "Run role={} steps={}/{} stop={}",
+            role.as_str(),
+            steps_out.len(),
+            max_steps,
+            stop_reason
+        );
+        let payload = json!({
+            "command": "run",
+            "role": role.as_str(),
+            "goal_id": goal_id,
+            "plan_id": plan_id,
+            "head": head_rev,
+            "max_steps": max_steps,
+            "steps_executed": steps_out.len(),
+            "stop_reason": stop_reason,
+            "next_action": last_next,
+            "steps": steps_out,
+        });
+        return Ok(CommandOutput::new(human, payload));
+    }
 
     let params = AcpRunParams {
         role,
         harness,
-        goal_id: args.opt("goal"),
-        work_id: args.opt("node"),
+        step: base_step,
+        plan_id,
+        head_rev,
+        goal_id,
+        work_id,
         brief: &brief,
         config_path: args.opt("config"),
         endpoint: args.opt("endpoint"),
@@ -4140,7 +5380,20 @@ fn synthesize_run_brief(
     role: AgentRole,
     goal_id: Option<&str>,
     work_id: Option<&str>,
+    plan_id: Option<&str>,
 ) -> Result<String, CliError> {
+    if let Some(pid) = plan_id {
+        let (plan, _, _) = engine.plan_show(pid)?;
+        let mut lines = vec![
+            format!("Role: {}", role.as_str()),
+            format!("Plan: {} ({})", plan.title, plan.id),
+            format!("Status: {:?}", plan.status),
+        ];
+        if let Some(gid) = goal_id {
+            lines.push(format!("Goal: {gid}"));
+        }
+        return Ok(lines.join("\n"));
+    }
     if let Some(gid) = goal_id {
         let gv = engine.goal_get(gid)?;
         let mut lines = vec![

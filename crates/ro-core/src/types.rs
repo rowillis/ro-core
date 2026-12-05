@@ -1,5 +1,5 @@
 //! Canonical `.ro/` domain records and reports.
-// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4, B-f8c74d39, B-0c6a57cf
+// governs: B-29645faa, B-7e012129, B-74ab0d91, B-945b55cd, B-65bcbba4, B-f8c74d39, B-0c6a57cf, B-a5ec6a00
 
 use std::collections::BTreeMap;
 
@@ -25,6 +25,30 @@ pub struct RepoCapabilities {
     pub contracts: Vec<String>,
 }
 
+/// Repo-level configurable defaults stored in `.ro/repo.json` (governed by `CON-01` proof;
+/// per-goal overrides take precedence when present).
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RepoDefaults {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_retry_limit: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_run_steps: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub require_certification: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub require_test_registry: Option<bool>,
+}
+
+impl RepoDefaults {
+    pub fn is_empty(&self) -> bool {
+        self.default_retry_limit.is_none()
+            && self.max_run_steps.is_none()
+            && self.require_certification.is_none()
+            && self.require_test_registry.is_none()
+    }
+}
+
 /// Canonical repository metadata stored at `.ro/repo.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -38,6 +62,8 @@ pub struct RepoConfig {
     pub default_branch: String,
     #[serde(default)]
     pub capabilities: RepoCapabilities,
+    #[serde(default, skip_serializing_if = "RepoDefaults::is_empty")]
+    pub defaults: RepoDefaults,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -1149,6 +1175,12 @@ pub struct GoalDetail {
     /// Linked defect ID (`B-*` or `BUG-*`) for defect-rooted goals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_defect: Option<String>,
+    /// Per-goal override for certification close-gate requirement (precedes repo default).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub require_certification: Option<bool>,
+    /// Per-goal override for test-registry close-gate requirement (precedes repo default).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub require_test_registry: Option<bool>,
 }
 
 impl GoalDetail {
@@ -1190,6 +1222,8 @@ impl GoalDetail {
             source_plan_id: None,
             source_plan_slice: None,
             from_defect: None,
+            require_certification: None,
+            require_test_registry: None,
         }
     }
 
@@ -1640,4 +1674,135 @@ pub struct BugsReport {
     pub defect_behaviors: Vec<DefectBehaviorRow>,
     pub defect_goals: Vec<DefectGoalRow>,
     pub open_bugs: Vec<BugRecord>,
+}
+
+// ---------------------------------------------------------------------------
+// Batch 2B Slice 4: Multi-suite `.ro/tests.json`, test run receipts, & config set
+// ---------------------------------------------------------------------------
+
+/// Single shell-free test suite entry inside `.ro/tests.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TestSuiteConfig {
+    pub id: String,
+    pub command: Vec<String>,
+    #[serde(default)]
+    pub path_globs: Vec<String>,
+    #[serde(default)]
+    pub fallback_coarse: bool,
+    #[serde(default)]
+    pub api_key_env: Option<String>,
+}
+
+/// Normalized closed representation of `.ro/tests.json` (covering both the multi-suite schema
+/// and the backwards-compatible single-command schema).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TestsConfigFile {
+    pub schema_version: String,
+    pub suites: Vec<TestSuiteConfig>,
+    #[serde(default)]
+    pub test_paths: Vec<String>,
+    #[serde(default)]
+    pub test_inputs_exclude: Vec<String>,
+    /// True when loaded from the backwards-compatible single-command `.ro/tests.json` form.
+    #[serde(skip)]
+    pub normalized_from_legacy_single: bool,
+}
+
+/// Per-path diagnostic produced during targeted vs coarse suite resolution.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PathSuiteMatch {
+    pub path: String,
+    pub matched_suites: Vec<String>,
+    pub is_test_file: bool,
+    pub excluded_from_inputs: bool,
+    pub triggered_coarse_fallback: bool,
+}
+
+/// Deterministic resolution of changed workspace paths against configured `.ro/tests.json` suites.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SuiteResolution {
+    pub mode: String, // "targeted" | "coarse"
+    pub coarse_fallback: bool,
+    pub coarse_trigger_paths: Vec<String>,
+    pub excluded_paths: Vec<String>,
+    pub selected_suites: Vec<TestSuiteConfig>,
+    pub per_path: Vec<PathSuiteMatch>,
+}
+
+/// Captured result of running one shell-free suite command.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SuiteRunResult {
+    pub suite_id: String,
+    pub command: Vec<String>,
+    pub exit_code: Option<i32>,
+    pub passed: bool,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+/// Commit-bound test run receipt persisted under `.ro/test-runs/<receipt_id>.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TestRunReceiptFile {
+    pub schema_version: String,
+    pub receipt_id: String,
+    pub kind: String, // "targeted" | "coarse" | "all" | "rerun_failed"
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal_id: Option<String>,
+    pub passed: bool,
+    pub dirty: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit_sha: Option<String>,
+    pub executed_at: String,
+    pub sequence: u64,
+    #[serde(default)]
+    pub close_gate_standing: bool,
+    pub suites: Vec<SuiteRunResult>,
+}
+
+/// Result of `ro test prune [--goal <G>] [--dry-run]`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TestPruneReport {
+    pub dry_run: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal_id: Option<String>,
+    pub deleted: Vec<String>,
+    pub would_delete: Vec<String>,
+    pub retained: Vec<String>,
+}
+
+/// Closed set of repository default keys supported by `ro config set`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfigSetKey {
+    DefaultRetryLimit,
+    MaxRunSteps,
+    RequireCertification,
+    RequireTestRegistry,
+}
+
+impl ConfigSetKey {
+    pub fn parse(raw: &str) -> Result<Self, CoreError> {
+        match raw {
+            "default_retry_limit" => Ok(Self::DefaultRetryLimit),
+            "max_run_steps" => Ok(Self::MaxRunSteps),
+            "require_certification" => Ok(Self::RequireCertification),
+            "require_test_registry" => Ok(Self::RequireTestRegistry),
+            _ => Err(CoreError::InvalidArgument {
+                detail: format!(
+                    "unrecognized config key {raw:?}; expected one of: default_retry_limit, max_run_steps, require_certification, require_test_registry"
+                ),
+            }),
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::DefaultRetryLimit => "default_retry_limit",
+            Self::MaxRunSteps => "max_run_steps",
+            Self::RequireCertification => "require_certification",
+            Self::RequireTestRegistry => "require_test_registry",
+        }
+    }
 }

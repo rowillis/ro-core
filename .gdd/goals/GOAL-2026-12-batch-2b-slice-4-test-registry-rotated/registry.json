@@ -1,0 +1,636 @@
+{
+  "schema_version": "1.0",
+  "goal_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+  "revision": 8,
+  "digest": "21274a020a6e17e27522d0966b8724fb4e420f8f5420c3179f19a011fd1e19ee",
+  "created_at": "2026-12-05T18:38:31.145Z",
+  "updated_at": "2026-12-05T19:35:12.359Z",
+  "initial_selection": {
+    "by": "agent",
+    "at": "2026-12-05T18:38:31.145Z",
+    "reason": null,
+    "imported_run_id": null,
+    "kind": "agent"
+  },
+  "entries": [
+    {
+      "entry_id": "T-d4fbccfe",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-exec/tests/con03_exec.rs",
+          "crates/ro-exec/tests/con04_pinning_and_endpoints.rs"
+        ],
+        "entry_pattern": "crates/ro-exec/tests/*.rs"
+      },
+      "status": "PASS",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "d8d759622e1b50e78edc60386262c8c071dcf17591b9092b19799f153a03624c",
+      "history": [
+        {
+          "at": "2026-12-05T18:38:31.145Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T18:40:16.221Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T184016Z-7e9ea9e4",
+            "evidence_id": "EVD-0002",
+            "invocation_id": "RUN-20261205T184016Z-7e9ea9e4:inv-2",
+            "commit": "7e9ea9e4ddc582e39f7333c0a4292e55459c3af2",
+            "dirty": false,
+            "inputs_digest": "484a64f0312e864200e25b9359cb63dfea6780b4ac1a4b460ef33fee64290d9a"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T18:59:21.643Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify promoted ETXTBSY and hooks/property suites at 83c7471",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T19:01:16.127Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T190116Z-ed85e4c0",
+            "evidence_id": "EVD-0005",
+            "invocation_id": "RUN-20261205T190116Z-ed85e4c0:inv-2",
+            "commit": "ed85e4c0e04f5c545eaaa44f9cf62e742edc3956",
+            "dirty": false,
+            "inputs_digest": "69ac565ac9125bc2bae352a7c31bac8e04edf5746b6c71eb24f2dde6b0690a0d"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-e305375d",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-core/src/engine.rs"
+        ],
+        "entry_pattern": "crates/ro-core/src/engine.rs"
+      },
+      "status": "PASS",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "176aaf9cca8f14a4fcf30e78c1614413ffd35f40562eecca373d8dad4ba4dff5",
+      "history": [
+        {
+          "at": "2026-12-05T18:38:31.145Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T18:40:16.221Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T184016Z-7e9ea9e4",
+            "evidence_id": "EVD-0002",
+            "invocation_id": "RUN-20261205T184016Z-7e9ea9e4:inv-18",
+            "commit": "7e9ea9e4ddc582e39f7333c0a4292e55459c3af2",
+            "dirty": false,
+            "inputs_digest": "fd365286f74964ddfd13e17d439ee68c7dfe53462a6002ae86e91171b7313364"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T19:33:04.801Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify hooks/core suites after FIND-0005 and FIND-0006 fixes at f510cbb",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T19:35:12.359Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T193512Z-15677dc2",
+            "evidence_id": "EVD-0026",
+            "invocation_id": "RUN-20261205T193512Z-15677dc2:inv-12",
+            "commit": "15677dc22276c0737917c63f0de02f0bba34aecd",
+            "dirty": false,
+            "inputs_digest": "fd365286f74964ddfd13e17d439ee68c7dfe53462a6002ae86e91171b7313364"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-12d562c8",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-cli/tests/ro_cli_e2e.rs"
+        ],
+        "entry_pattern": "crates/ro-cli/tests/*.rs"
+      },
+      "status": "PASS",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "d5897c1dacfe247eeec670849bf5c783c24b92f963e22237a52ec3ab48fe8c01",
+      "history": [
+        {
+          "at": "2026-12-05T18:38:31.145Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T18:40:16.221Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T184016Z-7e9ea9e4",
+            "evidence_id": "EVD-0002",
+            "invocation_id": "RUN-20261205T184016Z-7e9ea9e4:inv-12",
+            "commit": "7e9ea9e4ddc582e39f7333c0a4292e55459c3af2",
+            "dirty": false,
+            "inputs_digest": "406c4817230867a6a47e4d67242c35bfc2b44a00398cd4f542f0654d36bf8a06"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T18:59:21.643Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify promoted ETXTBSY and hooks/property suites at 83c7471",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T19:01:16.127Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T190116Z-ed85e4c0",
+            "evidence_id": "EVD-0005",
+            "invocation_id": "RUN-20261205T190116Z-ed85e4c0:inv-13",
+            "commit": "ed85e4c0e04f5c545eaaa44f9cf62e742edc3956",
+            "dirty": false,
+            "inputs_digest": "e49b7dafe7adf6b88fcced06658bf6e6e1c1ba9c9b302ffeab29319d6fe541d7"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T19:33:04.801Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify hooks/core suites after FIND-0005 and FIND-0006 fixes at f510cbb",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T19:35:12.359Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T193512Z-15677dc2",
+            "evidence_id": "EVD-0026",
+            "invocation_id": "RUN-20261205T193512Z-15677dc2:inv-11",
+            "commit": "15677dc22276c0737917c63f0de02f0bba34aecd",
+            "dirty": false,
+            "inputs_digest": "95bc7590e39b7cbaae3fc0a6a2ba4f9fac7a8cae7d45b4ab531d184293de47b9"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-598020da",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-cli/src/acp.rs"
+        ],
+        "entry_pattern": "crates/ro-cli/src/acp.rs"
+      },
+      "status": "PASS",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "4a043ebb75128608c6a7d17ce2507eedb3d2f6a8312bf30ffc6bb258a628a370",
+      "history": [
+        {
+          "at": "2026-12-05T18:38:31.145Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T18:40:16.221Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T184016Z-7e9ea9e4",
+            "evidence_id": "EVD-0002",
+            "invocation_id": "RUN-20261205T184016Z-7e9ea9e4:inv-16",
+            "commit": "7e9ea9e4ddc582e39f7333c0a4292e55459c3af2",
+            "dirty": false,
+            "inputs_digest": "5ccef851123b1877283c086952522c164a093633275b8faf540dd70b5d9d8044"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-8f1a067a",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-cli/src/args.rs"
+        ],
+        "entry_pattern": "crates/ro-cli/src/args.rs"
+      },
+      "status": "PASS",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "d1cb043322e5042fd4d09a82781f9278c3528c20ec6c4cd614b0d2951fae97dd",
+      "history": [
+        {
+          "at": "2026-12-05T18:38:31.145Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T18:40:16.221Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T184016Z-7e9ea9e4",
+            "evidence_id": "EVD-0002",
+            "invocation_id": "RUN-20261205T184016Z-7e9ea9e4:inv-17",
+            "commit": "7e9ea9e4ddc582e39f7333c0a4292e55459c3af2",
+            "dirty": false,
+            "inputs_digest": "3b155f53f2b3b2d4cedb4d19985144602b68357a95f9c7cf0cc692a0b4aea1bc"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-4d461794",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-integration-tests/tests/adversarial_runner.rs",
+          "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+          "crates/ro-integration-tests/tests/windows_fs.rs"
+        ],
+        "entry_pattern": "crates/ro-integration-tests/tests/*.rs"
+      },
+      "status": "PASS",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "e869953b8cca4517d0ba456ffa1a23707b6f4c5e489a73362aed7854316fceea",
+      "history": [
+        {
+          "at": "2026-12-05T18:38:31.145Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T18:40:16.221Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T184016Z-7e9ea9e4",
+            "evidence_id": "EVD-0002",
+            "invocation_id": "RUN-20261205T184016Z-7e9ea9e4:inv-15",
+            "commit": "7e9ea9e4ddc582e39f7333c0a4292e55459c3af2",
+            "dirty": false,
+            "inputs_digest": "d7b37962e4b9312e26cd538dc52fddb8523afda501c2075a04a4bfcb7ff62aec"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "T-89370f16",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs",
+          "crates/ro-core/tests/batch_2a_minor_findings_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_2_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_1_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_2_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_3_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_4_properties.rs",
+          "crates/ro-core/tests/ro_core_engine.rs"
+        ],
+        "entry_pattern": "crates/ro-core/tests/*.rs"
+      },
+      "status": "PASS",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "eb9d9ad85a658210dec5a05a81cd9ba698025938bb33c9dbb2eb6fad5fdad4e6",
+      "history": [
+        {
+          "at": "2026-12-05T18:56:33.996Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "agent_added",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T19:01:16.127Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T190116Z-ed85e4c0",
+            "evidence_id": "EVD-0005",
+            "invocation_id": "RUN-20261205T190116Z-ed85e4c0:inv-12",
+            "commit": "ed85e4c0e04f5c545eaaa44f9cf62e742edc3956",
+            "dirty": false,
+            "inputs_digest": "1cd3dbc09e20088ff0963c6f6c19e2119e8da47142f9630deaf4dca779513f17"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T19:33:04.801Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify hooks/core suites after FIND-0005 and FIND-0006 fixes at f510cbb",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T19:35:12.359Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T193512Z-15677dc2",
+            "evidence_id": "EVD-0026",
+            "invocation_id": "RUN-20261205T193512Z-15677dc2:inv-10",
+            "commit": "15677dc22276c0737917c63f0de02f0bba34aecd",
+            "dirty": false,
+            "inputs_digest": "344a0a255fa3d02628efc708e035d3fcc0af9218957789f38c4a8da934db6d18"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        }
+      ]
+    }
+  ],
+  "removed": [
+    {
+      "entry_id": "T-6ae44af9",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs",
+          "crates/ro-core/tests/batch_2a_minor_findings_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_2_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_1_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_2_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_3_properties.rs",
+          "crates/ro-core/tests/ro_core_engine.rs"
+        ],
+        "entry_pattern": "crates/ro-core/tests/*.rs"
+      },
+      "status": "REMOVED",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "2290ad705c32f826f972800496ec3fe2bcc5cc877ddb1aadf2bb2d7a9d7c0473",
+      "history": [
+        {
+          "at": "2026-12-05T18:38:31.145Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T18:40:16.221Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T184016Z-7e9ea9e4",
+            "evidence_id": "EVD-0002",
+            "invocation_id": "RUN-20261205T184016Z-7e9ea9e4:inv-11",
+            "commit": "7e9ea9e4ddc582e39f7333c0a4292e55459c3af2",
+            "dirty": false,
+            "inputs_digest": "accfd9ff149fd25c8f8da1768024c4cdc4f6b9e57f3d801d2b9085f43624efa1"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T18:56:45.134Z",
+          "from": "PASS",
+          "to": "REMOVED",
+          "cause": "removed",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Superseded by 10-file group crates/ro-core/tests/*.rs including crates/ro-core/tests/batch_2b_slice_4_properties.rs",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
+    }
+  ]
+}

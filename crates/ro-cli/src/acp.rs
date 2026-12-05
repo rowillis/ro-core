@@ -1,6 +1,6 @@
 //! `CON-03` zero-shell execution, `CON-04` pinned model/test/certify config validation,
 //! endpoint probing, and ACP runner orchestration.
-// governs: B-29645faa, B-c85c32f6, B-74ab0d91, B-65bcbba4
+// governs: B-29645faa, B-c85c32f6, B-74ab0d91, B-65bcbba4, B-a5ec6a00
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,6 +13,7 @@ use ro_core::adversarial::{
     parse_and_validate_adversarial_report, AdversarialBrief, AdversarialRole, ReportParseOutcome,
 };
 pub use ro_core::detect_git_head_sha as detect_git_head_commit;
+use ro_core::engine::slice4::parse_tests_config_value;
 use ro_core::engine::RoEngine;
 use ro_core::is_inside_git_work_tree;
 use ro_core::migrate::{
@@ -20,8 +21,10 @@ use ro_core::migrate::{
     validate_provider_protocol_compat, validate_provider_role_placement, ValidatedAcpProviderDesc,
     ValidatedProviderDesc,
 };
-use ro_core::types::EvidenceVerdict;
-use ro_exec::config_pin::ConfigKind;
+use ro_core::types::{EvidenceVerdict, TestsConfigFile};
+use ro_authority::verifier::ApprovalSubmission;
+use ro_exec::config_pin::{ConfigKind, ConfigPinRecord};
+use suite_contracts::approval::ApprovalReceipt;
 use ro_exec::endpoint::{
     probe_loopback_http, ProbeConfig, ValidatedEndpointUrl, DEFAULT_MAX_PROBE_RESPONSE_BYTES,
     DEFAULT_PROBE_TIMEOUT_SECS,
@@ -358,6 +361,17 @@ pub fn load_pinned_command_config(
     Ok(cfg)
 }
 
+/// Loads, verifies SHA-256 pin, and parses `.ro/tests.json` accepting BOTH the closed multi-suite
+/// schema and the backwards-compatible single-command schema.
+pub fn load_pinned_tests_config(
+    engine: &RoEngine<'_>,
+    rel_path: &str,
+) -> Result<(TestsConfigFile, String), CliError> {
+    let verified = engine.config_verify(ConfigKind::Tests, rel_path)?;
+    let cfg = parse_tests_config_value(&verified.json, rel_path)?;
+    Ok((cfg, verified.sha256))
+}
+
 /// Loads and verifies a pinned `.ro/certification.json`, validating its closed `CertifyMode`.
 pub fn load_pinned_certification_config(
     engine: &RoEngine<'_>,
@@ -550,10 +564,218 @@ pub fn probe_endpoint(
     }
 }
 
+/// Selects ordered rungs `(role_index, &ModelRungConfig)` for `role` and 0-based `step`
+/// wrapped modulo the role's `rotate[role]` length (or the role's ladder length when `rotate`
+/// omits `role`). Preserves `B-c9e94d51`: when `explicit_harness` is `Some`, strictly refuses
+/// mismatches with no fallback.
+// governs: B-19179964
+pub fn select_rotated_rungs_for_step<'a>(
+    cfg: &'a ModelsConfigFile,
+    role: AgentRole,
+    step: usize,
+    explicit_harness: Option<AgentHarness>,
+) -> Result<Vec<(usize, &'a ModelRungConfig)>, CliError> {
+    let role_rungs: Vec<(usize, &'a ModelRungConfig)> = cfg
+        .rungs
+        .iter()
+        .filter(|r| r.role == role.as_str())
+        .enumerate()
+        .collect();
+
+    if let Some(explicit) = explicit_harness {
+        let filtered: Vec<(usize, &'a ModelRungConfig)> = role_rungs
+            .into_iter()
+            .filter(|(_, r)| r.harness == explicit.as_str())
+            .collect();
+        if filtered.is_empty() {
+            return Err(CliError::invalid_argument(format!(
+                "no rung found for role={} harness={} in pinned models config",
+                role.as_str(),
+                explicit.as_str()
+            )));
+        }
+        let start = step % filtered.len();
+        let mut ordered = Vec::with_capacity(filtered.len());
+        for offset in 0..filtered.len() {
+            ordered.push(filtered[(start + offset) % filtered.len()]);
+        }
+        return Ok(ordered);
+    }
+
+    if role_rungs.is_empty() {
+        return Err(CliError::invalid_argument(format!(
+            "no rung found for role={} in pinned models config",
+            role.as_str()
+        )));
+    }
+
+    let start_idx = if let Some(rot) = cfg.rotate.get(role.as_str()) {
+        if rot.is_empty() {
+            return Err(CliError::invalid_argument(format!(
+                "rotate[{:?}] must not be empty",
+                role.as_str()
+            )));
+        }
+        for &idx in rot {
+            if idx >= role_rungs.len() {
+                return Err(CliError::invalid_argument(format!(
+                    "rotate[{:?}] index {} is out of bounds for {} rung(s)",
+                    role.as_str(),
+                    idx,
+                    role_rungs.len()
+                )));
+            }
+        }
+        rot[step % rot.len()]
+    } else {
+        step % role_rungs.len()
+    };
+
+    let mut ordered = Vec::with_capacity(role_rungs.len());
+    for offset in 0..role_rungs.len() {
+        ordered.push(role_rungs[(start_idx + offset) % role_rungs.len()]);
+    }
+    Ok(ordered)
+}
+
+/// Updates a single rung selected by 0-based `rung_index` across `role`'s filtered rungs in
+/// `.ro/models.json`, validates all invariants, writes `.ro/models.json` atomically, and
+/// updates its `CON-04` pin under live `CON-01` proof without altering other roles or rungs.
+#[allow(clippy::too_many_arguments)]
+pub fn models_set_rung(
+    engine: &RoEngine<'_>,
+    cfg_path: &str,
+    raw_role: &str,
+    rung_index: usize,
+    provider: &str,
+    model: &str,
+    raw_protocol: Option<&str>,
+    raw_reasoning: Option<&str>,
+    actor: &str,
+    home_dir: &Path,
+    explicit_approver: Option<&str>,
+    approval: ApprovalSubmission,
+) -> Result<(ModelRungConfig, ConfigPinRecord, ApprovalReceipt), CliError> {
+    let role = AgentRole::parse(raw_role)?;
+    let trimmed_model = model.trim();
+    if trimmed_model.is_empty() {
+        return Err(CliError::invalid_argument("--model must not be empty"));
+    }
+    validate_model_name(trimmed_model, cfg_path)
+        .map_err(|e| CliError::invalid_argument(e.to_string()))?;
+
+    let parsed_protocol = match raw_protocol {
+        Some(p) => Some(RungProtocol::parse(Some(p))?),
+        None => None,
+    };
+    let trimmed_reasoning = match raw_reasoning {
+        Some(r) => {
+            let t = r.trim();
+            if t.is_empty() {
+                return Err(CliError::invalid_argument("--reasoning must not be empty"));
+            }
+            Some(t.to_string())
+        }
+        None => None,
+    };
+
+    let trimmed_provider = provider.trim();
+    if trimmed_provider.is_empty() {
+        return Err(CliError::invalid_argument("--provider must not be empty"));
+    }
+
+    let (mut cfg, _old_sha) = load_and_validate_models_config(engine, cfg_path)?;
+    let matching_indices: Vec<usize> = cfg
+        .rungs
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.role == role.as_str())
+        .map(|(i, _)| i)
+        .collect();
+
+    if rung_index >= matching_indices.len() {
+        return Err(CliError::invalid_argument(format!(
+            "--rung {rung_index} is out of range for role {} ({} rung(s) configured)",
+            role.as_str(),
+            matching_indices.len()
+        )));
+    }
+
+    let global_idx = matching_indices[rung_index];
+    let is_builtin_harness = matches!(
+        trimmed_provider,
+        "claude" | "codex" | "gemini" | "grok" | "acp"
+    );
+    if !is_builtin_harness && !cfg.providers.contains_key(trimmed_provider) {
+        return Err(CliError::invalid_argument(format!(
+            "undeclared provider {trimmed_provider:?} in {cfg_path}; expected built-in harness (claude|codex|gemini|grok|acp) or a declared key in `providers`"
+        )));
+    }
+
+    {
+        let target = &mut cfg.rungs[global_idx];
+        if is_builtin_harness {
+            target.harness = trimmed_provider.to_string();
+            target.provider = None;
+        } else {
+            target.provider = Some(trimmed_provider.to_string());
+        }
+        target.model = Some(trimmed_model.to_string());
+        if let Some(proto) = parsed_protocol {
+            target.protocol = Some(proto.as_str().to_string());
+            if BriefTransport::parse(target.brief_transport.as_deref(), proto).is_err() {
+                target.brief_transport = None;
+            }
+        }
+        if let Some(ref r) = trimmed_reasoning {
+            target.reasoning = Some(r.clone());
+        }
+    }
+
+    // Fail closed before verifying CON-01 proof or writing if provider placement/protocol is invalid.
+    validate_models_config_file(&cfg, cfg_path)?;
+
+    let mut new_bytes = serde_json::to_vec_pretty(&cfg).map_err(|e| {
+        CliError::invalid_argument(format!("failed to serialize updated models config: {e}"))
+    })?;
+    new_bytes.push(b'\n');
+
+    let payload = format!(
+        "{rung_index}:{trimmed_provider}:{trimmed_model}:{}:{}",
+        parsed_protocol.map(|p| p.as_str()).unwrap_or(""),
+        trimmed_reasoning.as_deref().unwrap_or("")
+    );
+    let summary = format!(
+        "Set model rung {}[{}] -> provider={} model={}",
+        role.as_str(),
+        rung_index,
+        trimmed_provider,
+        trimmed_model
+    );
+    let (pin, receipt) = engine.write_and_pin_config(
+        ConfigKind::Models,
+        cfg_path,
+        &new_bytes,
+        "models.set",
+        role.as_str(),
+        &payload,
+        &summary,
+        actor,
+        home_dir,
+        explicit_approver,
+        approval,
+    )?;
+
+    Ok((cfg.rungs[global_idx].clone(), pin, receipt))
+}
+
 /// Parameters for executing an ACP/agent rung via `ro run`.
 pub struct AcpRunParams<'a> {
     pub role: AgentRole,
     pub harness: Option<AgentHarness>,
+    pub step: usize,
+    pub plan_id: Option<&'a str>,
+    pub head_rev: Option<&'a str>,
     pub goal_id: Option<&'a str>,
     pub work_id: Option<&'a str>,
     pub brief: &'a str,
@@ -597,11 +819,31 @@ fn check_readonly_gate(
 }
 
 /// Executes an ACP/agent rung enforcing `CON-03` zero-shell, `CON-04` config pin & endpoint
-/// trust, `6 KiB` soft / `64 KiB` hard brief caps, and unified read-only rung checks.
+/// trust, `6 KiB` soft / `64 KiB` hard brief caps, rotated ladder selection (`--step`),
+/// `--plan` role confinement (`advisor|planner`), detached `--head` checkout, and unconditional
+/// `WorkspaceSnapshot` write confinement for all read-only roles (`readonly_harness_violation`).
 pub fn execute_acp_run(
     engine: &RoEngine<'_>,
     params: &AcpRunParams<'_>,
 ) -> Result<Value, CliError> {
+    if let Some(pid) = params.plan_id {
+        if !matches!(params.role, AgentRole::Advisor | AgentRole::Planner) {
+            return Err(CliError::invalid_argument(format!(
+                "--plan is allowed only for advisor or planner roles (got role={})",
+                params.role.as_str()
+            )));
+        }
+        let _ = engine.plan_show(pid)?;
+    }
+    if let Some(rev) = params.head_rev {
+        let trimmed = rev.trim();
+        if trimmed.is_empty() || trimmed.starts_with('-') {
+            return Err(CliError::invalid_argument(format!(
+                "invalid --head revision {rev:?}"
+            )));
+        }
+    }
+
     let brief_status = check_run_brief_size(params.brief)?;
     let (brief_status_str, brief_bytes) = match brief_status {
         BriefSizeStatus::WithinTarget { bytes } => ("within_target", bytes),
@@ -641,68 +883,48 @@ pub fn execute_acp_run(
 
     let cfg_path = params.config_path.unwrap_or(".ro/models.json");
     let (models_cfg, _sha) = load_and_validate_models_config(engine, cfg_path)?;
-    let rung = match params.harness {
-        Some(explicit) => models_cfg
-            .rungs
-            .iter()
-            .find(|r| r.role == params.role.as_str() && r.harness == explicit.as_str())
-            .ok_or_else(|| {
-                CliError::invalid_argument(format!(
-                    "no rung found for role={} harness={} in pinned models config {}",
-                    params.role.as_str(),
-                    explicit.as_str(),
-                    cfg_path
-                ))
-            })?,
-        None => models_cfg
-            .rungs
-            .iter()
-            .find(|r| r.role == params.role.as_str())
-            .ok_or_else(|| {
-                CliError::invalid_argument(format!(
-                    "no rung found for role={} in pinned models config {}",
-                    params.role.as_str(),
-                    cfg_path
-                ))
-            })?,
-    };
-
-    let resolved_harness = AgentHarness::parse(&rung.harness)?;
-    if params.harness.is_none() {
-        check_readonly_gate(
-            params.role,
-            resolved_harness,
-            params.check_readonly_tool,
-            params.check_readonly_cmd,
-        )?;
-    }
-
-    let protocol = RungProtocol::parse(rung.protocol.as_deref())?;
-    let (resolved_api_key_env, resolved_argv, acp_provider_desc) = resolve_rung_runtime_context(
-        &models_cfg,
-        rung,
-        protocol,
-        engine.workspace_root(),
-        params.brief,
-        cfg_path,
-    )?;
-
-    if resolved_argv.is_empty() {
-        return Err(CliError::invalid_argument(format!(
-            "pinned rung for role={} harness={} in {} has an empty command",
-            params.role.as_str(),
-            resolved_harness.as_str(),
-            cfg_path
-        )));
-    }
+    let ordered_rungs =
+        select_rotated_rungs_for_step(&models_cfg, params.role, params.step, params.harness)?;
 
     if params.dry_run {
+        let (role_idx, rung) = ordered_rungs[0];
+        let resolved_harness = AgentHarness::parse(&rung.harness)?;
+        if params.harness.is_none() {
+            check_readonly_gate(
+                params.role,
+                resolved_harness,
+                params.check_readonly_tool,
+                params.check_readonly_cmd,
+            )?;
+        }
+        let protocol = RungProtocol::parse(rung.protocol.as_deref())?;
+        let (_api_key_env, resolved_argv, _acp_desc) = resolve_rung_runtime_context(
+            &models_cfg,
+            rung,
+            protocol,
+            engine.workspace_root(),
+            params.brief,
+            cfg_path,
+        )?;
+        if resolved_argv.is_empty() {
+            return Err(CliError::invalid_argument(format!(
+                "pinned rung for role={} harness={} in {} has an empty command",
+                params.role.as_str(),
+                resolved_harness.as_str(),
+                cfg_path
+            )));
+        }
         return Ok(json!({
             "role": params.role.as_str(),
             "harness": resolved_harness.as_str(),
             "protocol": protocol.as_str(),
+            "step": params.step,
+            "rung_index": role_idx,
+            "rung": rung.display_label(role_idx),
             "goal_id": params.goal_id,
             "work_id": params.work_id,
+            "plan_id": params.plan_id,
+            "head": params.head_rev,
             "brief_status": brief_status_str,
             "brief_bytes": brief_bytes,
             "dry_run": true,
@@ -710,77 +932,212 @@ pub fn execute_acp_run(
         }));
     }
 
-    let mut ro_vars = vec![
-        ("RO_ACP_PROTOCOL", "1".to_string()),
-        ("RO_ROLE", params.role.as_str().to_string()),
-        ("RO_HARNESS", resolved_harness.as_str().to_string()),
-    ];
-    if let Some(g) = params.goal_id {
-        ro_vars.push(("RO_GOAL_ID", g.to_string()));
-    }
-    if let Some(w) = params.work_id {
-        ro_vars.push(("RO_WORK_ID", w.to_string()));
-    }
+    let run_in_workspace = |target_ws: &Path, resolved_head: Option<&str>| -> Result<Value, CliError> {
+        let is_readonly = params.role.readonly_role().is_some();
+        let mut tried_rungs = Vec::new();
+        let mut last_spawn_err: Option<CliError> = None;
 
-    match protocol {
-        RungProtocol::Exec => {
-            let transport = BriefTransport::parse(rung.brief_transport.as_deref(), protocol)?;
-            let out = run_zero_shell_with_brief(
-                engine.workspace_root(),
-                &resolved_argv,
-                resolved_api_key_env.as_deref(),
-                &ro_vars,
-                transport,
-                params.brief,
-            )?;
+        for (role_idx, rung) in &ordered_rungs {
+            let resolved_harness = AgentHarness::parse(&rung.harness)?;
+            if params.harness.is_none() {
+                check_readonly_gate(
+                    params.role,
+                    resolved_harness,
+                    params.check_readonly_tool,
+                    params.check_readonly_cmd,
+                )?;
+            }
 
-            Ok(json!({
-                "role": params.role.as_str(),
-                "harness": resolved_harness.as_str(),
-                "protocol": protocol.as_str(),
-                "goal_id": params.goal_id,
-                "work_id": params.work_id,
-                "brief_status": brief_status_str,
-                "brief_bytes": brief_bytes,
-                "exit_code": out.exit_code,
-                "success": out.success,
-                "stdout": out.stdout,
-                "stderr": out.stderr,
-            }))
+            let protocol = RungProtocol::parse(rung.protocol.as_deref())?;
+            let (resolved_api_key_env, resolved_argv, acp_provider_desc) =
+                resolve_rung_runtime_context(
+                    &models_cfg,
+                    rung,
+                    protocol,
+                    target_ws,
+                    params.brief,
+                    cfg_path,
+                )?;
+
+            if resolved_argv.is_empty() {
+                return Err(CliError::invalid_argument(format!(
+                    "pinned rung for role={} harness={} in {} has an empty command",
+                    params.role.as_str(),
+                    resolved_harness.as_str(),
+                    cfg_path
+                )));
+            }
+
+            let mut ro_vars = vec![
+                ("RO_ACP_PROTOCOL", "1".to_string()),
+                ("RO_ROLE", params.role.as_str().to_string()),
+                ("RO_HARNESS", resolved_harness.as_str().to_string()),
+                ("RO_RUN_STEP", params.step.to_string()),
+            ];
+            if let Some(g) = params.goal_id {
+                ro_vars.push(("RO_GOAL_ID", g.to_string()));
+            }
+            if let Some(w) = params.work_id {
+                ro_vars.push(("RO_WORK_ID", w.to_string()));
+            }
+            if let Some(p) = params.plan_id {
+                ro_vars.push(("RO_PLAN_ID", p.to_string()));
+            }
+            if let Some(h) = resolved_head {
+                ro_vars.push(("RO_HEAD_COMMIT", h.to_string()));
+            }
+
+            let pre_snapshot = if is_readonly {
+                Some(
+                    WorkspaceSnapshot::capture(target_ws)
+                        .map_err(ro_core::error::CoreError::Exec)?,
+                )
+            } else {
+                None
+            };
+
+            let rung_outcome: Result<Value, CliError> = match protocol {
+                RungProtocol::Exec => {
+                    let transport =
+                        BriefTransport::parse(rung.brief_transport.as_deref(), protocol)?;
+                    run_zero_shell_with_brief(
+                        target_ws,
+                        &resolved_argv,
+                        resolved_api_key_env.as_deref(),
+                        &ro_vars,
+                        transport,
+                        params.brief,
+                    )
+                    .map(|out| {
+                        json!({
+                            "role": params.role.as_str(),
+                            "harness": resolved_harness.as_str(),
+                            "protocol": protocol.as_str(),
+                            "step": params.step,
+                            "rung_index": role_idx,
+                            "rung": rung.display_label(*role_idx),
+                            "goal_id": params.goal_id,
+                            "work_id": params.work_id,
+                            "plan_id": params.plan_id,
+                            "head": resolved_head,
+                            "brief_status": brief_status_str,
+                            "brief_bytes": brief_bytes,
+                            "exit_code": out.exit_code,
+                            "success": out.success,
+                            "stdout": out.stdout,
+                            "stderr": out.stderr,
+                        })
+                    })
+                }
+                RungProtocol::AcpV1 => {
+                    let (acp_res, _) = run_acp_v1_stdio_with_partial_provider(
+                        target_ws,
+                        params.role,
+                        resolved_harness,
+                        &resolved_argv,
+                        resolved_api_key_env.as_deref(),
+                        &ro_vars,
+                        params.brief,
+                        rung.model.as_deref(),
+                        rung.reasoning.as_deref(),
+                        acp_provider_desc.as_ref(),
+                    );
+                    acp_res.map(|acp_out| {
+                        json!({
+                            "role": params.role.as_str(),
+                            "harness": resolved_harness.as_str(),
+                            "protocol": protocol.as_str(),
+                            "step": params.step,
+                            "rung_index": role_idx,
+                            "rung": rung.display_label(*role_idx),
+                            "goal_id": params.goal_id,
+                            "work_id": params.work_id,
+                            "plan_id": params.plan_id,
+                            "head": resolved_head,
+                            "brief_status": brief_status_str,
+                            "brief_bytes": brief_bytes,
+                            "session_id": acp_out["session_id"],
+                            "config_updates": acp_out["config_updates"],
+                            "permission_decisions": acp_out["permission_decisions"],
+                            "notifications": acp_out["notifications"],
+                            "prompt_result": acp_out["prompt_result"],
+                            "text": acp_out["text"],
+                            "exit_code": acp_out["exit_code"],
+                            "success": acp_out["success"],
+                            "stderr": acp_out["stderr"],
+                        })
+                    })
+                }
+            };
+
+            // Unconditionally enforce read-only workspace snapshot integrity BEFORE inspecting
+            // output or propagating rung errors, mapping violations through CoreError::Exec.
+            if let Some(pre) = pre_snapshot {
+                let post = WorkspaceSnapshot::capture(target_ws)
+                    .map_err(ro_core::error::CoreError::Exec)?;
+                pre.verify_unchanged(&post)
+                    .map_err(ro_core::error::CoreError::Exec)?;
+            }
+
+            match rung_outcome {
+                Ok(mut val) => {
+                    if let Some(obj) = val.as_object_mut() {
+                        obj.insert("tried_rungs".to_string(), json!(tried_rungs));
+                    }
+                    return Ok(val);
+                }
+                Err(err) => {
+                    let is_unreachable = match &err {
+                        CliError::Exec(ExecError::Io(_))
+                        | CliError::Core(ro_core::error::CoreError::Exec(ExecError::Io(_))) => true,
+                        CliError::InvalidArgument(msg)
+                            if protocol == RungProtocol::AcpV1
+                                && (msg.contains("closed stdout unexpectedly")
+                                    || msg.contains("closed stdin unexpectedly")) =>
+                        {
+                            true
+                        }
+                        _ => false,
+                    };
+                    if is_unreachable && ordered_rungs.len() > 1 {
+                        tried_rungs.push(json!({
+                            "rung": rung.display_label(*role_idx),
+                            "role_index": role_idx,
+                            "status": "unreachable",
+                            "reason": err.message(),
+                        }));
+                        last_spawn_err = Some(err);
+                        continue;
+                    }
+                    return Err(err);
+                }
+            }
         }
-        RungProtocol::AcpV1 => {
-            let (acp_res, _) = run_acp_v1_stdio_with_partial_provider(
-                engine.workspace_root(),
-                params.role,
-                resolved_harness,
-                &resolved_argv,
-                resolved_api_key_env.as_deref(),
-                &ro_vars,
-                params.brief,
-                rung.model.as_deref(),
-                rung.reasoning.as_deref(),
-                acp_provider_desc.as_ref(),
-            );
-            let acp_out = acp_res?;
-            Ok(json!({
-                "role": params.role.as_str(),
-                "harness": resolved_harness.as_str(),
-                "protocol": protocol.as_str(),
-                "goal_id": params.goal_id,
-                "work_id": params.work_id,
-                "brief_status": brief_status_str,
-                "brief_bytes": brief_bytes,
-                "session_id": acp_out["session_id"],
-                "config_updates": acp_out["config_updates"],
-                "permission_decisions": acp_out["permission_decisions"],
-                "notifications": acp_out["notifications"],
-                "prompt_result": acp_out["prompt_result"],
-                "text": acp_out["text"],
-                "exit_code": acp_out["exit_code"],
-                "success": acp_out["success"],
-                "stderr": acp_out["stderr"],
-            }))
+
+        if let Some(err) = last_spawn_err {
+            return Err(CliError::coded(
+                "all_rungs_unreachable",
+                format!(
+                    "all {} rung(s) for role={} were unreachable; last error: {}",
+                    ordered_rungs.len(),
+                    params.role.as_str(),
+                    err.message()
+                ),
+                Some(json!({ "tried_rungs": tried_rungs })),
+            ));
         }
+        Err(CliError::invalid_argument(format!(
+            "no rung executed for role={}",
+            params.role.as_str()
+        )))
+    };
+
+    if let Some(rev) = params.head_rev {
+        with_detached_git_worktree(engine.workspace_root(), rev, |target_ws, resolved_sha| {
+            run_in_workspace(target_ws, Some(resolved_sha))
+        })
+    } else {
+        run_in_workspace(engine.workspace_root(), None)
     }
 }
 
@@ -3396,5 +3753,355 @@ mod tests {
             deny_resp["result"]["errorCode"],
             "readonly_harness_violation"
         );
+    }
+
+    #[test]
+    fn slice4_rotated_step_selection_readonly_guard_plan_guard_and_models_set() {
+        use ro_authority::keystore::{
+            generate_nonce, sign_authority_policy, sign_person_token, EncryptedFileKeyStore,
+            KeyStore,
+        };
+        use ro_authority::verifier::AuthorityVerifier;
+        use ro_core::clock::{Clock, SystemClock};
+        use ro_core::engine::slice4::models_set_action_digest;
+        use ro_core::types::RepoCapabilities;
+        use ro_exec::config_pin::compute_sha256_digest;
+        use suite_contracts::approval::{ApprovalProof, AuthorityPolicy, SoDMode};
+        use suite_contracts::CONTRACT_SCHEMA_VERSION;
+        use tempfile::TempDir;
+
+        // 1. 0-based --step rotation wrapping modulo rotate[role] and ladder length
+        let cfg = ModelsConfigFile {
+            schema_version: Some("1.0".into()),
+            rungs: vec![
+                ModelRungConfig {
+                    id: Some("adv-0".into()),
+                    role: "advisor".into(),
+                    harness: "claude".into(),
+                    provider: None,
+                    protocol: Some("exec".into()),
+                    model: Some("m0".into()),
+                    reasoning: None,
+                    brief_transport: Some("stdin".into()),
+                    endpoint: None,
+                    api_key_env: None,
+                    command: vec!["true".into()],
+                },
+                ModelRungConfig {
+                    id: Some("adv-1".into()),
+                    role: "advisor".into(),
+                    harness: "codex".into(),
+                    provider: None,
+                    protocol: Some("exec".into()),
+                    model: Some("m1".into()),
+                    reasoning: None,
+                    brief_transport: Some("stdin".into()),
+                    endpoint: None,
+                    api_key_env: None,
+                    command: vec!["true".into()],
+                },
+                ModelRungConfig {
+                    id: Some("cod-0".into()),
+                    role: "coder".into(),
+                    harness: "claude".into(),
+                    provider: None,
+                    protocol: Some("exec".into()),
+                    model: Some("c0".into()),
+                    reasoning: None,
+                    brief_transport: Some("stdin".into()),
+                    endpoint: None,
+                    api_key_env: None,
+                    command: vec!["true".into()],
+                },
+                ModelRungConfig {
+                    id: Some("cod-1".into()),
+                    role: "coder".into(),
+                    harness: "gemini".into(),
+                    provider: None,
+                    protocol: Some("exec".into()),
+                    model: Some("c1".into()),
+                    reasoning: None,
+                    brief_transport: Some("stdin".into()),
+                    endpoint: None,
+                    api_key_env: None,
+                    command: vec!["true".into()],
+                },
+            ],
+            rotate: BTreeMap::from([("advisor".into(), vec![1, 0])]),
+            providers: BTreeMap::new(),
+        };
+
+        // advisor has rotate=[1, 0]: step 0 -> idx 1, step 1 -> idx 0, step 2 -> idx 1
+        assert_eq!(select_rotated_rungs_for_step(&cfg, AgentRole::Advisor, 0, None).unwrap()[0].0, 1);
+        assert_eq!(select_rotated_rungs_for_step(&cfg, AgentRole::Advisor, 1, None).unwrap()[0].0, 0);
+        assert_eq!(select_rotated_rungs_for_step(&cfg, AgentRole::Advisor, 2, None).unwrap()[0].0, 1);
+
+        // coder has no rotate entry: step wraps modulo ladder len (2)
+        assert_eq!(select_rotated_rungs_for_step(&cfg, AgentRole::Coder, 0, None).unwrap()[0].0, 0);
+        assert_eq!(select_rotated_rungs_for_step(&cfg, AgentRole::Coder, 1, None).unwrap()[0].0, 1);
+        assert_eq!(select_rotated_rungs_for_step(&cfg, AgentRole::Coder, 2, None).unwrap()[0].0, 0);
+
+        // Explicit --harness preserves B-c9e94d51 non-fallback
+        assert_eq!(
+            select_rotated_rungs_for_step(&cfg, AgentRole::Coder, 0, Some(AgentHarness::Grok))
+                .unwrap_err()
+                .code_str(),
+            "invalid_argument"
+        );
+
+        // 2. models_set_rung selects 0-based index across role's filtered rungs (NOT rotate[role]),
+        // maps built-in harnesses vs custom providers, refuses invalid inputs, and atomically pins.
+        let ws = TempDir::new().unwrap();
+        let home = TempDir::new().unwrap();
+        let clock = SystemClock;
+        let now = clock.now_unix_secs();
+        let engine = RoEngine::init(
+            ws.path(),
+            "repo",
+            Some("repo".into()),
+            RepoCapabilities::default(),
+            &clock,
+        )
+        .unwrap();
+        let ks = EncryptedFileKeyStore::new(home.path().join(".ro/keys"), "pw");
+        let pub_key = ks.generate_key("alice").unwrap();
+        let mut policy = AuthorityPolicy {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            repo_id: "repo".into(),
+            sod_mode: SoDMode::Regulated,
+            trusted_approver_keys: BTreeMap::from([("alice".into(), pub_key)]),
+            trusted_suite_issuer_keys: BTreeMap::new(),
+            four_eyes_roles: BTreeMap::new(),
+            policy_signature_hex: String::new(),
+        };
+        sign_authority_policy(&ks, "alice", &mut policy).unwrap();
+        let verifier =
+            AuthorityVerifier::from_home_dir(engine.store(), "repo", home.path(), &clock).unwrap();
+        verifier.enable_regulated(&policy, true).unwrap();
+
+        let sign_raw = |action: &str, subject: &str, payload: &str| {
+            let dig = ro_authority::digest::compute_action_digest(action, subject, payload.as_bytes());
+            let tok = sign_person_token(
+                &ks,
+                "alice",
+                "alice",
+                "lead",
+                dig,
+                now,
+                now + 600,
+                generate_nonce(),
+            )
+            .unwrap();
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(tok))
+        };
+
+        // Write & pin models.json with a custom provider + 2 advisor rungs (rotate=[1,0]) + 1 coder rung
+        let mut init_cfg = cfg.clone();
+        init_cfg.providers.insert(
+            "custom-acp".into(),
+            json!({
+                "protocol": "acp",
+                "command": "true",
+                "permissions": { "read_only": "plan", "workspace_write": "accept-edits" },
+                "usage": "acp"
+            }),
+        );
+        let init_bytes = serde_json::to_vec_pretty(&init_cfg).unwrap();
+        fs::write(ws.path().join(".ro/models.json"), &init_bytes).unwrap();
+        let init_sha = compute_sha256_digest(&init_bytes);
+        engine
+            .config_pin(
+                ConfigKind::Models,
+                ".ro/models.json",
+                "agent",
+                home.path(),
+                sign_raw("config.pin", "models", &init_sha),
+            )
+            .unwrap();
+
+        // Out-of-range --rung fails with invalid_argument
+        let err = models_set_rung(
+            &engine,
+            ".ro/models.json",
+            "advisor",
+            2,
+            "claude",
+            "new-m",
+            None,
+            None,
+            "agent",
+            home.path(),
+            Some("alice"),
+            ApprovalSubmission::InteractiveTty { approver_id: "alice".into() },
+        )
+        .unwrap_err();
+        assert_eq!(err.code_str(), "invalid_argument");
+
+        // Undeclared provider fails with invalid_argument
+        let err = models_set_rung(
+            &engine,
+            ".ro/models.json",
+            "advisor",
+            0,
+            "undeclared_prov",
+            "new-m",
+            None,
+            None,
+            "agent",
+            home.path(),
+            Some("alice"),
+            ApprovalSubmission::InteractiveTty { approver_id: "alice".into() },
+        )
+        .unwrap_err();
+        assert_eq!(err.code_str(), "invalid_argument");
+
+        // Unknown protocol fails with invalid_argument
+        let err = models_set_rung(
+            &engine,
+            ".ro/models.json",
+            "advisor",
+            0,
+            "claude",
+            "new-m",
+            Some("grpc"),
+            None,
+            "agent",
+            home.path(),
+            Some("alice"),
+            ApprovalSubmission::InteractiveTty { approver_id: "alice".into() },
+        )
+        .unwrap_err();
+        assert_eq!(err.code_str(), "invalid_argument");
+
+        // Update advisor rung 0 (filtered index 0, NOT rotate[advisor][0]=1!) to custom_acp + acp-v1
+        let dig = models_set_action_digest("advisor", 0, "custom-acp", "model-x", Some("acp-v1"), Some("high"));
+        let tok = sign_person_token(
+            &ks, "alice", "alice", "lead", dig, now, now + 600, generate_nonce(),
+        ).unwrap();
+        let (updated, _pin, _rcpt) = models_set_rung(
+            &engine,
+            ".ro/models.json",
+            "advisor",
+            0,
+            "custom-acp",
+            "model-x",
+            Some("acp-v1"),
+            Some("high"),
+            "agent",
+            home.path(),
+            Some("alice"),
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(tok)),
+        )
+        .unwrap();
+        assert_eq!(updated.id.as_deref(), Some("adv-0"));
+        assert_eq!(updated.provider.as_deref(), Some("custom-acp"));
+        assert_eq!(updated.model.as_deref(), Some("model-x"));
+        assert_eq!(updated.protocol.as_deref(), Some("acp-v1"));
+        assert_eq!(updated.reasoning.as_deref(), Some("high"));
+
+        // Verify CON-04 pin updated cleanly and other rungs untouched
+        let (reloaded, _) = load_and_validate_models_config(&engine, ".ro/models.json").unwrap();
+        assert_eq!(reloaded.rungs[0].provider.as_deref(), Some("custom-acp"));
+        assert_eq!(reloaded.rungs[1].model.as_deref(), Some("m1"));
+        assert_eq!(reloaded.rungs[2].model.as_deref(), Some("c0"));
+
+        // Built-in harness maps to harness=<PROV>, provider=None
+        let dig2 = models_set_action_digest("advisor", 0, "gemini", "gemini-pro", Some("exec"), None);
+        let tok2 = sign_person_token(
+            &ks, "alice", "alice", "lead", dig2, now, now + 600, generate_nonce(),
+        ).unwrap();
+        let (updated2, _, _) = models_set_rung(
+            &engine,
+            ".ro/models.json",
+            "advisor",
+            0,
+            "gemini",
+            "gemini-pro",
+            Some("exec"),
+            None,
+            "agent",
+            home.path(),
+            Some("alice"),
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(tok2)),
+        )
+        .unwrap();
+        assert_eq!(updated2.harness, "gemini");
+        assert_eq!(updated2.provider, None);
+
+        // 3. Read-only role workspace write aborts with readonly_harness_violation via CoreError::Exec
+        #[cfg(unix)]
+        {
+            let (mut ro_cfg, _) = load_and_validate_models_config(&engine, ".ro/models.json").unwrap();
+            // `touch rogue.txt` is NOT a shell wrapper and mutates workspace on Unix!
+            ro_cfg.rungs[0].command = vec!["touch".into(), "rogue.txt".into()];
+            ro_cfg.rungs[0].protocol = Some("exec".into());
+            ro_cfg.rungs[0].brief_transport = Some("stdin".into());
+            ro_cfg.rotate.remove("advisor");
+            let ro_bytes = serde_json::to_vec_pretty(&ro_cfg).unwrap();
+            fs::write(ws.path().join(".ro/models.json"), &ro_bytes).unwrap();
+            let ro_sha = compute_sha256_digest(&ro_bytes);
+            engine
+                .config_pin(
+                    ConfigKind::Models,
+                    ".ro/models.json",
+                    "agent",
+                    home.path(),
+                    sign_raw("config.pin", "models", &ro_sha),
+                )
+                .unwrap();
+
+            let err = execute_acp_run(
+                &engine,
+                &AcpRunParams {
+                    role: AgentRole::Advisor,
+                    harness: None,
+                    step: 0,
+                    plan_id: None,
+                    head_rev: None,
+                    goal_id: None,
+                    work_id: None,
+                    brief: "inspect repo",
+                    config_path: None,
+                    endpoint: None,
+                    api_key_env: None,
+                    explicit_argv: &[],
+                    check_readonly_tool: None,
+                    check_readonly_cmd: None,
+                    dry_run: false,
+                },
+            )
+            .unwrap_err();
+            assert_eq!(err.code_str(), "readonly_harness_violation");
+            assert!(matches!(
+                err,
+                CliError::Core(ro_core::error::CoreError::Exec(
+                    ExecError::ReadonlyHarnessViolation { .. }
+                ))
+            ));
+        }
+
+        // 4. --plan refused for coder role
+        let plan_err = execute_acp_run(
+            &engine,
+            &AcpRunParams {
+                role: AgentRole::Coder,
+                harness: None,
+                step: 0,
+                plan_id: Some("PLAN-1"),
+                head_rev: None,
+                goal_id: None,
+                work_id: None,
+                brief: "work",
+                config_path: None,
+                endpoint: None,
+                api_key_env: None,
+                explicit_argv: &[],
+                check_readonly_tool: None,
+                check_readonly_cmd: None,
+                dry_run: true,
+            },
+        )
+        .unwrap_err();
+        assert_eq!(plan_err.code_str(), "invalid_argument");
     }
 }

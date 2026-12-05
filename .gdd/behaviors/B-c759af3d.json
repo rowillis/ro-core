@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "id": "B-c759af3d",
+  "statement": "ro-exec and parity_32_1_3 retry transient ExecutableFileBusy (ETXTBSY, Unix errno 26 excluding Windows error 26) subprocess spawn errors up to 5 retries (6 total attempts) with bounded exponential backoff via an injectable fault/sleep seam, recovering cleanly within the cap, terminating cleanly with Err on exhaustion, and failing fast on attempt 1 for non-ETXTBSY errors.",
+  "status": "active",
+  "applies_to": ["crates/ro-exec/src/runner.rs","crates/ro-integration-tests/tests/parity_32_1_3.rs"],
+  "creation": {
+    "at": "2026-12-05T18:32:49.145Z",
+    "head_commit": "d3b173444a6638a5b5930c2658e0c343b8d3b336",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:b60b5e3fbd000c7e0ca6edd962cc0ea910c34161785b5f749d32a1d75d5c888e",
+    "declarations": []
+  },
+  "supports": ["O-de55f027"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-exec/src/runner.rs",
+      "why": "Rust source not declaration-parsed by controller; is_etxtbsy, etxtbsy_backoff_delay, retry_on_etxtbsy_with_seam, and ZeroShellRunner ETXTBSY retries anchored at file grain."
+    },
+    {
+      "path": "crates/ro-integration-tests/tests/parity_32_1_3.rs",
+      "why": "Rust integration test file; wraps all staged binary spawns with retry_on_etxtbsy and verifies bounded ETXTBSY recovery and cap exhaustion via injectable seam."
+    }
+  ],
+  "created_at": "2026-12-05T18:32:49.145Z",
+  "updated_at": "2026-12-05T18:32:49.145Z"
+}

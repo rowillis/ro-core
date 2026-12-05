@@ -33,7 +33,7 @@ use crate::types::{
     validate_safe_id, BugRecord, EvaluationAssessment, EvaluationDimension, GoalView,
     IdeaAssumption, IdeaEvaluation, IdeaOption, IdeaQuestion, IdeaQuestionStatus, IdeaRecord,
     IdeaStatus, LifecycleStatus, OutcomeRecord, PlanDisposition, PlanRecord, PlanSliceAction,
-    PlanSliceState, PlanStatus, WorkItemRecord, WorkItemStatus, DEFAULT_WORK_RETRY_LIMIT,
+    PlanSliceState, PlanStatus, WorkItemRecord, WorkItemStatus,
 };
 
 #[derive(Debug, Default, Clone)]
@@ -2000,6 +2000,7 @@ impl<'a> RoEngine<'a> {
             self.validate_plan_preserves_not_retired(&parsed.preserves)?;
 
             let now = now_iso8601(self.clock);
+            let default_retry_limit = self.effective_default_retry_limit();
             let mut prepared = Vec::with_capacity(target_slices.len());
             let mut planned_goal_ids = BTreeSet::new();
 
@@ -2055,7 +2056,7 @@ impl<'a> RoEngine<'a> {
                         block_reason: None,
                         fail_reason: None,
                         retry_count: 0,
-                        retry_limit: DEFAULT_WORK_RETRY_LIMIT,
+                        retry_limit: default_retry_limit,
                         superseded_by: None,
                         created_at: now.clone(),
                         updated_at: now.clone(),
@@ -2377,6 +2378,7 @@ impl<'a> RoEngine<'a> {
                 });
             }
             let now = now_iso8601(self.clock);
+            let default_retry_limit = self.effective_default_retry_limit();
             let mut work_items = Vec::new();
             for (idx, w) in work_list
                 .items
@@ -2399,7 +2401,7 @@ impl<'a> RoEngine<'a> {
                     block_reason: None,
                     fail_reason: None,
                     retry_count: 0,
-                    retry_limit: DEFAULT_WORK_RETRY_LIMIT,
+                    retry_limit: default_retry_limit,
                     superseded_by: None,
                     created_at: now.clone(),
                     updated_at: now.clone(),
