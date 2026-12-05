@@ -1142,6 +1142,162 @@
       },
       "created_at": "2026-12-05T17:55:33.426Z",
       "updated_at": "2026-12-05T17:55:33.426Z"
+    },
+    {
+      "id": "FIND-0009",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-3-durable-idea-three: **Duplicate UAX #15 Unicode NFC tables (`structural_debt` / reuse)** — [crates/ro-store/src/unicode_nfc.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-store/src/unicode_nfc.rs#L1-L3520) duplicates the ~3,500-line Unicode 13.0.0 `DECOMP`/`CCC`/`COMPOSE` tables and `to_nfc` implementation already present in [crates/ro-core/src/unicode_nfc.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/unicode_nfc.rs#L1-L3514). Because `ro-core` depends on `ro-store`, `ro-core::unicode_nfc` can re-export `ro_store::unicode_nfc` in a follow-up cleanup without touching `unicode_nfd.rs`. **Effort to fix**: Trivial (~10 min; re-export `ro_store::unicode_nfc` from `crates/ro-core/src/unicode_nfc.rs` while preserving `B-b2d1516b` anchor and running `ro-core` tests). Reproducing command: `diff -u crates/ro-core/src/unicode_nfc.rs crates/ro-store/src/unicode_nfc.rs | head -n 40`",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "**Duplicate UAX #15 Unicode NFC tables (`structural_debt` / reuse)** — [crates/ro-store/src/unicode_nfc.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-store/src/unicode_nfc.rs#L1-L3520) duplicates the ~3,500-line Unicode 13.0.0 `DECOMP`/`CCC`/`COMPOSE` tables and `to_nfc` implementation already present in [crates/ro-core/src/unicode_nfc.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/unicode_nfc.rs#L1-L3514). Because `ro-core` depends on `ro-store`, `ro-core::unicode_nfc` can re-export `ro_store::unicode_nfc` in a follow-up cleanup without touching `unicode_nfd.rs`. **Effort to fix**: Trivial (~10 min; re-export `ro_store::unicode_nfc` from `crates/ro-core/src/unicode_nfc.rs` while preserving `B-b2d1516b` anchor and running `ro-core` tests). Reproducing command: `diff -u crates/ro-core/src/unicode_nfc.rs crates/ro-store/src/unicode_nfc.rs | head -n 40`",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+          "round": 1,
+          "transcript_fingerprint": "sha256:4ed67a189243cb119bd98780be67c426a16616b673b966a905dc26002e2be63d"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T18:04:58.710Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T18:04:58.710Z",
+      "updated_at": "2026-12-05T18:04:58.710Z"
+    },
+    {
+      "id": "FIND-0010",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-3-durable-idea-three: **`plan_show` reports `approval_state: \"current\"` when an `Approved` plan's paired `.md` file is missing** — In [crates/ro-core/src/engine/slice3.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/engine/slice3.rs#L1324-L1339), if `rec.status == PlanStatus::Approved && rec.approved_v1_digest.is_some()` and `.ro/plans/<id>.md` has been deleted (`live_digest` is `None`), `plan_show` falls through to the final `else` branch and returns `\"current\"` rather than `\"stale\"` or an error (all mutating commands and `ro next` still fail closed with `invalid_state_transition`). **Effort to fix**: Trivial (~10 min; return `\"stale\"` or error in `plan_show` when `rec.markdown_path.is_some() && live_digest.is_none()` plus 1 unit test). Reproducing command: `rm .ro/plans/<PLAN-ID>.md && ro plan show --plan <PLAN-ID> --json`",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "**`plan_show` reports `approval_state: \"current\"` when an `Approved` plan's paired `.md` file is missing** — In [crates/ro-core/src/engine/slice3.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/engine/slice3.rs#L1324-L1339), if `rec.status == PlanStatus::Approved && rec.approved_v1_digest.is_some()` and `.ro/plans/<id>.md` has been deleted (`live_digest` is `None`), `plan_show` falls through to the final `else` branch and returns `\"current\"` rather than `\"stale\"` or an error (all mutating commands and `ro next` still fail closed with `invalid_state_transition`). **Effort to fix**: Trivial (~10 min; return `\"stale\"` or error in `plan_show` when `rec.markdown_path.is_some() && live_digest.is_none()` plus 1 unit test). Reproducing command: `rm .ro/plans/<PLAN-ID>.md && ro plan show --plan <PLAN-ID> --json`",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+          "round": 1,
+          "transcript_fingerprint": "sha256:4ed67a189243cb119bd98780be67c426a16616b673b966a905dc26002e2be63d"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T18:04:58.710Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T18:04:58.710Z",
+      "updated_at": "2026-12-05T18:04:58.710Z"
+    },
+    {
+      "id": "FIND-0011",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-3-durable-idea-three: **`migrate_from_gdd` fallback on malformed `.gdd/plans/*.md` can leave an unparseable `Approved` plan that breaks `ro next`** — In [crates/ro-core/src/migrate.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/migrate.rs#L982-L1020), when a legacy `.gdd/plans/<name>.md` fails `parse_plan_markdown`, `stage_plans` imports it as `PlanStatus::Approved` with `goal_id: None` and `markdown_path: Some(\".ro/plans/<name>\")`; subsequent `ro next` calls invoke `parse_plan_markdown` in `collect_plan_slices_pending` and refuse `schema_violation` (real GDD `32.1.3` plans with `Plan: <name>\\n===` parse cleanly). **Effort to fix**: Small (~15 min; fail closed with `migration_source_invalid` or mark legacy non-plan markdown as non-paired/archived in `stage_plans` + 1 regression test). Reproducing command: `mkdir -p /tmp/ws/.gdd/plans && printf '# Legacy Note\\n' > /tmp/ws/.gdd/plans/legacy.md && ro --workspace /tmp/ws migrate-from-gdd && ro --workspace /tmp/ws next --json`",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "**`migrate_from_gdd` fallback on malformed `.gdd/plans/*.md` can leave an unparseable `Approved` plan that breaks `ro next`** — In [crates/ro-core/src/migrate.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/migrate.rs#L982-L1020), when a legacy `.gdd/plans/<name>.md` fails `parse_plan_markdown`, `stage_plans` imports it as `PlanStatus::Approved` with `goal_id: None` and `markdown_path: Some(\".ro/plans/<name>\")`; subsequent `ro next` calls invoke `parse_plan_markdown` in `collect_plan_slices_pending` and refuse `schema_violation` (real GDD `32.1.3` plans with `Plan: <name>\\n===` parse cleanly). **Effort to fix**: Small (~15 min; fail closed with `migration_source_invalid` or mark legacy non-plan markdown as non-paired/archived in `stage_plans` + 1 regression test). Reproducing command: `mkdir -p /tmp/ws/.gdd/plans && printf '# Legacy Note\\n' > /tmp/ws/.gdd/plans/legacy.md && ro --workspace /tmp/ws migrate-from-gdd && ro --workspace /tmp/ws next --json`",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+          "round": 1,
+          "transcript_fingerprint": "sha256:4ed67a189243cb119bd98780be67c426a16616b673b966a905dc26002e2be63d"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T18:04:58.710Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T18:04:58.710Z",
+      "updated_at": "2026-12-05T18:04:58.710Z"
+    },
+    {
+      "id": "FIND-0012",
+      "type": "finding",
+      "title": "Minor finding, answered round 1 of GOAL-2026-12-batch-2b-slice-3-durable-idea-three: **`idea_capture` does not check existing ideas' `former_ids` before accepting an ID** — In [crates/ro-core/src/engine.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/engine.rs#L903-L906), unlike `idea_rename` ([crates/ro-core/src/engine/slice3.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/engine/slice3.rs#L843-L852)), `idea_capture` only checks `ensure_json_record_absent`, allowing a newly captured idea to reuse a renamed idea's former ID. **Effort to fix**: Trivial (~10 min; scan `idea_list()` for `former_ids` collision under `.store.lock` in `idea_capture` + 1 unit test). Reproducing command: `ro idea capture --id IDEA-OLD --title \"Old\" && ro idea rename --id IDEA-OLD --to IDEA-NEW && ro idea capture --id IDEA-OLD --title \"Colliding\"`",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "**`idea_capture` does not check existing ideas' `former_ids` before accepting an ID** — In [crates/ro-core/src/engine.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/engine.rs#L903-L906), unlike `idea_rename` ([crates/ro-core/src/engine/slice3.rs](file:///Users/rodneywillis/development/ro-core-b2b-s3/crates/ro-core/src/engine/slice3.rs#L843-L852)), `idea_capture` only checks `ensure_json_record_absent`, allowing a newly captured idea to reuse a renamed idea's former ID. **Effort to fix**: Trivial (~10 min; scan `idea_list()` for `former_ids` collision under `.store.lock` in `idea_capture` + 1 unit test). Reproducing command: `ro idea capture --id IDEA-OLD --title \"Old\" && ro idea rename --id IDEA-OLD --to IDEA-NEW && ro idea capture --id IDEA-OLD --title \"Colliding\"`",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+        "affected_node_ids": [],
+        "round": {
+          "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+          "round": 1,
+          "transcript_fingerprint": "sha256:4ed67a189243cb119bd98780be67c426a16616b673b966a905dc26002e2be63d"
+        },
+        "blocking_claim": {
+          "reason": "controller rule certify answer: a minor finding of an answered round does not block",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T18:04:58.710Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T18:04:58.710Z",
+      "updated_at": "2026-12-05T18:04:58.710Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "certification pass for GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+      "status": "verified",
+      "attributes": {
+        "kind": "certification",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+        "fingerprint": "c6d22ef4d20e739e383f847324eb5ce727e7cc07f3a3db5e3d152e6651f7f214",
+        "summary": "First-round certification PASS (gemini-4-neon-high) with 0 gaps and 4 non-blocking minor findings FIND-0009..FIND-0012",
+        "references": [],
+        "admissible": true,
+        "producer": "gemini/gemini-4-neon-high",
+        "certifier": "models.json#certifier",
+        "diversity": "different",
+        "basis": "verified",
+        "transcript_fingerprint": "sha256:4ed67a189243cb119bd98780be67c426a16616b673b966a905dc26002e2be63d",
+        "certification_provenance": {
+          "protocol": "gdd-certification/1",
+          "effective_verdict": "PASS",
+          "raw_verdict": "PASS",
+          "transcript_fingerprint": "sha256:4ed67a189243cb119bd98780be67c426a16616b673b966a905dc26002e2be63d",
+          "brief_fingerprint": "sha256:00334d6a87be5f80ed7fdd269f4c7da2ed3a6c55e1da5177befabc4a3fcd4f54",
+          "assessment_fingerprint": "d53a9e822628df83d52444765bfec88171fc5467b9c19faefaf066fba465d8a4",
+          "result": "certified",
+          "code_fingerprint": "fb420c806cecef4470d6a7991429ee3d6eac686ff656f9526ac12cb140a337e8",
+          "contract_fingerprint": "707787e2326b5a27a433e74e6ac070e9d42655559f58bcc07e8ea46b70a25e09",
+          "receipt_event_id": "EVT-000076",
+          "receipt_fingerprint": "7760915ec86127db510af21b54275778ee7f43af6ea557b46ff4bddb01868a4d"
+        },
+        "notes": [
+          "**Finding stances verified**: Both controller-overridden resolved findings (`FIND-0005` and `FIND-0008`) were subsequently repaired in commits `1523bc6` and `45ac323` and verified in HEAD code and tests (`plan_md.rs:563`, `slice3.rs:2109-2237`, `slice3.rs:2696-2700`, `commands.rs:683-685`, `engine.rs:1175-1283`, and `slice3_atomicity_tests`).",
+          "**Source anchors**: All changed source and test declarations carry the expected `governs:` (`B-0c6a57cf`, `B-6da78d5f`) and `verifies:` anchors; `crates/ro-store/src/unicode_nfd.rs` was not modified.",
+          "**No-plumbing check**: Brief lists `Plumbing this goal recorded: None.` — nothing misclassified as plumbing."
+        ]
+      },
+      "created_at": "2026-12-05T18:05:19.916Z",
+      "updated_at": "2026-12-05T18:05:19.916Z"
     }
   ],
   "edges": [
@@ -1426,12 +1582,18 @@
       "target": "WORK-0002",
       "relation": "verifies",
       "created_at": "2026-12-05T17:55:33.426Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
+      "relation": "verifies",
+      "created_at": "2026-12-05T18:05:19.916Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 27,
-    "FIND": 9,
+    "EVD": 28,
+    "FIND": 13,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
