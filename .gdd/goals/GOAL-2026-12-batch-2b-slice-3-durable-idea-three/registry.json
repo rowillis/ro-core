@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
-  "revision": 2,
-  "digest": "ed89b4e9d72e95593633f016e2a8fe8b06f34e889080a288bdc641eaa556f959",
+  "revision": 3,
+  "digest": "5e15e46fb7a34f0e7b22ed109b0cd5846b50041a650dcfeba21e6085cab44f3a",
   "created_at": "2026-12-05T16:57:38.842Z",
-  "updated_at": "2026-12-05T16:57:43.411Z",
+  "updated_at": "2026-12-05T17:17:50.498Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-05T16:57:38.842Z",
@@ -23,7 +23,7 @@
         ],
         "entry_pattern": "crates/ro-store/tests/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "0772ab684cab1caa687fc5a197ed4b2c8261960d685c11244552fcfc25c1c77b",
@@ -61,6 +61,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T17:17:50.498Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify changed test suites after FIND-0001..0005 repairs",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]
@@ -186,7 +200,7 @@
         ],
         "entry_pattern": "crates/ro-core/tests/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "31e025da055ad3c9dfcd8df4beb18b432404b1f62ee10597e45b0ec12ba0f7e1",
@@ -224,6 +238,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T17:17:50.498Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify changed test suites after FIND-0001..0005 repairs",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]
@@ -288,7 +316,7 @@
         ],
         "entry_pattern": "crates/ro-cli/tests/*.rs"
       },
-      "status": "PASS",
+      "status": "PENDING",
       "selection_source": "agent",
       "verifies": [],
       "test_digest": "d49cff089bb6d594c0f428f67b9b3696cd6c1e7b2f5def1861321c858d0b65ee",
@@ -326,6 +354,20 @@
             "behaviors": [],
             "paths": [],
             "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T17:17:50.498Z",
+          "from": "PASS",
+          "to": "PENDING",
+          "cause": "agent_affected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Re-verify changed test suites after FIND-0001..0005 repairs",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
           }
         }
       ]
