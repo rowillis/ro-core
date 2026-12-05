@@ -12,7 +12,7 @@ import { helperOnPosix } from "./certify-script-fixture.mjs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -75,16 +75,24 @@ function toolsBin(root) {
   return bin;
 }
 
+const toPosixPath = (p) => (p ? p.replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`).replace(/\\/g, "/") : "");
+const WIN_SYS_POSIX_DIRS = process.platform === "win32"
+  ? [join(dirname(dirname(windowsGitBash())), "cmd"), join(dirname(dirname(windowsGitBash())), "usr", "bin")]
+      .filter((d) => existsSync(d))
+      .map(toPosixPath)
+  : [];
+
 function certify(brief, ws, { cwd, env }) {
   const { GDD_CERTIFY_RUNG_TIMEOUT: _inherited, ...base } = process.env;
   const merged = { ...base, ...env };
   const pathVal = Object.prototype.hasOwnProperty.call(env, "PATH") ? env.PATH : merged.PATH;
   if (process.platform === "win32" && typeof pathVal === "string" && (pathVal === "" || pathVal.startsWith(delimiter) || pathVal.endsWith(delimiter) || pathVal.includes(delimiter + delimiter) || pathVal.includes(`${delimiter}.${delimiter}`))) {
-    // MSYS2 strips empty ';' PATH entries on the Win32->MSYS boundary; preserve POSIX ':' entries inside Git Bash.
-    const posixPath = pathVal.split(delimiter).map((p) => (p ? p.replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`).replace(/\\/g, "/") : "")).join(":");
-    return spawnSync(windowsGitBash(), ["-c", 'PATH="$1"; shift; cmd="$1"; shift; exec "$cmd" "$@"', "probe", posixPath, script, brief, ws], { cwd, env: withPath(merged, pathVal), encoding: "utf8", timeout: 20000 });
+    // MSYS2 strips empty ';' PATH entries on the Win32->MSYS boundary; preserve POSIX ':' entries inside Git Bash
+    // while retaining Git/cmd and Git/usr/bin at the tail so `git` and `rm` still resolve when PATH is empty/`:`.
+    const posixPath = [...pathVal.split(delimiter).map(toPosixPath), ...WIN_SYS_POSIX_DIRS].join(":");
+    return spawnSync(windowsGitBash(), ["-c", 'PATH="$1"; shift; cmd="$1"; shift; exec "$cmd" "$@"', "probe", posixPath, script, brief, ws], { cwd, env: withPath(merged, pathVal), encoding: "utf8", timeout: process.platform === "win32" ? 60000 : 20000 });
   }
-  return spawnSync(windowsGitBash(), [script, brief, ws], { cwd, env: withPath(merged, pathVal), encoding: "utf8", timeout: 20000 });
+  return spawnSync(windowsGitBash(), [script, brief, ws], { cwd, env: withPath(merged, pathVal), encoding: "utf8", timeout: process.platform === "win32" ? 60000 : 20000 });
 }
 
 function briefIn(root) {
@@ -138,9 +146,10 @@ test('private certifier scratch and runner files are removed after watchdog fall
 "${process.execPath}" -e 'const fs=require("fs"),p=require("path"); const d=fs.readdirSync(process.env.TMPDIR).filter((n)=>n.startsWith("gdd-certify-rung-")); if(d.length) process.stderr.write("cfgdir_mode=" + (fs.statSync(p.join(process.env.TMPDIR, d[0])).mode & 0o777) + "\\n");'
 printf "VERDICT: PASS\\n"
 `, { mode: 0o755 });
-  const result = certify(briefIn(root), ws, { cwd: root, env: { HOME: home, PATH: bin, TMPDIR: root, GDD_CERTIFY_RUNG_TIMEOUT: '1' } });
+  const rungTimeout = process.platform === 'win32' ? '5' : '1';
+  const result = certify(briefIn(root), ws, { cwd: root, env: { HOME: home, PATH: bin, TMPDIR: root, GDD_CERTIFY_RUNG_TIMEOUT: rungTimeout } });
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stderr, /codex .* timed out after 1s/);
+  assert.match(result.stderr, new RegExp(`codex .* timed out after ${rungTimeout}s`));
   assert.match(result.stderr, /answered by claude/);
   const scratch = result.stderr.match(/^scratch=(.+)$/m)?.[1];
   assert.ok(scratch, result.stderr);

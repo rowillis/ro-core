@@ -95,7 +95,7 @@ export function sourceTokens(source, offset = 0) {
 // governs: B-08bf4e79
 export class IdentityParser {
   // governs: B-08bf4e79
-  constructor(tokens) { this.tokens = tokens; this.at = 0; }
+  constructor(tokens, startAt = 0) { this.tokens = tokens; this.at = startAt; }
   // governs: B-08bf4e79
   take(value) { if (['id', 'punct'].includes(this.tokens[this.at]?.type) && this.tokens[this.at]?.value === value) return this.tokens[this.at++]; return null; }
   // governs: B-08bf4e79

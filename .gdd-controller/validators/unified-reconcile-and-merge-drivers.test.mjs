@@ -959,3 +959,327 @@ test("runMergeDriver returns 2 on unknown kind or missing args, and returns 1 wi
   assert.match(conflicted, /<<<<<<< ours/);
   assert.match(conflicted, />>>>>>> theirs/);
 });
+
+// verifies: B-4a415a3b, B-930548bf
+test("reconcile --all auto-merges conflicted satisfied and accepted goals and agrees with --dry-run", () => {
+  const root = initRepo("gdd-reconcile-all-closed-goals-");
+  for (const sub of ["gdd.mjs", "commands", "lib", "manifests", "schemas"]) {
+    cpSync(join(processRoot, sub), join(root, ".gdd-controller", sub), { recursive: true });
+  }
+  installMergeBoundary(root);
+  mkdirSync(join(root, "src"), { recursive: true });
+  writeFileSync(join(root, "src/a.mjs"), "export const a = 1;\n");
+
+  const area = gdd(root, "area", "propose", "--name", "Core", "--slug", "core");
+  assert.equal(area.ok, true, JSON.stringify(area));
+  assert.equal(gdd(root, "area", "confirm", "--area", area.area_id, "--approved-by", "Rodney Willis").ok, true);
+  const out = gdd(root, "outcome", "propose", "--area", area.area_id, "--statement", "Closed goals auto-reconcile");
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.equal(gdd(root, "outcome", "confirm", "--outcome", out.outcome_id, "--approved-by", "Rodney Willis").ok, true);
+  const behA = gdd(root, "behavior", "capture", "--statement", "A starts at 1", "--supports", out.outcome_id, "--applies-to", "src/a.mjs", "--applies-to", "src/b.mjs").behavior_id;
+  const behExtra = gdd(root, "behavior", "capture", "--statement", "A stays finite", "--supports", out.outcome_id, "--applies-to", "src/a.mjs").behavior_id;
+
+  const satRes = gdd(root, "goal", "start", "--title", "Satisfied Goal", "--outcome", "Satisfied closes cleanly", "--success", "A works", "--legacy-source", "closed-merge-sat", "--approved-by", "Rodney Willis", "--preserves", behA);
+  assert.equal(satRes.ok, true, JSON.stringify(satRes));
+  const satGoal = satRes.goal_id;
+  const accRes = gdd(root, "goal", "start", "--title", "Accepted Goal", "--outcome", "Accepted closes cleanly", "--success", "A works", "--legacy-source", "closed-merge-acc", "--approved-by", "Rodney Willis", "--preserves", behA);
+  assert.equal(accRes.ok, true, JSON.stringify(accRes));
+  const accGoal = accRes.goal_id;
+  commitAll(root, "base");
+
+  // Side branch: replayable behavior-amend restatement against both open goals.
+  assert.equal(git(root, "checkout", "--quiet", "-b", "side").status, 0);
+  assert.equal(gdd(root, "behavior", "amend", "--behavior", behA, "--statement", "A stays positive").ok, true);
+  commitAll(root, "side");
+
+  // Main branch: complete and close satGoal (satisfied) and complete/close/accept accGoal (accepted).
+  assert.equal(git(root, "checkout", "--quiet", "main").status, 0);
+  for (const [goalId, accept, fileRel] of [[satGoal, false, "src/a.mjs"], [accGoal, true, "src/b.mjs"]]) {
+    const work = gdd(root, "work", "add", "--goal", goalId, "--title", "Deliver closed goal", "--capability", "implement", "--satisfies", "SC-0001");
+    assert.equal(work.ok, true, JSON.stringify(work));
+    const workId = work.event.payload.node_id;
+    assert.equal(gdd(root, "work", "start", "--goal", goalId, "--node", workId).ok, true);
+    writeFileSync(join(root, fileRel), "export const val = 2;\n");
+    const doneArgs = ["--changed", fileRel, "--claim", "Completed closed-goal update for SC-0001", "--note", `Note for ${goalId}`];
+    const closeArgs = ["--changed", fileRel];
+    if (fileRel === "src/a.mjs") {
+      doneArgs.push("--unaffected", `${behExtra}|Stays finite on a.mjs.`);
+      closeArgs.push("--unaffected", `${behExtra}|Stays finite on a.mjs.`);
+    }
+    assert.equal(gdd(root, "work", "done", "--goal", goalId, "--node", workId, ...doneArgs).ok, true);
+    const cap = gdd(root, "behavior", "capture", "--goal", goalId, "--statement", `Closed ${goalId} establishes val=2`, "--supports", out.outcome_id, "--applies-to", fileRel);
+    assert.equal(cap.ok, true, JSON.stringify(cap));
+    writeFileSync(join(root, fileRel), `// governs: ${cap.behavior_id}\nexport const val = 2;\n`);
+    writeFileSync(join(root, fileRel.replace(/\.mjs$/, ".test.mjs")), `import test from "node:test";\n// verifies: ${cap.behavior_id}\ntest("verifies", () => {});\n`);
+    assert.equal(gdd(root, "evidence", "record", "--goal", goalId, "--subject", "SC-0001", "--subject", "CON-0001", "--kind", "test", "--verdict", "pass", "--summary", "Verified closed goal check").ok, true);
+    commitAll(root, `main src change for ${goalId}`);
+    const closed = gdd(root, "goal", "close", "--goal", goalId, ...closeArgs);
+    assert.equal(closed.ok, true, JSON.stringify(closed));
+    if (accept) {
+      commitAll(root, `commit closed ${goalId} before landing`);
+      const landed = gdd(root, "goal", "land", "--goal", goalId);
+      assert.equal(landed.ok, true, JSON.stringify(landed));
+      const accepted = gdd(root, "goal", "accept", "--goal", goalId, "--approved-by", "Rodney Willis");
+      assert.equal(accepted.ok, true, JSON.stringify(accepted));
+    }
+  }
+  commitAll(root, "main");
+
+  const merged = git(root, "merge", "--no-commit", "side");
+  assert.equal(merged.status, 1, "conflicting goal histories must leave events.jsonl conflicted");
+  for (const goalId of [satGoal, accGoal]) {
+    assert.match(readFileSync(join(root, `.gdd/goals/${goalId}/events.jsonl`), "utf8"), /^<{7} /m);
+  }
+
+  const dry = gdd(root, "reconcile", "--all", "--dry-run", "--json");
+  assert.equal(dry.ok, true, JSON.stringify(dry));
+  assert.equal(dry.applied, false);
+  assert.deepEqual(
+    dry.resolved.map((r) => [r.kind, r.id, r.disposition]).sort((x, y) => x[1].localeCompare(y[1])),
+    [satGoal, accGoal].sort().map((id) => ["goal", id, "would_auto_merge"]),
+  );
+  assert.deepEqual(dry.unresolved, []);
+  assert.deepEqual(dry.unreadable, []);
+
+  const live = gdd(root, "reconcile", "--all", "--json");
+  assert.equal(live.ok, true, JSON.stringify(live));
+  assert.equal(live.applied, true);
+  assert.deepEqual(
+    live.resolved.map((r) => [r.kind, r.id, r.resolution]).sort((x, y) => x[1].localeCompare(y[1])),
+    [satGoal, accGoal].sort().map((id) => ["goal", id, "auto_merged"]),
+  );
+
+  for (const [goalId, expectedStatus] of [[satGoal, "satisfied"], [accGoal, "accepted"]]) {
+    const dir = join(root, `.gdd/goals/${goalId}`);
+    for (const file of ["events.jsonl", "goal.json", "graph.json", "goal.md"]) {
+      assert.doesNotMatch(readFileSync(join(dir, file), "utf8"), /^(<{7} .*|={7}|>{7} .*)$/m);
+    }
+    const evts = readFileSync(join(dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    assert.equal(evts.filter((e) => e.type === "goal.reconciled").length, 1);
+    const goalJson = JSON.parse(readFileSync(join(dir, "goal.json"), "utf8"));
+    assert.equal(goalJson.status, expectedStatus);
+    assert.equal(goalJson.constraints[0].statement, "A stays positive");
+    const status = gdd(root, "status", "--goal", goalId);
+    assert.equal(status.ok, true, JSON.stringify(status));
+    assert.equal(JSON.parse(status.stdout).status, expectedStatus);
+  }
+});
+
+// verifies: B-4a415a3b, B-930548bf, B-ae66fe4b
+test("reconcile --all auto-merges a conflicted satisfied goal when .gdd/sessions/events.jsonl also holds conflict markers", () => {
+  const root = initRepo("gdd-reconcile-all-session-conflict-");
+  for (const sub of ["gdd.mjs", "commands", "lib", "manifests", "schemas"]) {
+    cpSync(join(processRoot, sub), join(root, ".gdd-controller", sub), { recursive: true });
+  }
+  installMergeBoundary(root);
+  mkdirSync(join(root, "src"), { recursive: true });
+  writeFileSync(join(root, "src/a.mjs"), "export const a = 1;\n");
+
+  const area = gdd(root, "area", "propose", "--name", "Core", "--slug", "core");
+  assert.equal(area.ok, true, JSON.stringify(area));
+  assert.equal(gdd(root, "area", "confirm", "--area", area.area_id, "--approved-by", "Rodney Willis").ok, true);
+  const out = gdd(root, "outcome", "propose", "--area", area.area_id, "--statement", "Session conflicts do not block goal reconcile");
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.equal(gdd(root, "outcome", "confirm", "--outcome", out.outcome_id, "--approved-by", "Rodney Willis").ok, true);
+  const behA = gdd(root, "behavior", "capture", "--statement", "A starts at 1", "--supports", out.outcome_id, "--applies-to", "src/a.mjs", "--applies-to", "src/b.mjs").behavior_id;
+
+  const satRes = gdd(root, "goal", "start", "--title", "Satisfied With Conflicted Session", "--outcome", "Goal converges independently", "--success", "A works", "--legacy-source", "session-conflict-fixture", "--approved-by", "Rodney Willis", "--preserves", behA);
+  assert.equal(satRes.ok, true, JSON.stringify(satRes));
+  const satGoal = satRes.goal_id;
+  commitAll(root, "base");
+
+  assert.equal(git(root, "checkout", "--quiet", "-b", "side").status, 0);
+  assert.equal(gdd(root, "behavior", "amend", "--behavior", behA, "--statement", "A stays positive").ok, true);
+  commitAll(root, "side");
+
+  assert.equal(git(root, "checkout", "--quiet", "main").status, 0);
+  const work = gdd(root, "work", "add", "--goal", satGoal, "--title", "Update A", "--capability", "implement", "--satisfies", "SC-0001");
+  assert.equal(work.ok, true, JSON.stringify(work));
+  const workId = work.event.payload.node_id;
+  assert.equal(gdd(root, "work", "start", "--goal", satGoal, "--node", workId).ok, true);
+  writeFileSync(join(root, "src/a.mjs"), "export const a = 2;\n");
+  assert.equal(gdd(root, "work", "done", "--goal", satGoal, "--node", workId, "--changed", "src/a.mjs", "--claim", "Updated A cleanly for SC-0001").ok, true);
+  const cap = gdd(root, "behavior", "capture", "--goal", satGoal, "--statement", "A exports 2", "--supports", out.outcome_id, "--applies-to", "src/a.mjs");
+  assert.equal(cap.ok, true, JSON.stringify(cap));
+  writeFileSync(join(root, "src/a.mjs"), `// governs: ${cap.behavior_id}\nexport const a = 2;\n`);
+  writeFileSync(join(root, "src/a.test.mjs"), `import test from "node:test";\n// verifies: ${cap.behavior_id}\ntest("verifies", () => {});\n`);
+  assert.equal(gdd(root, "evidence", "record", "--goal", satGoal, "--subject", "SC-0001", "--subject", "CON-0001", "--kind", "test", "--verdict", "pass", "--summary", "Verified A passes").ok, true);
+  commitAll(root, "main src");
+  assert.equal(gdd(root, "goal", "close", "--goal", satGoal, "--changed", "src/a.mjs").ok, true);
+  commitAll(root, "main");
+
+  const merged = git(root, "merge", "--no-commit", "side");
+  assert.equal(merged.status, 1);
+  mkdirSync(join(root, ".gdd/sessions"), { recursive: true });
+  writeFileSync(
+    join(root, ".gdd/sessions/events.jsonl"),
+    "<<<<<<< HEAD\n{\"type\":\"session.started\"}\n=======\n{\"type\":\"session.resumed\"}\n>>>>>>> side\n",
+  );
+
+  const dry = gdd(root, "reconcile", "--all", "--dry-run", "--json");
+  assert.equal(dry.ok, true, JSON.stringify(dry));
+  assert.deepEqual(dry.resolved.map((r) => [r.kind, r.id, r.disposition]), [["goal", satGoal, "would_auto_merge"]]);
+  assert.equal(dry.unresolved.length, 1);
+  assert.equal(dry.unresolved[0].kind, "session");
+  assert.equal(dry.unresolved[0].code, "session_manual_reconcile_required");
+
+  const live = gdd(root, "reconcile", "--all", "--json");
+  assert.equal(live.status, 1);
+  assert.equal(live.code, "reconcile_needs_selection", JSON.stringify(live));
+  assert.deepEqual(live.details.resolved.map((r) => [r.kind, r.id, r.resolution]), [["goal", satGoal, "auto_merged"]]);
+  assert.equal(live.details.unresolved.length, 1);
+  assert.equal(live.details.unresolved[0].kind, "session");
+  assert.equal(live.details.unreadable.length, 0);
+
+  const dir = join(root, `.gdd/goals/${satGoal}`);
+  for (const file of ["events.jsonl", "goal.json", "graph.json", "goal.md"]) {
+    assert.doesNotMatch(readFileSync(join(dir, file), "utf8"), /^(<{7} .*|={7}|>{7} .*)$/m);
+  }
+  assert.match(readFileSync(join(dir, "goal.md"), "utf8"), /Unreadable checkpoint history: .*\.gdd\/sessions\/events\.jsonl/);
+  assert.equal(JSON.parse(readFileSync(join(dir, "goal.json"), "utf8")).status, "satisfied");
+});
+
+// verifies: B-4a415a3b, B-930548bf, B-9027953f
+test("reconcile --all and goal reconcile succeed without deadlock when sibling satisfied goals from a multi-slice plan are both conflicted", () => {
+  const root = initRepo("gdd-reconcile-sibling-plan-");
+  for (const sub of ["gdd.mjs", "commands", "lib", "manifests", "schemas"]) {
+    cpSync(join(processRoot, sub), join(root, ".gdd-controller", sub), { recursive: true });
+  }
+  installMergeBoundary(root);
+  mkdirSync(join(root, "src"), { recursive: true });
+  writeFileSync(join(root, "src/a.mjs"), "export const v = 1;\n");
+  writeFileSync(join(root, "src/b.mjs"), "export const v = 1;\n");
+
+  const area = gdd(root, "area", "propose", "--name", "Core", "--slug", "core");
+  assert.equal(area.ok, true, JSON.stringify(area));
+  assert.equal(gdd(root, "area", "confirm", "--area", area.area_id, "--approved-by", "Rodney Willis").ok, true);
+  const out = gdd(root, "outcome", "propose", "--area", area.area_id, "--statement", "Multi-slice siblings converge cleanly");
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.equal(gdd(root, "outcome", "confirm", "--outcome", out.outcome_id, "--approved-by", "Rodney Willis").ok, true);
+  const behA = gdd(root, "behavior", "capture", "--statement", "A starts at 1", "--supports", out.outcome_id, "--applies-to", "src/a.mjs", "--applies-to", "src/b.mjs").behavior_id;
+
+  const planRes = gdd(root, "plan", "new", "--name", "Multi slice", "--concept", "Two slices.");
+  assert.equal(planRes.ok, true, JSON.stringify(planRes));
+  const planPath = join(root, planRes.plan);
+  let planText = readFileSync(planPath, "utf8")
+    .replace(/^> Status: .*$/m, `> Status: Planning\n> Preserves: ${behA}`)
+    .replace(/## Workflows\r?\n\r?\n_Not drafted yet[^\n]*\r?\n/, "## Workflows\n\nTwo sibling goals.\n")
+    .replace(/_Not drafted yet — formulas[^\n]*\r?\n/, "The specifications, in full.\n")
+    .replace(/### Input forms[\s\S]*$/, [
+      "### Acceptance criteria",
+      "",
+      "**Slice 1: Alpha slice**",
+      "Outcome: Alpha delivers",
+      "1. Alpha passes",
+      "",
+      "**Slice 2: Beta slice**",
+      "Outcome: Beta delivers",
+      "1. Beta passes",
+      "",
+      "### Input forms",
+      "",
+      "**Departs from the obvious**",
+      "- _None: every input follows its type's convention._",
+      "",
+      "### Work",
+      "",
+      "- **Do alpha** — implement — src/a.mjs — slice 1",
+      "- **Do beta** — implement — src/b.mjs — slice 2",
+      "",
+      "### Outcome delta",
+      "",
+      `**Deliver** — ${out.outcome_id}`,
+      "**Change** — _None._",
+      "**Propose** — _None._",
+      "",
+      "### Behavior delta",
+      "",
+      `**Keep** — ${behA}`,
+      "**Replace** — _None._",
+      "**Amend** — _None._",
+      "**Establish** — New behavior per slice.",
+      "",
+    ].join("\n"));
+  writeFileSync(planPath, planText);
+  const specified = gdd(root, "plan", "specify", "--plan", planRes.plan);
+  assert.equal(specified.ok, true, JSON.stringify(specified));
+  const approved = gdd(root, "plan", "approve", "--plan", planRes.plan, "--approved-by", "Rodney Willis");
+  assert.equal(approved.ok, true, JSON.stringify(approved));
+  const g1Res = gdd(root, "plan", "emit", "--plan", planRes.plan, "--slice", "1", "--outcome-id", out.outcome_id, "--input-form", "none|multi-slice fixture emits goals only for reconcile tests", "--approved-by", "Rodney Willis");
+  assert.equal(g1Res.ok, true, JSON.stringify(g1Res));
+  const g2Res = gdd(root, "plan", "emit", "--plan", planRes.plan, "--slice", "2", "--outcome-id", out.outcome_id, "--input-form", "none|multi-slice fixture emits goals only for reconcile tests", "--approved-by", "Rodney Willis");
+  assert.equal(g2Res.ok, true, JSON.stringify(g2Res));
+  const g1 = g1Res.goal_id;
+  const g2 = g2Res.goal_id;
+  commitAll(root, "base");
+
+  assert.equal(git(root, "checkout", "--quiet", "-b", "side").status, 0);
+  assert.equal(gdd(root, "behavior", "amend", "--behavior", behA, "--statement", "A stays positive").ok, true);
+  commitAll(root, "side");
+
+  assert.equal(git(root, "checkout", "--quiet", "main").status, 0);
+  for (const [goalId, fileRel] of [[g1, "src/a.mjs"], [g2, "src/b.mjs"]]) {
+    assert.equal(gdd(root, "work", "start", "--goal", goalId, "--node", "WORK-0001").ok, true);
+    writeFileSync(join(root, fileRel), "export const v = 2;\n");
+    assert.equal(gdd(root, "work", "done", "--goal", goalId, "--node", "WORK-0001", "--satisfies", "SC-0001", "--changed", fileRel, "--claim", "Completed slice update for SC-0001 cleanly").ok, true);
+    const cap = gdd(root, "behavior", "capture", "--goal", goalId, "--statement", `Slice ${fileRel} exports 2`, "--supports", out.outcome_id, "--applies-to", fileRel);
+    assert.equal(cap.ok, true, JSON.stringify(cap));
+    writeFileSync(join(root, fileRel), `// governs: ${cap.behavior_id}\nexport const v = 2;\n`);
+    writeFileSync(join(root, fileRel.replace(/\.mjs$/, ".test.mjs")), `import test from "node:test";\n// verifies: ${cap.behavior_id}\ntest("verifies", () => {});\n`);
+    const evdTest = gdd(root, "evidence", "record", "--goal", goalId, "--subject", "SC-0001", "--subject", "CON-0001", "--kind", "test", "--verdict", "pass", "--summary", "Verified slice check passes");
+    assert.equal(evdTest.ok, true, JSON.stringify(evdTest));
+    commitAll(root, `main src for ${goalId}`);
+    const evdCert = gdd(root, "evidence", "record", "--goal", goalId, "--subject", goalId, "--kind", "certification", "--verdict", "pass", "--producer", "opus/reasoning", "--certifier", "a person", "--manual", "--approved-by", "Rodney Willis", "--basis", "verified", "--summary", "Fixture manual certification");
+    assert.equal(evdCert.ok, true, JSON.stringify(evdCert));
+    const closed = gdd(root, "goal", "close", "--goal", goalId, "--changed", fileRel, "--waive-test-run", "Fixture waives controller test run to test sibling close reconciliation", "--approved-by", "Rodney Willis", "--json");
+    assert.equal(closed.ok, true, JSON.stringify(closed));
+  }
+  commitAll(root, "main");
+
+  const merged = git(root, "merge", "--no-commit", "side");
+  assert.equal(merged.status, 1);
+  assert.match(readFileSync(join(root, `.gdd/goals/${g1}/events.jsonl`), "utf8"), /^<{7} /m);
+  assert.match(readFileSync(join(root, `.gdd/goals/${g2}/events.jsonl`), "utf8"), /^<{7} /m);
+
+  // Clone pre-reconcile workspace so both standalone `goal reconcile` (while sibling is conflicted)
+  // and `reconcile --all` (no deadlock across both sibling goals) are directly verified.
+  const copy = fixtureDir("gdd-reconcile-sibling-single-");
+  cpSync(root, copy, { recursive: true });
+
+  const singleDry = gdd(copy, "goal", "reconcile", "--goal", g1, "--select-from", "ours", "--dry-run", "--json");
+  assert.equal(singleDry.ok, true, JSON.stringify(singleDry));
+  assert.equal(singleDry.dry_run, true);
+
+  const singleLive = gdd(copy, "goal", "reconcile", "--goal", g1, "--select-from", "ours", "--json");
+  assert.equal(singleLive.ok, true, JSON.stringify(singleLive));
+  assert.equal(singleLive.applied, true);
+  assert.match(readFileSync(join(copy, `.gdd/goals/${g2}/goal.json`), "utf8"), /^<{7} /m);
+  for (const file of ["events.jsonl", "goal.json", "graph.json", "goal.md"]) {
+    assert.doesNotMatch(readFileSync(join(copy, `.gdd/goals/${g1}/${file}`), "utf8"), /^(<{7} .*|={7}|>{7} .*)$/m);
+  }
+
+  const allDry = gdd(root, "reconcile", "--all", "--dry-run", "--json");
+  assert.equal(allDry.ok, true, JSON.stringify(allDry));
+  assert.deepEqual(
+    allDry.resolved.map((r) => [r.kind, r.id, r.disposition]).sort((x, y) => x[1].localeCompare(y[1])),
+    [g1, g2].sort().map((id) => ["goal", id, "would_auto_merge"]),
+  );
+
+  const allLive = gdd(root, "reconcile", "--all", "--json");
+  assert.equal(allLive.ok, true, JSON.stringify(allLive));
+  assert.equal(allLive.applied, true);
+  assert.deepEqual(
+    allLive.resolved.map((r) => [r.kind, r.id, r.resolution]).sort((x, y) => x[1].localeCompare(y[1])),
+    [g1, g2].sort().map((id) => ["goal", id, "auto_merged"]),
+  );
+
+  for (const goalId of [g1, g2]) {
+    const dir = join(root, `.gdd/goals/${goalId}`);
+    for (const file of ["events.jsonl", "goal.json", "graph.json", "goal.md"]) {
+      assert.doesNotMatch(readFileSync(join(dir, file), "utf8"), /^(<{7} .*|={7}|>{7} .*)$/m);
+    }
+    const status = gdd(root, "status", "--goal", goalId);
+    assert.equal(status.ok, true, JSON.stringify(status));
+    assert.equal(JSON.parse(status.stdout).status, "satisfied");
+  }
+});

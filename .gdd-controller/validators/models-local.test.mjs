@@ -4,11 +4,12 @@
 // a local rung reachable only when its harness CLI resolves and its endpoint
 // lists the model on GET /v1/models.
 import { fixtureDir } from "./fixture-temp.mjs";
+import { withPath } from "./fakegit-fixture.mjs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import test, { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import { recordedRung } from "../lib/models.mjs";
@@ -18,8 +19,9 @@ const controller = fileURLToPath(new URL("../gdd.mjs", import.meta.url));
 // The fixture server runs in this process, so the controller must run
 // asynchronously or it would block the server it probes.
 function gdd(root, args, env = process.env) {
+  const childEnv = Object.hasOwn(env, "PATH") ? withPath(env, env.PATH) : env;
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [controller, "--workspace", root, "--actor", "tester", ...args], { env });
+    const child = spawn(process.execPath, [controller, "--workspace", root, "--actor", "tester", ...args], { env: childEnv });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (chunk) => { stdout += chunk; });
@@ -576,7 +578,7 @@ test("the probe gives up on a silent endpoint within 3 seconds", async () => {
 test("gdd next reports a local rung's reachability in the ladder it names", async () => {
   const root = await workspace();
   await gdd(root, ["models", "set", "--role", "coder", "--rung", `local model=qwen3.8-flash format=openai endpoint=${base}/other`, "--rung", `local model=qwen3.8-flash format=openai endpoint=${base}/lists`, "--rung", `served harness=codex model=qwen3.8-flash format=openai endpoint=${base}/silent probe=none`, "--approved-by", "rodney"]);
-  const env = { ...process.env, PATH: `${stubPath(["codex"])}:${process.env.PATH}` };
+  const env = { ...process.env, PATH: `${stubPath(["codex"])}${delimiter}${process.env.PATH}` };
   const behavior = await gdd(root, ["behavior", "capture", "--statement", "Fixture behaviour.", "--applies-to", "test/fixture.ts", "--defect", "fixture defect"], env);
   const goal = (await gdd(root, ["goal", "start", "--title", "Local next fixture", "--outcome", "A local rung is reported", "--success", "next reports the local rung", "--input-form", "none|fixture goal for the local rung probe", "--from-defect", behavior.behavior_id], env)).goal_id;
   const work = await gdd(root, ["work", "add", "--goal", goal, "--title", "do it", "--kind", "engineering", "--capability", "implement"], env);
@@ -593,7 +595,7 @@ test("gdd next reports a local rung's reachability in the ladder it names", asyn
 // verifies: B-6ed246ee, B-48b0a351
 test("gdd status and gdd next probe a local rung without its api_key_env value; models resolve, a launch, still sends it", async () => {
   const root = await localWorkspace(`${base}/lists`, " api_key_env=GDD_TEST_SENTINEL_KEY");
-  const env = { ...process.env, PATH: `${stubPath(["codex"])}:${process.env.PATH}`, GDD_TEST_SENTINEL_KEY: "sentinel-secret-value" };
+  const env = { ...process.env, PATH: `${stubPath(["codex"])}${delimiter}${process.env.PATH}`, GDD_TEST_SENTINEL_KEY: "sentinel-secret-value" };
   const behavior = await gdd(root, ["behavior", "capture", "--statement", "Fixture behaviour.", "--applies-to", "test/fixture.ts", "--defect", "fixture defect"], env);
   const goal = (await gdd(root, ["goal", "start", "--title", "Local key fixture", "--outcome", "A local rung is reported", "--success", "next reports the local rung", "--input-form", "none|fixture goal for the local rung probe", "--from-defect", behavior.behavior_id], env)).goal_id;
   assert.equal((await gdd(root, ["work", "add", "--goal", goal, "--title", "do it", "--kind", "engineering", "--capability", "implement"], env)).ok, true);
@@ -622,7 +624,7 @@ test("a keyless report probe refused with 401 or 403 is reachable with the probe
     "--rung", served("/guarded"), "--rung", served("/locked"), "--rung", served("/forbidden"), "--rung", served("/status"),
     "--approved-by", "rodney"]);
   assert.equal(set.ok, true, JSON.stringify(set));
-  const env = { ...process.env, PATH: `${stubPath(["codex"])}:${process.env.PATH}`, GDD_TEST_HOSTED_KEY: "hosted-secret-value" };
+  const env = { ...process.env, PATH: `${stubPath(["codex"])}${delimiter}${process.env.PATH}`, GDD_TEST_HOSTED_KEY: "hosted-secret-value" };
   const behavior = await gdd(root, ["behavior", "capture", "--statement", "Fixture behaviour.", "--applies-to", "test/fixture.ts", "--defect", "fixture defect"], env);
   const goal = (await gdd(root, ["goal", "start", "--title", "Hosted key fixture", "--outcome", "A hosted rung is reported", "--success", "next reports the hosted rung", "--input-form", "none|fixture goal for the hosted rung probe", "--from-defect", behavior.behavior_id], env)).goal_id;
   assert.equal((await gdd(root, ["work", "add", "--goal", goal, "--title", "do it", "--kind", "engineering", "--capability", "implement"], env)).ok, true);
@@ -658,7 +660,7 @@ test("a served rung whose named key variable is unset is unreachable api_key_uns
     "--rung", `served harness=codex model=qwen3.8-flash format=openai endpoint=${base}/lists/v1 api_key_env=GDD_TEST_EMPTY_KEY`,
     "--approved-by", "rodney"]);
   assert.equal(set.ok, true, JSON.stringify(set));
-  const env = { ...process.env, PATH: `${stubPath(["codex"])}:${process.env.PATH}`, GDD_TEST_EMPTY_KEY: "" };
+  const env = { ...process.env, PATH: `${stubPath(["codex"])}${delimiter}${process.env.PATH}`, GDD_TEST_EMPTY_KEY: "" };
   delete env.GDD_TEST_UNSET_KEY;
   const behavior = await gdd(root, ["behavior", "capture", "--statement", "Fixture behaviour.", "--applies-to", "test/fixture.ts", "--defect", "fixture defect"], env);
   const goal = (await gdd(root, ["goal", "start", "--title", "Unset key fixture", "--outcome", "An unset key is reported", "--success", "next reports the unset key", "--input-form", "none|fixture goal for the unset key", "--from-defect", behavior.behavior_id], env)).goal_id;

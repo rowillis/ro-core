@@ -5,13 +5,14 @@
 // one), and (when the adopting repo has no CI of its own) the workflow at
 // `.github/workflows/gdd.yml`. The process-source marker is never part of a
 // bundle.
-import { dirname, join, resolve } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { chmodSync, lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { TextDecoder } from "node:util";
 import { gitProcessEnv } from "./refstore.mjs";
 import { normalizePathPrefixes } from "./anchors.mjs";
 import {
-  existsSync, fail, mkdirSync, paths, readJson, readdirSync, relative, walk, withinRoot,
+  existsSync, fail, lf, mkdirSync, paths, readJson, readdirSync, relative, walk, withinRoot,
 } from "./core.mjs";
 import { SURFACES, renderSurfaces } from "./surfaces.mjs";
 import { SHORTCUT_NAMES, readShortcuts, shortcutClashWarning, shortcutOwnership } from "./shortcut.mjs";
@@ -170,8 +171,80 @@ function ignoredUnder(root) {
   return new Set(listed.stdout.split("\0").filter(Boolean).map(posix));
 }
 
+// governs: B-e5cfcea3, B-38dc0d7d
+const BINARY_EXTENSIONS = new Set([
+  ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".avif", ".pdf",
+  ".woff", ".woff2", ".ttf", ".otf", ".eot",
+  ".zip", ".gz", ".tgz", ".tar", ".bz2", ".xz", ".7z",
+  ".wasm", ".mp3", ".mp4", ".wav", ".ogg", ".webm",
+  ".exe", ".dll", ".so", ".dylib", ".bin", ".dat", ".bundle", ".pack", ".idx",
+]);
+
+// governs: B-e5cfcea3, B-38dc0d7d
+const WINDOWS_BATCH_EXTENSIONS = new Set([".cmd", ".bat"]);
+
+// governs: B-e5cfcea3, B-38dc0d7d
+const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+// governs: B-e5cfcea3, B-38dc0d7d
+function decodeShippedText(rel, bytes) {
+  const buffer = asBuffer(bytes);
+  const ext = extname(posix(rel)).toLowerCase();
+  if (BINARY_EXTENSIONS.has(ext) || buffer.includes(0)) return { kind: "binary", buffer };
+  try {
+    const text = UTF8_STRICT.decode(buffer);
+    return { kind: WINDOWS_BATCH_EXTENSIONS.has(ext) ? "crlf" : "lf", text, buffer };
+  } catch {
+    return { kind: "binary", buffer };
+  }
+}
+
+/**
+ * Normalize line endings for a file entering a GDD bundle: `.cmd`/`.bat`
+ * UTF-8 scripts use CRLF; all other valid UTF-8 text files use LF; binary
+ * extensions, NUL-containing payloads, invalid UTF-8 bytes, and bare `\r` are
+ * preserved verbatim.
+ */
+// governs: B-e5cfcea3, B-38dc0d7d
+export function normalizeBundleBytes(rel, bytes) {
+  const entry = decodeShippedText(rel, bytes);
+  if (entry.kind === "binary") return entry.buffer;
+  if (entry.kind === "crlf") return Buffer.from(lf(entry.text).replace(/\n/g, "\r\n"), "utf8");
+  return Buffer.from(lf(entry.text), "utf8");
+}
+
+/**
+ * Inspect assembled bundle entries and report any UTF-8 text file whose line
+ * endings deviate from its canonical OS-independent form (CRLF for `.cmd`/
+ * `.bat`, LF for all other valid UTF-8 text files).
+ */
+// governs: B-e5cfcea3, B-38dc0d7d
+export function bundleLineEndingViolations(files) {
+  const violations = [];
+  for (const rel of Object.keys(files).sort()) {
+    const entry = decodeShippedText(rel, files[rel]);
+    if (entry.kind === "binary") continue;
+    if (entry.kind === "crlf" && /(^|[^\r])\n/.test(entry.text)) {
+      violations.push({
+        file: rel,
+        kind: "non_canonical_line_endings",
+        expected: "crlf",
+        message: `${rel} must use CRLF line endings`,
+      });
+    } else if (entry.kind === "lf" && entry.text.includes("\r\n")) {
+      violations.push({
+        file: rel,
+        kind: "non_canonical_line_endings",
+        expected: "lf",
+        message: `${rel} must use LF line endings (found CRLF)`,
+      });
+    }
+  }
+  return violations;
+}
+
 /** Every file the distribution contains, as posix-path -> Buffer. */
-// governs: B-38dc0d7d, B-93c406a3
+// governs: B-38dc0d7d, B-93c406a3, B-e5cfcea3
 export function assembleBundle(processRoot) {
   const files = {};
   const ignored = ignoredUnder(processRoot);
@@ -182,11 +255,12 @@ export function assembleBundle(processRoot) {
     if (isSourceMarker(rel) || isSourceMarker(dest)) {
       fail("marker_in_bundle", "the process-source marker must not ship in a distribution", { files: [dest] });
     }
-    files[dest] = readFileSync(absolute);
+    files[dest] = normalizeBundleBytes(dest, readFileSync(absolute));
   }
   if (existsSync(join(processRoot, "interfaces/commands"))) {
     for (const [path, content] of Object.entries(renderSurfaces(processRoot))) {
-      files[posix(path)] = Buffer.from(content);
+      const dest = posix(path);
+      files[dest] = normalizeBundleBytes(dest, Buffer.from(content));
     }
   }
   // The root shortcut ships from its one source under the process tree.
@@ -197,12 +271,13 @@ export function assembleBundle(processRoot) {
     for (const absolute of walk(appRoot)) {
       const rel = posix(relative(appRoot, absolute));
       if (skipEntry(rel) || appIgnored.has(rel)) continue;
-      files[posix(join(".gdd-app", rel))] = readFileSync(absolute);
+      const dest = posix(join(".gdd-app", rel));
+      files[dest] = normalizeBundleBytes(dest, readFileSync(absolute));
     }
   }
   const workflow = join(dirname(processRoot), ".github/workflows/gdd.yml");
   if (existsSync(workflow)) {
-    files[".github/workflows/gdd.yml"] = readFileSync(workflow);
+    files[".github/workflows/gdd.yml"] = normalizeBundleBytes(".github/workflows/gdd.yml", readFileSync(workflow));
     // Keep exact optional bytes inside the digest-covered, always installed tree.
     files[".gdd-controller/manifests/bundle-workflow.yml"] = files[".github/workflows/gdd.yml"];
   }

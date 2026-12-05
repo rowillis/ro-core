@@ -1,10 +1,11 @@
 // Process designer: Rodney Willis
 import { fixtureDir } from "./fixture-temp.mjs";
+import { withPath } from "./fakegit-fixture.mjs";
 import { controller, fixture, fake, git, gdd, setLadder, calls, events, SESSION_WRITER, ledgerRecords, mockAgyBody } from "./run-fixture.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { repositoryRevision } from "../lib/testruns.mjs";
@@ -648,7 +649,7 @@ test("plan advisor delivers >162 KB plan briefs without argv overflow on dry-run
     prompt: specBlock,
     timeout: null,
     dir: retryDir,
-    env: { ...process.env, PATH: `${retryFixture.bin}:${process.env.PATH}`, HOME: retryFixture.home, ...reportFile(retryFixture, planReport()), GDD_PLAN_PROBE: retryProbe, GDD_PROBE_SCRIPT: retryScriptPath, GDD_FAIL_FIRST: "1" },
+    env: withPath({ ...process.env, HOME: retryFixture.home, ...reportFile(retryFixture, planReport()), GDD_PLAN_PROBE: retryProbe, GDD_PROBE_SCRIPT: retryScriptPath, GDD_FAIL_FIRST: "1" }, `${retryFixture.bin}${delimiter}${process.env.PATH}`),
     validate: () => { attemptCount += 1; return attemptCount === 1 ? { diagnostics: ["unframed"] } : null; },
   });
   assert.ok(walked.answered, JSON.stringify(walked));

@@ -11,7 +11,7 @@ import { createServer } from "node:http";
 import test, { after, afterEach } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { controller, processRoot, script, launch, terminate, terminateChildren, collect, CERTIFIER_WALK, fixture, fakeAt, setLadder, run, RACE_TIMEOUT, HANG, calls, registerChildTeardown } from "./certify-script-fixture.mjs";
+import { controller, processRoot, script, launch, terminate, terminateChildren, collect, CERTIFIER_WALK, fixture, fakeAt, helperOnPosix, setLadder, run, RACE_TIMEOUT, HANG, calls, registerChildTeardown } from "./certify-script-fixture.mjs";
 import { populateToolBin, windowsGitBash, withPath } from "./fakegit-fixture.mjs";
 import { mockAgyBody } from "./run-fixture.mjs";
 
@@ -127,6 +127,7 @@ test("certify.sh falls through past a rung that exits non-zero and past one whos
   const aux = fixtureDir("gdd-certify-grok-fall-");
   const grokAcp = mockAgyBody(aux, { filename: "mock-grok-acp.mjs" });
   const f = initCertifyGitRepo(fixture({}));
+  helperOnPosix(f);
   fakeAt(f, join(f.bin, "codex"), "codex", 'echo "boom" >&2; exit 1');
   fakeAt(f, join(f.bin, "grok"), "grok", grokAcp);
   const result = await run(f, { GDD_MOCK_AGY_REPLY: "VERDICT: PASS\n" });
@@ -240,7 +241,7 @@ test("certify.sh runs a gemini rung over agy acp --sandbox --cli_dir_name with r
 test("certify.sh writes per-rung ACP sidecars under GDD_CERTIFY_ACP_META_DIR without adding Run marker to prompts", async () => {
   const aux = fixtureDir("gdd-certify-meta-env-");
   const agy = mockAgyBody(aux);
-  const f = fixture({ claude: 'printf "%s" "${@: -1}" > "$GDD_TEST_OUT/claude.prompt"; echo "VERDICT: PASS"' });
+  const f = fixture({ claude: 'last=""; for a in "$@"; do last="$a"; done; printf "%s" "$last" > "$GDD_TEST_OUT/claude.prompt"; echo "VERDICT: PASS"' });
   initCertifyGitRepo(f);
   fakeAt(f, join(f.bin, "agy"), "agy", agy);
   setLadder(f, ["gemini gemini-4-neon-high high", "claude claude-fable-5-2 low"]);
@@ -309,6 +310,7 @@ test("certify.sh does not mistake a verdict quoted mid-line for an answer", asyn
 // verifies: B-6f8ed47f
 test("certify.sh exits 1 listing every attempt when no rung answers", async () => {
   const f = initCertifyGitRepo(fixture({}));
+  helperOnPosix(f);
   fakeAt(f, join(f.bin, "codex"), "codex", "exit 2");
   fakeAt(f, join(f.bin, "claude"), "claude", "exit 3");
   fakeAt(f, join(f.bin, "grok"), "grok", "exit 4");

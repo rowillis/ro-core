@@ -2,10 +2,11 @@
 // Dual-target POSIX/win32 and mock-ACP-server tests for the Slice 1 ACP v1 client,
 // adapter registry, isolation, closed tokenizer, and thin acp-rung entrypoint.
 import { fixtureDir } from "./fixture-temp.mjs";
+import { windowsGitBash, withPath } from "./fakegit-fixture.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
@@ -652,9 +653,12 @@ test("rung.sh watchdog kills SIGTERM-trapping detached ACP child, writes sidecar
   const mockServer = writeMockAcpServer(dir);
   const promptModeFile = join(dir, "prompt-dir-mode.txt");
   const agyShim = join(dir, "agy");
+  const nodePosix = process.execPath.replaceAll("\\", "/");
+  const mockServerPosix = mockServer.replaceAll("\\", "/");
+  const promptModePosix = promptModeFile.replaceAll("\\", "/");
   writeFileSync(
     agyShim,
-    `#!/bin/sh\n"${process.execPath}" -e 'const fs=require("fs"),p=require("path"); if(process.env.GDD_ACP_PROMPT_FILE && process.argv[1]) fs.writeFileSync(process.argv[1], JSON.stringify({ dir: path.basename(path.dirname(process.env.GDD_ACP_PROMPT_FILE)), mode: fs.statSync(path.dirname(process.env.GDD_ACP_PROMPT_FILE)).mode & 0o777 }));' "${promptModeFile}"\nexec "${process.execPath}" "${mockServer}" "$@"\n`,
+    `#!/bin/sh\n"${nodePosix}" -e 'const fs=require("fs"),p=require("path"); if(process.env.GDD_ACP_PROMPT_FILE && process.argv[1]) fs.writeFileSync(process.argv[1], JSON.stringify({ dir: path.basename(path.dirname(process.env.GDD_ACP_PROMPT_FILE)), mode: fs.statSync(path.dirname(process.env.GDD_ACP_PROMPT_FILE)).mode & 0o777 }));' "${promptModePosix}"\nexec "${nodePosix}" "${mockServerPosix}" "$@"\n`,
     { mode: 0o755 },
   );
   const pidFile = join(dir, "child.pid");
@@ -662,7 +666,7 @@ test("rung.sh watchdog kills SIGTERM-trapping detached ACP child, writes sidecar
   const stderrFile = join(dir, "1-gemini.stderr");
   const rungScript = fileURLToPath(new URL("../scripts/rung.sh", import.meta.url));
 
-  const res = spawnSync("bash", ["-c", `
+  const res = spawnSync(windowsGitBash(), ["-c", `
     set -u
     source "$1"
     WS="$2"
@@ -679,13 +683,13 @@ test("rung.sh watchdog kills SIGTERM-trapping detached ACP child, writes sidecar
   `, "--", rungScript, ws, stdoutFile, stderrFile, scratch, agyShim], {
     encoding: "utf8",
     timeout: 20000,
-    env: {
+    env: withPath({
       ...process.env,
       HOME: home,
       MOCK_ACP_TRAP_SIGTERM: "1",
       MOCK_ACP_PID_FILE: pidFile,
       MOCK_ACP_SESSION_ID: "sess-watchdog-99",
-    },
+    }, process.env.PATH),
   });
 
   assert.equal(res.status, 124, `expected timeout exit 124, got ${res.status}; stderr=${res.stderr}`);
@@ -860,7 +864,7 @@ test("win32 ACP command resolution unwraps full-path shebang scripts, preserves 
     "printf '%s\\n' \"$p\" | sed -E -e 's|^/c/|C:/|' -e 's|^/([a-z])/|\\1:/|'",
   ].join("\n"), { mode: 0o755 });
   const rungScript = fileURLToPath(new URL("../scripts/rung.sh", import.meta.url));
-  const dry = spawnSync("bash", ["-c", `
+  const dry = spawnSync(windowsGitBash(), ["-c", `
     set -euo pipefail
     source "$1"
     WS=/c/Repo/WS
@@ -873,7 +877,7 @@ test("win32 ACP command resolution unwraps full-path shebang scripts, preserves 
     invoke_rung gemini gemini-4-neon-high high "$2/agy" 0
   `, "--", rungScript, binDir], {
     encoding: "utf8",
-    env: { ...process.env, MSYS2_ARG_CONV_EXCL: "*", PATH: `${binDir}:${process.env.PATH}` },
+    env: withPath({ ...process.env, MSYS2_ARG_CONV_EXCL: "*" }, [binDir, process.env.PATH].join(delimiter)),
   });
   assert.equal(dry.status, 0, dry.stderr);
   assert.match(dry.stdout, /C:\/Repo\/WS/);

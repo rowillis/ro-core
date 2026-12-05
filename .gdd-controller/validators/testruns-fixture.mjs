@@ -1,5 +1,6 @@
 // Process designer: Rodney Willis
 import { fixtureDir } from "./fixture-temp.mjs";
+import { withPath } from "./fakegit-fixture.mjs";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { targetedRunGoal } from "./legacy-close-fixture.mjs";
@@ -68,7 +69,9 @@ export function run(workspace, args, extraEnv = {}, cwd = undefined, now = "2026
   // A configured `node --test` must not inherit this file's own test run:
   // node skips a nested test run and exits 0, which would record a pass for
   // tests that never ran.
-  const env = { ...process.env, ...extraEnv };
+  const env = Object.prototype.hasOwnProperty.call(extraEnv, "PATH")
+    ? withPath({ ...process.env, ...extraEnv }, extraEnv.PATH)
+    : { ...process.env, ...extraEnv };
   delete env.NODE_TEST_CONTEXT;
   delete env.NODE_TEST_WORKER_ID;
   const result = spawnSync(process.execPath, [controller, ...argv], { encoding: "utf8", env, cwd });

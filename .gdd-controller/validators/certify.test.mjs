@@ -1,5 +1,6 @@
 // Process designer: Rodney Willis
 import { fixtureDir } from './fixture-temp.mjs';
+import { withPath } from './fakegit-fixture.mjs';
 import { fixtureControllerArgs } from './session-fixture.mjs';
 import { finishFixtureReview, reportInvocation } from './certification-fixture.mjs';
 import { gatesAtHeadWithRefs } from '../commands/_runtime.mjs';
@@ -21,12 +22,16 @@ function makeWorkspace(t, { processSource = false, failing = false, sweep = fals
   delete env.NODE_TEST_CONTEXT;
   delete env.GDD_GATES_RUNNING;
   delete env.GDD_CERTIFICATION_CONFIG;
+  const mergeEnv = (extraEnv = {}) => {
+    const merged = { ...env, ...extraEnv };
+    return Object.hasOwn(extraEnv, 'PATH') ? withPath(merged, extraEnv.PATH) : merged;
+  };
   const run = (args, extraEnv = {}, customProcessRoot = null) => {
     const procArgs = customProcessRoot ? ['--process-root', customProcessRoot] : [];
     const r = spawnSync(
       process.execPath,
       fixtureControllerArgs([controller, '--workspace', root, ...procArgs, ...args, '--json']),
-      { encoding: 'utf8', env: { ...env, ...extraEnv }, maxBuffer: 20 * 1024 * 1024 },
+      { encoding: 'utf8', env: mergeEnv(extraEnv), maxBuffer: 20 * 1024 * 1024 },
     );
     assert.ok(r.stdout, r.stderr);
     return JSON.parse(r.stdout);
@@ -36,7 +41,7 @@ function makeWorkspace(t, { processSource = false, failing = false, sweep = fals
     const r = spawnSync(
       process.execPath,
       fixtureControllerArgs([controller, '--workspace', root, ...procArgs, ...args]),
-      { encoding: 'utf8', env: { ...env, ...extraEnv }, maxBuffer: 20 * 1024 * 1024 },
+      { encoding: 'utf8', env: mergeEnv(extraEnv), maxBuffer: 20 * 1024 * 1024 },
     );
     assert.equal(r.status, 0, r.stdout + r.stderr);
     return r.stdout;

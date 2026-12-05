@@ -565,6 +565,35 @@ test("the workflow step publishes the route for a metadata-only merge, a mixed m
   assert.match(adopterRun.output, /^route=full-suite$/m);
 });
 
+// verifies: B-149ac50f
+test("the history restore step passes where the bundle is absent and still imports or fails where it is present", () => {
+  const restore = workflowSteps().find((step) => step.name === "Restore original certification commit identities");
+  assert.ok(restore, "no step named Restore original certification commit identities");
+  const bash = process.platform === "win32" ? windowsGitBash() : "bash";
+  const BUNDLE = "docs/history/gdd-16-original-history.bundle";
+  const runRestore = (root) => spawnSync(bash, ["--noprofile", "--norc", "-eo", "pipefail", "-c", restore.run], { cwd: root, encoding: "utf8", env: gitEnv() });
+  const archived = (root) => spawnSync("git", ["rev-parse", "--verify", "--quiet", "refs/archive/gdd-16-original"], { cwd: root, encoding: "utf8", env: gitEnv() });
+
+  const adopter = repository({ marker: null });
+  const absent = runRestore(adopter);
+  assert.equal(absent.status, 0, absent.stdout + absent.stderr);
+  assert.notEqual(archived(adopter).status, 0, "nothing is restored without a bundle");
+
+  const source = repository();
+  const origin = git(source, "rev-parse", "HEAD");
+  mkdirSync(dirname(join(source, BUNDLE)), { recursive: true });
+  git(source, "bundle", "create", join(source, BUNDLE), "main");
+  git(source, "update-ref", "-d", "refs/archive/gdd-16-original");
+  const present = runRestore(source);
+  assert.equal(present.status, 0, present.stdout + present.stderr);
+  assert.equal(archived(source).stdout.trim(), origin);
+
+  const corrupt = repository();
+  write(corrupt, BUNDLE, "not a bundle\n");
+  const refused = runRestore(corrupt);
+  assert.notEqual(refused.status, 0, "a bundle that is present but unreadable still fails the job");
+});
+
 // verifies: B-7d9f2961
 test("the process-source instructions keep the suite out of the checks before committing, and adopters keep their guidance", () => {
   const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -593,4 +622,14 @@ test("the process-source instructions keep the suite out of the checks before co
   for (const surface of ["CLAUDE.md", "AGENTS.md", ".github/copilot-instructions.md"]) {
     assert.ok(read(surface).includes(local), `${surface} does not carry the process-source section`);
   }
+});
+
+// verifies: B-149ac50f, B-e66944f0
+test("the workflow defaults to bash for Windows runners and bounds Windows validator concurrency to 8", () => {
+  const text = readFileSync(WORKFLOW, "utf8").replace(/\r\n/g, "\n");
+  assert.match(text, /^  gdd-process:\n(?:[ \t]+#.*\n)*[ \t]+runs-on:.*\n[ \t]+defaults:\n[ \t]+run:\n[ \t]+shell: bash\n/m);
+  const suite = workflowSteps().find((step) => step.name === SUITE_STEP);
+  assert.ok(suite, `no step named ${SUITE_STEP}`);
+  assert.equal(suite.if, "${{ steps.scope.outputs.route != 'metadata-only' }}");
+  assert.match(suite.run, /if \[ "\$\{\{ runner\.os \}\}" = "Windows" \]; then\nnode --test --test-concurrency=8 \.gdd-controller\/validators\/\*\.test\.mjs\nelse\nnode --test \.gdd-controller\/validators\/\*\.test\.mjs\nfi/);
 });

@@ -7,7 +7,7 @@ import { testShell } from "../lib/run.mjs";
 import { preTargetedCloseFixture } from "./legacy-close-fixture.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, watch, writeFileSync } from "node:fs";
 
 
 /** A file's text, or null when it is not there — for polling a path mid-run. */
@@ -1656,15 +1656,22 @@ test("a hard link arriving between the check and the write is not written throug
       catch (err) { if (err.code !== "EBUSY" && err.code !== "EPERM") throw err; }
     }
   };
-  const poll = setInterval(() => {
+  const check = () => {
     if (linked || readBytesOrNull(join(root, "a.txt")) !== "a at base\n") return;
     linked = true;
     // Far enough after the gun that big.bin's own checks have already cleared
     // it — two git subprocesses — and its content is being read.
     setTimeout(swapBig, 30);
-  }, 1);
-  await new Promise((resolve) => child.on("close", resolve));
-  clearInterval(poll);
+  };
+  let watcher = null;
+  try { watcher = watch(root, check); } catch {}
+  const poll = setInterval(check, 1);
+  try {
+    await new Promise((resolve) => child.on("close", resolve));
+  } finally {
+    clearInterval(poll);
+    watcher?.close();
+  }
   assert.equal(linked, true, "the hard link never landed, so this proved nothing");
 
   // Whatever the command decided, the file outside the repository — which git
@@ -1720,15 +1727,22 @@ async function raceParentSwap(root, goalId, victimDir, prepare) {
       else if (!exited) throw err;
     }
   };
-  const poll = setInterval(() => {
+  const check = () => {
     if (swapped || readBytesOrNull(join(root, "a.txt")) !== "a at base\n") return;
     swapped = true;
     // After a.txt's restore is the gun; 30ms puts the swap past the next path's
     // own checks, which is the window rename does not cover.
     setTimeout(trySwap, 30);
-  }, 1);
-  await new Promise((resolve) => child.on("close", resolve));
-  clearInterval(poll);
+  };
+  let watcher = null;
+  try { watcher = watch(root, check); } catch {}
+  const poll = setInterval(check, 1);
+  try {
+    await new Promise((resolve) => child.on("close", resolve));
+  } finally {
+    clearInterval(poll);
+    watcher?.close();
+  }
   assert.equal(swapped, true, "the parent swap never landed, so this proved nothing");
   return JSON.parse(out);
 }

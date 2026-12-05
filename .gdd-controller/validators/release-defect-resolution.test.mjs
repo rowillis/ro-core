@@ -342,11 +342,11 @@ test("reused same-HEAD passing runs and passing --rerun-failed runs clear releas
 
   // Fault injection at release JSON rename after routeReleaseFailures must roll back behavior + GOAL.md.
   const behaviorBefore = readFileSync(join(f.root, `.gdd/behaviors/${f.behaviorId}.json`), "utf8");
-  const goalDocBefore = readFileSync(join(f.root, `.gdd/goals/${f.goalId}/GOAL.md`), "utf8");
+  const goalDocBefore = readFileSync(join(f.root, `.gdd/goals/${f.goalId}/goal.md`), "utf8");
   const failedTx = verifyRelease(f, ["--rerun-failed"], { fault: join(f.root, `.gdd/releases/${f.rel}.json`) });
   assert.equal(failedTx.ok, false, JSON.stringify(failedTx));
   assert.equal(readFileSync(join(f.root, `.gdd/behaviors/${f.behaviorId}.json`), "utf8"), behaviorBefore, "rollback must restore .defect");
-  assert.equal(readFileSync(join(f.root, `.gdd/goals/${f.goalId}/GOAL.md`), "utf8"), goalDocBefore, "rollback must restore GOAL.md");
+  assert.equal(readFileSync(join(f.root, `.gdd/goals/${f.goalId}/goal.md`), "utf8"), goalDocBefore, "rollback must restore goal.md");
 
   // Clean --rerun-failed clears the defect!
   const rerunPass = verifyRelease(f, ["--rerun-failed"]);

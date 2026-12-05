@@ -290,10 +290,16 @@ export function readJsFallbackAnchorIds(text) {
  * for, or when the anchor is simply absent.
  */
 // governs: B-ac492e48, B-f43ba032
-export function fileAnchorsBehavior(workspace, path, behaviorId, { readText = null } = {}) {
+export function fileAnchorsBehavior(workspace, path, behaviorId, { readText = null, splits = null, s8AnchorIds = null } = {}) {
   const read = readText ?? ((target) => readFileSync(join(workspace, target), "utf8"));
   const extension = extensionOf(path);
   if (JS_TS_EXTENSIONS.has(extension)) {
+    const norm = normalizePathPrefixes([path])[0] ?? path;
+    const cachedSplit = splits ? (splits.get(norm) ?? splits.get(path)) : null;
+    if (cachedSplit && cachedSplit.ok !== false && Array.isArray(cachedSplit.declarations)) {
+      const decl = cachedSplit.declarations.find((d) => Array.isArray(d.governs) && d.governs.includes(behaviorId));
+      return decl ? { found: true, line: decl.start_line } : { found: false, line: null };
+    }
     const text = read(path);
     if (text === null || text === undefined) return { found: false, line: null };
     const split = splitDeclarations(text, path);
@@ -311,6 +317,31 @@ export function fileAnchorsBehavior(workspace, path, behaviorId, { readText = nu
     return { found: true, line: index + 1 };
   }
   if (S8_FORMS.has(extension)) {
+    if (s8AnchorIds) {
+      const norm = normalizePathPrefixes([path])[0] ?? path;
+      let byId = s8AnchorIds.get(norm);
+      if (byId === undefined) {
+        const text = read(path);
+        if (text === null || text === undefined) {
+          byId = null;
+        } else {
+          byId = new Map();
+          const form = S8_FORMS.get(extension);
+          const lines = text.split("\n");
+          for (let i = 0; i < lines.length; i += 1) {
+            const match = lines[i].trim().match(form);
+            if (!match) continue;
+            for (const id of match[1].match(/B-[0-9a-f]{8}/g)) {
+              if (!byId.has(id)) byId.set(id, i + 1);
+            }
+          }
+        }
+        s8AnchorIds.set(norm, byId);
+      }
+      if (!byId) return { found: false, line: null };
+      const line = byId.get(behaviorId);
+      return line !== undefined ? { found: true, line } : { found: false, line: null };
+    }
     const text = read(path);
     if (text === null || text === undefined) return { found: false, line: null };
     const lines = text.split("\n");
@@ -412,7 +443,7 @@ export function classifyAppliesToEntry(workspace, entry, { isDir = null } = {}) 
  * never names one path, is judged without looking for it.
  */
 // governs: B-ac492e48, B-f43ba032
-export function behaviorUnanchoredViolations(workspace, behavior, { hasFile = null, isDir = null, readText = null } = {}) {
+export function behaviorUnanchoredViolations(workspace, behavior, { hasFile = null, isDir = null, readText = null, splits = null, s8AnchorIds = null } = {}) {
   const dirCheck = isDir ?? ((target) => {
     const absolute = join(workspace, target);
     return existsSync(absolute) && statSync(absolute).isDirectory();
@@ -430,7 +461,7 @@ export function behaviorUnanchoredViolations(workspace, behavior, { hasFile = nu
     }
     // kind is "jsts" or "s8": both name one concrete, anchorable file.
     if (fileGrainCovers(behavior, entry)) continue;
-    const anchored = fileAnchorsBehavior(workspace, entry, behavior.id, { readText });
+    const anchored = fileAnchorsBehavior(workspace, entry, behavior.id, { readText, splits, s8AnchorIds });
     if (!anchored.found) violations.push({ path: entry, needs: "anchor" });
   }
   return violations;
@@ -917,17 +948,8 @@ export function isTestCaseDeclaration(decl, declarations = [decl]) {
 export function testCaseRegistrations(decl, declarations = [decl]) {
   if (!Array.isArray(declarations)) declarations = [decl];
   if (['import', 'function', 'class'].includes(decl.kind)) return [];
-  const names = registrationNames(declarations);
-  const namespaces = new Set();
-  for (const imported of declarations.flatMap(importStatements).filter(item => item.kind === 'import'
-    && TEST_RUNNER_IMPORTS.includes(item.name))) {
-    for (const entry of imported.entries ?? []) {
-      if (['*', 'default'].includes(entry.imported)) namespaces.add(entry.local);
-      if (['default', 'test', 'it', 'describe', 'suite'].includes(entry.imported)) names.add(entry.local);
-    }
-  }
-  const context = registrationFileContext(decl, declarations, names, namespaces);
-  return registrationSites(decl, names, namespaces, {
+  const context = registrationFileContext(decl, declarations);
+  return registrationSites(decl, context.names, context.namespaces, {
     ...context, deferred: decl.kind === 'binding' ? context.bindings.deferred
       .map(([start, end]) => [start - context.offset, end - context.offset]) : [],
   });
@@ -937,14 +959,27 @@ export function testCaseRegistrations(decl, declarations = [decl]) {
 const registrationContexts = new WeakMap();
 
 // governs: B-f73707b0, B-bb4b7de4
-function registrationFileContext(decl, declarations, names, namespaces) {
+function registrationFileContext(decl, declarations) {
   let context = registrationContexts.get(declarations);
   if (!context) {
+    const names = registrationNames(declarations);
+    const namespaces = new Set();
+    for (const imported of declarations.flatMap(importStatements).filter(item => item.kind === 'import'
+      && TEST_RUNNER_IMPORTS.includes(item.name))) {
+      for (const entry of imported.entries ?? []) {
+        if (['*', 'default'].includes(entry.imported)) namespaces.add(entry.local);
+        if (['default', 'test', 'it', 'describe', 'suite'].includes(entry.imported)) names.add(entry.local);
+      }
+    }
     const text = registrationFileText(declarations);
-    context = { text, bindings: registrationLexicalBindings(text, names, namespaces) };
+    const lineOffsets = [0];
+    for (let i = 0; i < text.length; i += 1) {
+      if (text.charCodeAt(i) === 10) lineOffsets.push(i + 1);
+    }
+    context = { names, namespaces, lineOffsets, endOffset: text.length + 1, bindings: registrationLexicalBindings(text, names, namespaces) };
     registrationContexts.set(declarations, context);
   }
-  const offset = context.text.split('\n').slice(0, decl.start_line - 1).reduce((sum, line) => sum + line.length + 1, 0);
+  const offset = context.lineOffsets[decl.start_line - 1] ?? context.endOffset;
   return { ...context, offset };
 }
 
@@ -1001,6 +1036,17 @@ function testDeclarationAnnotated(decl, declarations) {
 export function testVerifiesNoneRows(splits) {
   return testRegistrationRows(splits).filter(({ site }) => site.metadata_valid && site.none_reason)
     .map(({ path, line, name, site }) => ({ path, line, name: name ?? "(nameless)", reason: site.none_reason }));
+}
+
+/** Compute both `test_unverified` and `test_verifies_none` in one registration pass. */
+// governs: B-f73707b0
+export function testRegistrationAuditRows(splits) {
+  const rows = testRegistrationRows(splits);
+  const testUnverified = rows.filter(row => !registrationAnnotated(row.site))
+    .map(({ path, line, decl }) => ({ path, line, name: decl.name ?? "(nameless)" }));
+  const testVerifiesNone = rows.filter(({ site }) => site.metadata_valid && site.none_reason)
+    .map(({ path, line, name, site }) => ({ path, line, name: name ?? "(nameless)", reason: site.none_reason }));
+  return { testUnverified, testVerifiesNone };
 }
 
 /**

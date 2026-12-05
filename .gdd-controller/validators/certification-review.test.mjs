@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { validateReviewReport, supersedingGoalAssessment, findingRefsGuide } from '../lib/certification-report.mjs';
 import { fingerprint } from '../lib/core.mjs';
 import { TONES } from '../../.gdd-app/lib/tones.mjs';
@@ -952,7 +952,7 @@ test('generic advisor cannot nest certification inside its admitted action', () 
   assert.equal(gdd(f.root, ['models', 'set', '--role', 'advisor', '--rung', 'codex fixture high', '--approved-by', 'Fixture']).ok, true);
   const selected = gdd(f.root, ['next', '--goal', f.goalId]);
   const args = selected.action === 'produce_evidence' ? selected.run.split(' ').slice(1) : ['run','--role','advisor','--goal',f.goalId];
-  const ran = gdd(f.root, args, { PATH:bin+':'+process.env.PATH });
+  const ran = gdd(f.root, args, { PATH: `${bin}${delimiter}${process.env.PATH}` });
   assert.equal(ran.ok, true, JSON.stringify(ran));
   assert.equal(JSON.parse(readFileSync(join(f.root,'nested.json'))).code, 'session_busy');
   assert.equal(events(f.root,f.goalId).filter(row=>row.type==='certify.started').length,0);

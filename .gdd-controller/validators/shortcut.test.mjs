@@ -18,7 +18,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { distributionPathPrefixes, repoKind } from "../lib/bundle.mjs";
-import { SHORTCUTS, shortcutDrift, shortcutOwnership } from "../lib/shortcut.mjs";
+import { SHORTCUTS, readShortcuts, shortcutDrift, shortcutOwnership } from "../lib/shortcut.mjs";
 import { renderSurfaces } from "../lib/surfaces.mjs";
 
 const controller = fileURLToPath(new URL("../gdd.mjs", import.meta.url));
@@ -688,4 +688,17 @@ test("gdd.cmd computes GDD_IMPORT via pathToFileURL(process.env.GDD_GUARD) and p
   assert.ok(!/(^|[^\r])\n/.test(cmdSource), "gdd.cmd must keep CRLF line endings");
   assert.match(cmdSource, /pathToFileURL\(process\.env\.GDD_GUARD\)\.href/);
   assert.doesNotMatch(cmdSource, /--import=file:\/\/\/%GDD_ROOT%/);
+});
+
+// verifies: B-e5cfcea3, B-f487245e, B-38dc0d7d
+test("readShortcuts emits canonical LF for gdd (preserving bare CR) and CRLF for gdd.cmd regardless of checkout EOL", (t) => {
+  const tree = tempDir(t, "gdd-read-shortcuts-");
+  mkdirSync(join(tree, "shortcut"), { recursive: true });
+  const shBody = readFileSync(shSource, "utf8").replace(/\r\n/g, "\n");
+  const cmdBody = readFileSync(cmdSource, "utf8").replace(/\r\n/g, "\n");
+  writeFileSync(join(tree, "shortcut/gdd.sh"), `${shBody.replace(/\n/g, "\r\n")}# bare\rnote\r\n`, "utf8");
+  writeFileSync(join(tree, "shortcut/gdd.cmd"), `${cmdBody}REM bare\rnote\n`, "utf8");
+  const out = readShortcuts(tree);
+  assert.equal(out.gdd.toString("utf8"), `${shBody}# bare\rnote\n`);
+  assert.equal(out["gdd.cmd"].toString("utf8"), `${cmdBody.replace(/\n/g, "\r\n")}REM bare\rnote\r\n`);
 });

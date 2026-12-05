@@ -265,21 +265,24 @@ test('certify run enforces session timing (checkpoint_due, checkpoint_waiting, s
   assert.equal(runJson(busyWorkspace.root, ['work', 'add', '--goal', busyWorkspace.goal, '--title', 'Busy item']).data.ok, true);
   assert.equal(runJson(busyWorkspace.root, ['work', 'start', '--goal', busyWorkspace.goal, '--node', 'WORK-0001']).data.ok, true);
   const holdScript = join(busyWorkspace.root, 'sleeper.mjs');
-  const holdTimeoutMs = process.platform === 'win32' ? 25000 : 5000;
+  const holdTimeoutMs = process.platform === 'win32' ? 60000 : 5000;
   writeFileSync(holdScript, `import { existsSync, writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(holdFlag)}, '1'); const stopAt = Date.now() + ${holdTimeoutMs}; const t = setInterval(() => { if (existsSync(${JSON.stringify(stopFlag)}) || Date.now() >= stopAt) { clearInterval(t); console.log('VERDICT: FAIL'); process.exit(0); } }, 50);`);
   const cfgBusy = runJson(busyWorkspace.root, ['certify', 'configure', '--reviewer', 'sleeper', '--invoke', `node ${holdScript.replaceAll('\\', '/')} {brief}`, '--approved-by', 'Rodney Willis']).data;
   assert.equal(cfgBusy.ok, true, JSON.stringify(cfgBusy));
   assert.equal(runJson(busyWorkspace.root, ['checkpoint', 'configure', '--interval-seconds', '600', '--approved-by', 'Rodney Willis', '--now', '2026-12-01T12:00:00Z'], { useSessionFixture: false }).data.ok, true);
   assert.equal(runJson(busyWorkspace.root, ['session', 'start', '--goal', busyWorkspace.goal, '--approved-by', 'Rodney Willis', '--now', '2026-12-01T12:00:01Z'], { useSessionFixture: false }).data.ok, true);
+  const childEnv = { ...process.env, GDD_GATES_RUNNING: '1' };
+  delete childEnv.GDD_CERTIFICATION_CONFIG;
+  delete childEnv.NODE_TEST_CONTEXT;
   const child = spawn(process.execPath, [controller, '--workspace', busyWorkspace.root, '--actor', 'tester', 'certify', 'run', '--goal', busyWorkspace.goal, '--work', 'WORK-0001', '--now', '2026-12-01T12:00:02Z', '--json'], {
     stdio: 'ignore',
-    env: { ...process.env, GDD_GATES_RUNNING: '1' },
+    env: childEnv,
   });
-  const deadline = Date.now() + (process.platform === 'win32' ? 30000 : 10000);
+  const deadline = Date.now() + (process.platform === 'win32' ? 60000 : 10000);
   const waitBuf = new Int32Array(new SharedArrayBuffer(4));
   while (!existsSync(holdFlag) && Date.now() < deadline) Atomics.wait(waitBuf, 0, 0, 50);
   assert.equal(existsSync(holdFlag), true, 'background certify run started');
-  const busyRes = runJson(busyWorkspace.root, ['certify', 'run', '--goal', busyWorkspace.goal, '--now', '2026-12-01T12:00:03Z'], { useSessionFixture: false, rawCertify: true });
+  const busyRes = runJson(busyWorkspace.root, ['certify', 'run', '--goal', busyWorkspace.goal, '--now', '2026-12-01T12:02:00Z'], { useSessionFixture: false, rawCertify: true });
   writeFileSync(stopFlag, '1');
   let childExited = false;
   child.once('exit', () => { childExited = true; });

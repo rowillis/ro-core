@@ -35,14 +35,15 @@ export function isShortcut(rel) {
  * a tree without `interfaces/` renders no surfaces -- and yields `{}`. One
  * that has the directory but lacks either file is broken and refuses.
  */
-// governs: B-c824e9b4, B-28cc5a0d, B-38dc0d7d, B-f487245e
+// governs: B-c824e9b4, B-28cc5a0d, B-38dc0d7d, B-f487245e, B-e5cfcea3
 export function readShortcuts(processRoot) {
   const files = {};
   if (!existsSync(join(processRoot, "shortcut"))) return files;
   for (const [name, { source }] of Object.entries(SHORTCUTS)) {
     const path = join(processRoot, source);
     if (!existsSync(path)) fail("shortcut_source_missing", `the shortcut source ${source} is missing from ${processRoot}`, { path });
-    files[name] = readFileSync(path);
+    const bytes = readFileSync(path);
+    files[name] = /\.(cmd|bat)$/i.test(name) ? ensureCrlf(bytes) : foldCrlf(bytes);
   }
   return files;
 }
@@ -82,6 +83,12 @@ export function shortcutClashWarning(rel) {
 // governs: B-f487245e
 function foldCrlf(bytes) {
   return Buffer.from(lf(bytes.toString("latin1")), "latin1");
+}
+
+/** `bytes` with every line ending normalized to CRLF; a lone CR is kept. */
+// governs: B-e5cfcea3, B-f487245e
+function ensureCrlf(bytes) {
+  return Buffer.from(lf(bytes.toString("latin1")).replace(/\n/g, "\r\n"), "latin1");
 }
 
 /**

@@ -147,7 +147,7 @@ test("gdd run --dry-run prints a gemini ACP invocation and target agy acp argv w
   assert.equal(dry.ok, true, JSON.stringify(dry));
   assert.equal(dry.sandbox, "read-only");
   assert.match(dry.command_line, /acp-rung\.mjs/);
-  assert.match(dry.command_line, /\/agy acp --sandbox --add-dir .* --cli_dir_name '?<ephemeral>'?/);
+  assert.match(dry.command_line, /[\\/]agy'? acp --sandbox --add-dir .* --cli_dir_name '?<ephemeral>'?/);
   assert.doesNotMatch(dry.command_line, /--disable-slash-commands| -p /);
   assert.equal(existsSync(join(f.home, ".gemini")), false);
   setLadder(f, "coder", ["gemini gemini-4-neon-high high", "claude second-model high"]);
@@ -173,7 +173,7 @@ test("rung.sh --dry-run isolates gemini outside gdd run (certifier role) and ref
   const reader = spawnSync(windowsGitBash(), ["-c", 'source "$1"; WS=/tmp; PROMPT=p; RUNG_SANDBOX=read-only; RUNG_CONTROLLER=; RUNG_DRY_RUN=1; invoke_rung gemini m low /bin/agy 0', "probe", script], { encoding: "utf8" });
   assert.equal(reader.status, 0, reader.stderr);
   assert.match(reader.stdout, /acp-rung\.mjs/);
-  assert.match(reader.stdout, /\/bin\/agy acp --sandbox --add-dir \/tmp --cli_dir_name '?<ephemeral>'?/);
+  assert.match(reader.stdout, /(?:\/bin\/agy|\/usr\/bin\/agy)'? acp --sandbox --add-dir (?:'[^']+'|\/tmp|[A-Za-z]:\/[^\s']+) --cli_dir_name '?<ephemeral>'?/);
   const odd = spawnSync(windowsGitBash(), ["-c", 'source "$1"; WS=/tmp; PROMPT=p; RUNG_SANDBOX=danger; RUNG_DRY_RUN=1; invoke_rung gemini m low /bin/agy 0', "probe", script], { encoding: "utf8" });
   assert.equal(odd.status, 125);
   assert.equal(odd.stdout, "");
@@ -1212,8 +1212,11 @@ test("rung.sh extracts --add-dir from POSIX, Windows backslash, mixed-slash, spa
   assert.deepEqual(runBriefPath(captureDir, "C:/brief.md"), [captureDir, "C:/"]);
   assert.deepEqual(runBriefPath(captureDir, "C:/ext\\mixed/sub\\brief.md"), [captureDir, "C:/ext\\mixed/sub"]);
   assert.deepEqual(runBriefPath(captureDir, "C:\\dir with spaces\\it's\\brief.md"), [captureDir, "C:\\dir with spaces\\it's"]);
-  assert.deepEqual(runBriefPath(captureDir, "/brief.md"), [captureDir, "/"]);
-  assert.deepEqual(runBriefPath(captureDir, "///brief.md"), [captureDir, "/"]);
+  const posixRootOnHost = process.platform === "win32"
+    ? spawnSync(windowsGitBash(), ["-c", "cd / && pwd -W"], { encoding: "utf8" }).stdout.trim()
+    : "/";
+  assert.deepEqual(runBriefPath(captureDir, "/brief.md"), [captureDir, posixRootOnHost]);
+  assert.deepEqual(runBriefPath(captureDir, "///brief.md"), [captureDir, posixRootOnHost]);
   assert.deepEqual(runBriefPath(captureDir, `${captureDir}/brief.md`), [captureDir]);
   assert.deepEqual(runBriefPath(captureDir, "brief.md"), [captureDir]);
   assert.deepEqual(runBriefPath(captureDir, ""), [captureDir]);
@@ -1445,7 +1448,7 @@ test("gdd run executes a described protocol:acp provider with read-only sandbox,
   const dry = gdd(f, ["run", "--role", "advisor", "--goal", f.goalId, "--dry-run"]);
   assert.equal(dry.ok, true, JSON.stringify(dry));
   assert.equal(dry.sandbox, "read-only");
-  assert.match(dry.command_line, /acp-rung\.mjs\s+# target: .*my-acp --acp-mode$/);
+  assert.match(dry.command_line, /acp-rung\.mjs'?\s+# target: .*my-acp'? --acp-mode$/);
 
   const longTitle = `Described ACP >16KiB prompt ${"Preserve invariant. ".repeat(650)}`.trimEnd();
   const added = gdd(f, ["work", "add", "--goal", f.goalId, "--title", longTitle, "--capability", "implement"]);

@@ -418,7 +418,9 @@ function reconcileSessionsPhase(context, resolved, unresolved, unreadable) {
 // governs: B-4a415a3b
 function refreshReconciledGoalDocuments(context, resolved, unresolved, unreadable, pendingRefreshes) {
   if (context.dryRun) return;
-  if (!pendingRefreshes.behaviors.length && !pendingRefreshes.outcomes.length) return;
+  const resolvedGoals = resolved.filter((item) => item.kind === "goal");
+  const resolvedSessions = resolved.some((item) => item.kind === "session");
+  if (!pendingRefreshes.behaviors.length && !pendingRefreshes.outcomes.length && !resolvedSessions && resolvedGoals.length < 2) return;
 
   const { workspace } = context;
   const blockedGoals = new Set(
