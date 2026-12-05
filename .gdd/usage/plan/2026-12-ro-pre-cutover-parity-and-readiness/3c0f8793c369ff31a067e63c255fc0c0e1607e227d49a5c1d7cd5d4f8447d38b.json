@@ -1,0 +1,173 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "kind": "plan",
+    "id": "2026-12-ro-pre-cutover-parity-and-readiness"
+  },
+  "node_id": null,
+  "round": null,
+  "role": "advisor",
+  "provider": "gemini",
+  "model": "gemini-4-neon-high",
+  "reasoning": null,
+  "source": "read",
+  "attribution": "given",
+  "backfilled": false,
+  "started_at": "2026-12-05T02:09:53.000Z",
+  "ended_at": "2026-12-05T02:11:42.000Z",
+  "tokens": {
+    "input": 169904,
+    "cache_read": 1404569,
+    "output": 19042
+  },
+  "as_reported": {
+    "input_tokens": 169904,
+    "cache_read_tokens": 1404569,
+    "output_tokens": 19042
+  },
+  "turns": 12,
+  "turn_lines": [
+    {
+      "n": 1,
+      "tokens": {
+        "input": 82807,
+        "cache_read": 0,
+        "output": 487
+      },
+      "started_at": "2026-12-05T02:09:53.000Z",
+      "ended_at": "2026-12-05T02:09:53.000Z",
+      "duration_ms": 0
+    },
+    {
+      "n": 2,
+      "tokens": {
+        "input": 14343,
+        "cache_read": 82808,
+        "output": 136
+      },
+      "started_at": "2026-12-05T02:09:53.000Z",
+      "ended_at": "2026-12-05T02:10:01.000Z",
+      "duration_ms": 8000
+    },
+    {
+      "n": 3,
+      "tokens": {
+        "input": 2948,
+        "cache_read": 97152,
+        "output": 250
+      },
+      "started_at": "2026-12-05T02:10:01.000Z",
+      "ended_at": "2026-12-05T02:10:05.000Z",
+      "duration_ms": 4000
+    },
+    {
+      "n": 4,
+      "tokens": {
+        "input": 2729,
+        "cache_read": 98051,
+        "output": 305
+      },
+      "started_at": "2026-12-05T02:10:05.000Z",
+      "ended_at": "2026-12-05T02:10:10.000Z",
+      "duration_ms": 5000
+    },
+    {
+      "n": 5,
+      "tokens": {
+        "input": 18766,
+        "cache_read": 100781,
+        "output": 800
+      },
+      "started_at": "2026-12-05T02:10:10.000Z",
+      "ended_at": "2026-12-05T02:10:16.000Z",
+      "duration_ms": 6000
+    },
+    {
+      "n": 6,
+      "tokens": {
+        "input": 21858,
+        "cache_read": 119548,
+        "output": 342
+      },
+      "started_at": "2026-12-05T02:10:16.000Z",
+      "ended_at": "2026-12-05T02:10:24.000Z",
+      "duration_ms": 8000
+    },
+    {
+      "n": 7,
+      "tokens": {
+        "input": 5640,
+        "cache_read": 141407,
+        "output": 570
+      },
+      "started_at": "2026-12-05T02:10:24.000Z",
+      "ended_at": "2026-12-05T02:10:33.000Z",
+      "duration_ms": 9000
+    },
+    {
+      "n": 8,
+      "tokens": {
+        "input": 4128,
+        "cache_read": 147048,
+        "output": 224
+      },
+      "started_at": "2026-12-05T02:10:33.000Z",
+      "ended_at": "2026-12-05T02:10:40.000Z",
+      "duration_ms": 7000
+    },
+    {
+      "n": 9,
+      "tokens": {
+        "input": 2728,
+        "cache_read": 149127,
+        "output": 469
+      },
+      "started_at": "2026-12-05T02:10:40.000Z",
+      "ended_at": "2026-12-05T02:10:44.000Z",
+      "duration_ms": 4000
+    },
+    {
+      "n": 10,
+      "tokens": {
+        "input": 2335,
+        "cache_read": 151856,
+        "output": 4106
+      },
+      "started_at": "2026-12-05T02:10:44.000Z",
+      "ended_at": "2026-12-05T02:10:50.000Z",
+      "duration_ms": 6000
+    },
+    {
+      "n": 11,
+      "tokens": {
+        "input": 8406,
+        "cache_read": 154192,
+        "output": 410
+      },
+      "started_at": "2026-12-05T02:10:50.000Z",
+      "ended_at": "2026-12-05T02:11:18.000Z",
+      "duration_ms": 28000
+    },
+    {
+      "n": 12,
+      "tokens": {
+        "input": 3216,
+        "cache_read": 162599,
+        "output": 10943
+      },
+      "started_at": "2026-12-05T02:11:18.000Z",
+      "ended_at": "2026-12-05T02:11:42.000Z",
+      "duration_ms": 24000
+    }
+  ],
+  "tool_uses": 28,
+  "time_ms": {
+    "model": 109000
+  },
+  "worker": {
+    "session_id": "448bc5f9-8805-44eb-9807-0811cda78b9a"
+  },
+  "transcript_sha256": "129778c2306a16096b3f4a5770553245bf25d5ce72b54e0aaa99e877c32d8bf9",
+  "recorded_by": "controller",
+  "recorded_at": "2026-12-05T02:09:52.083Z"
+}
