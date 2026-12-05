@@ -93,6 +93,11 @@ pub struct AdversarialFinding {
     pub description: String,
     #[serde(default)]
     pub consequence: Option<String>,
+    /// Required `Effort to fix` estimate `{effort: trivial|small|medium|large, scope_note?}`;
+    /// kept as raw JSON so invalid values yield an `invalid_finding_effort` diagnostic instead
+    /// of an opaque parse failure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort_to_fix: Option<serde_json::Value>,
     #[serde(default)]
     pub check_ids: Vec<String>,
     #[serde(default)]
@@ -101,6 +106,14 @@ pub struct AdversarialFinding {
     pub location: Option<String>,
 }
 
+impl AdversarialFinding {
+    /// Parsed `effort_to_fix` estimate when present and valid.
+    pub fn parsed_effort_to_fix(&self) -> Option<crate::types::EffortToFix> {
+        self.effort_to_fix
+            .as_ref()
+            .and_then(|v| crate::types::validate_effort_to_fix_value(v).ok())
+    }
+}
 /// Strict `ro-adversarial/1` JSON report payload delimited by `RO_REPORT_BEGIN` / `RO_REPORT_END`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -455,6 +468,9 @@ pub fn assemble_adversarial_brief(
     out.push_str(
         "Check EVERY required check ID listed below. Hunt for ordinary-use failures, silent wrong answers, security or authority holes, missing closed-form input rejections, and sibling occurrences of any root cause across the tree. Report EVERY distinct defect with its practical consequence.\n\n",
     );
+    out.push_str(
+        "EVERY reported finding (blocking, minor, and note) MUST carry `effort_to_fix`: an estimate of the effort to fix it, `{\"effort\": \"trivial|small|medium|large\", \"scope_note\": \"<optional short scope, e.g. 1-2 files + unit test (~15 min)>\"}`. Reports whose findings omit it or use any other effort value are refused (`invalid_finding_effort`).\n\n",
+    );
     out.push_str(&format!(
         "Required check IDs: {}\n\n",
         if required_check_ids.is_empty() {
@@ -483,6 +499,10 @@ pub fn assemble_adversarial_brief(
                 "title": "<concise finding title>",
                 "description": "<concrete reproduction/code defect>",
                 "consequence": "<practical user/security consequence if left unresolved>",
+                "effort_to_fix": {
+                    "effort": "small",
+                    "scope_note": "1-2 files + unit test (~15 min)"
+                },
                 "check_ids": ["SC-0001"],
                 "root_cause": "<optional shared root cause>",
                 "location": "<optional file:line>"
@@ -756,6 +776,23 @@ pub fn parse_and_validate_adversarial_report(
                 });
             }
         }
+        match finding.effort_to_fix.as_ref() {
+            None | Some(serde_json::Value::Null) => diagnostics.push(ReportDiagnostic {
+                code: "invalid_finding_effort".to_string(),
+                path: format!("$.findings[{idx}].effort_to_fix"),
+                message: "every finding requires effort_to_fix {effort: trivial|small|medium|large, scope_note?}"
+                    .to_string(),
+            }),
+            Some(value) => {
+                if let Err(message) = crate::types::validate_effort_to_fix_value(value) {
+                    diagnostics.push(ReportDiagnostic {
+                        code: "invalid_finding_effort".to_string(),
+                        path: format!("$.findings[{idx}].effort_to_fix"),
+                        message,
+                    });
+                }
+            }
+        }
     }
 
     if report.proposed_verdict == ProposedVerdict::Fail && !any_not_met && blocking_count == 0 {
@@ -1008,7 +1045,8 @@ mod tests {
                         "severity": "minor",
                         "title": "Minor gap",
                         "description": "Missing edge case",
-                        "consequence": ""
+                        "consequence": "",
+                        "effort_to_fix": { "effort": "gigantic" }
                     }
                 ],
                 "proposed_verdict": "fail"
@@ -1024,6 +1062,7 @@ mod tests {
                 assert!(codes.contains(&"report_incomplete"));
                 assert!(codes.contains(&"coverage_missing"));
                 assert!(codes.contains(&"invalid_finding_consequence"));
+                assert!(codes.contains(&"invalid_finding_effort"));
                 assert!(codes.contains(&"inconsistent_fail_without_blocker"));
                 // Verify deterministic (code, path, message) sorted order (FIND-0005).
                 let mut sorted = diagnostics.clone();
@@ -1072,12 +1111,14 @@ mod tests {
                         "severity": "blocking",
                         "title": "Silent wrong parse",
                         "description": "Accepts garbage input",
-                        "consequence": "Corrupts canonical state"
+                        "consequence": "Corrupts canonical state",
+                        "effort_to_fix": { "effort": "large", "scope_note": " rewrite parser " }
                     },
                     {
                         "severity": "note",
                         "title": "Formatting",
-                        "description": "Minor comment spacing"
+                        "description": "Minor comment spacing",
+                        "effort_to_fix": { "effort": "trivial" }
                     }
                 ],
                 "proposed_verdict": "pass"

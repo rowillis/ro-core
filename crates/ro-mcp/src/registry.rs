@@ -148,7 +148,7 @@ pub fn static_capability_manifest() -> McpCapabilityManifest {
             McpToolDescriptor {
                 name: "ro_goal_get".to_string(),
                 capability: McpToolCapability::ReadOnly,
-                description: "Read a goal's record and full detail from .ro/".to_string(),
+                description: "Read a goal's record and full detail from .ro/ (detail.findings carry effort_to_fix estimates)".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "additionalProperties": false,
@@ -286,6 +286,8 @@ pub fn static_capability_manifest() -> McpCapabilityManifest {
                         "summary": { "type": "string" },
                         "why": { "type": "string" },
                         "consequence": { "type": "string" },
+                        "effort": { "type": "string", "enum": ["trivial", "small", "medium", "large"] },
+                        "scope_note": { "type": "string" },
                         "blocking": { "type": "boolean" },
                         "actor": { "type": "string" }
                     }

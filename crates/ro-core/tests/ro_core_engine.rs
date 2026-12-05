@@ -47,6 +47,37 @@ impl Clock for TestClock {
     }
 }
 
+/// Batch 2B Slice 2: goals and behaviors may only reference recorded, confirmed outcomes. Tests
+/// that exercise unrelated behavior seed a confirmed outcome record directly.
+fn seed_confirmed_outcome(root: &Path, id: &str) {
+    let dir = root.join(".ro/outcomes");
+    fs::create_dir_all(&dir).expect("mkdir outcomes");
+    let rec = json!({
+        "schema_version": "1.0",
+        "id": id,
+        "statement": format!("Seeded outcome {id}"),
+        "status": "confirmed",
+        "created_at": "2026-12-05T00:00:00Z",
+        "updated_at": "2026-12-05T00:00:00Z"
+    });
+    fs::write(dir.join(format!("{id}.json")), serde_json::to_vec_pretty(&rec).unwrap())
+        .expect("seed outcome");
+}
+
+/// Flips an already-recorded outcome to `confirmed` without an approval ceremony.
+fn force_confirm_outcome(root: &Path, id: &str) {
+    set_outcome_status(root, id, "confirmed");
+}
+
+/// Rewrites an already-recorded outcome's lifecycle status without an approval ceremony.
+fn set_outcome_status(root: &Path, id: &str, status: &str) {
+    let path = root.join(".ro/outcomes").join(format!("{id}.json"));
+    let mut rec: serde_json::Value =
+        serde_json::from_slice(&fs::read(&path).expect("read outcome")).expect("outcome json");
+    rec["status"] = json!(status);
+    fs::write(&path, serde_json::to_vec_pretty(&rec).unwrap()).expect("write outcome");
+}
+
 /// Batch 2B Slice 1: close requires passing evidence for every criterion and required constraint.
 fn record_required_evidence(engine: &RoEngine<'_>, goal_id: &str) {
     let gv = engine.goal_get(goal_id).expect("goal_get for evidence");
@@ -446,6 +477,7 @@ fn sdec08_emergency_hotfix_records_break_glass_event_without_blocking() {
     engine
         .outcome_add("O-HOTFIX", "Mitigate outage", None, vec![])
         .expect("outcome_add");
+    force_confirm_outcome(dir.path(), "O-HOTFIX");
 
     let view = engine
         .goal_create(CreateGoalInput {
@@ -491,6 +523,7 @@ fn sdec08_provenance_exercises_tracked_unplanned_and_refuses_invalid_forms() {
     engine
         .outcome_add("O-PROV", "Provenance validation", None, vec![])
         .expect("outcome_add");
+    force_confirm_outcome(dir.path(), "O-PROV");
 
     // tracked-unplanned with tracker_ref succeeds and persists provenance
     let tracked = engine
@@ -1787,6 +1820,9 @@ fn find0013_path_confinement_rejects_dangling_symlinks_and_backslash_traversal()
     let repo = engine.repo_config().expect("repo_config");
 
     engine
+        .area_add("AREA-1", "Area One", "")
+        .expect("area_add");
+    engine
         .outcome_add(
             "O-1",
             "Path confinement outcome",
@@ -1794,6 +1830,7 @@ fn find0013_path_confinement_rejects_dangling_symlinks_and_backslash_traversal()
             vec!["No workspace escape".to_string()],
         )
         .expect("outcome_add");
+    force_confirm_outcome(dir.path(), "O-1");
     engine
         .goal_create(CreateGoalInput {
             goal_id: "GOAL-1".to_string(),
@@ -2093,6 +2130,7 @@ fn concurrent_work_add_mutations_serialize_without_lost_updates() {
         &clock,
     )
     .expect("init");
+    seed_confirmed_outcome(dir.path(), "O-0c7b6d6f");
     init_engine
         .goal_create(CreateGoalInput {
             goal_id: "GOAL-CONC".to_string(),
@@ -2692,6 +2730,7 @@ fn duplicate_goal_create_refuses_without_modifying_existing_state() {
         &clock,
     )
     .expect("init");
+    seed_confirmed_outcome(dir.path(), "O-1");
 
     engine
         .goal_create(CreateGoalInput {
@@ -3022,6 +3061,9 @@ fn before_you_accept_report_consequences_uncovered_paths_and_unlinked_behaviors(
         vec!["Pending review".to_string()],
     )
     .unwrap();
+    // Behaviors may only be added against confirmed outcomes; the proposed state is restored
+    // afterwards to model a legacy/migrated unconfirmed link.
+    force_confirm_outcome(dir.path(), "O-UNCONF");
 
     // Seed active behaviors: one covered+confirmed (later amended to cover uncovered path),
     // plus unlinked behaviors covering empty_outcome_id, missing_outcome, and unconfirmed_outcome.
@@ -3041,6 +3083,7 @@ fn before_you_accept_report_consequences_uncovered_paths_and_unlinked_behaviors(
             vec!["crates/other.rs".to_string()],
         )
         .unwrap();
+    set_outcome_status(dir.path(), "O-UNCONF", "proposed");
 
     let store = RoStore::open(dir.path()).unwrap();
     let mut b_empty = b_cov.clone();
@@ -3362,6 +3405,7 @@ fn before_you_accept_surfaces_ignored_blocking_findings_with_rationale_and_conse
         vec!["Ignored blocking section renders".to_string()],
     )
     .expect("outcome_add");
+    force_confirm_outcome(dir.path(), "O-IGN");
     eng.goal_create(CreateGoalInput {
         goal_id: "GOAL-IGN".to_string(),
         title: "Verify Ignored Blocking Findings".to_string(),
@@ -3510,6 +3554,7 @@ fn adversarial_brief_ingestion_and_acceptance_notes_work_end_to_end() {
         &clock,
     )
     .expect("init");
+    seed_confirmed_outcome(dir.path(), "O-ADV");
 
     eng.goal_create(CreateGoalInput {
         goal_id: "GOAL-ADV-ENG".to_string(),
@@ -3558,18 +3603,21 @@ fn adversarial_brief_ingestion_and_acceptance_notes_work_end_to_end() {
                     "severity": "blocking",
                     "title": "Unchecked parser branch",
                     "description": "Accepts unrecognized value",
-                    "consequence": "Silent wrong decision"
+                    "consequence": "Silent wrong decision",
+                    "effort_to_fix": { "effort": "small", "scope_note": "1-2 files + unit test" }
                 },
                 {
                     "severity": "minor",
                     "title": "Verbose help line",
                     "description": "Could be tighter",
-                    "consequence": "Slightly longer CLI help"
+                    "consequence": "Slightly longer CLI help",
+                    "effort_to_fix": { "effort": "trivial" }
                 },
                 {
                     "severity": "note",
                     "title": "Advisor observation",
-                    "description": "Good test layout"
+                    "description": "Good test layout",
+                    "effort_to_fix": { "effort": "trivial" }
                 }
             ],
             "proposed_verdict": "pass"
@@ -3626,7 +3674,8 @@ fn adversarial_brief_ingestion_and_acceptance_notes_work_end_to_end() {
                 {
                     "severity": "note",
                     "title": "Coverage note",
-                    "description": "Regression test covers unrecognized input"
+                    "description": "Regression test covers unrecognized input",
+                    "effort_to_fix": { "effort": "trivial" }
                 }
             ],
             "proposed_verdict": "pass"
@@ -3685,6 +3734,9 @@ fn slice1_close_gate_enforces_confirmed_outcome_latest_evidence_defect_and_verif
         vec!["gates fail closed".to_string()],
     )
     .expect("outcome_add");
+    // Confirmed while behaviors/goals are created (write guards), then reverted to proposed to
+    // exercise the close-gate refusal for unconfirmed outcomes.
+    force_confirm_outcome(dir.path(), "O-1");
     eng.behavior_add(
         "B-SLICE1",
         "O-1",
@@ -3710,6 +3762,7 @@ fn slice1_close_gate_enforces_confirmed_outcome_latest_evidence_defect_and_verif
         actor: "agent".to_string(),
     })
     .expect("goal_create");
+    set_outcome_status(dir.path(), "O-1", "proposed");
 
     let work = eng
         .work_add(
@@ -3926,6 +3979,16 @@ fn slice1_close_gate_enforces_confirmed_outcome_latest_evidence_defect_and_verif
     )
     .expect("certify");
     record_required_evidence(&eng, "GOAL-S2");
+    // Advisory finding recorded while the goal is still open (closed goals refuse new findings).
+    let open_after_close = eng
+        .finding_add(
+            "GOAL-S2",
+            "Post accept note",
+            FindingSeverity::Advisory,
+            "Later",
+            "reviewer",
+        )
+        .expect("finding_add");
     eng.goal_close("GOAL-S2", "agent").expect("close GOAL-S2");
     let rpt = eng.before_you_accept("GOAL-S2").expect("report");
     let wrong_err = eng
@@ -3953,16 +4016,13 @@ fn slice1_close_gate_enforces_confirmed_outcome_latest_evidence_defect_and_verif
         .expect("accept with matching reviewed digest");
     assert_eq!(accepted_view.goal.status, GoalStatus::Accepted);
 
-    // Terminal goal refuses finding ignore
-    let open_after_close = eng
-        .finding_add(
-            "GOAL-S2",
-            "Post accept note",
-            FindingSeverity::Advisory,
-            "Later",
-            "reviewer",
-        )
-        .expect("finding_add");
+    // Terminal goal refuses new findings and finding ignore
+    assert_eq!(
+        eng.finding_add("GOAL-S2", "Too late", FindingSeverity::Advisory, "Later", "reviewer")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
     assert_eq!(
         eng.finding_ignore("GOAL-S2", &open_after_close.id, "Ignored", "lead")
             .unwrap_err()
@@ -4220,6 +4280,9 @@ fn slice2_state_machine_uniqueness_locks_and_views() {
         "invalid_state_transition"
     );
 
+    // Behaviors may only reference confirmed outcomes; confirm directly, then restore `proposed`
+    // so the later confirm/double-confirm assertions still exercise the state machine.
+    force_confirm_outcome(dir.path(), "O-1");
     eng.behavior_add("B-S2-1", "O-1", "First behavior", vec!["src/**".to_string()])
         .unwrap();
     assert_eq!(
@@ -4228,6 +4291,7 @@ fn slice2_state_machine_uniqueness_locks_and_views() {
             .code_str(),
         "invalid_state_transition"
     );
+    set_outcome_status(dir.path(), "O-1", "proposed");
 
     // 2. SC-0002: Confirm/approve transitions and double-transition rejection + plan_close closed machine
     eng.area_confirm(

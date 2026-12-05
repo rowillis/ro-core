@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use ro_authority::tty::InteractiveConfirmationReader;
 use ro_authority::verifier::ApprovalSubmission;
 use ro_core::clock::Clock;
-use ro_core::types::validate_optional_consequence;
+use ro_core::types::{build_effort_to_fix, validate_optional_consequence};
 use ro_core::engine::RoEngine;
 use ro_core::types::RO_CORE_VERSION;
 use serde_json::{json, Value};
@@ -533,7 +533,7 @@ impl<'a> McpServer<'a> {
     fn tool_stage_finding_add(&mut self, args: &Value) -> Result<Value, McpError> {
         reject_unknown_keys(
             args,
-            &["goal_id", "summary", "why", "consequence", "blocking", "actor"],
+            &["goal_id", "summary", "why", "consequence", "effort", "scope_note", "blocking", "actor"],
         )?;
         let goal_id = req_str(args, "goal_id")?;
         let summary_text = req_str(args, "summary")?;
@@ -549,6 +549,10 @@ impl<'a> McpServer<'a> {
         };
         let consequence = validate_optional_consequence(raw_consequence)
             .map_err(|detail| McpError::InvalidParams { detail })?;
+        let effort_to_fix = build_effort_to_fix(
+            opt_effort_field(args, "effort")?.as_deref(),
+            opt_effort_field(args, "scope_note")?.as_deref(),
+        )?;
         let blocking = args
             .get("blocking")
             .and_then(Value::as_bool)
@@ -565,7 +569,7 @@ impl<'a> McpServer<'a> {
 
         let summary = format!("Add finding on {goal_id}: {summary_text}");
         let diff_summary = format!(
-            "+ finding(blocking={blocking}, summary={summary_text:?}, consequence={consequence:?})"
+            "+ finding(blocking={blocking}, summary={summary_text:?}, consequence={consequence:?}, effort_to_fix={effort_to_fix:?})"
         );
         let envelope = self.staging.stage(
             &self.workspace_root,
@@ -581,6 +585,7 @@ impl<'a> McpServer<'a> {
                 summary: summary_text,
                 why,
                 consequence,
+                effort_to_fix,
                 blocking,
                 actor: actor.clone(),
             },
@@ -758,6 +763,19 @@ fn opt_str(args: &Value, key: &str) -> Result<Option<String>, McpError> {
         Some(_) => Err(McpError::InvalidParams {
             detail: format!("optional field {key:?} must be a string"),
         }),
+    }
+}
+
+/// Optional raw string field for `effort`/`scope_note`: absent or `null` is `None`; a present
+/// value is kept verbatim (an empty string must reach validation and be refused as
+/// `invalid_finding_effort`), and a non-string value is `invalid_finding_effort`.
+fn opt_effort_field(args: &Value, key: &str) -> Result<Option<String>, McpError> {
+    match args.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.clone())),
+        Some(_) => Err(McpError::Core(ro_core::error::CoreError::InvalidFindingEffort {
+            detail: format!("optional field {key:?} must be a string"),
+        })),
     }
 }
 

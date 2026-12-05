@@ -47,7 +47,8 @@ use crate::traceability::{
 };
 use crate::types::{
     validate_optional_consequence, validate_safe_id, AreaRecord, AssessmentRecord,
-    AssessmentVerdict, AuditReport, CloseCheckSource, Escalation, EscalationAction,
+    AssessmentVerdict, AuditReport, BugRecord, BugStatus, BugsReport, CloseCheckSource,
+    DefectBehaviorRow, DefectGoalRow, EffortToFix, Escalation, EscalationAction,
     EscalationPayload, ProposalRecord, ProposalStatus,
     BehaviorConflictKind, BehaviorConflictRecord, BehaviorConflictStatus, CertificationRecord,
     CloseAttemptOutcome, CloseAttemptRecord, CloseCheckIssue, CloseCheckReport, CriterionRecord,
@@ -57,6 +58,9 @@ use crate::types::{
     PreflightReport, RepoCapabilities, RepoConfig, StatusReport, TestRegistryEntry, TestRunRecord,
     WorkItemRecord, WorkItemStatus, DEFAULT_WORK_RETRY_LIMIT,
 };
+
+mod slice2;
+pub use slice2::{BehaviorRetireInput, FindingWaiveInput, WaiverRoute, WorkWaiveInput};
 
 /// Parameters for creating a new goal with `SDEC-08` provenance and optional `DEL-*@vN` Handoff.
 #[derive(Debug, Clone)]
@@ -687,11 +691,25 @@ impl<'a> RoEngine<'a> {
         success_metrics: Vec<String>,
     ) -> Result<OutcomeRecord, CoreError> {
         let now = now_iso8601(self.clock);
+        let statement: String = statement.into();
+        if statement.trim().is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "outcome statement must not be empty".to_string(),
+            });
+        }
+        let area_id = match area_id {
+            Some(raw) if raw.trim().is_empty() => {
+                return Err(CoreError::InvalidArgument {
+                    detail: "outcome --area must not be empty".to_string(),
+                });
+            }
+            other => other,
+        };
         let rec = OutcomeRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
             id: id.into(),
-            statement: statement.into(),
-            area_id,
+            statement,
+            area_id: area_id.clone(),
             status: LifecycleStatus::Proposed,
             version: None,
             success_metrics,
@@ -700,6 +718,9 @@ impl<'a> RoEngine<'a> {
         };
         rec.validate()?;
         let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        if let Some(area) = area_id.as_deref() {
+            self.require_live_area(area)?;
+        }
         let path = self
             .store
             .ro_dir()
@@ -948,6 +969,18 @@ impl<'a> RoEngine<'a> {
     // -----------------------------------------------------------------------
 
     pub fn goal_create(&self, input: CreateGoalInput) -> Result<GoalView, CoreError> {
+        self.goal_create_with_preserves(input, Vec::new())
+    }
+
+    /// Creates a goal that promises to preserve `preserved_behaviors` (`goal create|start
+    /// --preserves`). Referenced outcomes and behaviors are validated fail-closed before any
+    /// canonical state is written, and the goal is recorded with `migrated_from_gdd: false`.
+    // governs: B-01c55bde, B-8e1c07cf
+    pub fn goal_create_with_preserves(
+        &self,
+        input: CreateGoalInput,
+        preserves: Vec<String>,
+    ) -> Result<GoalView, CoreError> {
         validate_safe_id("goal_id", &input.goal_id)?;
         if input.title.trim().is_empty() {
             return Err(CoreError::InvalidArgument {
@@ -985,6 +1018,18 @@ impl<'a> RoEngine<'a> {
                 detail: format!("goal {:?} already exists in .ro/goals/", input.goal_id),
             });
         }
+
+        // Referential guards run under the create lock, after the duplicate check and before any
+        // canonical write.
+        let pinned_ids: BTreeSet<&str> = input
+            .handoff
+            .iter()
+            .flat_map(|h| h.pinned_outcomes.iter().map(|p| p.outcome_id.as_str()))
+            .collect();
+        if !pinned_ids.contains(input.outcome_id.as_str()) {
+            self.require_recorded_confirmed_outcome(&input.outcome_id)?;
+        }
+        let preserves = self.validate_preserved_behaviors(preserves)?;
 
         let goal_dir = self.store.ro_dir().join("goals").join(&input.goal_id);
         fs::create_dir_all(&goal_dir)?;
@@ -1043,6 +1088,8 @@ impl<'a> RoEngine<'a> {
         }
         detail.constraints = input.constraints;
         detail.handoff = input.handoff;
+        detail.preserved_behaviors = preserves;
+        detail.migrated_from_gdd = false;
 
         self.store.write_goal(&goal)?;
         self.write_goal_detail(&detail)?;
@@ -1239,7 +1286,8 @@ impl<'a> RoEngine<'a> {
         }
         let mut detail = self.read_goal_detail(goal_id)?;
         let now = now_iso8601(self.clock);
-        let claim = claim.into();
+        let claim: String = claim.into();
+        let claim = claim.trim().to_string();
         let item = detail
             .work_items
             .iter_mut()
@@ -1258,6 +1306,16 @@ impl<'a> RoEngine<'a> {
                 ),
             });
         }
+        if claim.is_empty() && normalized_inputs.is_empty() && item.changed_paths.is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "work done requires a non-empty summary (--claim/--why) or recorded changed paths".to_string(),
+            });
+        }
+        let claim = if claim.is_empty() {
+            item.claim.clone().unwrap_or_else(|| "completed".to_string())
+        } else {
+            claim
+        };
         let mut merged_paths = Vec::with_capacity(item.changed_paths.len() + normalized_inputs.len());
         let mut seen = BTreeSet::new();
         for existing in &item.changed_paths {
@@ -1538,13 +1596,21 @@ impl<'a> RoEngine<'a> {
         applies_to: Vec<String>,
     ) -> Result<BehaviorRecord, CoreError> {
         let applies_to = validate_and_trim_applies_to(applies_to)?;
+        let behavior_id = behavior_id.into();
+        let outcome_id = outcome_id.into();
+        let statement = statement.into();
+        if statement.trim().is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "behavior statement must not be empty".to_string(),
+            });
+        }
         let now = now_iso8601(self.clock);
         let rec = BehaviorRecord {
             schema_version: STORE_SCHEMA_VERSION.to_string(),
-            behavior_id: behavior_id.into(),
-            outcome_id: outcome_id.into(),
+            behavior_id,
+            outcome_id: outcome_id.clone(),
             supports: Vec::new(),
-            statement: statement.into(),
+            statement,
             status: BehaviorStatus::Active,
             applies_to,
             last_acknowledged: None,
@@ -1553,6 +1619,7 @@ impl<'a> RoEngine<'a> {
         };
         rec.validate()?;
         let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        self.require_recorded_confirmed_outcome(&outcome_id)?;
         let path = self
             .store
             .ro_dir()
@@ -1585,6 +1652,10 @@ impl<'a> RoEngine<'a> {
 
     pub fn behavior_retire(&self, behavior_id: &str) -> Result<BehaviorRecord, CoreError> {
         validate_safe_id("behavior_id", behavior_id)?;
+        let _create_lock = OsLockHandle::acquire_exclusive(
+            self.store.ro_dir().join(".goals-create.lock"),
+            DEFAULT_LOCK_TIMEOUT,
+        )?;
         let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
         let mut rec = self.read_behavior_exact(behavior_id)?;
         if !matches!(rec.status, BehaviorStatus::Active | BehaviorStatus::Defect) {
@@ -1595,6 +1666,7 @@ impl<'a> RoEngine<'a> {
                 ),
             });
         }
+        self.refuse_retire_while_preserved(behavior_id)?;
         let now = now_iso8601(self.clock);
         rec.status = BehaviorStatus::Retired;
         rec.updated_at = now.clone();
@@ -2106,16 +2178,40 @@ impl<'a> RoEngine<'a> {
         commit_sha: Option<String>,
         dirty: bool,
     ) -> Result<EvidenceRecord, CoreError> {
+        let summary = summary.into();
+        let subject_id = subject_id.into();
+        if summary.trim().is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "evidence summary must not be empty".to_string(),
+            });
+        }
+        if subject_id.trim().is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "evidence subject must not be empty".to_string(),
+            });
+        }
+        validate_safe_id("evidence subject", &subject_id)?;
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
-        let _goal = self.store.read_goal(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        if matches!(
+            goal.status,
+            GoalStatus::Satisfied | GoalStatus::Accepted | GoalStatus::Cancelled
+        ) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot record evidence on closed goal {goal_id:?} (status={:?})",
+                    goal.status
+                ),
+            });
+        }
         let mut detail = self.read_goal_detail(goal_id)?;
         let id = detail.next_id("EVD");
         let rec = EvidenceRecord {
             id: id.clone(),
-            subject_id: subject_id.into(),
+            subject_id,
             kind,
             verdict,
-            summary: summary.into(),
+            summary,
             actor: actor.to_string(),
             commit_sha,
             dirty,
@@ -2210,26 +2306,60 @@ impl<'a> RoEngine<'a> {
         consequence: Option<String>,
         actor: &str,
     ) -> Result<FindingRecord, CoreError> {
+        self.finding_add_with_effort(goal_id, title, severity, why, consequence, None, actor)
+    }
+
+    /// Adds a finding with optional `Effort to fix` estimate; refuses closed goals
+    /// (`Satisfied`/`Accepted`/`Cancelled`) with `invalid_state_transition`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn finding_add_with_effort(
+        &self,
+        goal_id: &str,
+        title: impl Into<String>,
+        severity: FindingSeverity,
+        why: impl Into<String>,
+        consequence: Option<String>,
+        effort_to_fix: Option<EffortToFix>,
+        actor: &str,
+    ) -> Result<FindingRecord, CoreError> {
         let why = why.into();
         if why.trim().is_empty() {
             return Err(CoreError::InvalidArgument {
                 detail: "finding --why must not be empty".to_string(),
             });
         }
+        let title = title.into();
+        if title.trim().is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "finding title must not be empty".to_string(),
+            });
+        }
         let consequence = validate_optional_consequence(consequence.as_deref())
             .map_err(|detail| CoreError::InvalidArgument { detail })?;
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
-        let _goal = self.store.read_goal(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        if matches!(
+            goal.status,
+            GoalStatus::Satisfied | GoalStatus::Accepted | GoalStatus::Cancelled
+        ) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot add finding to closed goal {goal_id:?} (status={:?})",
+                    goal.status
+                ),
+            });
+        }
         let mut detail = self.read_goal_detail(goal_id)?;
         let now = now_iso8601(self.clock);
         let id = detail.next_id("FIND");
         let rec = FindingRecord {
             id: id.clone(),
-            title: title.into(),
+            title,
             severity,
             status: FindingStatus::Open,
             why,
             consequence: consequence.clone(),
+            effort_to_fix: effort_to_fix.clone(),
             resolution: None,
             decision_id: None,
             approval_receipt_id: None,
@@ -2253,6 +2383,7 @@ impl<'a> RoEngine<'a> {
                 "finding_id": id,
                 "severity": severity,
                 "consequence": consequence,
+                "effort_to_fix": effort_to_fix,
             }),
         )?;
         self.write_goal_detail(&detail)?;
@@ -2297,7 +2428,7 @@ impl<'a> RoEngine<'a> {
             });
         }
         let pre_goal = self.store.read_goal(goal_id)?;
-        if matches!(pre_goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+        if !is_in_flight(pre_goal.status) {
             return Err(CoreError::InvalidStateTransition {
                 detail: format!(
                     "goal {goal_id} cannot ignore finding in status {:?}",
@@ -2347,7 +2478,7 @@ impl<'a> RoEngine<'a> {
             });
         }
         let pre_goal = self.store.read_goal(goal_id)?;
-        if matches!(pre_goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+        if !is_in_flight(pre_goal.status) {
             return Err(CoreError::InvalidStateTransition {
                 detail: format!(
                     "goal {goal_id} cannot ignore finding in status {:?}",
@@ -2396,7 +2527,7 @@ impl<'a> RoEngine<'a> {
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
-        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+        if !is_in_flight(goal.status) {
             let reason = format!(
                 "goal {goal_id} transitioned to {:?} before finding ignore could commit",
                 goal.status
@@ -2523,7 +2654,7 @@ impl<'a> RoEngine<'a> {
         validate_safe_id("decision_id", decision_id)?;
 
         let pre_goal = self.store.read_goal(goal_id)?;
-        if matches!(pre_goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+        if !is_in_flight(pre_goal.status) {
             return Err(CoreError::InvalidStateTransition {
                 detail: format!(
                     "goal {goal_id} cannot waive finding in status {:?}",
@@ -2567,7 +2698,7 @@ impl<'a> RoEngine<'a> {
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let goal = self.store.read_goal(goal_id)?;
         let mut detail = self.read_goal_detail(goal_id)?;
-        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+        if !is_in_flight(goal.status) {
             let reason = format!(
                 "goal {goal_id} transitioned to {:?} before finding waive could commit",
                 goal.status
@@ -2705,6 +2836,7 @@ impl<'a> RoEngine<'a> {
             status: FindingStatus::Open,
             why: format!("{} [carried from {goal_id}/{finding_id}: {trimmed}]", src_snapshot.why),
             consequence: src_snapshot.consequence.clone(),
+            effort_to_fix: src_snapshot.effort_to_fix.clone(),
             resolution: None,
             decision_id: None,
             approval_receipt_id: None,
@@ -2842,13 +2974,19 @@ impl<'a> RoEngine<'a> {
                 "behavior_id": behavior_id,
             }),
         };
+        let has_open_bug = self.behavior_has_open_bug(behavior_id, None)?;
         let obj = defect_doc.as_object_mut().ok_or_else(|| CoreError::SchemaViolation {
             detail: format!("behavior-defects/{behavior_id}.json must be a JSON object"),
         })?;
         if !obj.contains_key("pre_existing_defect") {
-            if prior_status == BehaviorStatus::Defect {
-                let pre = obj.get("defect").cloned().unwrap_or_else(|| json!(true));
-                obj.insert("pre_existing_defect".to_string(), pre);
+            if let Some(existing_defect) = obj
+                .get("defect")
+                .filter(|v| !v.is_null() && v.as_bool() != Some(false))
+                .cloned()
+            {
+                obj.insert("pre_existing_defect".to_string(), existing_defect);
+            } else if prior_status == BehaviorStatus::Defect && !has_open_bug {
+                obj.insert("pre_existing_defect".to_string(), json!(true));
             } else {
                 obj.insert("pre_existing_defect".to_string(), serde_json::Value::Null);
             }
@@ -3140,6 +3278,7 @@ impl<'a> RoEngine<'a> {
                 None
             };
 
+            let has_open_bug = self.behavior_has_open_bug(&target_behavior_id, None)?;
             let mut behavior = behavior_orig.clone();
             let mut wrote_behavior = false;
             if let Some(ref bytes) = defect_backup {
@@ -3169,7 +3308,10 @@ impl<'a> RoEngine<'a> {
                     .filter(|v| !v.is_null() && v.as_bool() != Some(false))
                     .cloned()
                     .or_else(|| {
-                        if !has_explicit_marker && prior_status == BehaviorStatus::Defect {
+                        if !has_explicit_marker
+                            && prior_status == BehaviorStatus::Defect
+                            && !has_open_bug
+                        {
                             Some(doc.get("defect").cloned().unwrap_or_else(|| json!(true)))
                         } else {
                             None
@@ -3177,17 +3319,23 @@ impl<'a> RoEngine<'a> {
                     });
 
                 if remaining_carries.is_empty() && pre_existing.is_none() {
-                    behavior.status = BehaviorStatus::Active;
-                    behavior.updated_at = now.clone();
-                    behavior.validate()?;
-                    self.store.write_behavior_locked(&behavior)?;
-                    wrote_behavior = true;
+                    if !has_open_bug {
+                        behavior.status = BehaviorStatus::Active;
+                        behavior.updated_at = now.clone();
+                        behavior.validate()?;
+                        self.store.write_behavior_locked(&behavior)?;
+                        wrote_behavior = true;
+                    }
                     std::fs::remove_file(&defect_path)?;
                 } else {
                     if let Some(obj) = doc.as_object_mut() {
                         if let Some(pre) = pre_existing {
                             if !pre.is_boolean() {
                                 obj.insert("defect".to_string(), pre);
+                            } else if let Some(first_remaining) = remaining_carries.first() {
+                                obj.insert("defect".to_string(), first_remaining.clone());
+                            } else {
+                                obj.remove("defect");
                             }
                         } else if let Some(first_remaining) = remaining_carries.first() {
                             obj.insert("defect".to_string(), first_remaining.clone());
@@ -3195,7 +3343,7 @@ impl<'a> RoEngine<'a> {
                     }
                     atomic_write_json(&defect_path, &doc)?;
                 }
-            } else if prior_status == BehaviorStatus::Active {
+            } else if prior_status == BehaviorStatus::Active && !has_open_bug {
                 behavior.status = BehaviorStatus::Active;
                 behavior.updated_at = now.clone();
                 behavior.validate()?;
@@ -3502,6 +3650,7 @@ impl<'a> RoEngine<'a> {
                 status: FindingStatus::Open,
                 why: format_finding_why(f),
                 consequence: consequence.clone(),
+                effort_to_fix: f.parsed_effort_to_fix(),
                 resolution: None,
                 decision_id: None,
                 approval_receipt_id: None,

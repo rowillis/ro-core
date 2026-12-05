@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.0",
+  "id": "B-01c55bde",
+  "statement": "ro enforces fail-closed referential and closed-goal write guards (outcome add, goal create|start --preserves with migrated_from_gdd=false, evidence record, finding add, behavior add), validates and persists closed Effort to fix estimates across CLI (finding add|list|show), MCP (ro_finding_add invalid_params vs invalid_finding_effort and ro_goal_get detail.findings), ro-adversarial/1 briefs/reports, and BeforeYouAcceptReport without disturbing legacy unestimated digests, and authorizes behavior retire, work waive, and finding waive strictly through live CON-01 human proof or a single-use subject- and NFC-rationale-bound resolved PASS proposal.",
+  "status": "active",
+  "applies_to": ["crates/ro-core/src/engine.rs","crates/ro-core/src/engine/slice2.rs","crates/ro-core/src/types.rs","crates/ro-core/src/error.rs","crates/ro-core/src/adversarial.rs","crates/ro-core/src/acceptance.rs","crates/ro-mcp/src/registry.rs","crates/ro-mcp/src/staging.rs","crates/ro-mcp/src/server.rs","crates/ro-cli/src/args.rs","crates/ro-cli/src/commands.rs"],
+  "creation": {
+    "at": "2026-12-05T13:44:14.217Z",
+    "head_commit": "880f9f98d2faf03184e03088e5c94f250edb1238",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:334a7562d1189d6747dab9d5d42d6ee3d08e7bfaf2b43f0b321fc4f68d555c71",
+    "declarations": []
+  },
+  "supports": ["O-c69e92fb"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort"
+  },
+  "created_at": "2026-12-05T13:44:14.217Z",
+  "updated_at": "2026-12-05T13:46:53.645Z",
+  "file_grain": [
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Rust source not declaration-parsed by controller; write guards and goal_create_with_preserves are anchored with governs: B-01c55bde."
+    },
+    {
+      "path": "crates/ro-core/src/engine/slice2.rs",
+      "why": "Rust source not declaration-parsed by controller; Slice 2 referential guards and dual-route retire/waive APIs are anchored at module top with governs: B-01c55bde."
+    },
+    {
+      "path": "crates/ro-core/src/types.rs",
+      "why": "Rust source not declaration-parsed by controller; defines EffortLevel, EffortToFix, build_effort_to_fix, validate_effort_to_fix_value, and GoalDetail.preserved_behaviors."
+    },
+    {
+      "path": "crates/ro-core/src/error.rs",
+      "why": "Rust source not declaration-parsed by controller; defines CoreErrorCode::InvalidFindingEffort and CoreError::InvalidFindingEffort."
+    },
+    {
+      "path": "crates/ro-core/src/adversarial.rs",
+      "why": "Rust source not declaration-parsed by controller; embeds effort_to_fix prompt/schema example and enforces invalid_finding_effort diagnostics."
+    },
+    {
+      "path": "crates/ro-core/src/acceptance.rs",
+      "why": "Rust source not declaration-parsed by controller; renders conditional Effort to fix columns while keeping legacy unestimated digests unchanged."
+    },
+    {
+      "path": "crates/ro-mcp/src/registry.rs",
+      "why": "Rust source not declaration-parsed by controller; keeps the static 15-tool allowlist and adds optional effort/scope_note schema fields on ro_finding_add."
+    },
+    {
+      "path": "crates/ro-mcp/src/staging.rs",
+      "why": "Rust source not declaration-parsed by controller; carries optional effort_to_fix through StagedPayload::FindingAdd."
+    },
+    {
+      "path": "crates/ro-mcp/src/server.rs",
+      "why": "Rust source not declaration-parsed by controller; keeps reject_unknown_keys -> invalid_params (-32602), validates effort/scope_note -> invalid_finding_effort, and exposes detail.findings on ro_goal_get."
+    },
+    {
+      "path": "crates/ro-cli/src/args.rs",
+      "why": "Rust source not declaration-parsed by controller; registers closed Slice 2 CLI options (--preserves, --effort, --scope-note, --effort-note, etc.)."
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "Rust source not declaration-parsed by controller; dispatches goal start --preserves, finding add|list|show, behavior retire, and work/finding waive anchored with governs: B-01c55bde."
+    }
+  ],
+  "amended_by": [
+    "GOAL-2026-12-batch-2b-slice-2-write-guards-effort"
+  ],
+  "last_amended": {
+    "at": "2026-12-05T13:46:53.645Z",
+    "goal_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort"
+  }
+}

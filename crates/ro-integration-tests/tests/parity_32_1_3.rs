@@ -687,14 +687,24 @@ fn gate_invariants_status_next_anchors_overlapping_behaviors_audit_tests_certify
             vec!["src/**".to_string()],
         )
         .expect("behavior_add overlap");
+    // Persist a legacy/migrated orphan behavior directly so audit/acceptance-report detection of
+    // unlinked behaviors is still exercised now that live `behavior_add` enforces confirmed outcomes.
+    let orphan_rec = ro_store::store::BehaviorRecord {
+        schema_version: ro_store::store::STORE_SCHEMA_VERSION.to_string(),
+        behavior_id: "B-orphan-outcome".to_string(),
+        outcome_id: "O-nonexistent".to_string(),
+        supports: Vec::new(),
+        statement: "Behavior pointing to a missing outcome".to_string(),
+        status: ro_store::store::BehaviorStatus::Active,
+        applies_to: vec!["src/orphan.rs".to_string()],
+        last_acknowledged: None,
+        created_at: "2026-12-01T00:00:00Z".to_string(),
+        updated_at: "2026-12-01T00:00:00Z".to_string(),
+    };
     engine
-        .behavior_add(
-            "B-orphan-outcome",
-            "O-nonexistent",
-            "Behavior pointing to a missing outcome",
-            vec!["src/orphan.rs".to_string()],
-        )
-        .expect("behavior_add orphan");
+        .store()
+        .write_behavior(&orphan_rec)
+        .expect("write legacy orphan behavior");
 
     let w1 = engine
         .work_add(
@@ -2055,6 +2065,20 @@ fn native_con01_through_con04_replacements_parity() {
     let h = home.path();
     let clock = FixedClock::new(1_796_220_500);
 
+    struct LocalOkTty;
+    impl ro_core::ro_authority::tty::InteractiveConfirmationReader for LocalOkTty {
+        fn confirm(
+            &self,
+            req: &ro_core::ro_authority::tty::TtyPromptRequest<'_>,
+            now: u64,
+        ) -> Result<ApprovalProof, ro_core::ro_authority::error::AuthorityError> {
+            Ok(ApprovalProof::TtyInteractiveAck {
+                approver_id: req.approver_id.to_string(),
+                ack_at: now,
+            })
+        }
+    }
+    let tty = LocalOkTty;
     let engine = RoEngine::init(
         ws,
         "con-parity",
@@ -2062,13 +2086,24 @@ fn native_con01_through_con04_replacements_parity() {
         RepoCapabilities::default(),
         &clock,
     )
-    .expect("init");
+    .expect("init")
+    .with_tty_reader(&tty);
     engine
         .area_add("AREA-con", "Hardening", "CON-01..CON-04")
         .expect("area_add");
     engine
         .outcome_add("O-con", "Hardening contracts enforced", Some("AREA-con".to_string()), vec![])
         .expect("outcome_add");
+    engine
+        .outcome_confirm(
+            "O-con",
+            "planner",
+            h,
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect("outcome_confirm");
     engine
         .goal_create(CreateGoalInput {
             goal_id: "GOAL-con-1".to_string(),
@@ -2405,6 +2440,35 @@ fn slice2_e2e_finding_consequence_and_acceptance_report_output() {
         ],
     );
     assert!(out.status.success(), "outcome add failed");
+
+    struct S2OkTty;
+    impl ro_core::ro_authority::tty::InteractiveConfirmationReader for S2OkTty {
+        fn confirm(
+            &self,
+            req: &ro_core::ro_authority::tty::TtyPromptRequest<'_>,
+            now: u64,
+        ) -> Result<ApprovalProof, ro_core::ro_authority::error::AuthorityError> {
+            Ok(ApprovalProof::TtyInteractiveAck {
+                approver_id: req.approver_id.to_string(),
+                ack_at: now,
+            })
+        }
+    }
+    let clock = FixedClock::new(1_796_220_600);
+    let tty = S2OkTty;
+    let eng_confirm = RoEngine::open(w, &clock)
+        .expect("open engine")
+        .with_tty_reader(&tty);
+    eng_confirm
+        .outcome_confirm(
+            "O-S2",
+            "rodney",
+            h,
+            ApprovalSubmission::InteractiveTty {
+                approver_id: "rodney".to_string(),
+            },
+        )
+        .expect("confirm O-S2");
 
     let goal = run_ro(
         w,

@@ -29,6 +29,7 @@ pub enum CoreErrorCode {
     IoError,
     HumanApprovalRequired,
     ApprovalStale,
+    InvalidFindingEffort,
 }
 
 impl CoreErrorCode {
@@ -52,6 +53,7 @@ impl CoreErrorCode {
             Self::IoError => "io_error",
             Self::HumanApprovalRequired => "human_approval_required",
             Self::ApprovalStale => "approval_stale",
+            Self::InvalidFindingEffort => "invalid_finding_effort",
         }
     }
 }
@@ -115,6 +117,9 @@ pub enum CoreError {
     #[error("approval stale: {detail}")]
     ApprovalStale { detail: String },
 
+    #[error("invalid finding effort: {detail}")]
+    InvalidFindingEffort { detail: String },
+
     #[error(transparent)]
     Store(#[from] StoreError),
 
@@ -170,6 +175,7 @@ impl CoreError {
             Self::PathOutsideWorkspace { .. } => CoreErrorCode::PathOutsideWorkspace.as_str(),
             Self::HumanApprovalRequired { .. } => CoreErrorCode::HumanApprovalRequired.as_str(),
             Self::ApprovalStale { .. } => CoreErrorCode::ApprovalStale.as_str(),
+            Self::InvalidFindingEffort { .. } => CoreErrorCode::InvalidFindingEffort.as_str(),
             Self::Store(err) => err.code().as_str(),
             Self::Authority(err) => err.code().map(|c| c.as_str()).unwrap_or("authority_error"),
             Self::Exec(err) => err.code().as_str(),
