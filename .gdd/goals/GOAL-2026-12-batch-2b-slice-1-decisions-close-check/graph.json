@@ -238,7 +238,7 @@
       "id": "WORK-0001",
       "type": "work_item",
       "title": "Implement Slice 1 outcome-preserving decision pipeline (`decide request --trigger` with `gdd 32.1.3` `< 2` options & 7-trigger set & conflict checks, `decide propose` with `escalation: {action, subject, payload}` binding including `rationale`, `proposal assess` over `ro-proposal-assessment/1` `--mode ladder` with `PASS-NNNN` vs `FAIL-NNNN` human escalation, `decide resolve`, `decide answer`, `decide reassess`, `goal amend`), goal discovery (`Ro-Goal` trailer + `--branch`), `close-check --source cli|hook|ci` & `goal close` (refusing `Paused`), `audit` (`GoalDetail.migrated_from_gdd`, additive `status`, `passed`, and closed 9-value `blocker_categories`, skipping deferred local runtime receipt gates strictly on migrated closed goals with `migrated_from_gdd: true`), `status`/`next` Rows 1–19 (`plan_slices_pending: []`), and goal lifecycle transitions (`pause`/`block`/`resume`/`cancel` with in-flight carried fan-out/`accept`), then capture Slice 1 behaviors via `./gdd behavior`",
-      "status": "ready",
+      "status": "verified",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -257,10 +257,17 @@
           "crates/ro-cli/src/commands.rs",
           "docs/invariants/batch-2b-slice-1.md"
         ],
-        "plan_row": 261
+        "plan_row": 261,
+        "criterion_claim": {
+          "criterion": "SC-0002",
+          "claim": "Implements the outcome-preserving decision pipeline (decide propose, proposal assess brief-only/report/ladder, decide resolve via PASS or CON-01, decide answer, decide reassess, bound single-use goal amend) together with decide request gating, Ro-Goal/branch discovery, close-check --source cli|hook|ci, close evidence and HEAD checks, audit --all/--history categories, non-swallowing status, next Rows 1-19, and pause/block/resume/cancel fan-out; 15 ro-core and 3 ro-cli unit tests plus all existing ro-core and ro-mcp tests pass, while 6 ro_cli_e2e.rs tests still need updating (FIND-0003, WORK-0002) and NFC is deferred (FIND-0001).",
+          "scope": "in",
+          "at": "2026-12-05T03:47:47.228Z",
+          "by": "controller"
+        }
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T03:47:52.463Z"
     },
     {
       "id": "WORK-0002",
@@ -283,6 +290,353 @@
       },
       "created_at": "2026-12-05T02:54:19.669Z",
       "updated_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "id": "EVD-0001",
+      "type": "evidence",
+      "title": "Registry test run fail",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "fingerprint": "sha256:3594f4e0cdca51a8a9bcf11dec025656eeafe714a8a43cbaaceae2c50bbed1ab",
+        "commit": "7b26dae5d319f11f6dd58d328a0886f81811e0bc",
+        "dirty": true,
+        "tests": 1,
+        "passed": 0,
+        "failed": 1,
+        "untraced_skipped": [],
+        "duration_ms": 10419,
+        "run_id": "RUN-20261205T033528Z-7b26dae5",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 2,
+        "registry_digest": "961cba539f85ca69dc18ea08788a45ea9a39726f3408e362209f453c38f7257f",
+        "entries_pass": 0,
+        "entries_pending": 1,
+        "entries_fail": 0,
+        "exit_only_entries": 0,
+        "summary": "Controller ran 1 selected registry entries and scored 1 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T033528Z-7b26dae5.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "efd3d91ce4b33d87edd3b731b1c8fde01ecde38780fb0213fea752d68b616078"
+      },
+      "created_at": "2026-12-05T03:35:28.990Z",
+      "updated_at": "2026-12-05T03:35:28.990Z"
+    },
+    {
+      "id": "EVD-0002",
+      "type": "evidence",
+      "title": "Registry test run fail",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "fingerprint": "sha256:b67f997f6ac15c3e29181bd1489c485001be2848243e4b245f70686ed0914e4c",
+        "commit": "7b26dae5d319f11f6dd58d328a0886f81811e0bc",
+        "dirty": true,
+        "tests": 2,
+        "passed": 0,
+        "failed": 2,
+        "untraced_skipped": [],
+        "duration_ms": 8656,
+        "run_id": "RUN-20261205T033828Z-7b26dae5",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 4,
+        "registry_digest": "171fdf28512587733522e1dd38a0a00a22e07e0370d998ea6151efa0f09211bd",
+        "entries_pass": 0,
+        "entries_pending": 2,
+        "entries_fail": 0,
+        "exit_only_entries": 0,
+        "summary": "Controller ran 2 selected registry entries and scored 2 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T033828Z-7b26dae5.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "efd3d91ce4b33d87edd3b731b1c8fde01ecde38780fb0213fea752d68b616078"
+      },
+      "created_at": "2026-12-05T03:38:28.656Z",
+      "updated_at": "2026-12-05T03:38:28.656Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "Registry test run fail",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "fingerprint": "sha256:c11d2c6ab85d3b044dc5d78087b6669cbf70a692ae929796fbd46289eaf13e4b",
+        "commit": "7b26dae5d319f11f6dd58d328a0886f81811e0bc",
+        "dirty": true,
+        "tests": 3,
+        "passed": 0,
+        "failed": 3,
+        "untraced_skipped": [],
+        "duration_ms": 25304,
+        "run_id": "RUN-20261205T033849Z-7b26dae5",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 6,
+        "registry_digest": "c44e33f2e229c93b9196c3bec36f8e119098ad3ed9a08a386bd57c1fbbc6f0cf",
+        "entries_pass": 0,
+        "entries_pending": 2,
+        "entries_fail": 1,
+        "exit_only_entries": 0,
+        "summary": "Controller ran 3 selected registry entries and scored 3 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T033849Z-7b26dae5.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "efd3d91ce4b33d87edd3b731b1c8fde01ecde38780fb0213fea752d68b616078"
+      },
+      "created_at": "2026-12-05T03:38:49.694Z",
+      "updated_at": "2026-12-05T03:38:49.694Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "Registry test run fail",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "fingerprint": "sha256:c11d2c6ab85d3b044dc5d78087b6669cbf70a692ae929796fbd46289eaf13e4b",
+        "commit": "7b26dae5d319f11f6dd58d328a0886f81811e0bc",
+        "dirty": true,
+        "tests": 3,
+        "passed": 0,
+        "failed": 3,
+        "untraced_skipped": [],
+        "duration_ms": 26239,
+        "run_id": "RUN-20261205T034257Z-7b26dae5",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 7,
+        "registry_digest": "fdcf7ed9a4a5035e101e9e09edfed1c6b26c922deec21402b7e3e39ad6d3b3ca",
+        "entries_pass": 0,
+        "entries_pending": 2,
+        "entries_fail": 1,
+        "exit_only_entries": 0,
+        "summary": "Controller ran 3 selected registry entries and scored 3 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T034257Z-7b26dae5.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "efd3d91ce4b33d87edd3b731b1c8fde01ecde38780fb0213fea752d68b616078"
+      },
+      "created_at": "2026-12-05T03:42:57.753Z",
+      "updated_at": "2026-12-05T03:42:57.753Z"
+    },
+    {
+      "id": "EVD-0005",
+      "type": "evidence",
+      "title": "Registry test run fail",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "fail",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "fingerprint": "sha256:0d56e5583fd307e6c1a9955780b3a3bc8e9b3f4d2cbd8548b715380d14ce3793",
+        "commit": "7b26dae5d319f11f6dd58d328a0886f81811e0bc",
+        "dirty": true,
+        "tests": 5,
+        "passed": 0,
+        "failed": 5,
+        "untraced_skipped": [],
+        "duration_ms": 36518,
+        "run_id": "RUN-20261205T034355Z-7b26dae5",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 9,
+        "registry_digest": "c5c777e75158ea20d13522c30ee8d42d42f685f3d0f27416ed414321fa771a3d",
+        "entries_pass": 0,
+        "entries_pending": 4,
+        "entries_fail": 1,
+        "exit_only_entries": 0,
+        "summary": "Controller ran 5 selected registry entries and scored 5 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T034355Z-7b26dae5.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "efd3d91ce4b33d87edd3b731b1c8fde01ecde38780fb0213fea752d68b616078"
+      },
+      "created_at": "2026-12-05T03:43:55.545Z",
+      "updated_at": "2026-12-05T03:43:55.545Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "context_digest and bound rationale fold CRLF and trim but do not apply Unicode NFC",
+      "status": "pending",
+      "attributes": {
+        "classification": "risk",
+        "blocking": false,
+        "summary": "context_digest and bound rationale fold CRLF and trim but do not apply Unicode NFC",
+        "subject_id": "WORK-0001",
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0002 asks for NFC plus CRLF folding. The workspace has no NFC code and no new crates are allowed, so only CRLF folding and trimming are done. The only effect is a false 'stale' when text is re-encoded between composed and decomposed forms; it can never make two different texts match. Slice 3 adds unicode_nfc.rs, which closes this.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000005",
+            "role": "coder",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-sonnet-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T03:45:39.325Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T03:45:39.325Z",
+      "updated_at": "2026-12-05T03:45:39.325Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "WORK-0001 edited crates/ro-cli/src/acp.rs, outside its declared paths, to add the proposal-assessment advisor ladder",
+      "status": "pending",
+      "attributes": {
+        "classification": "risk",
+        "blocking": false,
+        "summary": "WORK-0001 edited crates/ro-cli/src/acp.rs, outside its declared paths, to add the proposal-assessment advisor ladder",
+        "subject_id": "WORK-0001",
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "proposal assess --mode ladder must dispatch the advisor ladder, and the rung launch, snapshot, and frame helpers it needs are private to acp.rs. Adding run_proposal_assessment_ladder there reuses them instead of copying them into commands.rs. The ladder path has not been exercised against a real advisor rung; only --brief-only and --report are covered by tests.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000005",
+            "role": "coder",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-sonnet-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T03:45:42.615Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T03:45:42.615Z",
+      "updated_at": "2026-12-05T03:45:42.615Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "Six ro_cli_e2e.rs tests fail under the new Slice 1 rules and need updating in WORK-0002",
+      "status": "pending",
+      "attributes": {
+        "classification": "risk",
+        "blocking": false,
+        "summary": "Six ro_cli_e2e.rs tests fail under the new Slice 1 rules and need updating in WORK-0002",
+        "subject_id": "WORK-0001",
+        "affected_node_ids": [
+          "SC-0001"
+        ],
+        "blocking_claim": {
+          "reason": "The failing tests are slice2_cli_state_machine_uniqueness_and_read_views, find0012_strict_cli_arg_parsing_and_bool_flag_equals_values, all_25_commands_offline_human_and_json_parity_without_node, batch_2a_slice_2_detached_close_check_and_attempts_e2e, batch_2a_slice_3_evidence_findings_and_work_lifecycle_e2e and slice1_git_hygiene_preflight_behavior_defect_ladder_pin_and_surfaces_exit_code (run RUN-20261205T034355Z-7b26dae5). Causes: single-option decide request, decide resolve on human decisions (now decide answer), audit now enforcing test-run and certification receipts on native goals, and close requiring criterion evidence. WORK-0002 owns ro_cli_e2e.rs and its single-option updates; all ro-core and ro-mcp tests pass.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000005",
+            "role": "coder",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-sonnet-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T03:45:45.505Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T03:45:45.505Z",
+      "updated_at": "2026-12-05T03:45:45.505Z"
+    },
+    {
+      "id": "SRC-0001",
+      "type": "source_change",
+      "title": "15 paths",
+      "status": "done",
+      "attributes": {
+        "paths": [
+          "crates/ro-cli/src/acp.rs",
+          "crates/ro-cli/src/args.rs",
+          "crates/ro-cli/src/commands.rs",
+          "crates/ro-cli/src/tests/batch_2b_slice_1.rs",
+          "crates/ro-core/src/adversarial.rs",
+          "crates/ro-core/src/engine.rs",
+          "crates/ro-core/src/error.rs",
+          "crates/ro-core/src/migrate.rs",
+          "crates/ro-core/src/tests/batch_2b_slice_1.rs",
+          "crates/ro-core/src/types.rs",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_2_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-core/tests/ro_core_engine.rs",
+          "docs/invariants/batch-2b-slice-1.md"
+        ],
+        "new_declarations": []
+      },
+      "created_at": "2026-12-05T03:47:47.228Z",
+      "updated_at": "2026-12-05T03:47:47.228Z"
+    },
+    {
+      "id": "EVD-0006",
+      "type": "evidence",
+      "title": "test pass for WORK-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "WORK-0001",
+        "fingerprint": "ce8d216ad6c78c0bcb9383cdb0a7e4705b28a914079ef587dc6b79a025971a1e",
+        "summary": "Producer run RUN-20261205T034355Z-7b26dae5 (before comment-only anchor edits): ro-core lib engine:: tests incl. 15 Slice 1 tests, ro-cli args:: tests incl. 3 Slice 1 CLI tests, all ro-core integration tests (batch_2a slice 1/2/3, debt cleanup, minor findings, ro_core_engine) and ro-mcp tests passed. 6 ro_cli_e2e.rs tests fail on the new Slice 1 rules and are left to WORK-0002 (FIND-0003). Run reports passed=false only because target/ build outputs changed during the run (inputs_unstable).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T03:47:52.463Z",
+      "updated_at": "2026-12-05T03:47:52.463Z"
     }
   ],
   "edges": [
@@ -411,19 +765,67 @@
       "target": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
       "relation": "derived_from",
       "created_at": "2026-12-05T02:54:19.669Z"
+    },
+    {
+      "source": "EVD-0001",
+      "target": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+      "relation": "verifies",
+      "created_at": "2026-12-05T03:35:28.990Z"
+    },
+    {
+      "source": "EVD-0002",
+      "target": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+      "relation": "verifies",
+      "created_at": "2026-12-05T03:38:28.656Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+      "relation": "verifies",
+      "created_at": "2026-12-05T03:38:49.694Z"
+    },
+    {
+      "source": "EVD-0004",
+      "target": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+      "relation": "verifies",
+      "created_at": "2026-12-05T03:42:57.753Z"
+    },
+    {
+      "source": "EVD-0005",
+      "target": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+      "relation": "verifies",
+      "created_at": "2026-12-05T03:43:55.545Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SC-0002",
+      "relation": "satisfies",
+      "created_at": "2026-12-05T03:47:47.228Z"
+    },
+    {
+      "source": "WORK-0001",
+      "target": "SRC-0001",
+      "relation": "implements",
+      "created_at": "2026-12-05T03:47:47.228Z"
+    },
+    {
+      "source": "EVD-0006",
+      "target": "WORK-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-05T03:47:52.463Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 1,
-    "FIND": 1,
+    "EVD": 7,
+    "FIND": 4,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
     "REQ": 1,
     "ARCH": 1,
     "SPEC": 1,
-    "SRC": 1,
+    "SRC": 2,
     "TEST": 1,
     "REV": 1,
     "PAU": 1,

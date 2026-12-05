@@ -893,6 +893,9 @@ mod tests {
             checked_paths: vec!["src/lib.rs".to_string()],
             governed_behaviors: vec![],
             verified_behaviors: vec![],
+            status: None,
+            passed: true,
+            blocker_categories: vec![],
         };
         (goal, detail, outcomes, audit)
     }

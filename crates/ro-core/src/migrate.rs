@@ -960,6 +960,7 @@ fn stage_goals(dir: &Path, now: &str, staged: &mut StagedMigration) -> Result<()
         let mut created_at = now.to_string();
         let mut updated_at = now.to_string();
         let mut detail = GoalDetail::new(&goal_id);
+        detail.migrated_from_gdd = true;
 
         // Read GDD 32.1.3 goal.json when present for canonical `status`, `outcomes: ["O-..."]`, `authority`, and `origin`.
         let goal_json_path = goal_dir.join("goal.json");
@@ -2538,6 +2539,9 @@ fn parse_legacy_decision_node(
         requires_human,
         approved_by,
         approval_receipt_id,
+        trigger: None,
+        resolved_via_proposal: None,
+        resolved_via_assessment: None,
         created_at: opt_str(node, "created_at").unwrap_or_else(|| now.to_string()),
         updated_at: opt_str(node, "updated_at").unwrap_or_else(|| now.to_string()),
     })

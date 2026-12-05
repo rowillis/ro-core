@@ -21,7 +21,7 @@ use ro_authority::keystore::{
 };
 use ro_authority::verifier::{ApprovalSubmission, AuthorityVerifier};
 use ro_core::clock::Clock;
-use ro_core::engine::{CreateGoalInput, RoEngine};
+use ro_core::engine::{criterion_constraint_evidence_issues, CreateGoalInput, RoEngine};
 use ro_core::handoff::{parse_handoff_json, validate_handoff_against_repo};
 use ro_core::traceability::{path_matches_pattern, scan_anchors_in_text};
 use ro_core::types::{
@@ -44,6 +44,25 @@ struct TestClock(u64);
 impl Clock for TestClock {
     fn now_unix_secs(&self) -> u64 {
         self.0
+    }
+}
+
+/// Batch 2B Slice 1: close requires passing evidence for every criterion and required constraint.
+fn record_required_evidence(engine: &RoEngine<'_>, goal_id: &str) {
+    let gv = engine.goal_get(goal_id).expect("goal_get for evidence");
+    for (subject, _) in criterion_constraint_evidence_issues(&gv.detail) {
+        engine
+            .evidence_record(
+                goal_id,
+                subject,
+                EvidenceKind::Test,
+                EvidenceVerdict::Pass,
+                "required evidence",
+                "tester",
+                None,
+                false,
+            )
+            .expect("record required evidence");
     }
 }
 
@@ -352,6 +371,7 @@ fn full_offline_delivery_lifecycle_traceability_and_close_gates() {
             false,
         )
         .expect("evidence_record");
+    record_required_evidence(&engine, "GOAL-1");
 
     let closed = engine.goal_close("GOAL-1", "controller").expect("goal_close");
     assert_eq!(closed.goal.status, GoalStatus::Satisfied);
@@ -1648,6 +1668,7 @@ fn goal_close_and_next_require_latest_clean_non_stale_test_run_and_cert() {
         .expect("work_done WORK-0001");
 
     // Record a clean passing test run and clean passing certification.
+    record_required_evidence(&engine, "GOAL-1");
     engine
         .test_record_run("GOAL-1", true, false, Some("sha1".to_string()), "clean pass 1", "coder")
         .expect("clean pass 1");
@@ -2317,6 +2338,7 @@ fn concurrent_goal_accept_stale_race_preserves_receipt_and_records_refusal_event
             "certifier",
         )
         .expect("certify");
+    record_required_evidence(&engine, "GOAL-RACE");
     engine.goal_close("GOAL-RACE", "agent").expect("goal close");
 
     let racer = RacingTtyReader {
@@ -2541,7 +2563,9 @@ fn concurrent_decide_resolve_and_certify_verified_stale_races_preserve_receipts_
             "GOAL-RACE2",
             "Choose option?",
             vec!["opt-a".to_string(), "opt-b".to_string()],
-            true,
+            // Batch 2B Slice 1: a requires_human decision goes through `decide_answer`;
+            // `decide_resolve` with live CON-01 proof covers agent-tier decisions.
+            false,
             "agent",
         )
         .expect("decide_request");
@@ -2606,6 +2630,7 @@ fn concurrent_decide_resolve_and_certify_verified_stale_races_preserve_receipts_
             "certifier",
         )
         .expect("initial certify");
+    record_required_evidence(&engine, "GOAL-RACE2");
     engine.goal_close("GOAL-RACE2", "agent").expect("goal close");
 
     // 2. Race certify_record_verified while another actor accepts the goal.
@@ -3253,6 +3278,7 @@ fn before_you_accept_report_consequences_uncovered_paths_and_unlinked_behaviors(
         "certifier",
     )
     .unwrap();
+    record_required_evidence(&eng, "GOAL-ACCEPT");
     eng.goal_close("GOAL-ACCEPT", "controller").unwrap();
 
     let report_satisfied = eng.before_you_accept("GOAL-ACCEPT").expect("report satisfied");
@@ -3899,6 +3925,7 @@ fn slice1_close_gate_enforces_confirmed_outcome_latest_evidence_defect_and_verif
         "certifier",
     )
     .expect("certify");
+    record_required_evidence(&eng, "GOAL-S2");
     eng.goal_close("GOAL-S2", "agent").expect("close GOAL-S2");
     let rpt = eng.before_you_accept("GOAL-S2").expect("report");
     let wrong_err = eng
@@ -4009,6 +4036,7 @@ fn slice1_close_gate_enforces_confirmed_outcome_latest_evidence_defect_and_verif
         .any(|i| i.contains("unowned")));
     // Restore manifest and verify goal_close succeeds with CON-0001 evidence!
     fs::remove_file(&manifest_path).unwrap();
+    record_required_evidence(&eng, "GOAL-S3-CON");
     eng.goal_close("GOAL-S3-CON", "agent").expect("goal_close with CON-0001 evidence");
 }
 
@@ -4360,7 +4388,7 @@ fn slice2_state_machine_uniqueness_locks_and_views() {
             "GOAL-S2",
             Some("DEC-0001"),
             "Explicit question",
-            vec!["a".to_string()],
+            vec!["a".to_string(), "b".to_string()],
             false,
             "agent",
         )
@@ -4371,7 +4399,7 @@ fn slice2_state_machine_uniqueness_locks_and_views() {
             "GOAL-S2",
             Some("DEC-0001"),
             "Duplicate ID",
-            vec!["a".to_string()],
+            vec!["a".to_string(), "b".to_string()],
             false,
             "agent",
         )
@@ -4381,14 +4409,16 @@ fn slice2_state_machine_uniqueness_locks_and_views() {
     );
     // Auto-generated ID skips existing explicit DEC-0001 cleanly
     let dec_auto = eng
-        .decide_request("GOAL-S2", "Auto question", vec!["x".to_string()], false, "agent")
+        .decide_request("GOAL-S2", "Auto question", vec!["x".to_string(), "y".to_string()], false, "agent")
         .unwrap();
     assert_eq!(dec_auto.id, "DEC-0002");
 
     // Resolve both decisions so work_done / next checks proceed cleanly
-    eng.decide_resolve("GOAL-S2", "DEC-0001", "a", "ok", "agent", None, None)
+    // Batch 2B Slice 1: agent decisions resolve with live CON-01 proof (or a PASS receipt).
+    let tty_proof = || Some(ApprovalSubmission::InteractiveTty { approver_id: "rodney".to_string() });
+    eng.decide_resolve("GOAL-S2", "DEC-0001", "a", "ok", "agent", Some(home.path()), tty_proof())
         .unwrap();
-    eng.decide_resolve("GOAL-S2", "DEC-0002", "x", "ok", "agent", None, None)
+    eng.decide_resolve("GOAL-S2", "DEC-0002", "x", "ok", "agent", Some(home.path()), tty_proof())
         .unwrap();
 
     // 4. SC-0002 & SC-0003: work_start transitions + work_done cumulative deduplicated changed_paths

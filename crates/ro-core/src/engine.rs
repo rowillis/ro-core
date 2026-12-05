@@ -46,7 +46,9 @@ use crate::traceability::{
     resolve_rel_path_within_workspace, scan_anchors_in_file, validate_applies_to_pattern,
 };
 use crate::types::{
-    validate_optional_consequence, validate_safe_id, AreaRecord, AuditReport,
+    validate_optional_consequence, validate_safe_id, AreaRecord, AssessmentRecord,
+    AssessmentVerdict, AuditReport, CloseCheckSource, Escalation, EscalationAction,
+    EscalationPayload, ProposalRecord, ProposalStatus,
     BehaviorConflictKind, BehaviorConflictRecord, BehaviorConflictStatus, CertificationRecord,
     CloseAttemptOutcome, CloseAttemptRecord, CloseCheckIssue, CloseCheckReport, CriterionRecord,
     DecisionRecord, DecisionStatus, EvidenceKind, EvidenceRecord, EvidenceVerdict, FindingRecord,
@@ -210,7 +212,9 @@ impl<'a> RoEngine<'a> {
         let mut open_blocking_findings = 0usize;
         let mut pending_decisions = 0usize;
         for g in &active_goals {
-            if let Ok(detail) = self.read_goal_detail(&g.goal_id) {
+            // governs: B-0bf8e637 — non-swallowing: corrupt or unreadable detail fails closed.
+            {
+                let detail = read_goal_detail_in(self.store.ro_dir(), &g.goal_id)?;
                 open_work_items += detail
                     .work_items
                     .iter()
@@ -255,9 +259,13 @@ impl<'a> RoEngine<'a> {
         })
     }
 
-    /// Selects the single next bounded action for the target or first active goal.
+    /// Selects the single next bounded action (`ro next` priority Rows 1–19) for the target goal,
+    /// or the sorted first `Active | Satisfied` goal, else the sorted first
+    /// `AwaitingHuman | Blocked | Paused` goal.
+    // governs: B-0bf8e637, B-21f4df25
     pub fn next(&self, goal_id: Option<&str>) -> Result<NextAction, CoreError> {
-        let goals = self.goal_list()?;
+        let mut goals = self.goal_list()?;
+        goals.sort_by(|a, b| a.goal_id.cmp(&b.goal_id));
         let target = match goal_id {
             Some(id) => {
                 validate_safe_id("goal_id", id)?;
@@ -282,195 +290,301 @@ impl<'a> RoEngine<'a> {
                 .cloned(),
         };
 
-        let Some(goal) = target else {
-            return Ok(NextAction {
-                action: "idle".to_string(),
-                goal_id: None,
-                subject_id: None,
-                reason: "No active or satisfied goal found".to_string(),
-                human_authorization_required: false,
-            });
+        let act = |action: &str,
+                   goal: Option<&str>,
+                   subject: Option<&str>,
+                   reason: String,
+                   human: bool,
+                   command: Option<String>| NextAction {
+            action: action.to_string(),
+            goal_id: goal.map(str::to_string),
+            subject_id: subject.map(str::to_string),
+            reason,
+            human_authorization_required: human,
+            command,
+            plan_slices_pending: Vec::new(),
         };
 
+        // Row 1
+        let Some(goal) = target else {
+            return Ok(act("idle", None, None, "No non-terminal goal found".to_string(), false, None));
+        };
+        let g = goal.goal_id.as_str();
         match goal.status {
             GoalStatus::Accepted => {
-                return Ok(NextAction {
-                    action: "idle".to_string(),
-                    goal_id: Some(goal.goal_id),
-                    subject_id: None,
-                    reason: "Goal is already accepted".to_string(),
-                    human_authorization_required: false,
-                });
+                return Ok(act("idle", Some(g), None, "Goal is already accepted".to_string(), false, None))
             }
             GoalStatus::Cancelled => {
-                return Ok(NextAction {
-                    action: "idle".to_string(),
-                    goal_id: Some(goal.goal_id),
-                    subject_id: None,
-                    reason: "Goal is cancelled".to_string(),
-                    human_authorization_required: false,
-                });
+                return Ok(act("idle", Some(g), None, "Goal is cancelled".to_string(), false, None))
             }
+            // Row 2
             GoalStatus::Satisfied => {
-                return Ok(NextAction {
-                    action: "accept_goal".to_string(),
-                    goal_id: Some(goal.goal_id.clone()),
-                    subject_id: Some(goal.goal_id),
-                    reason: "Goal is satisfied and awaiting CON-01 human acceptance".to_string(),
-                    human_authorization_required: true,
-                });
+                let digest = self.before_you_accept(g)?.digest;
+                return Ok(act(
+                    "accept_goal",
+                    Some(g),
+                    Some(g),
+                    "Goal is satisfied and awaiting CON-01 human acceptance".to_string(),
+                    true,
+                    Some(format!(
+                        "ro goal accept --goal {g} --reviewed {digest} --approver <WHO> --proof <PROOF>"
+                    )),
+                ));
             }
+            // Row 3
             GoalStatus::Paused => {
-                return Ok(NextAction {
-                    action: "paused".to_string(),
-                    goal_id: Some(goal.goal_id.clone()),
-                    subject_id: Some(goal.goal_id),
-                    reason: "Goal is paused; resume before executing work".to_string(),
-                    human_authorization_required: false,
-                });
+                return Ok(act(
+                    "paused",
+                    Some(g),
+                    Some(g),
+                    "Goal is paused; resume before executing work".to_string(),
+                    false,
+                    Some(format!("ro goal resume --goal {g}")),
+                ));
             }
-            GoalStatus::AwaitingHuman | GoalStatus::Blocked | GoalStatus::Active => {}
+            // Row 4
+            GoalStatus::Blocked => {
+                return Ok(act(
+                    "blocked",
+                    Some(g),
+                    Some(g),
+                    "Goal is blocked; resume once the blocker clears".to_string(),
+                    false,
+                    Some(format!("ro goal resume --goal {g}")),
+                ));
+            }
+            GoalStatus::AwaitingHuman | GoalStatus::Active => {}
         }
 
-        let detail = self.read_goal_detail(&goal.goal_id)?;
+        let detail = self.read_goal_detail(g)?;
 
-        if let Some(dec) = detail.decisions.iter().find(|d| d.status == DecisionStatus::Pending) {
-            return Ok(NextAction {
-                action: "resolve_decision".to_string(),
-                goal_id: Some(goal.goal_id),
-                subject_id: Some(dec.id.clone()),
-                reason: format!("Pending decision: {}", dec.question),
-                human_authorization_required: dec.requires_human,
-            });
+        // Row 5
+        if let Some(dec) = detail
+            .decisions
+            .iter()
+            .find(|d| d.status == DecisionStatus::Pending && d.requires_human)
+        {
+            return Ok(act(
+                "resolve_decision",
+                Some(g),
+                Some(&dec.id),
+                format!("Pending human decision: {}", dec.question),
+                true,
+                Some(format!(
+                    "ro decide answer --goal {g} --id {} --option <OPT> --approver <WHO> --proof <PROOF>",
+                    dec.id
+                )),
+            ));
         }
 
+        // Row 6
         if goal.status == GoalStatus::AwaitingHuman {
-            return Ok(NextAction {
-                action: "awaiting_human".to_string(),
-                goal_id: Some(goal.goal_id.clone()),
-                subject_id: Some(goal.goal_id),
-                reason: "Goal is awaiting human input or approval".to_string(),
-                human_authorization_required: true,
-            });
+            return Ok(act(
+                "awaiting_human",
+                Some(g),
+                Some(g),
+                "Goal awaits a person but no human decision is pending; resume it".to_string(),
+                true,
+                Some(format!("ro goal resume --goal {g}")),
+            ));
         }
 
+        // Rows 7–9
+        if let Some(dec) = detail
+            .decisions
+            .iter()
+            .find(|d| d.status == DecisionStatus::Pending && !d.requires_human)
+        {
+            let current_pass = detail.assessments.iter().find(|a| {
+                a.decision_id == dec.id
+                    && a.verdict == AssessmentVerdict::Pass
+                    && !a.consumed
+                    && !a.stale
+            });
+            if let Some(pass) = current_pass {
+                return Ok(act(
+                    "resolve_decision",
+                    Some(g),
+                    Some(&dec.id),
+                    format!("Resolve decision {} through passing receipt {}", dec.id, pass.id),
+                    false,
+                    Some(format!(
+                        "ro decide resolve --goal {g} --id {} --option {} --proposal {} --assessment {}",
+                        dec.id,
+                        shell_quote(&pass.recommended_option),
+                        pass.proposal_id,
+                        pass.id
+                    )),
+                ));
+            }
+            if let Some(prop) = detail
+                .proposals
+                .iter()
+                .find(|p| p.decision_id == dec.id && p.status == ProposalStatus::Pending)
+            {
+                return Ok(act(
+                    "resolve_decision",
+                    Some(g),
+                    Some(&dec.id),
+                    format!("Assess proposal {} independently", prop.id),
+                    false,
+                    Some(format!(
+                        "ro proposal assess --goal {g} --proposal {} --mode ladder",
+                        prop.id
+                    )),
+                ));
+            }
+            return Ok(act(
+                "resolve_decision",
+                Some(g),
+                Some(&dec.id),
+                format!("Pending decision needs a proposal: {}", dec.question),
+                false,
+                Some(format!(
+                    "ro decide propose --goal {g} --decision {} --recommend <OPT> --rationale <TEXT> --actor <WHO>",
+                    dec.id
+                )),
+            ));
+        }
+
+        // Row 10
         if let Some(find) = detail
             .findings
             .iter()
             .find(|f| f.severity == FindingSeverity::Blocking && f.status == FindingStatus::Open)
         {
-            return Ok(NextAction {
-                action: "resolve_finding".to_string(),
-                goal_id: Some(goal.goal_id),
-                subject_id: Some(find.id.clone()),
-                reason: format!("Open blocking finding: {}", find.title),
-                human_authorization_required: false,
-            });
+            return Ok(act(
+                "resolve_finding",
+                Some(g),
+                Some(&find.id),
+                format!("Open blocking finding: {}", find.title),
+                false,
+                Some(format!(
+                    "ro finding resolve --goal {g} --id {} --resolution <TEXT>",
+                    find.id
+                )),
+            ));
         }
 
-        if goal.status == GoalStatus::Blocked {
-            if let Some(work) = detail
-                .work_items
-                .iter()
-                .find(|w| w.status == WorkItemStatus::Blocked)
-            {
-                return Ok(NextAction {
-                    action: "blocked".to_string(),
-                    goal_id: Some(goal.goal_id),
-                    subject_id: Some(work.id.clone()),
-                    reason: format!("Work item {} is blocked: {}", work.id, work.title),
-                    human_authorization_required: false,
-                });
-            }
-            return Ok(NextAction {
-                action: "blocked".to_string(),
-                goal_id: Some(goal.goal_id.clone()),
-                subject_id: Some(goal.goal_id),
-                reason: "Goal is blocked".to_string(),
-                human_authorization_required: false,
-            });
+        // Rows 11–15
+        let work_by = |st: WorkItemStatus| detail.work_items.iter().find(move |w| w.status == st);
+        if let Some(w) = work_by(WorkItemStatus::Active) {
+            return Ok(act(
+                "execute_work",
+                Some(g),
+                Some(&w.id),
+                format!("Finish active work item: {}", w.title),
+                false,
+                Some(format!("ro work done --goal {g} --node {} --claim <TEXT>", w.id)),
+            ));
         }
-
-        if let Some(work) = detail
+        if let Some(w) = work_by(WorkItemStatus::Ready) {
+            return Ok(act(
+                "execute_work",
+                Some(g),
+                Some(&w.id),
+                format!("Execute work item: {}", w.title),
+                false,
+                Some(format!("ro work start --goal {g} --node {}", w.id)),
+            ));
+        }
+        if let Some(w) = detail
             .work_items
             .iter()
-            .find(|w| w.status == WorkItemStatus::Active)
-            .or_else(|| detail.work_items.iter().find(|w| w.status == WorkItemStatus::Ready))
+            .find(|w| w.status == WorkItemStatus::Failed && w.retry_count < w.retry_limit)
         {
-            return Ok(NextAction {
-                action: "execute_work".to_string(),
-                goal_id: Some(goal.goal_id),
-                subject_id: Some(work.id.clone()),
-                reason: format!("Execute work item: {}", work.title),
-                human_authorization_required: false,
-            });
+            return Ok(act(
+                "retry_work",
+                Some(g),
+                Some(&w.id),
+                format!(
+                    "Work item {} failed ({}/{} retries used): {}",
+                    w.id, w.retry_count, w.retry_limit, w.title
+                ),
+                false,
+                Some(format!("ro work retry --goal {g} --node {}", w.id)),
+            ));
+        }
+        if let Some(w) = work_by(WorkItemStatus::Blocked) {
+            return Ok(act(
+                "blocked",
+                Some(g),
+                Some(&w.id),
+                format!("Work item {} is blocked: {}", w.id, w.title),
+                false,
+                Some(format!("ro work unblock --goal {g} --node {}", w.id)),
+            ));
+        }
+        if let Some(w) = work_by(WorkItemStatus::Failed) {
+            return Ok(act(
+                "failed",
+                Some(g),
+                Some(&w.id),
+                format!("Work item {} exhausted its retries: {}", w.id, w.title),
+                false,
+                Some(format!("ro work supersede --goal {g} --node {}", w.id)),
+            ));
         }
 
-        if let Some(work) = detail
-            .work_items
-            .iter()
-            .find(|w| w.status == WorkItemStatus::Blocked)
-        {
-            return Ok(NextAction {
-                action: "blocked".to_string(),
-                goal_id: Some(goal.goal_id),
-                subject_id: Some(work.id.clone()),
-                reason: format!("Work item {} is blocked: {}", work.id, work.title),
-                human_authorization_required: false,
-            });
-        }
-
-        if let Some(work) = detail
-            .work_items
-            .iter()
-            .find(|w| w.status == WorkItemStatus::Failed)
-        {
-            return Ok(NextAction {
-                action: "failed".to_string(),
-                goal_id: Some(goal.goal_id),
-                subject_id: Some(work.id.clone()),
-                reason: format!("Work item {} failed: {}", work.id, work.title),
-                human_authorization_required: false,
-            });
-        }
-
-        let events = self.store.read_events(&goal.goal_id)?;
+        // Row 16
+        let events = self.store.read_events(g)?;
+        let head = detect_git_head_sha(&self.workspace_root);
         let test_issues =
-            latest_test_run_issues(&self.workspace_root, &detail, &events, None);
+            latest_test_run_issues(&self.workspace_root, &detail, &events, head.as_deref());
         if !test_issues.is_empty() {
-            return Ok(NextAction {
-                action: "run_tests".to_string(),
-                goal_id: Some(goal.goal_id),
-                subject_id: None,
-                reason: format!(
-                    "Clean non-stale passing targeted test run required before certification: {}",
+            return Ok(act(
+                "run_tests",
+                Some(g),
+                None,
+                format!(
+                    "Clean non-stale passing targeted test run required: {}",
                     test_issues.join("; ")
                 ),
-                human_authorization_required: false,
-            });
+                false,
+                Some(format!("ro test run --goal {g}")),
+            ));
         }
 
-        let cert_issues = certification_issues(&self.workspace_root, &detail, &events, None);
+        // Row 17
+        if let Some((subject, msg)) = criterion_constraint_evidence_issues(&detail).into_iter().next() {
+            return Ok(act(
+                "record_evidence",
+                Some(g),
+                Some(&subject),
+                msg,
+                false,
+                Some(format!(
+                    "ro evidence record --goal {g} --subject {subject} --kind <KIND> --verdict pass --summary <TEXT>"
+                )),
+            ));
+        }
+
+        // Row 18
+        let cert_issues =
+            certification_issues(&self.workspace_root, &detail, &events, head.as_deref());
         if !cert_issues.is_empty() {
-            return Ok(NextAction {
-                action: "certify_goal".to_string(),
-                goal_id: Some(goal.goal_id),
-                subject_id: None,
-                reason: format!(
+            return Ok(act(
+                "certify_goal",
+                Some(g),
+                None,
+                format!(
                     "Clean non-stale passing certification required before close: {}",
                     cert_issues.join("; ")
                 ),
-                human_authorization_required: false,
-            });
+                false,
+                Some(format!("ro certify run --goal {g}")),
+            ));
         }
 
-        Ok(NextAction {
-            action: "close_goal".to_string(),
-            goal_id: Some(goal.goal_id.clone()),
-            subject_id: Some(goal.goal_id),
-            reason: "All work, tests, and certification passed; ready to close goal".to_string(),
-            human_authorization_required: false,
-        })
+        // Row 19
+        Ok(act(
+            "close_goal",
+            Some(g),
+            Some(g),
+            "All work, tests, evidence, and certification passed; ready to close goal".to_string(),
+            false,
+            Some(format!("ro goal close --goal {g}")),
+        ))
     }
 
     // -----------------------------------------------------------------------
@@ -1834,67 +1948,15 @@ impl<'a> RoEngine<'a> {
         requires_human: bool,
         actor: &str,
     ) -> Result<DecisionRecord, CoreError> {
-        let question = question.into();
-        if question.trim().is_empty() {
-            return Err(CoreError::InvalidArgument {
-                detail: "decision question must not be empty".to_string(),
-            });
-        }
-        if let Some(raw_id) = decision_id {
-            validate_safe_id("decision_id", raw_id)?;
-        }
-        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
-        let goal = self.store.read_goal(goal_id)?;
-        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
-            return Err(CoreError::InvalidStateTransition {
-                detail: format!(
-                    "cannot request decision on terminal goal {goal_id:?} (status={:?})",
-                    goal.status
-                ),
-            });
-        }
-        let mut detail = self.read_goal_detail(goal_id)?;
-        let now = now_iso8601(self.clock);
-        let id = match decision_id {
-            Some(explicit) => {
-                if detail.decisions.iter().any(|d| d.id == explicit) {
-                    return Err(CoreError::InvalidStateTransition {
-                        detail: format!(
-                            "decision {explicit:?} already exists in goal {goal_id:?}"
-                        ),
-                    });
-                }
-                explicit.to_string()
-            }
-            None => loop {
-                let candidate = detail.next_id("DEC");
-                if !detail.decisions.iter().any(|d| d.id == candidate) {
-                    break candidate;
-                }
-            },
-        };
-        let rec = DecisionRecord {
-            id: id.clone(),
-            question,
+        self.decide_request_full(DecideRequestInput {
+            goal_id,
+            decision_id,
+            question: question.into(),
             options,
-            status: DecisionStatus::Pending,
-            selected_option: None,
-            rationale: None,
-            requires_human,
-            approved_by: None,
-            approval_receipt_id: None,
-            created_at: now.clone(),
-            updated_at: now,
-        };
-        detail.decisions.push(rec.clone());
-        self.emit_event(
-            &mut detail,
-            "decision.requested",
+            trigger: None,
+            explicit_human: Some(requires_human),
             actor,
-            json!({ "decision_id": id, "requires_human": requires_human }),
-        )?;
-        self.write_goal_detail(&detail)?;
-        Ok(rec)
+        })
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1928,17 +1990,23 @@ impl<'a> RoEngine<'a> {
                 ),
             });
         }
-        let requires_human = pre_dec.requires_human;
+        validate_selected_option(pre_dec, &selected_option)?;
+        if pre_dec.requires_human {
+            return Err(CoreError::HumanApprovalRequired {
+                detail: format!(
+                    "decision {decision_id} requires a person; use `ro decide answer` with CON-01 proof"
+                ),
+            });
+        }
 
-        let mut receipt_opt = None;
-        if requires_human {
-            let home = home_dir.ok_or_else(|| CoreError::InvalidArgument {
-                detail: "home_dir required to verify CON-01 proof for human decision".to_string(),
+        let receipt_opt = {
+            let sub = approval.ok_or_else(|| CoreError::HumanApprovalRequired {
+                detail: format!(
+                    "decision {decision_id} needs a current PASS-* assessment receipt (--proposal/--assessment) or live CON-01 proof"
+                ),
             })?;
-            let sub = approval.ok_or_else(|| {
-                CoreError::Authority(ro_authority::error::AuthorityError::out_of_band_required(
-                    "CON-01 out-of-band proof required to resolve human decision",
-                ))
+            let home = home_dir.ok_or_else(|| CoreError::InvalidArgument {
+                detail: "home_dir required to verify CON-01 proof for decision".to_string(),
             })?;
             let action_digest = compute_action_digest(
                 "decide.resolve",
@@ -1952,8 +2020,8 @@ impl<'a> RoEngine<'a> {
                 action_digest,
                 summary: format!("Resolve decision {decision_id} -> {selected_option}"),
             };
-            receipt_opt = Some(self.verify_human_action(&req, home, sub)?);
-        }
+            Some(self.verify_human_action(&req, home, sub)?)
+        };
 
         let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
         let _goal = self.store.read_goal(goal_id)?;
@@ -3630,6 +3698,29 @@ impl<'a> RoEngine<'a> {
         head_commit: Option<String>,
         expected_head_sha: Option<&str>,
     ) -> Result<CloseCheckReport, CoreError> {
+        Self::close_check_readonly_with_source(
+            workspace_root,
+            goal_id,
+            git_dirty,
+            head_commit,
+            expected_head_sha,
+            CloseCheckSource::Cli,
+        )
+    }
+
+    /// Read-only close-check under an explicit `--source` mode: `Active`/`Paused`/`Satisfied` are
+    /// judged against the gates, `Blocked`/`AwaitingHuman` fail with a `status` issue, and
+    /// `Accepted`/`Cancelled` are `no_goal` under `hook|ci` but `invalid_state_transition` under
+    /// `cli`. `hook|ci` skip the clone-local targeted test-run receipt gate.
+    // governs: B-65bcbba4, B-29645faa, B-cb9eff2c
+    pub fn close_check_readonly_with_source(
+        workspace_root: impl AsRef<Path>,
+        goal_id: &str,
+        git_dirty: bool,
+        head_commit: Option<String>,
+        expected_head_sha: Option<&str>,
+        source: CloseCheckSource,
+    ) -> Result<CloseCheckReport, CoreError> {
         let workspace_root = workspace_root.as_ref();
         let ro_dir = workspace_root.join(".ro");
         let repo_path = ro_dir.join("repo.json");
@@ -3642,20 +3733,68 @@ impl<'a> RoEngine<'a> {
         cfg.validate()?;
 
         let goal = read_goal_exact_in(&ro_dir, goal_id)?;
+        let local_source = source == CloseCheckSource::Cli;
+        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            if local_source {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "goal {goal_id} is {:?}; close-check applies only to non-terminal goals",
+                        goal.status
+                    ),
+                });
+            }
+            let mut gates = BTreeMap::new();
+            gates.insert("targeted_run".to_string(), "not_evaluated".to_string());
+            return Ok(CloseCheckReport {
+                goal_id: goal_id.to_string(),
+                passed: true,
+                status: goal.status,
+                head_commit,
+                git_dirty,
+                audit: AuditReport {
+                    goal_id: goal_id.to_string(),
+                    ok: true,
+                    issues: Vec::new(),
+                    checked_paths: Vec::new(),
+                    governed_behaviors: Vec::new(),
+                    verified_behaviors: Vec::new(),
+                    status: Some(goal.status),
+                    passed: true,
+                    blocker_categories: Vec::new(),
+                },
+                test_issues: Vec::new(),
+                certification_issues: Vec::new(),
+                surfaces_ok: true,
+                surfaces_issues: Vec::new(),
+                issues: Vec::new(),
+                structured_issues: Vec::new(),
+                source,
+                dry_run: true,
+                outcome: "no_goal".to_string(),
+                gates,
+            });
+        }
         let detail = read_goal_detail_in(&ro_dir, goal_id)?;
         let events = read_events_in(&ro_dir, goal_id)?;
         let audit = evaluate_audit_in(workspace_root, &ro_dir, goal_id)?;
-        let test_issues =
-            latest_test_run_issues(workspace_root, &detail, &events, expected_head_sha);
-        let cert_issues =
-            certification_issues(workspace_root, &detail, &events, expected_head_sha);
+        let test_issues = if local_source {
+            latest_test_run_issues(workspace_root, &detail, &events, expected_head_sha)
+        } else {
+            Vec::new()
+        };
+        let cert_issues = certification_issues(
+            workspace_root,
+            &detail,
+            &events,
+            if local_source { expected_head_sha } else { None },
+        );
         let surfaces = SurfaceManager::new(workspace_root).check()?;
 
         let mut structured_issues = Vec::new();
         let mut issues = Vec::new();
-        if goal.status != GoalStatus::Active {
+        if matches!(goal.status, GoalStatus::Blocked | GoalStatus::AwaitingHuman) {
             let msg = format!(
-                "goal {goal_id} status is {:?}; must be active for close-check",
+                "goal {goal_id} status is {:?}; resolve the hold before close-check",
                 goal.status
             );
             structured_issues.push(CloseCheckIssue {
@@ -3670,6 +3809,13 @@ impl<'a> RoEngine<'a> {
                 message: msg.clone(),
             });
             issues.push(msg.clone());
+        }
+        for (_, msg) in criterion_constraint_evidence_issues(&detail) {
+            structured_issues.push(CloseCheckIssue {
+                category: "evidence".to_string(),
+                message: msg.clone(),
+            });
+            issues.push(msg);
         }
         for msg in &test_issues {
             structured_issues.push(CloseCheckIssue {
@@ -3704,9 +3850,22 @@ impl<'a> RoEngine<'a> {
             issues.push(msg);
         }
 
+        let mut gates = BTreeMap::new();
+        gates.insert(
+            "targeted_run".to_string(),
+            if !local_source {
+                "not_evaluated"
+            } else if test_issues.is_empty() {
+                "passed"
+            } else {
+                "failed"
+            }
+            .to_string(),
+        );
+        let passed = issues.is_empty();
         Ok(CloseCheckReport {
             goal_id: goal_id.to_string(),
-            passed: issues.is_empty(),
+            passed,
             status: goal.status,
             head_commit,
             git_dirty,
@@ -3717,6 +3876,10 @@ impl<'a> RoEngine<'a> {
             surfaces_issues,
             issues,
             structured_issues,
+            source,
+            dry_run: true,
+            outcome: if passed { "passed" } else { "failed" }.to_string(),
+            gates,
         })
     }
 
@@ -3876,18 +4039,25 @@ impl<'a> RoEngine<'a> {
         let audit = self.audit(goal_id)?;
         let mut reasons = audit.issues;
 
+        reasons.extend(
+            criterion_constraint_evidence_issues(&detail)
+                .into_iter()
+                .map(|(_, m)| m),
+        );
         let events = self.store.read_events(goal_id)?;
+        // Receipts must stand at the current HEAD (or an ancestor whose diff touches only `.ro/`).
+        let expected_head = head_commit.as_deref();
         reasons.extend(latest_test_run_issues(
             &self.workspace_root,
             &detail,
             &events,
-            None,
+            expected_head,
         ));
         reasons.extend(certification_issues(
             &self.workspace_root,
             &detail,
             &events,
-            None,
+            expected_head,
         ));
 
         if !reasons.is_empty() {
@@ -4028,6 +4198,7 @@ impl<'a> RoEngine<'a> {
         detail.accepted_at = Some(now);
 
         self.store.write_goal(&goal)?;
+        let fanout = self.carried_source_fanout(goal_id, &detail, CarryFanout::Resolve, actor)?;
         self.emit_event(
             &mut detail,
             "goal.accepted",
@@ -4036,6 +4207,7 @@ impl<'a> RoEngine<'a> {
                 "approved_by": receipt.approver_id,
                 "approval_receipt_id": receipt.receipt_id,
                 "before_you_accept_digest": pre_report.digest,
+                "carried_fanout": fanout,
             }),
         )?;
         self.write_goal_detail(&detail)?;
@@ -4136,6 +4308,1182 @@ impl<'a> RoEngine<'a> {
         }
         let reader = PlatformTtyReader;
         Ok(verifier.verify_and_record(request, approval, &reader)?)
+    }
+
+    // -----------------------------------------------------------------------
+    // Batch 2B Slice 1: outcome-preserving decision pipeline
+    // -----------------------------------------------------------------------
+
+    /// `ro decide request` with `gdd 32.1.3` option validation, closed 7-value `--trigger`
+    /// gating, and explicit human-flag resolution.
+    // governs: B-21f4df25
+    pub fn decide_request_full(&self, input: DecideRequestInput<'_>) -> Result<DecisionRecord, CoreError> {
+        let question = input.question.trim().to_string();
+        if question.is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "decision question must not be empty".to_string(),
+            });
+        }
+        if let Some(raw_id) = input.decision_id {
+            validate_safe_id("decision_id", raw_id)?;
+        }
+        let options = validate_decision_options(input.options)?;
+        let requires_human = resolve_requires_human(input.trigger, input.explicit_human)?;
+        let goal_id = input.goal_id;
+        let actor = input.actor;
+
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let mut goal = self.store.read_goal(goal_id)?;
+        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot request decision on terminal goal {goal_id:?} (status={:?})",
+                    goal.status
+                ),
+            });
+        }
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let now = now_iso8601(self.clock);
+        let id = match input.decision_id {
+            Some(explicit) => {
+                if detail.decisions.iter().any(|d| d.id == explicit) {
+                    return Err(CoreError::InvalidStateTransition {
+                        detail: format!(
+                            "decision {explicit:?} already exists in goal {goal_id:?}"
+                        ),
+                    });
+                }
+                explicit.to_string()
+            }
+            None => loop {
+                let candidate = detail.next_id("DEC");
+                if !detail.decisions.iter().any(|d| d.id == candidate) {
+                    break candidate;
+                }
+            },
+        };
+        let rec = DecisionRecord {
+            id: id.clone(),
+            question,
+            options,
+            status: DecisionStatus::Pending,
+            selected_option: None,
+            rationale: None,
+            requires_human,
+            approved_by: None,
+            approval_receipt_id: None,
+            trigger: input.trigger.map(str::to_string),
+            resolved_via_proposal: None,
+            resolved_via_assessment: None,
+            created_at: now.clone(),
+            updated_at: now.clone(),
+        };
+        detail.decisions.push(rec.clone());
+        let prior_status = goal.status;
+        if requires_human && goal.status == GoalStatus::Active {
+            goal.status = GoalStatus::AwaitingHuman;
+            goal.updated_at = now;
+            self.store.write_goal(&goal)?;
+        }
+        self.emit_event(
+            &mut detail,
+            "decision.requested",
+            actor,
+            json!({
+                "decision_id": id,
+                "requires_human": requires_human,
+                "trigger": input.trigger,
+                "goal_status_before": prior_status,
+                "goal_status_after": goal.status,
+            }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(rec)
+    }
+
+    /// `ro decide propose`: records an immutable outcome-preserving proposal against a
+    /// pending non-human decision, binding an optional canonical escalation.
+    // governs: B-21f4df25, B-b2d1516b
+    pub fn decide_propose(&self, input: ProposeInput<'_>) -> Result<ProposalRecord, CoreError> {
+        let actor = input.actor.trim();
+        if actor.is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "decide propose --actor must not be empty".to_string(),
+            });
+        }
+        let rationale = normalize_bound_text(input.rationale);
+        if rationale.is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "decide propose --rationale must not be empty".to_string(),
+            });
+        }
+        let goal_id = input.goal_id;
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        if matches!(goal.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!("cannot propose on terminal goal {goal_id} ({:?})", goal.status),
+            });
+        }
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let dec = find_decision(&detail, goal_id, input.decision_id)?.clone();
+        if dec.status != DecisionStatus::Pending {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!("decision {} in goal {goal_id} is already {:?}", dec.id, dec.status),
+            });
+        }
+        if !dec.options.iter().any(|o| o == input.recommend) {
+            return Err(CoreError::InvalidArgument {
+                detail: format!(
+                    "--recommend {:?} is not one of decision {} options {:?}",
+                    input.recommend, dec.id, dec.options
+                ),
+            });
+        }
+        if dec.requires_human {
+            return Err(CoreError::HumanApprovalRequired {
+                detail: format!(
+                    "decision {} requires a person; answer it with `ro decide answer` and CON-01 proof",
+                    dec.id
+                ),
+            });
+        }
+        let escalation =
+            self.build_escalation(goal_id, &detail, input.escalation, &rationale)?;
+        let context_digest = decision_context_digest(&goal, &detail, &dec);
+        let now = now_iso8601(self.clock);
+        let id = loop {
+            let candidate = detail.next_id("PROP");
+            if !detail.proposals.iter().any(|p| p.id == candidate) {
+                break candidate;
+            }
+        };
+        let rec = ProposalRecord {
+            id: id.clone(),
+            decision_id: dec.id.clone(),
+            recommended_option: input.recommend.to_string(),
+            rationale,
+            actor: actor.to_string(),
+            context_digest,
+            escalation,
+            authorization_consumed: false,
+            status: ProposalStatus::Pending,
+            request_id: None,
+            brief_sha256: None,
+            request_context_digest: None,
+            assessment_id: None,
+            created_at: now.clone(),
+            updated_at: now,
+        };
+        detail.proposals.push(rec.clone());
+        self.emit_event(
+            &mut detail,
+            "proposal.recorded",
+            actor,
+            json!({
+                "proposal_id": id,
+                "decision_id": dec.id,
+                "recommended_option": rec.recommended_option,
+                "context_digest": rec.context_digest,
+                "escalation": rec.escalation,
+            }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(rec)
+    }
+
+    /// Persists a fresh `request_id`, `brief_sha256`, and `context_digest` for an independent
+    /// `ro-proposal-assessment/1` assessment and returns the brief.
+    // governs: B-21f4df25
+    pub fn proposal_assess_brief(
+        &self,
+        goal_id: &str,
+        proposal_id: &str,
+        actor: &str,
+    ) -> Result<ProposalAssessmentBrief, CoreError> {
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let prop = find_proposal(&detail, goal_id, proposal_id)?.clone();
+        match prop.status {
+            ProposalStatus::Pending => {}
+            ProposalStatus::Stale => {
+                return Err(CoreError::ApprovalStale {
+                    detail: format!("proposal {proposal_id} is stale; record a fresh proposal"),
+                })
+            }
+            other => {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!("proposal {proposal_id} is {other:?}; only pending proposals can be assessed"),
+                })
+            }
+        }
+        let dec = find_decision(&detail, goal_id, &prop.decision_id)?.clone();
+        if dec.status != DecisionStatus::Pending {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!("decision {} is already resolved", dec.id),
+            });
+        }
+        let current = decision_context_digest(&goal, &detail, &dec);
+        if current != prop.context_digest {
+            self.mark_proposal_stale_locked(&mut detail, proposal_id, actor, "context digest changed")?;
+            return Err(CoreError::ApprovalStale {
+                detail: format!(
+                    "proposal {proposal_id} context digest {} no longer matches current {current}",
+                    prop.context_digest
+                ),
+            });
+        }
+        let seq = detail.next_id("AREQ");
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let nonce_src = format!("{goal_id}:{proposal_id}:{seq}:{nanos}:{}", std::process::id());
+        let nonce = compute_sha256_digest(nonce_src.as_bytes());
+        let nonce = nonce.trim_start_matches("sha256:").get(..16).unwrap_or("0").to_string();
+        let request_id = format!("{proposal_id}-{seq}-{nonce}");
+        let body = render_proposal_assessment_brief(goal_id, &goal, &detail, &dec, &prop, &request_id, &current);
+        let brief_sha256 = compute_sha256_digest(body.as_bytes());
+        let text = format!("{body}\nBrief SHA-256: {brief_sha256}\n");
+        let now = now_iso8601(self.clock);
+        if let Some(p) = detail.proposals.iter_mut().find(|p| p.id == proposal_id) {
+            p.request_id = Some(request_id.clone());
+            p.brief_sha256 = Some(brief_sha256.clone());
+            p.request_context_digest = Some(current.clone());
+            p.updated_at = now;
+        }
+        self.emit_event(
+            &mut detail,
+            "proposal.assessment_requested",
+            actor,
+            json!({
+                "proposal_id": proposal_id,
+                "request_id": request_id,
+                "brief_sha256": brief_sha256,
+                "context_digest": current,
+            }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(ProposalAssessmentBrief {
+            goal_id: goal_id.to_string(),
+            proposal_id: proposal_id.to_string(),
+            decision_id: dec.id,
+            request_id,
+            brief_sha256,
+            context_digest: current,
+            text,
+        })
+    }
+
+    /// Records a framed `ro-proposal-assessment/1` result bound to the proposal's unconsumed
+    /// request. Passing assessments issue a single-use `PASS-NNNN`; anything else records
+    /// `FAIL-NNNN`, marks the proposal `assessment_failed`, and escalates the decision to a person.
+    // governs: B-21f4df25, B-b2d1516b
+    pub fn proposal_assess_record(
+        &self,
+        goal_id: &str,
+        proposal_id: &str,
+        raw_output: &str,
+    ) -> Result<AssessmentRecord, CoreError> {
+        let parsed = parse_proposal_assessment(raw_output)?;
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let mut goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let prop = find_proposal(&detail, goal_id, proposal_id)?.clone();
+        if prop.status != ProposalStatus::Pending {
+            return Err(CoreError::InvalidArgument {
+                detail: format!("proposal {proposal_id} is {:?}; no unconsumed assessment request", prop.status),
+            });
+        }
+        let (Some(req_id), Some(brief_sha)) = (prop.request_id.clone(), prop.brief_sha256.clone()) else {
+            return Err(CoreError::InvalidArgument {
+                detail: format!("proposal {proposal_id} has no unconsumed assessment request; run `ro proposal assess --brief-only` first"),
+            });
+        };
+        if parsed.request_id != req_id {
+            return Err(CoreError::InvalidArgument {
+                detail: format!("assessment request_id {:?} does not match unconsumed request {req_id:?}", parsed.request_id),
+            });
+        }
+        if parsed.brief_sha256 != brief_sha {
+            return Err(CoreError::InvalidArgument {
+                detail: format!("assessment brief_sha256 {:?} does not match {brief_sha:?}", parsed.brief_sha256),
+            });
+        }
+        if parsed.assessor_actor == prop.actor {
+            return Err(CoreError::Authority(AuthorityError::self_forbidden(format!(
+                "assessor {:?} authored proposal {proposal_id}; independent assessment required",
+                parsed.assessor_actor
+            ))));
+        }
+        let dec = find_decision(&detail, goal_id, &prop.decision_id)?.clone();
+        if dec.status != DecisionStatus::Pending {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!("decision {} is already resolved", dec.id),
+            });
+        }
+        let current = decision_context_digest(&goal, &detail, &dec);
+        if current != prop.context_digest || prop.request_context_digest.as_deref() != Some(current.as_str()) {
+            self.mark_proposal_stale_locked(&mut detail, proposal_id, &parsed.assessor_actor, "context digest changed")?;
+            return Err(CoreError::ApprovalStale {
+                detail: format!("proposal {proposal_id} context changed since the assessment request"),
+            });
+        }
+        let pass = parsed.verdict == AssessmentVerdict::Pass
+            && parsed.outcome_preserving
+            && parsed.recommended_option == prop.recommended_option;
+        let now = now_iso8601(self.clock);
+        let id = loop {
+            let candidate = detail.next_id(if pass { "PASS" } else { "FAIL" });
+            if !detail.assessments.iter().any(|a| a.id == candidate) {
+                break candidate;
+            }
+        };
+        let rec = AssessmentRecord {
+            id: id.clone(),
+            proposal_id: proposal_id.to_string(),
+            decision_id: dec.id.clone(),
+            verdict: if pass { AssessmentVerdict::Pass } else { AssessmentVerdict::Fail },
+            outcome_preserving: parsed.outcome_preserving,
+            recommended_option: parsed.recommended_option.clone(),
+            assessor_actor: parsed.assessor_actor.clone(),
+            request_id: req_id,
+            brief_sha256: brief_sha,
+            context_digest: current,
+            consumed: false,
+            stale: false,
+            reason: parsed.reason.clone(),
+            created_at: now.clone(),
+            updated_at: now.clone(),
+        };
+        detail.assessments.push(rec.clone());
+        if let Some(p) = detail.proposals.iter_mut().find(|p| p.id == proposal_id) {
+            p.request_id = None;
+            p.brief_sha256 = None;
+            p.request_context_digest = None;
+            p.assessment_id = Some(id.clone());
+            p.status = if pass { ProposalStatus::Passed } else { ProposalStatus::AssessmentFailed };
+            p.updated_at = now.clone();
+        }
+        let prior_status = goal.status;
+        if !pass {
+            if let Some(d) = detail.decisions.iter_mut().find(|d| d.id == dec.id) {
+                d.requires_human = true;
+                d.updated_at = now.clone();
+            }
+            if goal.status == GoalStatus::Active {
+                goal.status = GoalStatus::AwaitingHuman;
+                goal.updated_at = now;
+                self.store.write_goal(&goal)?;
+            }
+        }
+        self.emit_event(
+            &mut detail,
+            if pass { "proposal.assessment_passed" } else { "proposal.assessment_failed" },
+            &parsed.assessor_actor,
+            json!({
+                "proposal_id": proposal_id,
+                "assessment_id": id,
+                "decision_id": dec.id,
+                "verdict": rec.verdict,
+                "outcome_preserving": rec.outcome_preserving,
+                "recommended_option": rec.recommended_option,
+                "escalated_to_human": !pass,
+                "goal_status_before": prior_status,
+                "goal_status_after": goal.status,
+            }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(rec)
+    }
+
+    /// `ro decide resolve` through a consumed-on-use `PASS-NNNN` receipt.
+    // governs: B-21f4df25
+    // governs: B-b2d1516b
+    #[allow(clippy::too_many_arguments)]
+    pub fn decide_resolve_with_assessment(
+        &self,
+        goal_id: &str,
+        decision_id: &str,
+        selected_option: &str,
+        rationale: &str,
+        actor: &str,
+        proposal_id: &str,
+        assessment_id: &str,
+    ) -> Result<DecisionRecord, CoreError> {
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let dec = find_decision(&detail, goal_id, decision_id)?.clone();
+        if dec.status != DecisionStatus::Pending {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!("decision {decision_id} in goal {goal_id} is already {:?}", dec.status),
+            });
+        }
+        validate_selected_option(&dec, selected_option)?;
+        if dec.requires_human {
+            return Err(CoreError::HumanApprovalRequired {
+                detail: format!("decision {decision_id} requires a person; use `ro decide answer` with CON-01 proof"),
+            });
+        }
+        let prop = find_proposal(&detail, goal_id, proposal_id)?.clone();
+        let assessment = detail
+            .assessments
+            .iter()
+            .find(|a| a.id == assessment_id)
+            .cloned()
+            .ok_or_else(|| CoreError::NotFound {
+                detail: format!("assessment {assessment_id:?} not found in goal {goal_id:?}"),
+            })?;
+        if assessment.verdict != AssessmentVerdict::Pass || !assessment_id.starts_with("PASS-") {
+            return Err(CoreError::HumanApprovalRequired {
+                detail: format!("assessment {assessment_id} is not a passing receipt"),
+            });
+        }
+        if assessment.consumed || assessment.stale || prop.status == ProposalStatus::Stale {
+            return Err(CoreError::ApprovalStale {
+                detail: format!("assessment {assessment_id} is consumed or stale"),
+            });
+        }
+        if assessment.proposal_id != prop.id
+            || assessment.decision_id != decision_id
+            || prop.decision_id != decision_id
+            || prop.assessment_id.as_deref() != Some(assessment_id)
+        {
+            return Err(CoreError::HumanApprovalRequired {
+                detail: format!("assessment {assessment_id} is not bound to proposal {proposal_id} and decision {decision_id}"),
+            });
+        }
+        if prop.recommended_option != selected_option || assessment.recommended_option != selected_option {
+            return Err(CoreError::InvalidArgument {
+                detail: format!(
+                    "selected option {selected_option:?} does not match assessed recommendation {:?}",
+                    prop.recommended_option
+                ),
+            });
+        }
+        let current = decision_context_digest(&goal, &detail, &dec);
+        if current != assessment.context_digest || current != prop.context_digest {
+            return Err(CoreError::ApprovalStale {
+                detail: format!("assessment {assessment_id} context digest no longer matches current state"),
+            });
+        }
+        let now = now_iso8601(self.clock);
+        if let Some(a) = detail.assessments.iter_mut().find(|a| a.id == assessment_id) {
+            a.consumed = true;
+            a.updated_at = now.clone();
+        }
+        if let Some(p) = detail.proposals.iter_mut().find(|p| p.id == proposal_id) {
+            p.status = ProposalStatus::Resolved;
+            p.updated_at = now.clone();
+        }
+        let rationale = if rationale.trim().is_empty() { prop.rationale.clone() } else { rationale.trim().to_string() };
+        let d = detail
+            .decisions
+            .iter_mut()
+            .find(|d| d.id == decision_id)
+            .expect("decision verified above");
+        d.status = DecisionStatus::Resolved;
+        d.selected_option = Some(selected_option.to_string());
+        d.rationale = Some(rationale);
+        d.resolved_via_proposal = Some(proposal_id.to_string());
+        d.resolved_via_assessment = Some(assessment_id.to_string());
+        d.updated_at = now;
+        let updated = d.clone();
+        self.emit_event(
+            &mut detail,
+            "decision.resolved",
+            actor,
+            json!({
+                "decision_id": decision_id,
+                "selected_option": selected_option,
+                "proposal_id": proposal_id,
+                "assessment_id": assessment_id,
+            }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(updated)
+    }
+
+    /// `ro decide answer`: resolves a pending decision with live `CON-01` proof and moves an
+    /// `AwaitingHuman` goal back to `Active` only when zero human-required decisions remain.
+    // governs: B-21f4df25
+    // governs: B-b2d1516b
+    #[allow(clippy::too_many_arguments)]
+    pub fn decide_answer(
+        &self,
+        goal_id: &str,
+        decision_id: &str,
+        selected_option: &str,
+        rationale: &str,
+        actor: &str,
+        home_dir: &Path,
+        approval: Option<ApprovalSubmission>,
+    ) -> Result<(DecisionRecord, GoalStatus), CoreError> {
+        let pre_detail = self.read_goal_detail(goal_id)?;
+        let pre_dec = find_decision(&pre_detail, goal_id, decision_id)?.clone();
+        if pre_dec.status != DecisionStatus::Pending {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!("decision {decision_id} in goal {goal_id} is already {:?}", pre_dec.status),
+            });
+        }
+        validate_selected_option(&pre_dec, selected_option)?;
+        let sub = approval.ok_or_else(|| {
+            CoreError::Authority(AuthorityError::out_of_band_required(
+                "CON-01 out-of-band proof required to answer a decision",
+            ))
+        })?;
+        let action_digest =
+            compute_action_digest("decide.resolve", decision_id, selected_option.as_bytes());
+        let req = ApprovalRequest {
+            actor: actor.to_string(),
+            actor_role: None,
+            required_approver_role: None,
+            action_digest,
+            summary: format!("Answer decision {decision_id} -> {selected_option}"),
+        };
+        let receipt = self.verify_human_action(&req, home_dir, sub)?;
+
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let mut goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let still_pending = detail
+            .decisions
+            .iter()
+            .any(|d| d.id == decision_id && d.status == DecisionStatus::Pending);
+        if !still_pending {
+            let reason = format!("decision {decision_id:?} in goal {goal_id:?} is no longer pending");
+            self.record_stale_state_refusal(&mut detail, "decide.answer", decision_id, &receipt.receipt_id, &reason, actor)?;
+            return Err(CoreError::InvalidStateTransition { detail: reason });
+        }
+        let now = now_iso8601(self.clock);
+        let d = detail
+            .decisions
+            .iter_mut()
+            .find(|d| d.id == decision_id)
+            .expect("decision verified above");
+        d.status = DecisionStatus::Resolved;
+        d.selected_option = Some(selected_option.to_string());
+        d.rationale = Some(rationale.trim().to_string());
+        d.approved_by = Some(receipt.approver_id.clone());
+        d.approval_receipt_id = Some(receipt.receipt_id.clone());
+        d.updated_at = now.clone();
+        let updated = d.clone();
+        let prior_status = goal.status;
+        if goal.status == GoalStatus::AwaitingHuman && pending_human_decision_count(&detail) == 0 {
+            goal.status = GoalStatus::Active;
+            goal.updated_at = now;
+            self.store.write_goal(&goal)?;
+        }
+        self.emit_event(
+            &mut detail,
+            "decision.resolved",
+            actor,
+            json!({
+                "decision_id": decision_id,
+                "selected_option": selected_option,
+                "approval_receipt_id": receipt.receipt_id,
+                "goal_status_before": prior_status,
+                "goal_status_after": goal.status,
+            }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok((updated, goal.status))
+    }
+
+    /// `ro decide reassess`: invalidates pending proposals and unconsumed `PASS-*` receipts whose
+    /// recomputed context digest changed (or every one in scope with `force`).
+    // governs: B-21f4df25, B-b2d1516b
+    pub fn decide_reassess(
+        &self,
+        goal_id: Option<&str>,
+        decision_id: Option<&str>,
+        force: bool,
+        actor: &str,
+    ) -> Result<Vec<serde_json::Value>, CoreError> {
+        if let Some(id) = decision_id {
+            validate_safe_id("decision_id", id)?;
+        }
+        let targets: Vec<String> = match goal_id {
+            Some(id) => {
+                validate_safe_id("goal_id", id)?;
+                if !self.goal_json_path(id).exists() {
+                    return Err(CoreError::NotFound { detail: format!("goal {id:?} not found") });
+                }
+                vec![id.to_string()]
+            }
+            None => self
+                .goal_list()?
+                .into_iter()
+                .filter(|g| !matches!(g.status, GoalStatus::Accepted | GoalStatus::Cancelled))
+                .map(|g| g.goal_id)
+                .collect(),
+        };
+        let mut invalidated = Vec::new();
+        for gid in targets {
+            let _goal_lock = self.acquire_goal_lock_existing(&gid)?;
+            let goal = self.store.read_goal(&gid)?;
+            let mut detail = self.read_goal_detail(&gid)?;
+            let digests: BTreeMap<String, String> = detail
+                .decisions
+                .iter()
+                .map(|d| (d.id.clone(), decision_context_digest(&goal, &detail, d)))
+                .collect();
+            let now = now_iso8601(self.clock);
+            let mut stale_props: BTreeSet<String> = BTreeSet::new();
+            for a in detail.assessments.iter_mut() {
+                if a.verdict != AssessmentVerdict::Pass || a.consumed || a.stale {
+                    continue;
+                }
+                if decision_id.is_some_and(|d| d != a.decision_id) {
+                    continue;
+                }
+                let changed = digests.get(&a.decision_id) != Some(&a.context_digest);
+                if changed || force {
+                    a.stale = true;
+                    a.updated_at = now.clone();
+                    stale_props.insert(a.proposal_id.clone());
+                    invalidated.push(json!({
+                        "goal_id": gid, "id": a.id, "kind": "assessment",
+                        "reason": if changed { "context_digest_changed" } else { "forced" },
+                    }));
+                }
+            }
+            for p in detail.proposals.iter_mut() {
+                if decision_id.is_some_and(|d| d != p.decision_id) {
+                    continue;
+                }
+                let eligible = p.status == ProposalStatus::Pending
+                    || (p.status == ProposalStatus::Passed && stale_props.contains(&p.id));
+                if !eligible {
+                    continue;
+                }
+                let changed = digests.get(&p.decision_id) != Some(&p.context_digest);
+                if changed || force || stale_props.contains(&p.id) {
+                    p.status = ProposalStatus::Stale;
+                    p.request_id = None;
+                    p.brief_sha256 = None;
+                    p.request_context_digest = None;
+                    p.updated_at = now.clone();
+                    invalidated.push(json!({
+                        "goal_id": gid, "id": p.id, "kind": "proposal",
+                        "reason": if changed { "context_digest_changed" } else { "forced" },
+                    }));
+                }
+            }
+            let goal_hits: Vec<&serde_json::Value> =
+                invalidated.iter().filter(|v| v["goal_id"] == gid.as_str()).collect();
+            if !goal_hits.is_empty() {
+                let payload = json!({ "invalidated": goal_hits, "force": force });
+                self.emit_event(&mut detail, "decision.reassessed", actor, payload)?;
+                self.write_goal_detail(&detail)?;
+            }
+        }
+        Ok(invalidated)
+    }
+
+    /// `ro goal amend`: applies outcome/criteria changes through live `CON-01` proof or through a
+    /// resolved, consumed, bound, single-use outcome-preserving `goal_amend` proposal.
+    // governs: B-21f4df25
+    pub fn goal_amend(&self, input: GoalAmendInput<'_>) -> Result<GoalView, CoreError> {
+        let goal_id = input.goal_id;
+        validate_safe_id("goal_id", goal_id)?;
+        let via_decision = input.decision_id.is_some() || input.proposal_id.is_some();
+        if via_decision {
+            if input.decision_id.is_none() || input.proposal_id.is_none() {
+                return Err(CoreError::InvalidArgument {
+                    detail: "goal amend --decision and --proposal must be passed together".to_string(),
+                });
+            }
+            if input.outcome.is_some() || !input.criteria.is_empty() {
+                return Err(CoreError::InvalidArgument {
+                    detail: "goal amend --decision/--proposal applies the bound payload; do not pass --outcome or --criterion".to_string(),
+                });
+            }
+        } else if input.outcome.is_none() && input.criteria.is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "goal amend requires --outcome, --criterion, or --decision with --proposal".to_string(),
+            });
+        }
+        let mut criteria = Vec::new();
+        for raw in &input.criteria {
+            let c = normalize_bound_text(raw);
+            if c.is_empty() {
+                return Err(CoreError::InvalidArgument {
+                    detail: "goal amend criteria must not be empty".to_string(),
+                });
+            }
+            criteria.push(c);
+        }
+        if let Some(o) = input.outcome {
+            self.require_confirmed_outcome(o)?;
+        }
+
+        let mut receipt_id = None;
+        if !via_decision {
+            let home = input.home_dir.ok_or_else(|| CoreError::InvalidArgument {
+                detail: "home_dir required to verify CON-01 proof for goal amend".to_string(),
+            })?;
+            let sub = input.approval.ok_or_else(|| {
+                CoreError::Authority(AuthorityError::out_of_band_required(
+                    "CON-01 out-of-band proof required to amend goal outcome or criteria",
+                ))
+            })?;
+            let payload = json!({ "outcome": input.outcome, "criteria": criteria }).to_string();
+            let req = ApprovalRequest {
+                actor: input.actor.to_string(),
+                actor_role: None,
+                required_approver_role: None,
+                action_digest: compute_action_digest("goal.amend", goal_id, payload.as_bytes()),
+                summary: format!("Amend goal {goal_id} outcome/criteria"),
+            };
+            receipt_id = Some(self.verify_human_action(&req, home, sub)?.receipt_id);
+        }
+
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let mut goal = self.store.read_goal(goal_id)?;
+        if !is_in_flight(goal.status) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!("goal {goal_id} cannot be amended from status {:?}", goal.status),
+            });
+        }
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let (new_outcome, new_criteria) = if via_decision {
+            let dec_id = input.decision_id.expect("checked");
+            let prop_id = input.proposal_id.expect("checked");
+            let payload = check_bound_authorization(&detail, goal_id, dec_id, prop_id, EscalationAction::GoalAmend, goal_id)?;
+            if let Some(o) = payload.new_outcome.as_deref() {
+                self.require_confirmed_outcome(o)?;
+            }
+            (payload.new_outcome.clone(), payload.new_criteria.clone())
+        } else {
+            (input.outcome.map(str::to_string), criteria)
+        };
+
+        let now = now_iso8601(self.clock);
+        let prior_outcome = goal.outcome_id.clone();
+        if let Some(o) = &new_outcome {
+            goal.outcome_id = o.clone();
+            goal.updated_at = now.clone();
+        }
+        let mut added = Vec::new();
+        for c in new_criteria {
+            if detail.criteria.iter().any(|x| x.statement == c) {
+                continue;
+            }
+            let id = loop {
+                let candidate = detail.next_id("SC");
+                if !detail.criteria.iter().any(|x| x.id == candidate) {
+                    break candidate;
+                }
+            };
+            detail.criteria.push(CriterionRecord { id: id.clone(), statement: c, satisfied: false });
+            added.push(id);
+        }
+        if via_decision {
+            let prop_id = input.proposal_id.expect("checked");
+            if let Some(p) = detail.proposals.iter_mut().find(|p| p.id == prop_id) {
+                p.authorization_consumed = true;
+                p.updated_at = now.clone();
+            }
+        }
+        if new_outcome.is_some() {
+            self.store.write_goal(&goal)?;
+        }
+        self.emit_event(
+            &mut detail,
+            "goal.amended",
+            input.actor,
+            json!({
+                "prior_outcome_id": prior_outcome,
+                "outcome_id": goal.outcome_id,
+                "added_criteria": added,
+                "decision_id": input.decision_id,
+                "proposal_id": input.proposal_id,
+                "approval_receipt_id": receipt_id,
+            }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(GoalView { goal, detail })
+    }
+
+    /// `ro goal pause`: `Active -> Paused`.
+    // governs: B-21f4df25, B-cb9eff2c
+    pub fn goal_pause(&self, goal_id: &str, why: &str, actor: &str) -> Result<GoalRecord, CoreError> {
+        self.goal_hold(goal_id, why, actor, GoalStatus::Paused, "goal.paused")
+    }
+
+    /// `ro goal block`: `Active -> Blocked`.
+    // governs: B-21f4df25
+    pub fn goal_block(&self, goal_id: &str, why: &str, actor: &str) -> Result<GoalRecord, CoreError> {
+        self.goal_hold(goal_id, why, actor, GoalStatus::Blocked, "goal.blocked")
+    }
+
+    fn goal_hold(
+        &self,
+        goal_id: &str,
+        why: &str,
+        actor: &str,
+        to: GoalStatus,
+        event: &str,
+    ) -> Result<GoalRecord, CoreError> {
+        let why = require_non_empty_reason("--why", why)?;
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let mut goal = self.store.read_goal(goal_id)?;
+        if goal.status != GoalStatus::Active {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!("goal {goal_id} must be Active to move to {to:?} (current: {:?})", goal.status),
+            });
+        }
+        let mut detail = self.read_goal_detail(goal_id)?;
+        goal.status = to;
+        goal.updated_at = now_iso8601(self.clock);
+        self.store.write_goal(&goal)?;
+        self.emit_event(&mut detail, event, actor, json!({ "why": why, "status": to }))?;
+        self.write_goal_detail(&detail)?;
+        Ok(goal)
+    }
+
+    /// `ro goal resume`: `Paused | Blocked | orphan AwaitingHuman` -> `AwaitingHuman` when any
+    /// pending human-required decision exists, else `Active`.
+    // governs: B-21f4df25
+    pub fn goal_resume(&self, goal_id: &str, actor: &str) -> Result<GoalRecord, CoreError> {
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let mut goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        let pending = pending_human_decision_count(&detail);
+        let to = match goal.status {
+            GoalStatus::Paused | GoalStatus::Blocked => {
+                if pending > 0 { GoalStatus::AwaitingHuman } else { GoalStatus::Active }
+            }
+            GoalStatus::AwaitingHuman if pending == 0 => GoalStatus::Active,
+            other => {
+                return Err(CoreError::InvalidStateTransition {
+                    detail: format!(
+                        "goal {goal_id} cannot resume from status {other:?} ({pending} pending human decision(s))"
+                    ),
+                })
+            }
+        };
+        let from = goal.status;
+        goal.status = to;
+        goal.updated_at = now_iso8601(self.clock);
+        self.store.write_goal(&goal)?;
+        self.emit_event(
+            &mut detail,
+            "goal.resumed",
+            actor,
+            json!({ "from": from, "to": to, "pending_human_decisions": pending }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok(goal)
+    }
+
+    /// `ro goal cancel`: cancels an in-flight goal with `CON-01` proof, reopening findings carried
+    /// into it only on in-flight source goals and leaving closed sources untouched.
+    // governs: B-21f4df25, B-f8c74d39, B-cb9eff2c
+    pub fn goal_cancel(
+        &self,
+        goal_id: &str,
+        why: &str,
+        actor: &str,
+        home_dir: &Path,
+        approval: ApprovalSubmission,
+    ) -> Result<(GoalView, ApprovalReceipt), CoreError> {
+        let why = require_non_empty_reason("goal cancel --why", why)?;
+        let pre = self.store.read_goal(goal_id)?;
+        if !is_in_flight(pre.status) {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!("goal {goal_id} cannot be cancelled from status {:?}", pre.status),
+            });
+        }
+        let req = ApprovalRequest {
+            actor: actor.to_string(),
+            actor_role: None,
+            required_approver_role: None,
+            action_digest: compute_action_digest("goal.cancel", goal_id, why.as_bytes()),
+            summary: format!("Cancel goal {goal_id}: {why}"),
+        };
+        let receipt = self.verify_human_action(&req, home_dir, approval)?;
+        let _goal_lock = self.acquire_goal_lock_existing(goal_id)?;
+        let mut goal = self.store.read_goal(goal_id)?;
+        let mut detail = self.read_goal_detail(goal_id)?;
+        if !is_in_flight(goal.status) {
+            let reason = format!("goal {goal_id} is no longer in flight (current: {:?})", goal.status);
+            self.record_stale_state_refusal(&mut detail, "goal.cancel", goal_id, &receipt.receipt_id, &reason, actor)?;
+            return Err(CoreError::InvalidStateTransition { detail: reason });
+        }
+        let now = now_iso8601(self.clock);
+        goal.status = GoalStatus::Cancelled;
+        goal.updated_at = now;
+        self.store.write_goal(&goal)?;
+        let fanout = self.carried_source_fanout(goal_id, &detail, CarryFanout::Reopen, actor)?;
+        self.emit_event(
+            &mut detail,
+            "goal.cancelled",
+            actor,
+            json!({
+                "why": why,
+                "approved_by": receipt.approver_id,
+                "approval_receipt_id": receipt.receipt_id,
+                "carried_fanout": fanout,
+            }),
+        )?;
+        self.write_goal_detail(&detail)?;
+        Ok((GoalView { goal, detail }, receipt))
+    }
+
+    /// Applies carried-finding fan-out from target goal `target_id` to every in-flight source goal.
+    fn carried_source_fanout(
+        &self,
+        target_id: &str,
+        target_detail: &GoalDetail,
+        mode: CarryFanout,
+        actor: &str,
+    ) -> Result<Vec<serde_json::Value>, CoreError> {
+        let mut notes = Vec::new();
+        let mut sources: Vec<GoalRecord> = self.goal_list()?;
+        sources.retain(|g| g.goal_id != target_id);
+        sources.sort_by(|a, b| a.goal_id.cmp(&b.goal_id));
+        for src in sources {
+            let pre = self.read_goal_detail(&src.goal_id)?;
+            if !pre.findings.iter().any(|f| {
+                f.status == FindingStatus::Carried && f.carried_to_goal_id.as_deref() == Some(target_id)
+            }) {
+                continue;
+            }
+            let _lock = self.acquire_goal_lock_existing(&src.goal_id)?;
+            let src_goal = self.store.read_goal(&src.goal_id)?;
+            let mut src_detail = self.read_goal_detail(&src.goal_id)?;
+            let in_flight = is_in_flight(src_goal.status);
+            let now = now_iso8601(self.clock);
+            let mut changed = Vec::new();
+            for f in src_detail.findings.iter_mut() {
+                if f.status != FindingStatus::Carried || f.carried_to_goal_id.as_deref() != Some(target_id) {
+                    continue;
+                }
+                if !in_flight {
+                    notes.push(json!({
+                        "source_goal_id": src.goal_id, "finding_id": f.id,
+                        "action": "unchanged_closed_source", "source_status": src_goal.status,
+                    }));
+                    continue;
+                }
+                match mode {
+                    CarryFanout::Reopen => {
+                        clear_carry_fields(f, &now);
+                        changed.push(f.id.clone());
+                        notes.push(json!({ "source_goal_id": src.goal_id, "finding_id": f.id, "action": "reopened" }));
+                    }
+                    CarryFanout::Resolve => {
+                        let target_resolved = f.carried_target_finding_id.as_deref().is_some_and(|tid| {
+                            target_detail.findings.iter().any(|t| t.id == tid && t.status == FindingStatus::Resolved)
+                        });
+                        if target_resolved {
+                            f.status = FindingStatus::Resolved;
+                            f.resolution = Some(format!(
+                                "resolved via carried target {target_id}/{}",
+                                f.carried_target_finding_id.as_deref().unwrap_or("-")
+                            ));
+                            f.updated_at = now.clone();
+                            changed.push(f.id.clone());
+                            notes.push(json!({ "source_goal_id": src.goal_id, "finding_id": f.id, "action": "resolved" }));
+                        }
+                    }
+                }
+            }
+            if !changed.is_empty() {
+                let event = match mode {
+                    CarryFanout::Reopen => "finding.carry_reopened",
+                    CarryFanout::Resolve => "finding.carry_resolved",
+                };
+                self.emit_event(&mut src_detail, event, actor, json!({ "target_goal_id": target_id, "finding_ids": changed }))?;
+                self.write_goal_detail(&src_detail)?;
+            }
+        }
+        Ok(notes)
+    }
+
+    /// Full `ro audit` goal report: traceability audit plus criterion/constraint evidence and
+    /// local test-run/certification receipt checks (skipped strictly on migrated closed goals).
+    // governs: B-29645faa, B-21f4df25, B-cb9eff2c
+    pub fn audit_goal_report(&self, goal_id: &str) -> Result<AuditReport, CoreError> {
+        audit_goal_report_in(&self.workspace_root, self.store.ro_dir(), goal_id)
+    }
+
+    /// Audits every non-terminal goal (or every goal with `history`) sorted by `goal_id`.
+    // governs: B-21f4df25
+    pub fn audit_all(&self, history: bool) -> Result<Vec<AuditReport>, CoreError> {
+        let mut goals = self.goal_list()?;
+        goals.sort_by(|a, b| a.goal_id.cmp(&b.goal_id));
+        let mut out = Vec::new();
+        for g in goals {
+            if !history && matches!(g.status, GoalStatus::Accepted | GoalStatus::Cancelled) {
+                continue;
+            }
+            out.push(self.audit_goal_report(&g.goal_id)?);
+        }
+        Ok(out)
+    }
+
+    fn require_confirmed_outcome(&self, outcome_id: &str) -> Result<(), CoreError> {
+        validate_safe_id("outcome_id", outcome_id)?;
+        let outcome = self
+            .outcome_list()?
+            .into_iter()
+            .find(|o| o.id == outcome_id)
+            .ok_or_else(|| CoreError::InvalidArgument {
+                detail: format!("outcome {outcome_id:?} is not recorded"),
+            })?;
+        if outcome.status != LifecycleStatus::Confirmed {
+            return Err(CoreError::InvalidArgument {
+                detail: format!("outcome {outcome_id} is {:?}; must be confirmed", outcome.status),
+            });
+        }
+        Ok(())
+    }
+
+    fn build_escalation(
+        &self,
+        goal_id: &str,
+        detail: &GoalDetail,
+        input: Option<EscalationInput<'_>>,
+        rationale: &str,
+    ) -> Result<Option<Escalation>, CoreError> {
+        let Some(input) = input else { return Ok(None) };
+        let has_payload = input.new_outcome.is_some() || !input.new_criteria.is_empty();
+        let (action, subject) = match (input.action, input.subject) {
+            (None, None) => {
+                if has_payload {
+                    return Err(CoreError::InvalidArgument {
+                        detail: "--new-outcome/--new-criterion require --action goal_amend --subject <GOAL>".to_string(),
+                    });
+                }
+                return Ok(None);
+            }
+            (Some(a), Some(s)) if !s.trim().is_empty() => (EscalationAction::parse(a)?, s.trim()),
+            _ => {
+                return Err(CoreError::InvalidArgument {
+                    detail: "--action and --subject must be passed together".to_string(),
+                })
+            }
+        };
+        let mut new_criteria = Vec::new();
+        for raw in &input.new_criteria {
+            let c = normalize_bound_text(raw);
+            if c.is_empty() {
+                return Err(CoreError::InvalidArgument { detail: "--new-criterion must not be empty".to_string() });
+            }
+            new_criteria.push(c);
+        }
+        match action {
+            EscalationAction::GoalAmend => {
+                if subject != goal_id {
+                    return Err(CoreError::InvalidArgument {
+                        detail: format!("goal_amend --subject {subject:?} must equal --goal {goal_id:?}"),
+                    });
+                }
+                if input.new_outcome.is_none() && new_criteria.is_empty() {
+                    return Err(CoreError::InvalidArgument {
+                        detail: "goal_amend escalation requires --new-outcome or --new-criterion".to_string(),
+                    });
+                }
+                if let Some(o) = input.new_outcome {
+                    self.require_confirmed_outcome(o)?;
+                }
+            }
+            other => {
+                if has_payload {
+                    return Err(CoreError::InvalidArgument {
+                        detail: format!("--new-outcome/--new-criterion are only valid with goal_amend, not {}", other.as_str()),
+                    });
+                }
+                validate_safe_id("subject", subject)?;
+                let known = match other {
+                    EscalationAction::WorkWaive => detail.work_items.iter().any(|w| w.id == subject),
+                    EscalationAction::FindingWaive => detail.findings.iter().any(|f| f.id == subject),
+                    EscalationAction::BehaviorRetire => self.behavior_json_path(subject).is_file(),
+                    EscalationAction::GoalAmend => true,
+                };
+                if !known {
+                    return Err(CoreError::InvalidArgument {
+                        detail: format!("{} --subject {subject:?} does not name a recorded subject", other.as_str()),
+                    });
+                }
+            }
+        }
+        Ok(Some(Escalation {
+            action,
+            subject: subject.to_string(),
+            payload: EscalationPayload {
+                new_outcome: input.new_outcome.map(str::to_string),
+                new_criteria,
+                rationale: rationale.to_string(),
+            },
+        }))
+    }
+
+    fn mark_proposal_stale_locked(
+        &self,
+        detail: &mut GoalDetail,
+        proposal_id: &str,
+        actor: &str,
+        reason: &str,
+    ) -> Result<(), CoreError> {
+        let now = now_iso8601(self.clock);
+        if let Some(p) = detail.proposals.iter_mut().find(|p| p.id == proposal_id) {
+            p.status = ProposalStatus::Stale;
+            p.request_id = None;
+            p.brief_sha256 = None;
+            p.request_context_digest = None;
+            p.updated_at = now;
+        }
+        self.emit_event(detail, "proposal.stale", actor, json!({ "proposal_id": proposal_id, "reason": reason }))?;
+        self.write_goal_detail(detail)?;
+        Ok(())
+    }
+
+    /// Discovers the goal targeted by `ro close-check` / `ro goal close` from `--goal`, `--branch`,
+    /// the current `goal/<GOAL-ID>` branch, or a single `Ro-Goal:` trailer on `rev`.
+    // governs: B-65bcbba4, B-cb9eff2c
+    pub fn discover_goal(
+        workspace_root: &Path,
+        explicit_goal: Option<&str>,
+        branch: Option<&str>,
+        rev: &str,
+    ) -> Result<Option<String>, CoreError> {
+        if let Some(g) = explicit_goal {
+            validate_safe_id("goal_id", g)?;
+            return Ok(Some(g.to_string()));
+        }
+        if let Some(b) = branch {
+            let Some(rest) = b.strip_prefix("goal/") else {
+                return Err(CoreError::InvalidArgument {
+                    detail: format!("--branch {b:?} must start with goal/"),
+                });
+            };
+            if !is_goal_id_token(rest) {
+                return Err(CoreError::InvalidArgument {
+                    detail: format!("--branch {b:?} does not name goal/GOAL-<id>"),
+                });
+            }
+            return Ok(Some(rest.to_string()));
+        }
+        if let Some(current) = git_read(workspace_root, &["symbolic-ref", "--quiet", "--short", "HEAD"]) {
+            if let Some(rest) = current.trim().strip_prefix("goal/") {
+                if is_goal_id_token(rest) {
+                    return Ok(Some(rest.to_string()));
+                }
+            }
+        }
+        if rev.starts_with('-') || rev.contains('\0') {
+            return Err(CoreError::InvalidArgument { detail: format!("invalid revision {rev:?}") });
+        }
+        let Some(message) = git_read(workspace_root, &["log", "-1", "--format=%B", rev, "--"]) else {
+            return Ok(None);
+        };
+        parse_ro_goal_trailers(&message)
     }
 
     // -----------------------------------------------------------------------
@@ -4756,14 +6104,19 @@ fn evaluate_audit_in(
         }
     }
 
-    Ok(AuditReport {
+    let mut report = AuditReport {
         goal_id: goal_id.to_string(),
         ok: issues.is_empty(),
         issues,
         checked_paths: checked_paths.into_iter().collect(),
         governed_behaviors: all_governs.into_iter().collect(),
         verified_behaviors: all_verifies.into_iter().collect(),
-    })
+        status: None,
+        passed: false,
+        blocker_categories: Vec::new(),
+    };
+    finalize_audit_report(&mut report, goal.status, &[]);
+    Ok(report)
 }
 
 fn summarize_surface_issues(surfaces: &CheckReport) -> (bool, Vec<String>) {
@@ -5411,6 +6764,500 @@ fn clear_carry_fields(f: &mut FindingRecord, now: &str) {
     f.carried_report = None;
     f.updated_at = now.to_string();
 }
+
+// ---------------------------------------------------------------------------
+// Batch 2B Slice 1 inputs & helpers
+// ---------------------------------------------------------------------------
+
+/// Input for [`RoEngine::decide_request_full`].
+#[derive(Debug, Clone)]
+pub struct DecideRequestInput<'s> {
+    pub goal_id: &'s str,
+    pub decision_id: Option<&'s str>,
+    pub question: String,
+    pub options: Vec<String>,
+    pub trigger: Option<&'s str>,
+    /// Explicit human flag (`--requires-human`/`--human`/`--no-human`); `None` keeps defaults.
+    pub explicit_human: Option<bool>,
+    pub actor: &'s str,
+}
+
+/// Optional escalation binding for [`RoEngine::decide_propose`].
+#[derive(Debug, Clone, Default)]
+pub struct EscalationInput<'s> {
+    pub action: Option<&'s str>,
+    pub subject: Option<&'s str>,
+    pub new_outcome: Option<&'s str>,
+    pub new_criteria: Vec<String>,
+}
+
+/// Input for [`RoEngine::decide_propose`].
+#[derive(Debug, Clone)]
+pub struct ProposeInput<'s> {
+    pub goal_id: &'s str,
+    pub decision_id: &'s str,
+    pub recommend: &'s str,
+    pub rationale: &'s str,
+    pub actor: &'s str,
+    pub escalation: Option<EscalationInput<'s>>,
+}
+
+/// Brief persisted by [`RoEngine::proposal_assess_brief`].
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ProposalAssessmentBrief {
+    pub goal_id: String,
+    pub proposal_id: String,
+    pub decision_id: String,
+    pub request_id: String,
+    pub brief_sha256: String,
+    pub context_digest: String,
+    pub text: String,
+}
+
+/// Input for [`RoEngine::goal_amend`].
+pub struct GoalAmendInput<'s> {
+    pub goal_id: &'s str,
+    pub outcome: Option<&'s str>,
+    pub criteria: Vec<String>,
+    pub decision_id: Option<&'s str>,
+    pub proposal_id: Option<&'s str>,
+    pub actor: &'s str,
+    pub home_dir: Option<&'s Path>,
+    pub approval: Option<ApprovalSubmission>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CarryFanout {
+    Reopen,
+    Resolve,
+}
+
+/// Trims, folds `\r\n -> \n`, and validates decision options: at least two distinct non-empty options.
+pub fn validate_decision_options(options: Vec<String>) -> Result<Vec<String>, CoreError> {
+    let mut out: Vec<String> = Vec::with_capacity(options.len());
+    for raw in options {
+        let opt = normalize_bound_text(&raw);
+        if opt.is_empty() {
+            return Err(CoreError::InvalidArgument {
+                detail: "decision options must not be empty".to_string(),
+            });
+        }
+        if out.contains(&opt) {
+            return Err(CoreError::InvalidArgument {
+                detail: format!("duplicate decision option {opt:?}"),
+            });
+        }
+        out.push(opt);
+    }
+    if out.len() < 2 {
+        return Err(CoreError::InvalidArgument {
+            detail: format!("a decision needs at least two distinct options (got {})", out.len()),
+        });
+    }
+    Ok(out)
+}
+
+/// Resolves `requires_human` from an optional closed trigger and an optional explicit flag.
+pub fn resolve_requires_human(trigger: Option<&str>, explicit: Option<bool>) -> Result<bool, CoreError> {
+    match trigger {
+        None => Ok(explicit.unwrap_or(true)),
+        Some(t) => {
+            if crate::types::trigger_is_reserved(t)? {
+                if explicit == Some(false) {
+                    return Err(CoreError::HumanApprovalRequired {
+                        detail: format!("trigger {t} is reserved for a person; --no-human/--human false is refused"),
+                    });
+                }
+                Ok(true)
+            } else {
+                Ok(explicit.unwrap_or(false))
+            }
+        }
+    }
+}
+
+/// Bound-text normalization: `\r\n -> \n` folding and trimming.
+///
+/// Unicode NFC composition is applied by the in-tree UAX #15 module scheduled for Slice 3;
+/// until then text is hashed in its recorded composition (identity for already-NFC input).
+pub fn normalize_bound_text(raw: &str) -> String {
+    raw.replace("\r\n", "\n").trim().to_string()
+}
+
+fn digest_text(raw: &str) -> String {
+    raw.replace("\r\n", "\n")
+}
+
+/// `sha256:<hex>` over UTF-8 `JSON.stringify([decision_id, options, outcome_id, criteria])`.
+pub fn decision_context_digest(goal: &GoalRecord, detail: &GoalDetail, dec: &DecisionRecord) -> String {
+    let arr = json!([
+        digest_text(&dec.id),
+        dec.options.iter().map(|o| digest_text(o)).collect::<Vec<_>>(),
+        digest_text(&goal.outcome_id),
+        detail.criteria.iter().map(|c| digest_text(&c.statement)).collect::<Vec<_>>(),
+    ]);
+    let encoded = serde_json::to_string(&arr).unwrap_or_default();
+    compute_sha256_digest(encoded.as_bytes())
+}
+
+fn find_decision<'d>(detail: &'d GoalDetail, goal_id: &str, decision_id: &str) -> Result<&'d DecisionRecord, CoreError> {
+    detail
+        .decisions
+        .iter()
+        .find(|d| d.id == decision_id)
+        .ok_or_else(|| CoreError::NotFound {
+            detail: format!("decision {decision_id:?} not found in goal {goal_id:?}"),
+        })
+}
+
+fn find_proposal<'d>(detail: &'d GoalDetail, goal_id: &str, proposal_id: &str) -> Result<&'d ProposalRecord, CoreError> {
+    detail
+        .proposals
+        .iter()
+        .find(|p| p.id == proposal_id)
+        .ok_or_else(|| CoreError::NotFound {
+            detail: format!("proposal {proposal_id:?} not found in goal {goal_id:?}"),
+        })
+}
+
+fn validate_selected_option(dec: &DecisionRecord, selected: &str) -> Result<(), CoreError> {
+    if selected.trim().is_empty() {
+        return Err(CoreError::InvalidArgument { detail: "selected option must not be empty".to_string() });
+    }
+    if !dec.options.is_empty() && !dec.options.iter().any(|o| o == selected) {
+        return Err(CoreError::InvalidArgument {
+            detail: format!("option {selected:?} is not one of decision {} options {:?}", dec.id, dec.options),
+        });
+    }
+    Ok(())
+}
+
+/// Number of pending decisions with `requires_human == true`.
+pub fn pending_human_decision_count(detail: &GoalDetail) -> usize {
+    detail
+        .decisions
+        .iter()
+        .filter(|d| d.status == DecisionStatus::Pending && d.requires_human)
+        .count()
+}
+
+/// `Active | Paused | Blocked | AwaitingHuman`.
+pub fn is_in_flight(status: GoalStatus) -> bool {
+    matches!(
+        status,
+        GoalStatus::Active | GoalStatus::Paused | GoalStatus::Blocked | GoalStatus::AwaitingHuman
+    )
+}
+
+/// Verifies a resolved, consumed, bound, single-use outcome-preserving authorization and returns its payload.
+fn check_bound_authorization<'d>(
+    detail: &'d GoalDetail,
+    goal_id: &str,
+    decision_id: &str,
+    proposal_id: &str,
+    action: EscalationAction,
+    subject: &str,
+) -> Result<&'d EscalationPayload, CoreError> {
+    let refuse = |why: String| CoreError::HumanApprovalRequired { detail: why };
+    let dec = find_decision(detail, goal_id, decision_id).map_err(|_| refuse(format!("decision {decision_id} not found in goal {goal_id}")))?;
+    let prop = find_proposal(detail, goal_id, proposal_id).map_err(|_| refuse(format!("proposal {proposal_id} not found in goal {goal_id}")))?;
+    if dec.status != DecisionStatus::Resolved || dec.resolved_via_proposal.as_deref() != Some(proposal_id) {
+        return Err(refuse(format!("decision {decision_id} was not resolved via proposal {proposal_id}")));
+    }
+    if prop.decision_id != decision_id {
+        return Err(refuse(format!("proposal {proposal_id} is not bound to decision {decision_id}")));
+    }
+    let Some(esc) = prop.escalation.as_ref() else {
+        return Err(refuse(format!("proposal {proposal_id} binds no escalation")));
+    };
+    if esc.action != action || esc.subject != subject {
+        return Err(refuse(format!(
+            "proposal {proposal_id} binds {} on {:?}, not {} on {subject:?}",
+            esc.action.as_str(), esc.subject, action.as_str()
+        )));
+    }
+    let Some(assessment_id) = prop.assessment_id.as_deref() else {
+        return Err(refuse(format!("proposal {proposal_id} has no passing assessment")));
+    };
+    let Some(a) = detail.assessments.iter().find(|a| a.id == assessment_id) else {
+        return Err(refuse(format!("assessment {assessment_id} not found")));
+    };
+    if a.verdict != AssessmentVerdict::Pass
+        || a.proposal_id != proposal_id
+        || a.decision_id != decision_id
+        || dec.resolved_via_assessment.as_deref() != Some(assessment_id)
+    {
+        return Err(refuse(format!("assessment {assessment_id} is not a passing receipt bound to {decision_id}/{proposal_id}")));
+    }
+    if a.stale {
+        return Err(CoreError::ApprovalStale { detail: format!("assessment {assessment_id} is stale") });
+    }
+    if !a.consumed {
+        return Err(refuse(format!("assessment {assessment_id} was not consumed by resolving {decision_id}")));
+    }
+    if prop.authorization_consumed {
+        return Err(CoreError::ApprovalStale {
+            detail: format!("proposal {proposal_id} authorization was already consumed"),
+        });
+    }
+    Ok(&esc.payload)
+}
+
+fn render_proposal_assessment_brief(
+    goal_id: &str,
+    goal: &GoalRecord,
+    detail: &GoalDetail,
+    dec: &DecisionRecord,
+    prop: &ProposalRecord,
+    request_id: &str,
+    context_digest: &str,
+) -> String {
+    let criteria: Vec<String> = detail
+        .criteria
+        .iter()
+        .map(|c| format!("- {}: {}", c.id, c.statement))
+        .collect();
+    format!(
+        "# ro proposal assessment brief (ro-proposal-assessment/1)\n\n\
+Goal: {goal_id} — {title}\nOutcome: {outcome}\nCriteria:\n{criteria}\n\n\
+Decision {dec_id}: {question}\nOptions: {options}\nTrigger: {trigger}\n\n\
+Proposal {prop_id} by {author}: recommend {recommend:?}\nRationale: {rationale}\nEscalation: {escalation}\n\n\
+Context digest: {context_digest}\nRequest ID: {request_id}\n\n\
+Judge independently whether the recommended option preserves the goal's outcome and criteria.\n\
+You must not be the proposal author. Reply with exactly one frame:\n\
+RO_PROPOSAL_ASSESSMENT_BEGIN\n\
+{{\"schema\":\"ro-proposal-assessment/1\",\"request_id\":\"{request_id}\",\"brief_sha256\":\"<Brief SHA-256 below>\",\"assessor_actor\":\"<your identity>\",\"verdict\":\"pass|fail\",\"outcome_preserving\":true,\"recommended_option\":\"<option>\",\"reason\":\"<why>\"}}\n\
+RO_PROPOSAL_ASSESSMENT_END\n",
+        title = goal.title,
+        outcome = goal.outcome_id,
+        criteria = if criteria.is_empty() { "- (none)".to_string() } else { criteria.join("\n") },
+        dec_id = dec.id,
+        question = dec.question,
+        options = serde_json::to_string(&dec.options).unwrap_or_default(),
+        trigger = dec.trigger.as_deref().unwrap_or("-"),
+        prop_id = prop.id,
+        author = prop.actor,
+        recommend = prop.recommended_option,
+        rationale = prop.rationale,
+        escalation = serde_json::to_string(&prop.escalation).unwrap_or_default(),
+    )
+}
+
+struct ParsedAssessment {
+    request_id: String,
+    brief_sha256: String,
+    assessor_actor: String,
+    verdict: AssessmentVerdict,
+    outcome_preserving: bool,
+    recommended_option: String,
+    reason: Option<String>,
+}
+
+const ASSESSMENT_BEGIN: &str = "RO_PROPOSAL_ASSESSMENT_BEGIN";
+const ASSESSMENT_END: &str = "RO_PROPOSAL_ASSESSMENT_END";
+
+/// Parses exactly one framed `ro-proposal-assessment/1` JSON object with a closed key set.
+fn parse_proposal_assessment(raw: &str) -> Result<ParsedAssessment, CoreError> {
+    let bad = |why: String| CoreError::InvalidArgument { detail: format!("invalid ro-proposal-assessment/1 output: {why}") };
+    let begins = raw.matches(ASSESSMENT_BEGIN).count();
+    if begins != 1 || raw.matches(ASSESSMENT_END).count() != 1 {
+        return Err(bad(format!("expected exactly one {ASSESSMENT_BEGIN}..{ASSESSMENT_END} frame (found {begins})")));
+    }
+    let start = raw.find(ASSESSMENT_BEGIN).expect("counted") + ASSESSMENT_BEGIN.len();
+    let end = raw.find(ASSESSMENT_END).expect("counted");
+    if end < start {
+        return Err(bad("frame end precedes frame begin".to_string()));
+    }
+    let value: serde_json::Value = serde_json::from_str(raw[start..end].trim())
+        .map_err(|e| bad(format!("frame body is not JSON: {e}")))?;
+    let obj = value.as_object().ok_or_else(|| bad("frame body is not a JSON object".to_string()))?;
+    const KEYS: [&str; 8] = [
+        "schema", "request_id", "brief_sha256", "assessor_actor", "verdict",
+        "outcome_preserving", "recommended_option", "reason",
+    ];
+    for key in obj.keys() {
+        if !KEYS.contains(&key.as_str()) {
+            return Err(bad(format!("unrecognized key {key:?}")));
+        }
+    }
+    let req_str = |k: &str| -> Result<String, CoreError> {
+        obj.get(k)
+            .and_then(|v| v.as_str())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| bad(format!("missing or empty string field {k:?}")))
+    };
+    if req_str("schema")? != "ro-proposal-assessment/1" {
+        return Err(bad("schema must be ro-proposal-assessment/1".to_string()));
+    }
+    let verdict = match req_str("verdict")?.as_str() {
+        "pass" => AssessmentVerdict::Pass,
+        "fail" => AssessmentVerdict::Fail,
+        other => return Err(bad(format!("unrecognized verdict {other:?}"))),
+    };
+    let outcome_preserving = obj
+        .get("outcome_preserving")
+        .and_then(|v| v.as_bool())
+        .ok_or_else(|| bad("outcome_preserving must be a boolean".to_string()))?;
+    let reason = match obj.get("reason") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(serde_json::Value::String(s)) => Some(s.trim().to_string()),
+        Some(_) => return Err(bad("reason must be a string".to_string())),
+    };
+    Ok(ParsedAssessment {
+        request_id: req_str("request_id")?,
+        brief_sha256: req_str("brief_sha256")?,
+        assessor_actor: req_str("assessor_actor")?,
+        verdict,
+        outcome_preserving,
+        recommended_option: req_str("recommended_option")?,
+        reason,
+    })
+}
+
+/// Quotes a value for a recommended single-line shell command when it is not a plain token.
+fn shell_quote(raw: &str) -> String {
+    if !raw.is_empty()
+        && raw
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | ':' | '@'))
+    {
+        raw.to_string()
+    } else {
+        format!("'{}'", raw.replace('\'', "'\\''"))
+    }
+}
+
+/// `GOAL-[A-Za-z0-9._-]+`.
+fn is_goal_id_token(raw: &str) -> bool {
+    raw.strip_prefix("GOAL-").is_some_and(|rest| {
+        !rest.is_empty()
+            && rest.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+    })
+}
+
+/// Parses `Ro-Goal: <GOAL-ID>` trailers, failing closed on ambiguity or unrecognized values.
+pub fn parse_ro_goal_trailers(message: &str) -> Result<Option<String>, CoreError> {
+    let mut found: BTreeSet<String> = BTreeSet::new();
+    for line in message.lines() {
+        let Some(rest) = line.trim_end().strip_prefix("Ro-Goal:") else { continue };
+        let value = rest.trim();
+        if !is_goal_id_token(value) {
+            return Err(CoreError::InvalidArgument {
+                detail: format!("unrecognized Ro-Goal trailer value {value:?}"),
+            });
+        }
+        found.insert(value.to_string());
+    }
+    match found.len() {
+        0 => Ok(None),
+        1 => Ok(found.into_iter().next()),
+        _ => Err(CoreError::InvalidArgument {
+            detail: format!("ambiguous Ro-Goal trailers: {:?}", found),
+        }),
+    }
+}
+
+/// Runs a read-only `git --no-optional-locks` query; `None` on any failure.
+fn git_read(workspace_root: &Path, args: &[&str]) -> Option<String> {
+    let scratch = ScratchDir::new("ro-core-git-read").ok()?;
+    let env = EnvAllowlist::new(scratch.path());
+    let mut argv = vec!["--no-optional-locks".to_string()];
+    argv.extend(args.iter().map(|a| (*a).to_string()));
+    let spec = CommandSpec::new("git", argv).with_cwd(workspace_root);
+    let out = ZeroShellRunner::run(&spec, &env).ok()?;
+    out.success.then_some(out.stdout)
+}
+
+/// Missing, failing, or inadmissible criterion (`SC-*`) and constraint (`CON-*`) evidence.
+// governs: B-29645faa
+pub fn criterion_constraint_evidence_issues(detail: &GoalDetail) -> Vec<(String, String)> {
+    let mut subjects: Vec<(String, &str)> = detail
+        .criteria
+        .iter()
+        .map(|c| (c.id.clone(), "criterion"))
+        .collect();
+    for (cid, _) in required_constraint_check_ids(&detail.constraints) {
+        subjects.push((cid, "constraint"));
+    }
+    let mut issues = Vec::new();
+    for (id, label) in subjects {
+        let latest = detail.evidence.iter().rev().find(|e| e.subject_id == id);
+        match latest {
+            None => issues.push((id.clone(), format!("{label} {id} has no recorded evidence"))),
+            Some(e) if !e.admissible => issues.push((
+                id.clone(),
+                format!("{label} {id} latest evidence {} is inadmissible", e.id),
+            )),
+            Some(e) if e.verdict != EvidenceVerdict::Pass => issues.push((
+                id.clone(),
+                format!("{label} {id} latest evidence {} did not pass", e.id),
+            )),
+            Some(_) => {}
+        }
+    }
+    issues
+}
+
+/// Maps one audit issue message to the closed 9-value blocker category set.
+// governs: B-21f4df25
+pub fn audit_blocker_category(msg: &str) -> &'static str {
+    match audit_issue_category(msg) {
+        "work" => "open_work",
+        "finding" => "blocking_finding",
+        "decision" => "pending_decision",
+        "evidence" => "missing_evidence",
+        "behavior" | "conflict" | "anchor" => "behavior_integrity",
+        "outcome" => "goal_integrity",
+        _ => {
+            if msg.starts_with("criterion ") || msg.starts_with("constraint ") {
+                "missing_evidence"
+            } else {
+                // Unrecognized forms fall back to the goal-integrity bucket (never dropped).
+                "goal_integrity"
+            }
+        }
+    }
+}
+
+fn finalize_audit_report(report: &mut AuditReport, status: GoalStatus, extra: &[(&'static str, String)]) {
+    let mut cats: BTreeSet<&'static str> = report.issues.iter().map(|m| audit_blocker_category(m)).collect();
+    for (cat, msg) in extra {
+        cats.insert(cat);
+        report.issues.push(msg.clone());
+    }
+    report.ok = report.issues.is_empty();
+    report.passed = report.ok;
+    report.status = Some(status);
+    report.blocker_categories = cats.into_iter().map(str::to_string).collect();
+}
+
+fn audit_goal_report_in(workspace_root: &Path, ro_dir: &Path, goal_id: &str) -> Result<AuditReport, CoreError> {
+    let goal = read_goal_exact_in(ro_dir, goal_id)?;
+    let detail = read_goal_detail_in(ro_dir, goal_id)?;
+    let mut report = evaluate_audit_in(workspace_root, ro_dir, goal_id)?;
+    let mut extra: Vec<(&'static str, String)> = criterion_constraint_evidence_issues(&detail)
+        .into_iter()
+        .map(|(_, m)| ("missing_evidence", m))
+        .collect();
+    let migrated_closed = detail.migrated_from_gdd
+        && matches!(goal.status, GoalStatus::Satisfied | GoalStatus::Accepted | GoalStatus::Cancelled);
+    if !migrated_closed {
+        let events = read_events_in(ro_dir, goal_id)?;
+        for m in latest_test_run_issues(workspace_root, &detail, &events, None) {
+            extra.push(("test_missing", m));
+        }
+        for m in certification_issues(workspace_root, &detail, &events, None) {
+            extra.push(("certification_missing", m));
+        }
+    }
+    finalize_audit_report(&mut report, goal.status, &extra);
+    Ok(report)
+}
+
+#[cfg(test)]
+#[path = "tests/batch_2b_slice_1.rs"]
+mod batch_2b_slice_1_tests;
 
 #[cfg(test)]
 mod minor_finding_unit_tests {

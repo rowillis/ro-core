@@ -574,13 +574,18 @@ fn prop_evidence_inadmissible_chronological_dominance_and_waive_decision_boundar
         .decide_request(
             "GOAL-1",
             format!("Waive {f1_id}?"),
-            vec!["waive".into()],
+            vec!["waive".into(), "keep".into()],
             false,
             "agent",
         )
         .unwrap();
-    eng.decide_resolve("GOAL-1", &dec_agent.id, "waive", "agent ok", "agent", None, None)
-        .unwrap();
+    // Batch 2B Slice 1: an agent decision cannot be resolved without PASS or CON-01 proof.
+    assert_eq!(
+        eng.decide_resolve("GOAL-1", &dec_agent.id, "waive", "agent ok", "agent", None, None)
+            .unwrap_err()
+            .code_str(),
+        "human_approval_required"
+    );
     assert_eq!(
         eng.finding_waive_verified(
             "GOAL-1",
@@ -603,18 +608,18 @@ fn prop_evidence_inadmissible_chronological_dominance_and_waive_decision_boundar
         .decide_request(
             "GOAL-1",
             format!("Waive {f1_id}0 instead?"),
-            vec!["waive".into()],
+            vec!["waive".into(), "keep".into()],
             true,
             "agent",
         )
         .unwrap();
-    eng.decide_resolve(
+    eng.decide_answer(
         "GOAL-1",
         &dec_spoof.id,
         "waive",
         "wrong finding id",
         "lead",
-        Some(home.path()),
+        home.path(),
         Some(ApprovalSubmission::InteractiveTty {
             approver_id: "rodney".into(),
         }),
@@ -645,7 +650,7 @@ fn prop_evidence_inadmissible_chronological_dominance_and_waive_decision_boundar
         .decide_request(
             "GOAL-1",
             format!("Approve waiving {f1_id}"),
-            vec!["waive".into()],
+            vec!["waive".into(), "keep".into()],
             true,
             "agent",
         )
@@ -661,13 +666,13 @@ fn prop_evidence_inadmissible_chronological_dominance_and_waive_decision_boundar
         "a1b2c3d4e5f60718293a4b5c6d7e8f11",
     )
     .unwrap();
-    eng.decide_resolve(
+    eng.decide_answer(
         "GOAL-1",
         &dec_valid.id,
         "waive",
         "human approved waiver",
         "lead",
-        Some(home.path()),
+        home.path(),
         Some(ApprovalSubmission::Proof(ApprovalProof::PersonSigned(dec_tok))),
     )
     .unwrap();
@@ -1088,15 +1093,15 @@ fn prop_advisor_regressions_multi_carry_self_guard_same_second_staleness_and_non
 
     // Resolve f1 and f2 cleanly, plus check Advisory waive WITHOUT CON-01 proof & cross-goal DEC refusal (SC-0002).
     let dec_g2 = eng
-        .decide_request("GOAL-2", format!("Waive {}?", f1.id), vec!["waive".into()], true, "agent")
+        .decide_request("GOAL-2", format!("Waive {}?", f1.id), vec!["waive".into(), "keep".into()], true, "agent")
         .unwrap();
-    eng.decide_resolve(
+    eng.decide_answer(
         "GOAL-2",
         &dec_g2.id,
         "waive",
         "wrong goal",
         "lead",
-        Some(home.path()),
+        home.path(),
         Some(ApprovalSubmission::InteractiveTty { approver_id: "rodney".into() }),
     )
     .unwrap();
@@ -1107,15 +1112,15 @@ fn prop_advisor_regressions_multi_carry_self_guard_same_second_staleness_and_non
         "not_found"
     );
     let dec_g1 = eng
-        .decide_request("GOAL-1", format!("Waive {}?", f1.id), vec!["waive".into()], true, "agent")
+        .decide_request("GOAL-1", format!("Waive {}?", f1.id), vec!["waive".into(), "keep".into()], true, "agent")
         .unwrap();
-    eng.decide_resolve(
+    eng.decide_answer(
         "GOAL-1",
         &dec_g1.id,
         "waive",
         "human ok for advisory",
         "lead",
-        Some(home.path()),
+        home.path(),
         Some(ApprovalSubmission::InteractiveTty { approver_id: "rodney".into() }),
     )
     .unwrap();

@@ -16,7 +16,16 @@ const BOOL_FLAGS: &[&str] = &[
     "no-human",
     "dry-run",
     "no-mirror",
+    "requires-human",
+    "brief-only",
+    "force",
+    "all",
+    "history",
 ];
+
+/// Closed set of multi-value options: `--options a b` consumes every following token that does
+/// not start with `-` (each value kept verbatim, never comma-split). Repeating the flag appends.
+const MULTI_VALUE_OPTIONS: &[&str] = &["options", "criteria"];
 
 /// Closed set of recognized value-taking long options across all Stream 1 `ro` commands.
 /// Global options (`--workspace`, `--home`) and boolean flags (`BOOL_FLAGS`) are handled separately.
@@ -30,14 +39,17 @@ const KNOWN_OPTIONS: &[&str] = &[
     "approver",
     "approver-id",
     "area",
+    "assessment",
     "break-glass-reason",
     "brief",
     "brief-file",
+    "branch",
     "by",
     "capability",
     "changed",
     "check-readonly-cmd",
     "check-readonly-tool",
+    "choice",
     "claim",
     "commit",
     "component",
@@ -46,6 +58,7 @@ const KNOWN_OPTIONS: &[&str] = &[
     "constraint",
     "contract",
     "covers",
+    "criteria",
     "criterion",
     "decision",
     "deliverable",
@@ -66,8 +79,11 @@ const KNOWN_OPTIONS: &[&str] = &[
     "mode",
     "models-config",
     "name",
+    "new-criterion",
+    "new-outcome",
     "node",
     "option",
+    "options",
     "outcome",
     "output",
     "owner",
@@ -79,9 +95,11 @@ const KNOWN_OPTIONS: &[&str] = &[
     "policy",
     "proof",
     "proof-json",
+    "proposal",
     "provenance",
     "question",
     "rationale",
+    "recommend",
     "reconciliation-ref",
     "repo-id",
     "report",
@@ -103,6 +121,7 @@ const KNOWN_OPTIONS: &[&str] = &[
     "to",
     "to-behavior",
     "tracker",
+    "trigger",
     "ttl",
     "verdict",
     "why",
@@ -275,11 +294,18 @@ impl ParsedArgs {
                     let val = args.get(i).ok_or_else(|| {
                         CliError::invalid_argument(format!("missing value for --{rest}"))
                     })?;
-                    options
-                        .entry(rest.to_string())
-                        .or_default()
-                        .push(val.clone());
+                    let entry = options.entry(rest.to_string()).or_default();
+                    entry.push(val.clone());
                     i += 1;
+                    if MULTI_VALUE_OPTIONS.contains(&rest) {
+                        while let Some(next) = args.get(i) {
+                            if next.starts_with('-') {
+                                break;
+                            }
+                            entry.push(next.clone());
+                            i += 1;
+                        }
+                    }
                     continue;
                 }
                 return Err(CliError::invalid_argument(format!(
@@ -401,6 +427,10 @@ impl ParsedArgs {
 }
 
 #[cfg(test)]
+#[path = "tests/batch_2b_slice_1.rs"]
+mod batch_2b_slice_1_cli_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -455,6 +485,45 @@ mod tests {
         assert!(!detect_wants_json(&s(&["status", "--json=false"])));
         assert!(!detect_wants_json(&s(&["status", "--json=true", "--json=false"])));
         assert!(!detect_wants_json(&s(&["run", "--", "--json"])));
+    }
+
+    #[test]
+    fn slice1_multi_value_options_keep_commas_and_stop_at_flags() {
+        let p = ParsedArgs::parse(&s(&[
+            "decide", "request", "--options", "a, b", "c", "--goal", "G", "--options", "d",
+        ]))
+        .unwrap();
+        assert_eq!(p.opt_all("options"), s(&["a, b", "c", "d"]));
+        assert_eq!(p.opt("goal"), Some("G"));
+        let p = ParsedArgs::parse(&s(&["decide", "request", "--option", "x, y", "--option", "z"]))
+            .unwrap();
+        assert_eq!(p.opt_all("option"), s(&["x, y", "z"]));
+        assert!(p.positionals.len() == 2);
+        let p = ParsedArgs::parse(&s(&["goal", "amend", "--criteria", "one", "two"])).unwrap();
+        assert_eq!(p.opt_all("criteria"), s(&["one", "two"]));
+        let err = ParsedArgs::parse(&s(&["decide", "request", "--options"])).unwrap_err();
+        assert_eq!(err.code_str(), "invalid_argument");
+    }
+
+    #[test]
+    fn slice1_bool_flags_and_options_are_registered() {
+        let p = ParsedArgs::parse(&s(&[
+            "audit", "--all", "--history", "--requires-human", "--brief-only", "--force",
+            "--no-human=false",
+        ]))
+        .unwrap();
+        for f in ["all", "history", "requires-human", "brief-only", "force"] {
+            assert!(p.has_flag(f), "{f}");
+        }
+        assert_eq!(p.flags.get("no-human"), Some(&false));
+        for opt in [
+            "assessment", "branch", "choice", "new-criterion", "new-outcome", "proposal",
+            "recommend", "trigger",
+        ] {
+            let flag = format!("--{opt}");
+            let parsed = ParsedArgs::parse(&s(&["x", &flag, "v"])).unwrap();
+            assert_eq!(parsed.opt(opt), Some("v"));
+        }
     }
 
     #[test]
