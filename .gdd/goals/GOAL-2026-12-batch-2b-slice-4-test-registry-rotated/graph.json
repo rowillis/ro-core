@@ -366,7 +366,7 @@
       "id": "FIND-0001",
       "type": "finding",
       "title": "test failure for WORK-0002",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "Advisor review of eaf45f2 vs registry rev 2 gates: SC-0001..SC-0003 mostly backed by slice4/args/acp/hooks/parity tests, but SC-0004 has no seeded property test (batch_2b_slice_4_properties.rs absent), hooks::tests and runner::etxtbsy_tests are run by no registry entry, and MERGE_HEAD/remote-tracking/failing-close-check hook paths are untested. Targeted cargo probes unavailable (tool approval refused).",
@@ -384,16 +384,17 @@
           "producer": null,
           "at": "2026-12-05T18:43:54.482Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Resolved FIND-0002..FIND-0004: added seeded property suite crates/ro-core/tests/batch_2b_slice_4_properties.rs (registered in registry rev 4), promoted ETXTBSY tests (+ seeded bounds) into controller-gated crates/ro-exec/tests/con03_exec.rs, promoted hooks tests + MERGE_HEAD/remote-tracking/pre-merge-commit/pre-commit/failing-close-check pre-push E2E and CLI seeded property tests into controller-gated crates/ro-cli/tests/ro_cli_e2e.rs, and updated docs/invariants/batch-2b-slice-4.md."
       },
       "created_at": "2026-12-05T18:43:54.482Z",
-      "updated_at": "2026-12-05T18:43:54.482Z"
+      "updated_at": "2026-12-05T18:58:05.056Z"
     },
     {
       "id": "FIND-0002",
       "type": "finding",
       "title": "SC-0004 has no seeded property test: crates/ro-core/tests/batch_2b_slice_4_properties.rs (named in WORK-0002 paths) does not exist; slice-4 tests are single fixed-example unit tests",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "blocking": true,
@@ -418,16 +419,17 @@
           },
           "at": "2026-12-05T18:44:04.348Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Added crates/ro-core/tests/batch_2b_slice_4_properties.rs (6 seeded property tests for tests.json, path-to-suite resolution, test_prune, config_set/CON-04 pins, WorkspaceSnapshot, and ETXTBSY), added CLI seeded property tests for hooks_install, rotated ro run, readonly confinement, and models_set_rung in crates/ro-cli/tests/ro_cli_e2e.rs, and registered the 10-file crates/ro-core/tests/*.rs group in registry rev 4."
       },
       "created_at": "2026-12-05T18:44:04.348Z",
-      "updated_at": "2026-12-05T18:44:04.348Z"
+      "updated_at": "2026-12-05T18:57:43.502Z"
     },
     {
       "id": "FIND-0003",
       "type": "finding",
       "title": "No controller gate runs hooks::tests (crates/ro-cli/src/hooks.rs) or runner::etxtbsy_tests (crates/ro-exec/src/runner.rs); the registry has no entry for either file and .gdd/tests.json has no pattern for them",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "blocking": true,
@@ -452,16 +454,17 @@
           },
           "at": "2026-12-05T18:44:05.227Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Promoted all ETXTBSY unit + seeded property tests out of un-gated crates/ro-exec/src/runner.rs into controller-gated crates/ro-exec/tests/con03_exec.rs (T-d4fbccfe) and promoted all hooks install/run tests (+ seeded property tests) out of un-gated crates/ro-cli/src/hooks.rs into controller-gated crates/ro-cli/tests/ro_cli_e2e.rs (T-12d562c8), and updated docs/invariants/batch-2b-slice-4.md so every invariant cites controller-gated test suites."
       },
       "created_at": "2026-12-05T18:44:05.227Z",
-      "updated_at": "2026-12-05T18:44:05.227Z"
+      "updated_at": "2026-12-05T18:57:34.781Z"
     },
     {
       "id": "FIND-0004",
       "type": "finding",
       "title": "Hook paths untested: MERGE_HEAD-file merge heads, remote-tracking refs/remotes/<remote>/goal/* carry, pre-merge-commit/pre-commit hooks_run end to end, and pre-push to main where a carried goal fails close-check (must exit non-zero)",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "blocking": true,
@@ -486,10 +489,28 @@
           },
           "at": "2026-12-05T18:44:06.038Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Added E2E tests in controller-gated crates/ro-cli/tests/ro_cli_e2e.rs covering MERGE_HEAD-only and GITHEAD+MERGE_HEAD merge heads, remote-tracking refs/remotes/origin/goal/* carry on merge and pre-push (reachability + squash), pre-merge-commit/pre-commit hooks_run via compiled ro CLI, pre-push to main failing close-check with exit 1 (close_gate_refused) and passing exit 0 for terminal goals, plus live pre-push.chained execution."
       },
       "created_at": "2026-12-05T18:44:06.038Z",
-      "updated_at": "2026-12-05T18:44:06.038Z"
+      "updated_at": "2026-12-05T18:57:53.891Z"
+    },
+    {
+      "id": "EVD-0004",
+      "type": "evidence",
+      "title": "test pass for FIND-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0001",
+        "fingerprint": "7121eb6cf44725bbaf4cd42b102d7297a02fa5f8e8a0529f4f8740ed11f82ad4",
+        "summary": "cargo check --offline --workspace --tests clean; batch_2b_slice_4_properties (6/6), con03_exec (18/18 incl. ETXTBSY unit+seeded), ro_cli_e2e slice4_hooks+seeded_property (4/4 incl. MERGE_HEAD, remote-tracking goal/*, pre-merge-commit/pre-commit/pre-push close-check fail exit 1 & pass exit 0, rotated run/readonly/models_set seeded) passed; registry rev 4 updated; surfaces check & validate.mjs clean.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T18:57:18.063Z",
+      "updated_at": "2026-12-05T18:57:18.063Z"
     }
   ],
   "edges": [
@@ -632,51 +653,15 @@
       "created_at": "2026-12-05T18:43:54.482Z"
     },
     {
-      "source": "WORK-0002",
+      "source": "EVD-0004",
       "target": "FIND-0001",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T18:43:54.482Z"
-    },
-    {
-      "source": "WORK-0002",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T18:44:04.348Z"
-    },
-    {
-      "source": "SC-0004",
-      "target": "FIND-0002",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T18:44:04.348Z"
-    },
-    {
-      "source": "WORK-0002",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T18:44:05.227Z"
-    },
-    {
-      "source": "SC-0003",
-      "target": "FIND-0003",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T18:44:05.227Z"
-    },
-    {
-      "source": "WORK-0002",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T18:44:06.038Z"
-    },
-    {
-      "source": "SC-0003",
-      "target": "FIND-0004",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T18:44:06.038Z"
+      "relation": "verifies",
+      "created_at": "2026-12-05T18:57:18.063Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 4,
+    "EVD": 5,
     "FIND": 5,
     "DEC": 1,
     "RISK": 1,

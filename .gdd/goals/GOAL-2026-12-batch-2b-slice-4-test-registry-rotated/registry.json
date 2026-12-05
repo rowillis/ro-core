@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "goal_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
-  "revision": 2,
-  "digest": "837f64d368d4aff837f6e334e497d393ba71692574f45bcf7c4ac5ae6fd15dcc",
+  "revision": 4,
+  "digest": "46d92ac3e5ef90c66accd8c4f37ce7620fc4e67b682c9e2e7aa9ee62ae6f7dd5",
   "created_at": "2026-12-05T18:38:31.145Z",
-  "updated_at": "2026-12-05T18:40:16.221Z",
+  "updated_at": "2026-12-05T18:56:45.134Z",
   "initial_selection": {
     "by": "agent",
     "at": "2026-12-05T18:38:31.145Z",
@@ -55,65 +55,6 @@
             "commit": "7e9ea9e4ddc582e39f7333c0a4292e55459c3af2",
             "dirty": false,
             "inputs_digest": "484a64f0312e864200e25b9359cb63dfea6780b4ac1a4b460ef33fee64290d9a"
-          },
-          "detail": {
-            "reason": null,
-            "behaviors": [],
-            "paths": [],
-            "attribution": "group_exit"
-          }
-        }
-      ]
-    },
-    {
-      "entry_id": "T-6ae44af9",
-      "identity": {
-        "kind": "group",
-        "files": [
-          "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs",
-          "crates/ro-core/tests/batch_2a_minor_findings_properties.rs",
-          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
-          "crates/ro-core/tests/batch_2a_slice_2_properties.rs",
-          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
-          "crates/ro-core/tests/batch_2b_slice_1_properties.rs",
-          "crates/ro-core/tests/batch_2b_slice_2_properties.rs",
-          "crates/ro-core/tests/batch_2b_slice_3_properties.rs",
-          "crates/ro-core/tests/ro_core_engine.rs"
-        ],
-        "entry_pattern": "crates/ro-core/tests/*.rs"
-      },
-      "status": "PASS",
-      "selection_source": "agent",
-      "verifies": [],
-      "test_digest": "2290ad705c32f826f972800496ec3fe2bcc5cc877ddb1aadf2bb2d7a9d7c0473",
-      "history": [
-        {
-          "at": "2026-12-05T18:38:31.145Z",
-          "from": null,
-          "to": "PENDING",
-          "cause": "selected",
-          "by": "agent",
-          "run": null,
-          "detail": {
-            "reason": null,
-            "behaviors": [],
-            "paths": [],
-            "attribution": null
-          }
-        },
-        {
-          "at": "2026-12-05T18:40:16.221Z",
-          "from": "PENDING",
-          "to": "PASS",
-          "cause": "run_pass",
-          "by": "controller",
-          "run": {
-            "run_id": "RUN-20261205T184016Z-7e9ea9e4",
-            "evidence_id": "EVD-0002",
-            "invocation_id": "RUN-20261205T184016Z-7e9ea9e4:inv-11",
-            "commit": "7e9ea9e4ddc582e39f7333c0a4292e55459c3af2",
-            "dirty": false,
-            "inputs_digest": "accfd9ff149fd25c8f8da1768024c4cdc4f6b9e57f3d801d2b9085f43624efa1"
           },
           "detail": {
             "reason": null,
@@ -380,7 +321,120 @@
           }
         }
       ]
+    },
+    {
+      "entry_id": "T-89370f16",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs",
+          "crates/ro-core/tests/batch_2a_minor_findings_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_2_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_1_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_2_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_3_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_4_properties.rs",
+          "crates/ro-core/tests/ro_core_engine.rs"
+        ],
+        "entry_pattern": "crates/ro-core/tests/*.rs"
+      },
+      "status": "PENDING",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "379eee25d29fe51de6c8d2529d59f6f16cb26c497c267766768a43ee1a11168b",
+      "history": [
+        {
+          "at": "2026-12-05T18:56:33.996Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "agent_added",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
     }
   ],
-  "removed": []
+  "removed": [
+    {
+      "entry_id": "T-6ae44af9",
+      "identity": {
+        "kind": "group",
+        "files": [
+          "crates/ro-core/tests/batch_2a_debt_cleanup_properties.rs",
+          "crates/ro-core/tests/batch_2a_minor_findings_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_1_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_2_properties.rs",
+          "crates/ro-core/tests/batch_2a_slice_3_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_1_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_2_properties.rs",
+          "crates/ro-core/tests/batch_2b_slice_3_properties.rs",
+          "crates/ro-core/tests/ro_core_engine.rs"
+        ],
+        "entry_pattern": "crates/ro-core/tests/*.rs"
+      },
+      "status": "REMOVED",
+      "selection_source": "agent",
+      "verifies": [],
+      "test_digest": "2290ad705c32f826f972800496ec3fe2bcc5cc877ddb1aadf2bb2d7a9d7c0473",
+      "history": [
+        {
+          "at": "2026-12-05T18:38:31.145Z",
+          "from": null,
+          "to": "PENDING",
+          "cause": "selected",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        },
+        {
+          "at": "2026-12-05T18:40:16.221Z",
+          "from": "PENDING",
+          "to": "PASS",
+          "cause": "run_pass",
+          "by": "controller",
+          "run": {
+            "run_id": "RUN-20261205T184016Z-7e9ea9e4",
+            "evidence_id": "EVD-0002",
+            "invocation_id": "RUN-20261205T184016Z-7e9ea9e4:inv-11",
+            "commit": "7e9ea9e4ddc582e39f7333c0a4292e55459c3af2",
+            "dirty": false,
+            "inputs_digest": "accfd9ff149fd25c8f8da1768024c4cdc4f6b9e57f3d801d2b9085f43624efa1"
+          },
+          "detail": {
+            "reason": null,
+            "behaviors": [],
+            "paths": [],
+            "attribution": "group_exit"
+          }
+        },
+        {
+          "at": "2026-12-05T18:56:45.134Z",
+          "from": "PASS",
+          "to": "REMOVED",
+          "cause": "removed",
+          "by": "agent",
+          "run": null,
+          "detail": {
+            "reason": "Superseded by 10-file group crates/ro-core/tests/*.rs including crates/ro-core/tests/batch_2b_slice_4_properties.rs",
+            "behaviors": [],
+            "paths": [],
+            "attribution": null
+          }
+        }
+      ]
+    }
+  ]
 }

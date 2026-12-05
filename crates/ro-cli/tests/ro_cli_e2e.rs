@@ -14,7 +14,7 @@
 //!   `64 KiB` hard brief cap (`run_brief_too_long`), and `--now` rejection on compiled `ro`.
 //! - SC-0004: `ro migrate-from-gdd` deterministic import, deferred skips, OS metadata ignore,
 //!   and fail-closed `migration_source_invalid`.
-// verifies: B-65bcbba4
+// verifies: B-65bcbba4, B-a5ec6a00
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8671,6 +8671,990 @@ Constraint: unicode_nfd.rs
     assert_ok_json(&run_ro(ws, h, &["plan", "new", "--id", "PLAN-NEW", "--title", "Fresh Plan", "--json"]), "plan new");
     let dropped = assert_ok_json(&run_ro(ws, h, &["plan", "drop", "--plan", "PLAN-NEW", "--why", "abandoned", "--json"]), "plan drop");
     assert_eq!(dropped["plan"]["disposition"], "dropped");
+}
+
+// ---------------------------------------------------------------------------
+// Batch 2B Slice 4: controller-gated hooks install/run E2E + seeded property tests
+// ---------------------------------------------------------------------------
+
+fn run_ro_with_stdin_and_env(
+    cwd: &Path,
+    home: &Path,
+    args: &[&str],
+    stdin_data: &str,
+    extra_env: &[(&str, &str)],
+) -> Output {
+    use std::io::Write;
+    use std::process::Stdio;
+    let mut cmd = Command::new(staged_ro_bin(home));
+    cmd.current_dir(cwd)
+        .env("PATH", path_without_node())
+        .env("HOME", home)
+        .env("USERPROFILE", home)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (k, v) in extra_env {
+        cmd.env(k, v);
+    }
+    let mut child = spawn_with_etxtbsy_retry(&mut cmd, "spawn compiled ro with stdin");
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(stdin_data.as_bytes());
+    }
+    child.wait_with_output().expect("wait for ro with stdin")
+}
+
+fn run_git_in(ws: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .current_dir(ws)
+        .args(args)
+        .output()
+        .unwrap_or_else(|e| panic!("failed to run git {:?}: {e}", args));
+    assert!(
+        out.status.success(),
+        "git {:?} failed (code={:?}):\nstdout: {}\nstderr: {}",
+        args,
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+fn init_clean_git_repo(ws: &Path) {
+    run_git_in(ws, &["init", "-b", "main"]);
+    run_git_in(ws, &["config", "user.name", "Test User"]);
+    run_git_in(ws, &["config", "user.email", "test@example.com"]);
+    fs::write(ws.join("README.md"), "init\n").unwrap();
+    run_git_in(ws, &["add", "README.md"]);
+    run_git_in(ws, &["commit", "-m", "initial"]);
+}
+
+struct Slice4TestClock(u64);
+impl ro_core::clock::Clock for Slice4TestClock {
+    fn now_unix_secs(&self) -> u64 {
+        self.0
+    }
+}
+
+/// Initializes a `.ro` workspace with a confirmed outcome and creates an active goal `goal_id`
+/// with an open work item (so `close-check` fails deterministically until completed/closed).
+fn seed_unclosed_ro_goal_in_repo(ws: &Path, home: &Path, goal_id: &str) {
+    use ro_authority::digest::compute_action_digest;
+    use ro_authority::keystore::{
+        generate_nonce, sign_authority_policy, sign_person_token, EncryptedFileKeyStore, KeyStore,
+    };
+    use ro_authority::verifier::{ApprovalSubmission, AuthorityVerifier};
+    use ro_core::engine::{CreateGoalInput, RoEngine};
+    use ro_core::types::RepoCapabilities;
+    use std::collections::BTreeMap;
+    use suite_contracts::approval::{ApprovalProof, AuthorityPolicy, SoDMode};
+    use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
+    use suite_contracts::CONTRACT_SCHEMA_VERSION;
+
+    let clock = Slice4TestClock(1_796_520_000);
+    let engine = if ws.join(".ro/repo.json").is_file() {
+        RoEngine::open(ws, &clock).expect("open ro engine")
+    } else {
+        RoEngine::init(
+            ws,
+            "hook-e2e-repo",
+            Some("REPO-HOOKS".into()),
+            RepoCapabilities::default(),
+            &clock,
+        )
+        .expect("init ro engine")
+    };
+
+    let ks = EncryptedFileKeyStore::new(home.join(".ro/keys"), "pw".to_string());
+    let pub_key = if let Ok(pk) = ks.public_key_hex("alice") {
+        pk
+    } else {
+        ks.generate_key("alice").unwrap()
+    };
+    if !ws.join(".ro/authority-policy.json").is_file() {
+        let mut policy = AuthorityPolicy {
+            schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+            repo_id: "REPO-HOOKS".into(),
+            sod_mode: SoDMode::Regulated,
+            trusted_approver_keys: BTreeMap::from([("alice".into(), pub_key)]),
+            trusted_suite_issuer_keys: BTreeMap::new(),
+            four_eyes_roles: BTreeMap::new(),
+            policy_signature_hex: String::new(),
+        };
+        sign_authority_policy(&ks, "alice", &mut policy).unwrap();
+        let verifier = AuthorityVerifier::from_home_dir(engine.store(), "REPO-HOOKS", home, &clock)
+            .unwrap();
+        verifier.enable_regulated(&policy, true).unwrap();
+    }
+
+    let _ = engine.area_add("AREA-H", "Hooks", "Hook area");
+    let _ = engine.outcome_add("O-HOOKS", "Hook close-check outcome", Some("AREA-H".into()), vec![]);
+    let dig = compute_action_digest("outcome.confirm", "O-HOOKS", b"O-HOOKS");
+    let tok = sign_person_token(
+        &ks,
+        "alice",
+        "alice",
+        "lead",
+        dig,
+        1_796_520_000,
+        1_796_520_600,
+        generate_nonce(),
+    )
+    .unwrap();
+    let _ = engine.outcome_confirm(
+        "O-HOOKS",
+        "agent",
+        home,
+        ApprovalSubmission::Proof(ApprovalProof::PersonSigned(tok)),
+    );
+
+    engine
+        .goal_create(CreateGoalInput {
+            goal_id: goal_id.to_string(),
+            title: format!("Hook Goal {goal_id}"),
+            outcome_id: "O-HOOKS".to_string(),
+            criteria: vec!["Criterion 1".to_string()],
+            constraints: vec![],
+            provenance: GoalProvenance {
+                kind: GoalProvenanceKind::Unlinked,
+                deliverable_ref: None,
+                tracker_ref: None,
+                accountable_owner: "alice".to_string(),
+                break_glass_reason: Some("hook test".to_string()),
+                reconciliation_ref: None,
+            },
+            handoff: None,
+            actor: "agent".to_string(),
+        })
+        .expect("goal_create");
+    engine
+        .work_add(
+            goal_id,
+            "Unfinished work item",
+            "engineering",
+            "implement",
+            vec!["src/lib.rs".to_string()],
+            "agent",
+        )
+        .expect("work_add");
+}
+
+fn mark_ro_goal_cancelled_in_repo(ws: &Path, home: &Path, goal_id: &str) {
+    use ro_authority::digest::compute_action_digest;
+    use ro_authority::keystore::{generate_nonce, sign_person_token, EncryptedFileKeyStore};
+    use ro_authority::verifier::ApprovalSubmission;
+    use ro_core::engine::RoEngine;
+    use suite_contracts::approval::ApprovalProof;
+
+    let clock = Slice4TestClock(1_796_520_100);
+    let engine = RoEngine::open(ws, &clock).expect("open ro engine");
+    let ks = EncryptedFileKeyStore::new(home.join(".ro/keys"), "pw".to_string());
+    let dig = compute_action_digest("goal.cancel", goal_id, b"closed for hook pass check");
+    let tok = sign_person_token(
+        &ks,
+        "alice",
+        "alice",
+        "lead",
+        dig,
+        1_796_520_100,
+        1_796_520_700,
+        generate_nonce(),
+    )
+    .unwrap();
+    engine
+        .goal_cancel(
+            goal_id,
+            "closed for hook pass check",
+            "agent",
+            home,
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(tok)),
+        )
+        .expect("goal_cancel");
+}
+
+// verifies: B-a5ec6a00
+#[test]
+fn slice4_hooks_install_honors_core_hooks_path_chains_pre_push_and_refuses_foreign_without_force() {
+    use ro_cli::hooks::{hooks_install, CHAINED_PRE_PUSH, MANAGED_HOOKS, RO_HOOK_MARKER};
+
+    let dir = TempDir::new().unwrap();
+    init_clean_git_repo(dir.path());
+
+    let custom_hooks = dir.path().join(".custom-hooks");
+    fs::create_dir_all(&custom_hooks).unwrap();
+    run_git_in(dir.path(), &["config", "core.hooksPath", ".custom-hooks"]);
+
+    // Existing foreign pre-push hook (e.g. git lfs) chains cleanly to pre-push.chained
+    let marker_file = dir.path().join("chained_ran.txt");
+    let lfs_script = format!(
+        "#!/bin/sh\necho \"chained:$1\" > '{}'\nexit 0\n",
+        marker_file.display()
+    );
+    let pre_push_path = custom_hooks.join("pre-push");
+    fs::write(&pre_push_path, &lfs_script).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&pre_push_path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    let home = TempDir::new().unwrap();
+    let ro_bin = staged_ro_bin(home.path());
+    let res = hooks_install(dir.path(), false, Some(&ro_bin), "2026-12-05T18:00:00Z").unwrap();
+    assert_eq!(res.hooks.len(), 3);
+    assert!(res.chained_pre_push.is_some());
+    assert_eq!(
+        fs::read_to_string(custom_hooks.join(CHAINED_PRE_PUSH)).unwrap(),
+        lfs_script
+    );
+    for name in MANAGED_HOOKS {
+        let content = fs::read_to_string(custom_hooks.join(name)).unwrap();
+        assert!(content.contains(RO_HOOK_MARKER), "{name} missing marker");
+    }
+
+    // Executing the installed pre-push hook script runs pre-push.chained first and propagates non-zero exit
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        use std::process::Stdio;
+        let out = Command::new(&pre_push_path)
+            .current_dir(dir.path())
+            .arg("origin")
+            .stdin(Stdio::null())
+            .output()
+            .expect("run installed pre-push");
+        assert!(out.status.success(), "installed pre-push failed: {:?}", out);
+        assert_eq!(
+            fs::read_to_string(&marker_file).unwrap().trim(),
+            "chained:origin"
+        );
+
+        // If pre-push.chained fails (exit 42), installed pre-push MUST abort with 42 before running ro
+        let failing_chained = "#!/bin/sh\nexit 42\n";
+        let chained_path = custom_hooks.join(CHAINED_PRE_PUSH);
+        fs::write(&chained_path, failing_chained).unwrap();
+        fs::set_permissions(&chained_path, fs::Permissions::from_mode(0o755)).unwrap();
+        let fail_out = Command::new(&pre_push_path)
+            .current_dir(dir.path())
+            .arg("origin")
+            .stdin(Stdio::null())
+            .output()
+            .expect("run failing chained pre-push");
+        assert_eq!(fail_out.status.code(), Some(42));
+    }
+
+    // Re-running hooks install over # ro-managed-hook succeeds cleanly with no backups
+    let res2 = hooks_install(dir.path(), false, None, "2026-12-05T18:01:00Z").unwrap();
+    assert!(res2.backups.is_empty());
+
+    // Legacy # gdd-managed-hook in pre-commit is treated as non-ro -> refuses surface_unowned_conflict and writes nothing
+    let legacy_gdd = "#!/bin/sh\n# gdd-managed-hook: pre-commit\nexit 0\n";
+    fs::write(custom_hooks.join("pre-commit"), legacy_gdd).unwrap();
+    let err = hooks_install(dir.path(), false, None, "2026-12-05T18:02:00Z").unwrap_err();
+    assert_eq!(err.code_str(), "surface_unowned_conflict");
+    assert_eq!(
+        fs::read_to_string(custom_hooks.join("pre-commit")).unwrap(),
+        legacy_gdd
+    );
+
+    // Differing foreign pre-push alongside existing pre-push.chained also refuses without --force
+    let other_pre_push = "#!/bin/sh\necho other-pre-push\n";
+    fs::write(custom_hooks.join("pre-push"), other_pre_push).unwrap();
+    let err2 = hooks_install(dir.path(), false, None, "2026-12-05T18:03:00Z").unwrap_err();
+    assert_eq!(err2.code_str(), "surface_unowned_conflict");
+    assert_eq!(
+        fs::read_to_string(custom_hooks.join("pre-push")).unwrap(),
+        other_pre_push
+    );
+
+    // With --force, conflicting hooks are backed up verbatim to .ro/hook-backups/<timestamp>/
+    let forced = hooks_install(dir.path(), true, None, "2026-12-05T18:04:00Z").unwrap();
+    assert_eq!(forced.backups.len(), 2);
+    let bk_pre_commit = forced
+        .backups
+        .iter()
+        .find(|b| b.hook == "pre-commit")
+        .expect("pre-commit backup");
+    assert_eq!(
+        fs::read_to_string(dir.path().join(&bk_pre_commit.backup_path)).unwrap(),
+        legacy_gdd
+    );
+    let bk_pre_push = forced
+        .backups
+        .iter()
+        .find(|b| b.hook == "pre-push")
+        .expect("pre-push backup");
+    assert_eq!(
+        fs::read_to_string(dir.path().join(&bk_pre_push.backup_path)).unwrap(),
+        other_pre_push
+    );
+    assert!(fs::read_to_string(custom_hooks.join("pre-commit"))
+        .unwrap()
+        .contains(RO_HOOK_MARKER));
+}
+
+// verifies: B-a5ec6a00
+#[test]
+fn slice4_hooks_run_end_to_end_merge_head_remote_tracking_and_failing_close_check() {
+    use ro_cli::hooks::{collect_merge_heads, hooks_run, pushed_goal_branches};
+
+    let home = TempDir::new().unwrap();
+    let remote_bare = TempDir::new().unwrap();
+    run_git_in(remote_bare.path(), &["init", "--bare", "-b", "main"]);
+
+    let dir = TempDir::new().unwrap();
+    let ws = dir.path();
+    init_clean_git_repo(ws);
+    // Initialize `.ro` on main first (realistic repo layout: shared authority policy & confirmed outcome on main)
+    seed_unclosed_ro_goal_in_repo(ws, home.path(), "GOAL-MAIN-INIT");
+    mark_ro_goal_cancelled_in_repo(ws, home.path(), "GOAL-MAIN-INIT");
+    run_git_in(ws, &["add", "."]);
+    run_git_in(ws, &["commit", "-m", "init ro on main"]);
+    run_git_in(
+        ws,
+        &[
+            "remote",
+            "add",
+            "origin",
+            remote_bare.path().to_str().unwrap(),
+        ],
+    );
+    run_git_in(ws, &["push", "-u", "origin", "main"]);
+    let main_base = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+
+    // 1. Unknown --hook fails closed with invalid_argument (both library and CLI)
+    let err = hooks_run(ws, "post-checkout", None, "", &[]).unwrap_err();
+    assert_eq!(err.code_str(), "invalid_argument");
+    assert_err_json(
+        &run_ro(
+            ws,
+            home.path(),
+            &["hooks", "run", "--hook", "post-checkout", "--json"],
+        ),
+        "invalid_argument",
+        "unknown hook CLI refusal",
+    );
+
+    // 2. Create local goal/GOAL-FAIL with an active unclosed goal (open work item -> close-check MUST fail)
+    run_git_in(ws, &["checkout", "-b", "goal/GOAL-FAIL"]);
+    seed_unclosed_ro_goal_in_repo(ws, home.path(), "GOAL-FAIL");
+    fs::write(ws.join("feature_local.txt"), "local goal work\n").unwrap();
+    run_git_in(ws, &["add", "."]);
+    run_git_in(ws, &["commit", "-m", "unclosed local goal work"]);
+    let local_goal_sha = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+
+    // 3. WIP push of goal/GOAL-FAIL to refs/heads/goal/GOAL-FAIL skips cleanly (exit 0)
+    let wip_stdin = format!(
+        "refs/heads/goal/GOAL-FAIL {local_goal_sha} refs/heads/goal/GOAL-FAIL {}\n",
+        "0".repeat(40)
+    );
+    let wip_out = run_ro_with_stdin_and_env(
+        ws,
+        home.path(),
+        &["hooks", "run", "--hook", "pre-push", "--remote", "origin", "--json"],
+        &wip_stdin,
+        &[],
+    );
+    let wip_json = assert_ok_json(&wip_out, "WIP goal push skip");
+    assert_eq!(wip_json["passed"], json!(true));
+    assert_eq!(wip_json["skipped"], json!("no_inflight_goal"));
+
+    // 4. Create a second goal branch pushed to origin, then delete its local branch so ONLY
+    //    remote-tracking refs/remotes/origin/goal/GOAL-REMOTE exists!
+    run_git_in(ws, &["checkout", "main"]);
+    run_git_in(ws, &["checkout", "-b", "goal/GOAL-REMOTE"]);
+    seed_unclosed_ro_goal_in_repo(ws, home.path(), "GOAL-REMOTE");
+    fs::write(ws.join("feature_remote.txt"), "remote tracked goal work\n").unwrap();
+    run_git_in(ws, &["add", "."]);
+    run_git_in(ws, &["commit", "-m", "unclosed remote goal work"]);
+    let remote_goal_sha = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+    run_git_in(ws, &["push", "origin", "goal/GOAL-REMOTE"]);
+    run_git_in(ws, &["checkout", "main"]);
+    run_git_in(ws, &["branch", "-D", "goal/GOAL-REMOTE"]);
+    run_git_in(ws, &["fetch", "origin"]);
+
+    // 5. MERGE_HEAD-file merge heads (alone AND combined with GITHEAD_<sha>)
+    let git_dir_raw = run_git_in(ws, &["rev-parse", "--git-dir"]);
+    let git_dir = ws.join(git_dir_raw.trim());
+    let merge_head_path = git_dir.join("MERGE_HEAD");
+
+    // 5a. On main with NO merge in progress: pre-commit and pre-merge-commit skip cleanly
+    let idle_pc = assert_ok_json(
+        &run_ro(ws, home.path(), &["hooks", "run", "--hook", "pre-commit", "--json"]),
+        "pre-commit no merge",
+    );
+    assert_eq!(idle_pc["skipped"], json!("no_inflight_goal"));
+    let idle_pmc = assert_ok_json(
+        &run_ro(
+            ws,
+            home.path(),
+            &["hooks", "run", "--hook", "pre-merge-commit", "--json"],
+        ),
+        "pre-merge-commit no merge",
+    );
+    assert_eq!(idle_pmc["skipped"], json!("no_inflight_goal"));
+
+    // 5b. MERGE_HEAD-only (no GITHEAD env vars) pointing at remote-tracking goal/GOAL-REMOTE
+    fs::write(&merge_head_path, format!("{remote_goal_sha}\n")).unwrap();
+    let mh_only = collect_merge_heads(ws, &[]);
+    assert_eq!(mh_only, vec![(remote_goal_sha.clone(), None)]);
+
+    // Combined GITHEAD_<local> + MERGE_HEAD containing <local> and <remote> deduplicates cleanly
+    fs::write(
+        &merge_head_path,
+        format!("{local_goal_sha}\n{remote_goal_sha}\n"),
+    )
+    .unwrap();
+    let combined = collect_merge_heads(
+        ws,
+        &[(
+            format!("GITHEAD_{local_goal_sha}"),
+            "goal/GOAL-FAIL".to_string(),
+        )],
+    );
+    assert_eq!(combined.len(), 2);
+    assert_eq!(combined[0].0, local_goal_sha);
+    assert_eq!(combined[0].1.as_deref(), Some("goal/GOAL-FAIL"));
+    assert_eq!(combined[1].0, remote_goal_sha);
+    assert_eq!(combined[1].1, None);
+
+    // 5c. pre-commit end-to-end via compiled CLI using ONLY MERGE_HEAD for remote-tracking goal/GOAL-REMOTE
+    fs::write(&merge_head_path, format!("{remote_goal_sha}\n")).unwrap();
+    let pc_fail = run_ro(
+        ws,
+        home.path(),
+        &["hooks", "run", "--hook", "pre-commit", "--json"],
+    );
+    assert_eq!(
+        pc_fail.status.code(),
+        Some(1),
+        "pre-commit carrying unclosed remote-tracking goal MUST exit non-zero; stdout={} stderr={}",
+        String::from_utf8_lossy(&pc_fail.stdout),
+        String::from_utf8_lossy(&pc_fail.stderr)
+    );
+    let pc_json: Value = serde_json::from_slice(&pc_fail.stdout).expect("pre-commit json");
+    assert_eq!(pc_json["ok"], json!(false));
+    assert_eq!(pc_json["passed"], json!(false));
+    assert_eq!(pc_json["error"]["code"], json!("close_gate_refused"));
+    assert_eq!(pc_json["checked"][0]["branch"], json!("goal/GOAL-REMOTE"));
+    assert_eq!(pc_json["checked"][0]["goal_id"], json!("GOAL-REMOTE"));
+    assert_eq!(pc_json["checked"][0]["passed"], json!(false));
+
+    // 5d. pre-merge-commit end-to-end via compiled CLI using GITHEAD_<local> (before MERGE_HEAD exists)
+    fs::remove_file(&merge_head_path).unwrap();
+    let githead_key = format!("GITHEAD_{local_goal_sha}");
+    let pmc_fail = run_ro_with_env(
+        ws,
+        home.path(),
+        &["hooks", "run", "--hook", "pre-merge-commit", "--json"],
+        &[(githead_key.as_str(), "goal/GOAL-FAIL")],
+    );
+    assert_eq!(pmc_fail.status.code(), Some(1));
+    let pmc_json: Value = serde_json::from_slice(&pmc_fail.stdout).expect("pre-merge-commit json");
+    assert_eq!(pmc_json["ok"], json!(false));
+    assert_eq!(pmc_json["passed"], json!(false));
+    assert_eq!(pmc_json["error"]["code"], json!("close_gate_refused"));
+    assert_eq!(pmc_json["checked"][0]["branch"], json!("goal/GOAL-FAIL"));
+    assert_eq!(pmc_json["checked"][0]["goal_id"], json!("GOAL-FAIL"));
+
+    // 5e. On a non-main branch, pre-commit skips cleanly even when MERGE_HEAD exists
+    run_git_in(ws, &["checkout", "goal/GOAL-FAIL"]);
+    fs::write(&merge_head_path, format!("{remote_goal_sha}\n")).unwrap();
+    let non_main_pc = assert_ok_json(
+        &run_ro(ws, home.path(), &["hooks", "run", "--hook", "pre-commit", "--json"]),
+        "pre-commit non-main skip",
+    );
+    assert_eq!(non_main_pc["skipped"], json!("no_inflight_goal"));
+    fs::remove_file(&merge_head_path).unwrap();
+    run_git_in(ws, &["checkout", "main"]);
+
+    // 6. pre-push to main carrying unclosed local goal/GOAL-FAIL via commit reachability MUST exit non-zero
+    run_git_in(ws, &["merge", "--no-ff", "goal/GOAL-FAIL", "-m", "merge local goal"]);
+    let merged_local_main = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+    let push_local_reach = format!(
+        "refs/heads/main {merged_local_main} refs/heads/main {main_base}\n"
+    );
+    let pp_reach_fail = run_ro_with_stdin_and_env(
+        ws,
+        home.path(),
+        &["hooks", "run", "--hook", "pre-push", "--remote", "origin", "--json"],
+        &push_local_reach,
+        &[],
+    );
+    assert_eq!(pp_reach_fail.status.code(), Some(1));
+    let pp_reach_json: Value = serde_json::from_slice(&pp_reach_fail.stdout).expect("pre-push json");
+    assert_eq!(pp_reach_json["ok"], json!(false));
+    assert_eq!(pp_reach_json["passed"], json!(false));
+    assert_eq!(pp_reach_json["error"]["code"], json!("close_gate_refused"));
+    assert_eq!(pp_reach_json["checked"][0]["branch"], json!("goal/GOAL-FAIL"));
+
+    // Reset main to base and test squash-merge pre-push to main for BOTH local AND remote-tracking goal branches
+    run_git_in(ws, &["reset", "--hard", &main_base]);
+    run_git_in(ws, &["merge", "--squash", "goal/GOAL-FAIL"]);
+    run_git_in(ws, &["commit", "-m", "squash local goal"]);
+    let squashed_local = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+    let push_local_squash = format!(
+        "refs/heads/main {squashed_local} refs/heads/main {main_base}\n"
+    );
+    let carried_sq = pushed_goal_branches(ws, "main", Some("origin"), &push_local_squash).unwrap();
+    assert_eq!(carried_sq, vec![("goal/GOAL-FAIL".to_string(), local_goal_sha.clone())]);
+    let pp_sq_fail = run_ro_with_stdin_and_env(
+        ws,
+        home.path(),
+        &["hooks", "run", "--hook", "pre-push", "--remote", "origin", "--json"],
+        &push_local_squash,
+        &[],
+    );
+    assert_eq!(pp_sq_fail.status.code(), Some(1));
+    let pp_sq_json: Value = serde_json::from_slice(&pp_sq_fail.stdout).expect("squash pre-push json");
+    assert_eq!(pp_sq_json["ok"], json!(false));
+    assert_eq!(pp_sq_json["error"]["code"], json!("close_gate_refused"));
+
+    // 7. Reset main to base and squash-merge remote-tracking origin/goal/GOAL-REMOTE into main:
+    //    pre-push MUST discover refs/remotes/origin/goal/GOAL-REMOTE and exit non-zero!
+    run_git_in(ws, &["reset", "--hard", &main_base]);
+    run_git_in(ws, &["merge", "--squash", "origin/goal/GOAL-REMOTE"]);
+    run_git_in(ws, &["commit", "-m", "squash remote goal"]);
+    let squashed_remote = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+    let push_remote_squash = format!(
+        "refs/heads/main {squashed_remote} refs/heads/main {main_base}\n"
+    );
+    let carried_remote =
+        pushed_goal_branches(ws, "main", Some("origin"), &push_remote_squash).unwrap();
+    assert_eq!(
+        carried_remote,
+        vec![("goal/GOAL-REMOTE".to_string(), remote_goal_sha.clone())]
+    );
+    let pp_rem_fail = run_ro_with_stdin_and_env(
+        ws,
+        home.path(),
+        &["hooks", "run", "--hook", "pre-push", "--remote", "origin", "--json"],
+        &push_remote_squash,
+        &[],
+    );
+    assert_eq!(pp_rem_fail.status.code(), Some(1));
+    let pp_rem_json: Value = serde_json::from_slice(&pp_rem_fail.stdout).expect("remote pre-push json");
+    assert_eq!(pp_rem_json["ok"], json!(false));
+    assert_eq!(pp_rem_json["error"]["code"], json!("close_gate_refused"));
+    assert_eq!(pp_rem_json["checked"][0]["branch"], json!("goal/GOAL-REMOTE"));
+
+    // 8. When a carried goal is terminal (Cancelled/Accepted -> CloseCheckSource::Hook outcome = no_goal),
+    //    both pre-merge-commit and pre-push to main exit 0 cleanly!
+    run_git_in(ws, &["reset", "--hard", &main_base]);
+    run_git_in(ws, &["checkout", "-b", "goal/GOAL-DONE"]);
+    seed_unclosed_ro_goal_in_repo(ws, home.path(), "GOAL-DONE");
+    mark_ro_goal_cancelled_in_repo(ws, home.path(), "GOAL-DONE");
+    fs::write(ws.join("done_work.txt"), "terminal goal\n").unwrap();
+    run_git_in(ws, &["add", "."]);
+    run_git_in(ws, &["commit", "-m", "terminal goal commit"]);
+    let done_sha = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+    run_git_in(ws, &["checkout", "main"]);
+
+    fs::write(&merge_head_path, format!("{done_sha}\n")).unwrap();
+    let pmc_pass = assert_ok_json(
+        &run_ro(ws, home.path(), &["hooks", "run", "--hook", "pre-merge-commit", "--json"]),
+        "pre-merge-commit terminal goal pass",
+    );
+    assert_eq!(pmc_pass["passed"], json!(true));
+    fs::remove_file(&merge_head_path).unwrap();
+
+    run_git_in(ws, &["merge", "--no-ff", "goal/GOAL-DONE", "-m", "merge done goal"]);
+    let merged_done = run_git_in(ws, &["rev-parse", "HEAD"]).trim().to_string();
+    let push_done = format!("refs/heads/main {merged_done} refs/heads/main {main_base}\n");
+    let pp_pass = assert_ok_json(
+        &run_ro_with_stdin_and_env(
+            ws,
+            home.path(),
+            &["hooks", "run", "--hook", "pre-push", "--remote", "origin", "--json"],
+            &push_done,
+            &[],
+        ),
+        "pre-push terminal goal pass",
+    );
+    assert_eq!(pp_pass["passed"], json!(true));
+}
+
+// verifies: B-a5ec6a00
+#[test]
+fn seeded_property_hooks_install_conflict_chain_and_backup_state_machine() {
+    use rand::rngs::StdRng;
+    use rand::{Rng, SeedableRng};
+    use ro_cli::hooks::{hooks_install, CHAINED_PRE_PUSH, MANAGED_HOOKS, RO_HOOK_MARKER};
+
+    let mut rng = StdRng::seed_from_u64(0x51C4_B001);
+    let dir = TempDir::new().unwrap();
+    init_clean_git_repo(dir.path());
+
+    for trial in 0..30 {
+        let hdir = dir.path().join(format!(".hooks-t{trial}"));
+        fs::create_dir_all(&hdir).unwrap();
+        run_git_in(
+            dir.path(),
+            &["config", "core.hooksPath", &format!(".hooks-t{trial}")],
+        );
+
+        // Randomly populate each hook slot with: 0=absent, 1=ro-managed, 2=gdd-legacy, 3=foreign.
+        let mut expected_conflicts = 0usize;
+        let mut expected_chained = false;
+        let mut snapshots: Vec<(String, String)> = Vec::new();
+
+        let pre_existing_chained = rng.gen_bool(0.4);
+        let chained_content = format!("#!/bin/sh\necho chained-orig-{trial}\n");
+        if pre_existing_chained {
+            fs::write(hdir.join(CHAINED_PRE_PUSH), &chained_content).unwrap();
+        }
+
+        for &name in MANAGED_HOOKS {
+            let state = rng.gen_range(0..4);
+            let content = match state {
+                0 => continue,
+                1 => format!("#!/bin/sh\n{RO_HOOK_MARKER}: {name}\nexit 0\n"),
+                2 => format!("#!/bin/sh\n# gdd-managed-hook: {name}\nexit 0\n"),
+                _ => {
+                    if name == "pre-push" && pre_existing_chained && rng.gen_bool(0.4) {
+                        chained_content.clone()
+                    } else {
+                        format!("#!/bin/sh\necho foreign-{name}-{trial}\n")
+                    }
+                }
+            };
+            fs::write(hdir.join(name), &content).unwrap();
+            snapshots.push((name.to_string(), content.clone()));
+
+            if state >= 2 {
+                if name == "pre-push" {
+                    if !pre_existing_chained {
+                        expected_chained = true;
+                    } else if content != chained_content {
+                        expected_conflicts += 1;
+                    }
+                } else {
+                    expected_conflicts += 1;
+                }
+            }
+        }
+
+        let force = rng.gen_bool(0.5);
+        let ts = format!("2026-12-05T19:00:{trial:02}Z");
+        let res = hooks_install(dir.path(), force, None, &ts);
+
+        if expected_conflicts > 0 && !force {
+            let err = res.expect_err(&format!("trial {trial} must refuse unowned conflict"));
+            assert_eq!(err.code_str(), "surface_unowned_conflict");
+            // Zero-write atomicity: every pre-existing file must remain byte-for-byte unchanged.
+            for (name, orig) in &snapshots {
+                assert_eq!(
+                    fs::read_to_string(hdir.join(name)).unwrap(),
+                    *orig,
+                    "trial {trial}: refused install must not modify {name}"
+                );
+            }
+            if !pre_existing_chained {
+                assert!(
+                    !hdir.join(CHAINED_PRE_PUSH).exists(),
+                    "trial {trial}: refused install must not create pre-push.chained"
+                );
+            }
+        } else {
+            let ok = res.unwrap_or_else(|e| panic!("trial {trial} install failed: {:?}", e));
+            assert_eq!(ok.hooks.len(), 3);
+            assert_eq!(ok.backups.len(), if force { expected_conflicts } else { 0 });
+            if expected_chained || pre_existing_chained {
+                assert!(ok.chained_pre_push.is_some());
+                assert!(hdir.join(CHAINED_PRE_PUSH).is_file());
+            }
+            for &name in MANAGED_HOOKS {
+                let text = fs::read_to_string(hdir.join(name)).unwrap();
+                assert!(text.contains(RO_HOOK_MARKER));
+            }
+            for bk in &ok.backups {
+                let orig = snapshots
+                    .iter()
+                    .find(|(n, _)| n == &bk.hook)
+                    .map(|(_, c)| c.as_str())
+                    .expect("backed up hook existed");
+                assert_eq!(
+                    fs::read_to_string(dir.path().join(&bk.backup_path)).unwrap(),
+                    orig
+                );
+            }
+        }
+    }
+}
+
+// verifies: B-a5ec6a00
+#[test]
+fn seeded_property_rotated_run_ladder_readonly_confinement_and_models_set_pinning() {
+    use rand::rngs::StdRng;
+    use rand::seq::SliceRandom;
+    use rand::{Rng, SeedableRng};
+    use ro_authority::digest::compute_action_digest;
+    use ro_authority::keystore::{
+        generate_nonce, sign_authority_policy, sign_person_token, EncryptedFileKeyStore, KeyStore,
+    };
+    use ro_authority::verifier::{ApprovalSubmission, AuthorityVerifier};
+    use ro_cli::acp::{
+        execute_acp_run, load_and_validate_models_config, models_set_rung,
+        select_rotated_rungs_for_step, AcpRunParams, AgentHarness, AgentRole, ModelRungConfig,
+        ModelsConfigFile,
+    };
+    use ro_cli::CliError;
+    use ro_core::engine::slice4::models_set_action_digest;
+    use ro_core::engine::RoEngine;
+    use ro_core::types::RepoCapabilities;
+    use ro_exec::config_pin::{compute_sha256_digest, ConfigKind};
+    use ro_exec::error::ExecError;
+    use std::collections::BTreeMap;
+    use suite_contracts::approval::{ApprovalProof, AuthorityPolicy, SoDMode};
+    use suite_contracts::CONTRACT_SCHEMA_VERSION;
+
+    let mut rng = StdRng::seed_from_u64(0x51C4_C001);
+    let harnesses = [
+        AgentHarness::Claude,
+        AgentHarness::Codex,
+        AgentHarness::Gemini,
+        AgentHarness::Grok,
+    ];
+    let readonly_roles = [
+        AgentRole::Tasker,
+        AgentRole::Planner,
+        AgentRole::Advisor,
+        AgentRole::Certifier,
+    ];
+
+    // 1. Seeded rotation ladder wrap & strict --harness non-fallback (B-c9e94d51)
+    for trial in 0..60 {
+        let n_rungs = rng.gen_range(2..=4);
+        let mut rungs = Vec::new();
+        for i in 0..n_rungs {
+            let h = harnesses[(trial + i) % harnesses.len()];
+            rungs.push(ModelRungConfig {
+                id: Some(format!("adv-{i}")),
+                role: "advisor".to_string(),
+                harness: h.as_str().to_string(),
+                provider: None,
+                model: Some(format!("m-{i}")),
+                reasoning: None,
+                protocol: Some("exec".to_string()),
+                brief_transport: Some("stdin".to_string()),
+                endpoint: None,
+                api_key_env: None,
+                command: vec!["true".to_string()],
+            });
+        }
+        let mut rotate = BTreeMap::new();
+        let use_rotate = rng.gen_bool(0.6);
+        let rot_vec: Vec<usize> = if use_rotate {
+            let mut v: Vec<usize> = (0..n_rungs).collect();
+            v.shuffle(&mut rng);
+            rotate.insert("advisor".to_string(), v.clone());
+            v
+        } else {
+            (0..n_rungs).collect()
+        };
+
+        let cfg = ModelsConfigFile {
+            schema_version: Some("1.0".to_string()),
+            providers: BTreeMap::new(),
+            rotate,
+            rungs,
+        };
+
+        for step in [0, 1, 2, n_rungs, n_rungs * 3 + 1, rng.gen_range(0..50)] {
+            let ordered = select_rotated_rungs_for_step(&cfg, AgentRole::Advisor, step, None)
+                .expect("select_rotated_rungs_for_step");
+            assert_eq!(ordered.len(), n_rungs);
+            let expected_start = if use_rotate {
+                rot_vec[step % rot_vec.len()]
+            } else {
+                step % n_rungs
+            };
+            assert_eq!(
+                ordered[0].0, expected_start,
+                "trial {trial} step {step}: wrong start rung"
+            );
+        }
+
+        // Strict --harness non-fallback when explicit harness is absent from role rungs
+        if n_rungs < harnesses.len() {
+            let missing = harnesses[(trial + n_rungs) % harnesses.len()];
+            let err = select_rotated_rungs_for_step(&cfg, AgentRole::Advisor, 0, Some(missing))
+                .expect_err("missing explicit harness must fail closed");
+            assert_eq!(err.code_str(), "invalid_argument");
+        }
+    }
+
+    // 2. Seeded models_set_rung (0-based role-filtered --rung + atomic CON-04 pin) &
+    //    read-only execute_acp_run write confinement (readonly_harness_violation)
+    let ws = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let now = 1_796_530_000u64;
+    let clock = Slice4TestClock(now);
+    let engine = RoEngine::init(
+        ws.path(),
+        "slice4-models-props",
+        Some("REPO-S4M".into()),
+        RepoCapabilities::default(),
+        &clock,
+    )
+    .unwrap();
+    let ks = EncryptedFileKeyStore::new(home.path().join(".ro/keys"), "pw".to_string());
+    let pub_key = ks.generate_key("alice").unwrap();
+    let mut policy = AuthorityPolicy {
+        schema_version: CONTRACT_SCHEMA_VERSION.to_string(),
+        repo_id: "REPO-S4M".into(),
+        sod_mode: SoDMode::Regulated,
+        trusted_approver_keys: BTreeMap::from([("alice".into(), pub_key)]),
+        trusted_suite_issuer_keys: BTreeMap::new(),
+        four_eyes_roles: BTreeMap::new(),
+        policy_signature_hex: String::new(),
+    };
+    sign_authority_policy(&ks, "alice", &mut policy).unwrap();
+    let verifier = AuthorityVerifier::from_home_dir(engine.store(), "REPO-S4M", home.path(), &clock)
+        .unwrap();
+    verifier.enable_regulated(&policy, true).unwrap();
+
+    let sign_raw = |action: &str, subject: &str, payload: &str| {
+        let d = compute_action_digest(action, subject, payload.as_bytes());
+        let t = sign_person_token(&ks, "alice", "alice", "lead", d, now, now + 600, generate_nonce())
+            .unwrap();
+        ApprovalSubmission::Proof(ApprovalProof::PersonSigned(t))
+    };
+
+    let initial_models = json!({
+        "schema_version": "1.0",
+        "providers": {
+            "custom-acp": {
+                "protocol": "acp",
+                "command": "true",
+                "permissions": { "read_only": "plan", "workspace_write": "accept-edits" },
+                "usage": "acp"
+            }
+        },
+        "rotate": { "advisor": [1, 0] },
+        "rungs": [
+            { "id": "cod-0", "role": "coder", "harness": "claude", "model": "c0", "protocol": "exec", "brief_transport": "stdin", "command": ["true"] },
+            { "id": "adv-0", "role": "advisor", "harness": "claude", "model": "a0", "protocol": "exec", "brief_transport": "stdin", "command": ["true"] },
+            { "id": "adv-1", "role": "advisor", "harness": "codex", "model": "a1", "protocol": "exec", "brief_transport": "stdin", "command": ["true"] },
+            { "id": "tsk-0", "role": "tasker", "harness": "gemini", "model": "t0", "protocol": "exec", "brief_transport": "stdin", "command": ["true"] },
+            { "id": "pln-0", "role": "planner", "harness": "claude", "model": "p0", "protocol": "exec", "brief_transport": "stdin", "command": ["true"] },
+            { "id": "crt-0", "role": "certifier", "harness": "codex", "model": "r0", "protocol": "exec", "brief_transport": "stdin", "command": ["true"] }
+        ]
+    });
+    let initial_bytes = serde_json::to_vec_pretty(&initial_models).unwrap();
+    fs::write(ws.path().join(".ro/models.json"), &initial_bytes).unwrap();
+    engine
+        .config_pin(
+            ConfigKind::Models,
+            ".ro/models.json",
+            "agent",
+            home.path(),
+            sign_raw("config.pin", "models", &compute_sha256_digest(&initial_bytes)),
+        )
+        .unwrap();
+
+    // Seeded models_set_rung trials: verify 0-based role-filtered index, built-in vs custom provider,
+    // atomic CON-04 pin, and untouched other rungs.
+    for trial in 0..12 {
+        let rung_idx = rng.gen_range(0..2);
+        let use_custom = rng.gen_bool(0.5);
+        let (prov, proto) = if use_custom {
+            ("custom-acp", "acp-v1")
+        } else {
+            (harnesses[rng.gen_range(0..harnesses.len())].as_str(), "exec")
+        };
+        let model = format!("model-t{trial}");
+        let dig = models_set_action_digest("advisor", rung_idx, prov, &model, Some(proto), Some("high"));
+        let tok = sign_person_token(
+            &ks, "alice", "alice", "lead", dig, now, now + 600, generate_nonce(),
+        )
+        .unwrap();
+        let (updated, _pin, _rcpt) = models_set_rung(
+            &engine,
+            ".ro/models.json",
+            "advisor",
+            rung_idx,
+            prov,
+            &model,
+            Some(proto),
+            Some("high"),
+            "agent",
+            home.path(),
+            Some("alice"),
+            ApprovalSubmission::Proof(ApprovalProof::PersonSigned(tok)),
+        )
+        .expect("models_set_rung");
+        assert_eq!(updated.id.as_deref(), Some(if rung_idx == 0 { "adv-0" } else { "adv-1" }));
+        assert_eq!(updated.model.as_deref(), Some(model.as_str()));
+        if use_custom {
+            assert_eq!(updated.provider.as_deref(), Some("custom-acp"));
+        } else {
+            assert_eq!(updated.harness, prov);
+            assert_eq!(updated.provider, None);
+        }
+        let (reloaded, _) = load_and_validate_models_config(&engine, ".ro/models.json").unwrap();
+        assert_eq!(reloaded.rungs[0].model.as_deref(), Some("c0"));
+    }
+
+    // Seeded read-only workspace mutation trials across all 4 read-only roles (Unix `touch` mutates workspace without a shell)
+    #[cfg(unix)]
+    {
+        for (i, role) in readonly_roles.iter().enumerate() {
+            let (mut ro_cfg, _) = load_and_validate_models_config(&engine, ".ro/models.json").unwrap();
+            let rogue_name = format!("rogue_ro_{i}.txt");
+            for r in &mut ro_cfg.rungs {
+                if r.role == role.as_str() {
+                    r.provider = None;
+                    r.protocol = Some("exec".to_string());
+                    r.brief_transport = Some("stdin".to_string());
+                    r.command = vec!["touch".to_string(), rogue_name.clone()];
+                }
+            }
+            let bytes = serde_json::to_vec_pretty(&ro_cfg).unwrap();
+            fs::write(ws.path().join(".ro/models.json"), &bytes).unwrap();
+            engine
+                .config_pin(
+                    ConfigKind::Models,
+                    ".ro/models.json",
+                    "agent",
+                    home.path(),
+                    sign_raw("config.pin", "models", &compute_sha256_digest(&bytes)),
+                )
+                .unwrap();
+
+            let err = execute_acp_run(
+                &engine,
+                &AcpRunParams {
+                    role: *role,
+                    harness: None,
+                    step: i,
+                    plan_id: None,
+                    head_rev: None,
+                    goal_id: None,
+                    work_id: None,
+                    brief: "readonly inspection",
+                    config_path: None,
+                    endpoint: None,
+                    api_key_env: None,
+                    explicit_argv: &[],
+                    check_readonly_tool: None,
+                    check_readonly_cmd: None,
+                    dry_run: false,
+                },
+            )
+            .expect_err("read-only role workspace mutation must fail closed");
+            assert_eq!(err.code_str(), "readonly_harness_violation");
+            assert!(matches!(
+                err,
+                CliError::Core(ro_core::error::CoreError::Exec(
+                    ExecError::ReadonlyHarnessViolation { .. }
+                ))
+            ));
+            let _ = fs::remove_file(ws.path().join(&rogue_name));
+        }
+    }
 }
 
 
