@@ -1,0 +1,173 @@
+{
+  "schema_version": "1.0",
+  "subject": {
+    "kind": "goal",
+    "id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check"
+  },
+  "node_id": "DEC-0002",
+  "round": null,
+  "role": "planner",
+  "provider": "gemini",
+  "model": "claude-opus-5-5-medium",
+  "reasoning": null,
+  "source": "read",
+  "attribution": "given",
+  "backfilled": false,
+  "started_at": "2026-12-05T05:15:16.000Z",
+  "ended_at": "2026-12-05T05:16:24.000Z",
+  "tokens": {
+    "input": 97353,
+    "cache_read": 591768,
+    "output": 7442
+  },
+  "as_reported": {
+    "input_tokens": 97353,
+    "cache_read_tokens": 591768,
+    "output_tokens": 7442
+  },
+  "turns": 12,
+  "turn_lines": [
+    {
+      "n": 1,
+      "tokens": {
+        "input": 28833,
+        "cache_read": 8750,
+        "output": 237
+      },
+      "started_at": "2026-12-05T05:15:16.000Z",
+      "ended_at": "2026-12-05T05:15:16.000Z",
+      "duration_ms": 0
+    },
+    {
+      "n": 2,
+      "tokens": {
+        "input": 6653,
+        "cache_read": 35714,
+        "output": 464
+      },
+      "started_at": "2026-12-05T05:15:16.000Z",
+      "ended_at": "2026-12-05T05:15:20.000Z",
+      "duration_ms": 4000
+    },
+    {
+      "n": 3,
+      "tokens": {
+        "input": 9832,
+        "cache_read": 37820,
+        "output": 353
+      },
+      "started_at": "2026-12-05T05:15:20.000Z",
+      "ended_at": "2026-12-05T05:15:26.000Z",
+      "duration_ms": 6000
+    },
+    {
+      "n": 4,
+      "tokens": {
+        "input": 6024,
+        "cache_read": 42831,
+        "output": 225
+      },
+      "started_at": "2026-12-05T05:15:26.000Z",
+      "ended_at": "2026-12-05T05:15:30.000Z",
+      "duration_ms": 4000
+    },
+    {
+      "n": 5,
+      "tokens": {
+        "input": 1230,
+        "cache_read": 48005,
+        "output": 356
+      },
+      "started_at": "2026-12-05T05:15:30.000Z",
+      "ended_at": "2026-12-05T05:15:33.000Z",
+      "duration_ms": 3000
+    },
+    {
+      "n": 6,
+      "tokens": {
+        "input": 5921,
+        "cache_read": 49080,
+        "output": 193
+      },
+      "started_at": "2026-12-05T05:15:33.000Z",
+      "ended_at": "2026-12-05T05:15:37.000Z",
+      "duration_ms": 4000
+    },
+    {
+      "n": 7,
+      "tokens": {
+        "input": 10963,
+        "cache_read": 49591,
+        "output": 426
+      },
+      "started_at": "2026-12-05T05:15:37.000Z",
+      "ended_at": "2026-12-05T05:15:40.000Z",
+      "duration_ms": 3000
+    },
+    {
+      "n": 8,
+      "tokens": {
+        "input": 11105,
+        "cache_read": 55194,
+        "output": 287
+      },
+      "started_at": "2026-12-05T05:15:40.000Z",
+      "ended_at": "2026-12-05T05:15:45.000Z",
+      "duration_ms": 5000
+    },
+    {
+      "n": 9,
+      "tokens": {
+        "input": 6130,
+        "cache_read": 60980,
+        "output": 314
+      },
+      "started_at": "2026-12-05T05:15:45.000Z",
+      "ended_at": "2026-12-05T05:15:49.000Z",
+      "duration_ms": 4000
+    },
+    {
+      "n": 10,
+      "tokens": {
+        "input": 1413,
+        "cache_read": 66586,
+        "output": 1794
+      },
+      "started_at": "2026-12-05T05:15:49.000Z",
+      "ended_at": "2026-12-05T05:15:53.000Z",
+      "duration_ms": 4000
+    },
+    {
+      "n": 11,
+      "tokens": {
+        "input": 3079,
+        "cache_read": 67424,
+        "output": 1968
+      },
+      "started_at": "2026-12-05T05:15:53.000Z",
+      "ended_at": "2026-12-05T05:16:09.000Z",
+      "duration_ms": 16000
+    },
+    {
+      "n": 12,
+      "tokens": {
+        "input": 6170,
+        "cache_read": 69793,
+        "output": 825
+      },
+      "started_at": "2026-12-05T05:16:09.000Z",
+      "ended_at": "2026-12-05T05:16:24.000Z",
+      "duration_ms": 15000
+    }
+  ],
+  "tool_uses": 11,
+  "time_ms": {
+    "model": 68000
+  },
+  "worker": {
+    "session_id": "7a1e0c88-caff-4078-bf9c-0c48c95f1c0e"
+  },
+  "transcript_sha256": "e563ebe0b422f9625ab579c2eac94f3274cbd01b6693bb39dab792dafbfe0ec6",
+  "recorded_by": "controller",
+  "recorded_at": "2026-12-05T05:15:14.135Z"
+}

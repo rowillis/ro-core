@@ -4239,6 +4239,158 @@
       },
       "created_at": "2026-12-05T05:14:08.817Z",
       "updated_at": "2026-12-05T05:14:08.817Z"
+    },
+    {
+      "id": "PROP-0002",
+      "type": "specification",
+      "title": "Proposal for DEC-0002",
+      "status": "proposed",
+      "attributes": {
+        "protocol": "gdd-bound-proposal/1",
+        "decision_id": "DEC-0002",
+        "revision": 1,
+        "digest": "e74db6ea8d2d1b0fd4e2cee86d55d90545800219218fbd42386f43c16003ac05",
+        "payload": {
+          "protocol": "gdd-decision-proposal/1",
+          "selected": "The scope stands as stated",
+          "rejected": [
+            {
+              "option": "Widen the scope",
+              "reason": "Nothing needs adding to the delivered behavior: since the FIND-0013 repair (EVD-0040), ro audit and close-check read the goal store through the same strict reader as ro status (engine.rs read_goal_detail_in now delegates to read_goal_detail_strict_in; audit and close-check call sites at engine.rs:3790, 5943, 7307), so a missing detail.json or events.jsonl is refused with io_error and a corrupt one with schema_violation. Tests audit_and_close_check_refuse_missing_detail and missing_events_log_is_refused_not_read_as_empty (crates/ro-core/src/tests/batch_2b_slice_1.rs) assert io_error from both audit and close-check. Widening would only restate delivered, certified behavior and cost an amendment plus a fresh certification round."
+            },
+            {
+              "option": "File it for later",
+              "reason": "There is no remaining work to defer: a corrupt or missing store file is not silently read as empty by audit or close-check today; it is refused with a structured error (constitution rule 13 satisfied by refusal). Filing an idea would track a gap that does not exist in behavior."
+            }
+          ],
+          "rationale": "The certifier's gap is that the input forms name corrupt or missing store files only for ro status. The code already gives audit and close-check the same safe handling: one strict reader refuses missing files with io_error and corrupt files with schema_violation, with tests covering both commands (FIND-0013 fixed, EVD-0040; certifier PASS EVD-0062 examined this code). A refused input falls within the stated scope's refusal behavior, so no silent wrong answer is possible. Keeping the scope as stated preserves every outcome, criterion, constraint and delivery obligation unchanged, removes no check, and needs no amendment.",
+          "outcome_ids": [
+            "O-a58c4099",
+            "O-8f089489",
+            "O-bab8093f",
+            "O-c69e92fb",
+            "O-560e9004",
+            "O-de55f027",
+            "O-cc11664f",
+            "O-69e18148"
+          ],
+          "constraint_ids": [
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "CON-0012"
+          ],
+          "evidence_refs": [
+            "EVD-0040",
+            "EVD-0062"
+          ],
+          "coverage_before": {
+            "delivered_behavior": "ro status, ro audit and ro close-check read goal.json, detail.json and events.jsonl strictly: a missing or unreadable file is refused with io_error and corrupt JSON with schema_violation; none is read as empty.",
+            "remaining_checks": [
+              "SC-0001",
+              "SC-0002",
+              "SC-0003",
+              "SC-0004",
+              "SC-0005",
+              "SC-0006",
+              "SC-0007",
+              "CON-0001",
+              "CON-0002",
+              "CON-0003",
+              "CON-0004",
+              "CON-0005",
+              "CON-0006",
+              "CON-0007",
+              "CON-0008",
+              "CON-0009",
+              "CON-0010",
+              "CON-0011",
+              "CON-0012"
+            ],
+            "removed_checks": [],
+            "removal_reason": "No check is removed."
+          },
+          "coverage_after": {
+            "delivered_behavior": "Unchanged: ro status, ro audit and ro close-check refuse missing or unreadable store files with io_error and corrupt ones with schema_violation.",
+            "remaining_checks": [
+              "SC-0001",
+              "SC-0002",
+              "SC-0003",
+              "SC-0004",
+              "SC-0005",
+              "SC-0006",
+              "SC-0007",
+              "CON-0001",
+              "CON-0002",
+              "CON-0003",
+              "CON-0004",
+              "CON-0005",
+              "CON-0006",
+              "CON-0007",
+              "CON-0008",
+              "CON-0009",
+              "CON-0010",
+              "CON-0011",
+              "CON-0012"
+            ],
+            "removed_checks": [],
+            "removal_reason": "No check is removed."
+          },
+          "effects": {
+            "outcome_scope": {
+              "verdict": "absent",
+              "rationale": "No outcome, criterion, constraint or input form changes; the decision keeps the goal exactly as certified.",
+              "evidence_refs": [
+                "EVD-0062"
+              ]
+            },
+            "destructive_irreversible": {
+              "verdict": "absent",
+              "rationale": "No data, record or code is changed or deleted by keeping the scope; audit and close-check stay read-only and refuse bad store files.",
+              "evidence_refs": [
+                "EVD-0040",
+                "EVD-0062"
+              ]
+            },
+            "trust_regulated_data": {
+              "verdict": "absent",
+              "rationale": "No trust boundary or regulated data is touched.",
+              "evidence_refs": [
+                "EVD-0062"
+              ]
+            },
+            "breaking": {
+              "verdict": "absent",
+              "rationale": "No contract or interface changes; the delivered strict-read refusal behavior already shipped and certified stays as is.",
+              "evidence_refs": [
+                "EVD-0040",
+                "EVD-0062"
+              ]
+            },
+            "planned_break_authorization": null
+          }
+        },
+        "producer": {
+          "run_id": "EVT-000145",
+          "role": "planner",
+          "rung": {
+            "provider": "gemini",
+            "model": "claude-opus-5-5-medium",
+            "reasoning": "medium"
+          }
+        },
+        "reviewed_fingerprint": "9e10ec8e6e0b75460592c7d23b9d5828489c0ae7966a596f30a4ef756e005a88"
+      },
+      "created_at": "2026-12-05T05:16:23.943Z",
+      "updated_at": "2026-12-05T05:16:23.943Z"
     }
   ],
   "edges": [
@@ -4847,6 +4999,6 @@
     "PAU": 1,
     "SC": 8,
     "CON": 13,
-    "PROP": 2
+    "PROP": 3
   }
 }
