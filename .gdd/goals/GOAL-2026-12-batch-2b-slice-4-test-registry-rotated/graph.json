@@ -1739,6 +1739,170 @@
       },
       "created_at": "2026-12-05T19:31:00.305Z",
       "updated_at": "2026-12-05T19:31:00.305Z"
+    },
+    {
+      "id": "EVD-0026",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+        "fingerprint": "sha256:510d4eb3ff7d586ff925e14b89c73e417382071d24d8ce76dc96fea4ed2224c9",
+        "commit": "15677dc22276c0737917c63f0de02f0bba34aecd",
+        "dirty": false,
+        "tests": 3,
+        "passed": 3,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 90245,
+        "run_id": "RUN-20261205T193512Z-15677dc2",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 8,
+        "registry_digest": "21274a020a6e17e27522d0966b8724fb4e420f8f5420c3179f19a011fd1e19ee",
+        "entries_pass": 7,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 7,
+        "summary": "Controller ran 3 selected registry entries and scored 3 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T193512Z-15677dc2.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "0e7e8356f145504d6724aac44b24cef088e9f71eafcb5fc48752f5727ba08599"
+      },
+      "created_at": "2026-12-05T19:35:12.359Z",
+      "updated_at": "2026-12-05T19:35:12.359Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "cceecbbeec06016b283282bc85df821c40fc17b667e61e68bce9f6c3bc6f0494",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T193512Z-15677dc2 pass after FIND-0005 and FIND-0006 fixes at f510cbb",
+        "references": [
+          "EVD-0026"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:a0969724120a57ecdf0ee6c723bf33578feddb2844fd4c4ef1cef5aac29e87e7"
+      },
+      "created_at": "2026-12-05T19:36:56.578Z",
+      "updated_at": "2026-12-05T19:36:56.578Z"
+    },
+    {
+      "id": "EVD-0028",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "b854e67626a98d25e5a47ad9cff0d4943c390fbc83894a4d9bc75b77218c0449",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T193512Z-15677dc2 pass after FIND-0005 and FIND-0006 fixes at f510cbb",
+        "references": [
+          "EVD-0026"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:b03936a4a194d3961a126ae86bd8c9afea9fafd16a7d6c26af025d890b092df8"
+      },
+      "created_at": "2026-12-05T19:36:56.578Z",
+      "updated_at": "2026-12-05T19:36:56.578Z"
+    },
+    {
+      "id": "EVD-0029",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "2e53fb26eecae7b46330393eb94adb0f6fb6fd652f7f83a0762a3555bb92c509",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T193512Z-15677dc2 plus FIND-0005/FIND-0006 TDD/property suites verify SC-0001..SC-0004 at f510cbb",
+        "references": [
+          "EVD-0024",
+          "EVD-0025",
+          "EVD-0026"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T19:36:57.739Z",
+      "updated_at": "2026-12-05T19:36:57.739Z"
+    },
+    {
+      "id": "EVD-0030",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "3da9b19770b7b1ee5fda70299173737c8eb7729c5b7bc797df362132b6bf92d7",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T193512Z-15677dc2 plus FIND-0005/FIND-0006 TDD/property suites verify SC-0001..SC-0004 at f510cbb",
+        "references": [
+          "EVD-0024",
+          "EVD-0025",
+          "EVD-0026"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T19:36:57.739Z",
+      "updated_at": "2026-12-05T19:36:57.739Z"
+    },
+    {
+      "id": "EVD-0031",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "36760db3c25add85c791620df35110de8a7c5df7d42ecc6516568911c5d072e3",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T193512Z-15677dc2 plus FIND-0005/FIND-0006 TDD/property suites verify SC-0001..SC-0004 at f510cbb",
+        "references": [
+          "EVD-0024",
+          "EVD-0025",
+          "EVD-0026"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T19:36:57.739Z",
+      "updated_at": "2026-12-05T19:36:57.739Z"
+    },
+    {
+      "id": "EVD-0032",
+      "type": "evidence",
+      "title": "test pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "93035fa81d9e0ba6b1ab95a572bc81453019ce4453b09ff0830940e261fe77ec",
+        "summary": "Full offline workspace suite and clean 7/7 test registry RUN-20261205T193512Z-15677dc2 plus FIND-0005/FIND-0006 TDD/property suites verify SC-0001..SC-0004 at f510cbb",
+        "references": [
+          "EVD-0024",
+          "EVD-0025",
+          "EVD-0026"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T19:36:57.739Z",
+      "updated_at": "2026-12-05T19:36:57.739Z"
     }
   ],
   "edges": [
@@ -2029,11 +2193,53 @@
       "target": "FIND-0006",
       "relation": "verifies",
       "created_at": "2026-12-05T19:31:00.305Z"
+    },
+    {
+      "source": "EVD-0026",
+      "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:35:12.359Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:36:56.578Z"
+    },
+    {
+      "source": "EVD-0028",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:36:56.578Z"
+    },
+    {
+      "source": "EVD-0029",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:36:57.739Z"
+    },
+    {
+      "source": "EVD-0030",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:36:57.739Z"
+    },
+    {
+      "source": "EVD-0031",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:36:57.739Z"
+    },
+    {
+      "source": "EVD-0032",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-05T19:36:57.739Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 26,
+    "EVD": 33,
     "FIND": 7,
     "DEC": 1,
     "RISK": 1,
