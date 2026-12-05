@@ -240,7 +240,7 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify Slice 4 `.ro/tests.json` & targeted registry/`test all`/`test prune`/`test-inputs` dispatch, read-only rung write confinement (`ReadonlyHarnessViolation`), merge-gate `hooks install|run` (chained `pre-push`, `# ro-managed-hook` vs `# gdd-managed-hook`, `GITHEAD_<sha>`/`MERGE_HEAD`, WIP push skip, squash merge on `pre-push` to `main`), `ro models list|check|probe|resolve|set` (`--rung`) & `ro config` pinning, fault-injected `ExecutableFileBusy` (`ETXTBSY`) backoff (`<= 6` attempts + cap exhaustion), and implicit-invariant proof matrix",
-      "status": "ready",
+      "status": "failed",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -258,7 +258,7 @@
         "plan_row": 273
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T18:43:54.482Z"
     },
     {
       "id": "SRC-0001",
@@ -344,6 +344,152 @@
       },
       "created_at": "2026-12-05T18:40:16.221Z",
       "updated_at": "2026-12-05T18:40:16.221Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "test fail for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0002",
+        "fingerprint": "d8aa72a691dabcc9ae85de036c38d8195e4dc6fa8388c4b0446f250bbd378c9e",
+        "summary": "Advisor review of eaf45f2 vs registry rev 2 gates: SC-0001..SC-0003 mostly backed by slice4/args/acp/hooks/parity tests, but SC-0004 has no seeded property test (batch_2b_slice_4_properties.rs absent), hooks::tests and runner::etxtbsy_tests are run by no registry entry, and MERGE_HEAD/remote-tracking/failing-close-check hook paths are untested. Targeted cargo probes unavailable (tool approval refused).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T18:43:54.482Z",
+      "updated_at": "2026-12-05T18:43:54.482Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "test failure for WORK-0002",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Advisor review of eaf45f2 vs registry rev 2 gates: SC-0001..SC-0003 mostly backed by slice4/args/acp/hooks/parity tests, but SC-0004 has no seeded property test (batch_2b_slice_4_properties.rs absent), hooks::tests and runner::etxtbsy_tests are run by no registry entry, and MERGE_HEAD/remote-tracking/failing-close-check hook paths are untested. Targeted cargo probes unavailable (tool approval refused).",
+        "subject_id": "WORK-0002",
+        "evidence_id": "EVD-0003",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T18:43:54.482Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T18:43:54.482Z",
+      "updated_at": "2026-12-05T18:43:54.482Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "SC-0004 has no seeded property test: crates/ro-core/tests/batch_2b_slice_4_properties.rs (named in WORK-0002 paths) does not exist; slice-4 tests are single fixed-example unit tests",
+      "status": "pending",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "SC-0004 has no seeded property test: crates/ro-core/tests/batch_2b_slice_4_properties.rs (named in WORK-0002 paths) does not exist; slice-4 tests are single fixed-example unit tests",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0004 promises its invariants hold across arbitrary seeded registry, run, hooks, models/config and ETXTBSY sequences, and every earlier slice ships a seeded batch_*_properties.rs; with only fixed examples no test fails if an invariant breaks on an input outside those examples, so the criterion has no supporting test.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T18:44:04.348Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T18:44:04.348Z",
+      "updated_at": "2026-12-05T18:44:04.348Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "No controller gate runs hooks::tests (crates/ro-cli/src/hooks.rs) or runner::etxtbsy_tests (crates/ro-exec/src/runner.rs); the registry has no entry for either file and .gdd/tests.json has no pattern for them",
+      "status": "pending",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "No controller gate runs hooks::tests (crates/ro-cli/src/hooks.rs) or runner::etxtbsy_tests (crates/ro-exec/src/runner.rs); the registry has no entry for either file and .gdd/tests.json has no pattern for them",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "The hook install/run and ETXTBSY unit tests are the main evidence for SC-0003 hook behavior and I8, but registry revision 2 only runs acp::, args::, engine:: and the tests/*.rs groups, so these tests were never executed by a gate and their pass is unverified producer claim; an advisor probe could not run them here.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T18:44:05.227Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T18:44:05.227Z",
+      "updated_at": "2026-12-05T18:44:05.227Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "Hook paths untested: MERGE_HEAD-file merge heads, remote-tracking refs/remotes/<remote>/goal/* carry, pre-merge-commit/pre-commit hooks_run end to end, and pre-push to main where a carried goal fails close-check (must exit non-zero)",
+      "status": "pending",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "Hook paths untested: MERGE_HEAD-file merge heads, remote-tracking refs/remotes/<remote>/goal/* carry, pre-merge-commit/pre-commit hooks_run end to end, and pre-push to main where a carried goal fails close-check (must exit non-zero)",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "SC-0003 requires merge heads from MERGE_HEAD as well as GITHEAD_<sha>, remote-tracking goal branches, and a failing exit when a carried goal fails close-check; the only hooks_run tests cover the unknown-hook refusal and WIP skip, and collect_merge_heads/pushed_goal_branches are tested only for the GITHEAD and local squash cases, so removing these behaviors would fail no test.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "claude",
+              "model": "claude-opus-5-5",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T18:44:06.038Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T18:44:06.038Z",
+      "updated_at": "2026-12-05T18:44:06.038Z"
     }
   ],
   "edges": [
@@ -478,12 +624,60 @@
       "target": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated",
       "relation": "verifies",
       "created_at": "2026-12-05T18:40:16.221Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T18:43:54.482Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T18:43:54.482Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T18:44:04.348Z"
+    },
+    {
+      "source": "SC-0004",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T18:44:04.348Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T18:44:05.227Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T18:44:05.227Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T18:44:06.038Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T18:44:06.038Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 3,
-    "FIND": 1,
+    "EVD": 4,
+    "FIND": 5,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
