@@ -5500,6 +5500,19 @@ impl<'a> RoEngine<'a> {
             return Err(CoreError::InvalidArgument { detail: format!("invalid revision {rev:?}") });
         }
         let Some(message) = git_read(workspace_root, &["log", "-1", "--format=%B", rev, "--"]) else {
+            // `git log` failed. Outside a git work tree, or on an unborn HEAD, there is no
+            // commit to carry a trailer: no goal. A revision that names no commit inside a git
+            // work tree is a caller error and must not be swallowed as "no goal".
+            let in_git = git_read(workspace_root, &["rev-parse", "--is-inside-work-tree"])
+                .is_some_and(|s| s.trim() == "true");
+            let unborn_head = rev == "HEAD"
+                && git_read(workspace_root, &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
+                    .is_none();
+            if in_git && !unborn_head {
+                return Err(CoreError::InvalidArgument {
+                    detail: format!("unknown or invalid git commit revision {rev:?}"),
+                });
+            }
             return Ok(None);
         };
         parse_ro_goal_trailers(&message)

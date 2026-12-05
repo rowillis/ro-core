@@ -429,3 +429,34 @@ fn close_check_all_seven_statuses_and_sources_leave_git_index_refs_and_head_unto
     }
     let _ = home;
 }
+
+// verifies: B-65bcbba4, B-cb9eff2c
+// FIND-0012: an unresolvable --head must be refused under hook|ci even when no goal is
+// discoverable from the branch; only a revision with no Ro-Goal trailer is `no_goal`.
+#[test]
+fn close_check_hook_ci_unresolvable_head_is_refused_not_no_goal() {
+    let (dir, home) = setup();
+    let ws = dir.path();
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git").current_dir(ws).args(args).output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    };
+    git(&["init"]);
+    git(&["config", "user.name", "Test User"]);
+    git(&["config", "user.email", "test@example.com"]);
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "state"]);
+
+    for src in ["hook", "ci"] {
+        assert_eq!(
+            code(ro(ws, &["close-check", "--source", src, "--head", "no-such-rev"])),
+            "invalid_argument",
+            "{src}"
+        );
+        // A resolvable revision without a trailer stays `no_goal`.
+        let out = ro(ws, &["close-check", "--source", src, "--head", "HEAD"]).unwrap();
+        assert_eq!(out.json["outcome"], "no_goal", "{src}");
+        assert_eq!(out.process_exit_code, 0, "{src}");
+    }
+    let _ = home;
+}

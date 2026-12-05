@@ -2263,7 +2263,7 @@
       "id": "FIND-0012",
       "type": "finding",
       "title": "In --source hook|ci, when the current branch is not goal/<id> and --head names a revision git cannot resolve, discover_goal's git log call fails, git_read returns None (engine.rs:5483-5485), and close-check returns outcome no_goal with exit 0 (commands.rs:2842-2848). with_detached_git_worktree, which would reject the revision, is never reached.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -2299,10 +2299,20 @@
           "producer": null,
           "at": "2026-12-05T04:40:15.334Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "discover_goal no longer swallows a failed git log: inside a git work tree, a --head revision that names no commit is refused with invalid_argument (non-git dirs and unborn HEAD still yield no_goal). Regression test close_check_hook_ci_unresolvable_head_is_refused_not_no_goal added.",
+          "evidence": [
+            "EVD-0039"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-05T04:48:36.690Z"
+        },
+        "resolution": "discover_goal no longer swallows a failed git log: inside a git work tree, a --head revision that names no commit is refused with invalid_argument (non-git dirs and unborn HEAD still yield no_goal). Regression test close_check_hook_ci_unresolvable_head_is_refused_not_no_goal added."
       },
       "created_at": "2026-12-05T04:40:15.334Z",
-      "updated_at": "2026-12-05T04:40:15.334Z"
+      "updated_at": "2026-12-05T04:48:36.690Z"
     },
     {
       "id": "FIND-0013",
@@ -2458,6 +2468,23 @@
       },
       "created_at": "2026-12-05T04:46:37.517Z",
       "updated_at": "2026-12-05T04:46:37.517Z"
+    },
+    {
+      "id": "EVD-0039",
+      "type": "evidence",
+      "title": "test pass for FIND-0012",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0012",
+        "fingerprint": "9475d383ec0ace2cb7f5ec456322da4a92bd9c13c7ce43d9df62ac23bca89945",
+        "summary": "cargo test -p ro-cli -p ro-core batch_2b_slice_1: 28 passed. New close_check_hook_ci_unresolvable_head_is_refused_not_no_goal failed before the fix (hook returned ok:0 no_goal for --head no-such-rev) and passes after; resolvable HEAD without trailer stays no_goal.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:48:30.247Z",
+      "updated_at": "2026-12-05T04:48:30.247Z"
     }
   ],
   "edges": [
@@ -2904,11 +2931,17 @@
       "target": "FIND-0011",
       "relation": "verifies",
       "created_at": "2026-12-05T04:46:37.517Z"
+    },
+    {
+      "source": "EVD-0039",
+      "target": "FIND-0012",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:48:30.247Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 39,
+    "EVD": 40,
     "FIND": 15,
     "DEC": 1,
     "RISK": 1,
