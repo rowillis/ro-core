@@ -240,7 +240,7 @@
       "id": "WORK-0002",
       "type": "work_item",
       "title": "Verify Slice 3 `v1` digest staleness (`planApprovalDigest` `/\\r?\\n/`->`\\n` trimmed + missing `\"\"` + `withoutWorkRowOwners` on specifications + NFC + `\\r\\n`->`\\n`), in-tree NFC (including blocked-composition and composition-exclusion vectors) vs committed `gdd 32.1.3` Unicode-stable expected SHA-256 fixtures, slice emission idempotency & unapproved/unready `--all` refusals, per-slice `Constraint:` mapping, `ro next` Rows 20–22 / populated `plan_slices_pending`, `goal cancel` slice reopen, idea evaluate/park/reopen/to-goal open-remainder properties, and implicit-invariant proof matrix",
-      "status": "ready",
+      "status": "failed",
       "attributes": {
         "kind": "engineering",
         "provenance": "plan",
@@ -258,7 +258,7 @@
         "plan_row": 270
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T17:06:35.299Z"
     },
     {
       "id": "SRC-0001",
@@ -349,6 +349,189 @@
       },
       "created_at": "2026-12-05T16:57:43.411Z",
       "updated_at": "2026-12-05T16:57:43.411Z"
+    },
+    {
+      "id": "EVD-0003",
+      "type": "evidence",
+      "title": "test fail for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "fail",
+        "subject_id": "WORK-0002",
+        "fingerprint": "d7d4f15281416c626898f54aec3b437fba2490801ec59294aed9421b671c43fc",
+        "summary": "Probes pass at 873e7947 (unicode_nfc 4/4 + 9/9 gdd 32.1.3 planApprovalDigest & 0/194,432 NFC mismatches; batch_2b_slice_3_properties 5/5; ro_core_engine 1/1; ro_cli_e2e 1/1; registry 7/7 exit-only pass at c6811af8). Failed review: 3 blocking defects (plan_specify bypasses CON-01 on approved plans; plan_close_checked fails open on malformed md/acceptance & plan_to_goal ignores work_list.problems; missing plan_emit unconfirmed-outcome/dropped/deferred/out-of-range tests) + 1 non-blocking.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T17:06:35.299Z",
+      "updated_at": "2026-12-05T17:06:35.299Z"
+    },
+    {
+      "id": "FIND-0001",
+      "type": "finding",
+      "title": "test failure for WORK-0002",
+      "status": "blocked",
+      "attributes": {
+        "classification": "verification_failure",
+        "summary": "Probes pass at 873e7947 (unicode_nfc 4/4 + 9/9 gdd 32.1.3 planApprovalDigest & 0/194,432 NFC mismatches; batch_2b_slice_3_properties 5/5; ro_core_engine 1/1; ro_cli_e2e 1/1; registry 7/7 exit-only pass at c6811af8). Failed review: 3 blocking defects (plan_specify bypasses CON-01 on approved plans; plan_close_checked fails open on malformed md/acceptance & plan_to_goal ignores work_list.problems; missing plan_emit unconfirmed-outcome/dropped/deferred/out-of-range tests) + 1 non-blocking.",
+        "subject_id": "WORK-0002",
+        "evidence_id": "EVD-0003",
+        "blocking": true,
+        "affected_node_ids": [
+          "WORK-0002"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule evidence record: failing evidence blocks the subject it was recorded against",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T17:06:35.299Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T17:06:35.299Z",
+      "updated_at": "2026-12-05T17:06:35.299Z"
+    },
+    {
+      "id": "FIND-0002",
+      "type": "finding",
+      "title": "plan_specify mutates preserves/retires on already-approved plans without CON-01 proof or invalidating approval/ready grants (crates/ro-core/src/engine/slice3.rs:1321-1363). Effort to fix: Small (~15-20 min; invalidate approval/ready or refuse plan_specify on Approved plans + regression/property test + I4/I5 update).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "plan_specify mutates preserves/retires on already-approved plans without CON-01 proof or invalidating approval/ready grants (crates/ro-core/src/engine/slice3.rs:1321-1363). Effort to fix: Small (~15-20 min; invalidate approval/ready or refuse plan_specify on Approved plans + regression/property test + I4/I5 update).",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0002",
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Blocks SC-0002 and SC-0003: plan_specify requires no CON-01 proof yet rewrites both .ro/plans/<id>.json (preserves/retires) and > Preserves:/> Retires: markdown headers on Approved plans while leaving approved_v1_digest and slices[*].ready_v1_digest intact. Because planApprovalDigest hashes only section bodies and headers_match_metadata sees both files synced, an agent can silently alter preserved_behaviors/retires after human approval and emit goals under the old CON-01 receipt (counterexample to I4/I5).",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T17:07:07.462Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T17:07:07.462Z",
+      "updated_at": "2026-12-05T17:07:07.462Z"
+    },
+    {
+      "id": "FIND-0003",
+      "type": "finding",
+      "title": "plan_close_checked fails open on unparseable plan markdown or acceptance parse problems, and plan_to_goal ignores work_list.problems (crates/ro-core/src/engine/slice3.rs:2408-2435, 2236). Effort to fix: Small (~15 min; propagate parse_plan_markdown error, refuse non-empty acceptance.problems and any Unemitted rec.slices entry in plan_close_checked, refuse non-empty work_list.problems in plan_to_goal + regression tests).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": true,
+        "summary": "plan_close_checked fails open on unparseable plan markdown or acceptance parse problems, and plan_to_goal ignores work_list.problems (crates/ro-core/src/engine/slice3.rs:2408-2435, 2236). Effort to fix: Small (~15 min; propagate parse_plan_markdown error, refuse non-empty acceptance.problems and any Unemitted rec.slices entry in plan_close_checked, refuse non-empty work_list.problems in plan_to_goal + regression tests).",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0002",
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Blocks SC-0002 and SC-0003: plan_close_checked swallows parse_plan_markdown errors via if let Ok(parsed), ignores acceptance.problems, and never checks rec.slices for Unemitted entries, allowing corrupted markdown or a typoed slice heading to silently bypass the remainder-checked close guard and close a stream plan with pending slices. Similarly, plan_to_goal ignores parse_work_list().problems instead of failing closed like plan_emit (Rule 17 / I8 / I10).",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T17:07:24.728Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T17:07:24.728Z",
+      "updated_at": "2026-12-05T17:07:24.728Z"
+    },
+    {
+      "id": "FIND-0004",
+      "type": "finding",
+      "title": "Missing tests for plan_emit unconfirmed-outcome refusal (--slice and all-or-nothing --all) and dropped/deferred/out-of-range --slice refusals; unused O-UNCONF fixture (crates/ro-core/tests/batch_2b_slice_3_properties.rs:401-684). Effort to fix: Trivial (~10 min; add assertions covering O-UNCONF on plan_emit --slice/--all and dropped/deferred/out-of-range slices).",
+      "status": "pending",
+      "attributes": {
+        "classification": "verification_failure",
+        "blocking": true,
+        "summary": "Missing tests for plan_emit unconfirmed-outcome refusal (--slice and all-or-nothing --all) and dropped/deferred/out-of-range --slice refusals; unused O-UNCONF fixture (crates/ro-core/tests/batch_2b_slice_3_properties.rs:401-684). Effort to fix: Trivial (~10 min; add assertions covering O-UNCONF on plan_emit --slice/--all and dropped/deferred/out-of-range slices).",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0002",
+          "SC-0003"
+        ],
+        "blocking_claim": {
+          "reason": "Blocks SC-0002 and SC-0003: batch_2b_slice_3_properties.rs defines unconfirmed outcome O-UNCONF on line 401 and never uses it. No test exercises plan_emit (--slice or --all) refusing an unconfirmed outcome with invalid_state_transition and zero goals created, nor plan_emit --slice refusing a dropped, deferred, or out-of-range slice; removing those guards in plan_emit would fail zero tests.",
+          "stance": "blocking",
+          "computed": "blocking",
+          "agreement": "agreed",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T17:07:31.274Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T17:07:31.274Z",
+      "updated_at": "2026-12-05T17:07:31.274Z"
+    },
+    {
+      "id": "FIND-0005",
+      "type": "finding",
+      "title": "Minor parity/hygiene edges: without_work_row_owners strips invalid slice 0 unlike gdd 32.1.3 (plan_md.rs:435-448, 558-566); reopen_plan_slices_for_cancelled_goal leaves > Status: closed in markdown when reopening a closed plan (slice3.rs:2478-2484); CLI idea capture with invalid inline --assumption writes the idea before failing (commands.rs:668-688). Effort to fix: Trivial (~10 min; 3 small edits + tests).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Minor parity/hygiene edges: without_work_row_owners strips invalid slice 0 unlike gdd 32.1.3 (plan_md.rs:435-448, 558-566); reopen_plan_slices_for_cancelled_goal leaves > Status: closed in markdown when reopening a closed plan (slice3.rs:2478-2484); CLI idea capture with invalid inline --assumption writes the idea before failing (commands.rs:668-688). Effort to fix: Trivial (~10 min; 3 small edits + tests).",
+        "subject_id": "WORK-0002",
+        "affected_node_ids": [
+          "SC-0002"
+        ],
+        "blocking_claim": {
+          "reason": "Non-blocking on SC-0002: valid Slice 3 workflows and all gdd 32.1.3 planApprovalDigest vectors pass, slice 0 is already rejected as unreadable by parse_work_list, headers_match_metadata checks preserves/retires rather than Status, and invalid inline capture flags still exit non-zero, but tightening these three edges avoids subtle drift and partial writes.",
+          "stance": "non_blocking",
+          "computed": "blocking",
+          "agreement": "overridden",
+          "producer": {
+            "run_id": "EVT-000015",
+            "role": "advisor",
+            "rung": {
+              "provider": "gemini",
+              "model": "gemini-4-neon-high",
+              "reasoning": "high"
+            }
+          },
+          "at": "2026-12-05T17:07:40.928Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T17:07:40.928Z",
+      "updated_at": "2026-12-05T17:07:40.928Z"
     }
   ],
   "edges": [
@@ -483,12 +666,78 @@
       "target": "GOAL-2026-12-batch-2b-slice-3-durable-idea-three",
       "relation": "verifies",
       "created_at": "2026-12-05T16:57:43.411Z"
+    },
+    {
+      "source": "EVD-0003",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:06:35.299Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0001",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T17:06:35.299Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T17:07:07.462Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T17:07:07.462Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0002",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T17:07:07.462Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T17:07:24.728Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T17:07:24.728Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0003",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T17:07:24.728Z"
+    },
+    {
+      "source": "WORK-0002",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T17:07:31.274Z"
+    },
+    {
+      "source": "SC-0002",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T17:07:31.274Z"
+    },
+    {
+      "source": "SC-0003",
+      "target": "FIND-0004",
+      "relation": "blocked_by",
+      "created_at": "2026-12-05T17:07:31.274Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 3,
-    "FIND": 1,
+    "EVD": 4,
+    "FIND": 6,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
