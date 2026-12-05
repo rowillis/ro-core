@@ -531,6 +531,74 @@ fn assessment_report_for_force_invalidated_proposal_is_approval_stale() {
     assert_eq!(err.code_str(), "approval_stale", "{err:?}");
 }
 
+// governs: B-21f4df25
+#[test]
+fn bound_amend_is_stale_when_context_changes_after_resolve() {
+    for remark_first in [false, true] {
+        let (_d, home, eng) = setup(&["GOAL-1"]);
+        let dec = request(&eng, "GOAL-1", Some("material_intent_change"), None).unwrap();
+        let prop = eng
+            .decide_propose(ProposeInput {
+                goal_id: "GOAL-1",
+                decision_id: &dec.id,
+                recommend: "change",
+                rationale: "keeps the outcome",
+                actor: "proposer",
+                escalation: Some(EscalationInput {
+                    action: Some("goal_amend"),
+                    subject: Some("GOAL-1"),
+                    new_outcome: None,
+                    new_criteria: vec!["Bound criterion".to_string()],
+                }),
+            })
+            .unwrap();
+        let brief = eng.proposal_assess_brief("GOAL-1", &prop.id, "runner").unwrap();
+        let pass = eng
+            .proposal_assess_record(
+                "GOAL-1",
+                &prop.id,
+                &frame(&brief.request_id, &brief.brief_sha256, "advisor", "pass", true, "change"),
+            )
+            .unwrap();
+        eng.decide_resolve_with_assessment("GOAL-1", &dec.id, "change", "", "agent", &prop.id, &pass.id)
+            .unwrap();
+        // A CON-01 amend changes the criteria between resolve and the bound amend.
+        eng.goal_amend(GoalAmendInput {
+            goal_id: "GOAL-1",
+            outcome: None,
+            criteria: vec!["Intervening criterion".to_string()],
+            decision_id: None,
+            proposal_id: None,
+            actor: "lead",
+            home_dir: Some(home.path()),
+            approval: human(),
+        })
+        .unwrap();
+        if remark_first {
+            // Reassess must re-mark the consumed, unspent receipt.
+            let hit = eng.decide_reassess(Some("GOAL-1"), None, false, "agent").unwrap();
+            assert!(hit.iter().any(|v| v["id"] == pass.id.as_str()), "{hit:?}");
+            assert!(eng.goal_get("GOAL-1").unwrap().detail.assessments[0].stale);
+        }
+        let err = eng
+            .goal_amend(GoalAmendInput {
+                goal_id: "GOAL-1",
+                outcome: None,
+                criteria: vec![],
+                decision_id: Some(&dec.id),
+                proposal_id: Some(&prop.id),
+                actor: "agent",
+                home_dir: None,
+                approval: None,
+            })
+            .unwrap_err();
+        assert_eq!(err.code_str(), "approval_stale", "{err:?}");
+        let view = eng.goal_get("GOAL-1").unwrap();
+        assert!(!view.detail.criteria.iter().any(|c| c.statement == "Bound criterion"));
+        assert!(!view.detail.proposals[0].authorization_consumed);
+    }
+}
+
 #[test]
 fn goal_amend_human_route_validates_outcomes_and_flags() {
     let (_d, home, eng) = setup(&["GOAL-1"]);

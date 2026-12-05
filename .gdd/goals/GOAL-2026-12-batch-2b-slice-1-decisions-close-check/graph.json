@@ -2208,7 +2208,7 @@
       "id": "FIND-0011",
       "type": "finding",
       "title": "goal amend --decision --proposal never recomputes decision_context_digest. check_bound_authorization only reads the stored stale flag (engine.rs:7000), and decide reassess never re-marks consumed receipts (engine.rs:4936). If the goal's outcome or criteria change between decide resolve and goal amend, through another bound amendment or a CON-01 amend, the now-stale authorization still applies its payload.",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -2244,10 +2244,20 @@
           "producer": null,
           "at": "2026-12-05T04:40:15.334Z",
           "by": "controller"
-        }
+        },
+        "adjudication": {
+          "disposition": "fixed",
+          "rationale": "check_bound_authorization now recomputes decision_context_digest against live goal state and refuses with approval_stale when it differs from the assessment or proposal digest; decide reassess now also re-marks consumed receipts whose bound authorization is unspent when the context changed. Regression test bound_amend_is_stale_when_context_changes_after_resolve added.",
+          "evidence": [
+            "EVD-0038"
+          ],
+          "actor": "controller",
+          "recorded_at": "2026-12-05T04:46:44.392Z"
+        },
+        "resolution": "check_bound_authorization now recomputes decision_context_digest against live goal state and refuses with approval_stale when it differs from the assessment or proposal digest; decide reassess now also re-marks consumed receipts whose bound authorization is unspent when the context changed. Regression test bound_amend_is_stale_when_context_changes_after_resolve added."
       },
       "created_at": "2026-12-05T04:40:15.334Z",
-      "updated_at": "2026-12-05T04:40:15.334Z"
+      "updated_at": "2026-12-05T04:46:44.392Z"
     },
     {
       "id": "FIND-0012",
@@ -2431,6 +2441,23 @@
       },
       "created_at": "2026-12-05T04:44:26.780Z",
       "updated_at": "2026-12-05T04:44:26.780Z"
+    },
+    {
+      "id": "EVD-0038",
+      "type": "evidence",
+      "title": "test pass for FIND-0011",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0011",
+        "fingerprint": "26816ed5dd937b371ec51e0c561778a1e27e02ea420c0ebea9a6cf5cdaf96277",
+        "summary": "cargo test -p ro-core --lib batch_2b_slice_1: 22 passed incl. new bound_amend_is_stale_when_context_changes_after_resolve (fails with the digest check disabled: bound amend applied; passes with it, with and without a prior decide reassess).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:46:37.517Z",
+      "updated_at": "2026-12-05T04:46:37.517Z"
     }
   ],
   "edges": [
@@ -2871,11 +2898,17 @@
       "target": "FIND-0010",
       "relation": "verifies",
       "created_at": "2026-12-05T04:44:26.780Z"
+    },
+    {
+      "source": "EVD-0038",
+      "target": "FIND-0011",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:46:37.517Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 38,
+    "EVD": 39,
     "FIND": 15,
     "DEC": 1,
     "RISK": 1,

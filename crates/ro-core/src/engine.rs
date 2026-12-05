@@ -4937,14 +4937,28 @@ impl<'a> RoEngine<'a> {
                 .collect();
             let now = now_iso8601(self.clock);
             let mut stale_props: BTreeSet<String> = BTreeSet::new();
+            let spent_auth: BTreeSet<String> = detail
+                .proposals
+                .iter()
+                .filter(|p| p.authorization_consumed)
+                .map(|p| p.id.clone())
+                .collect();
             for a in detail.assessments.iter_mut() {
-                if a.verdict != AssessmentVerdict::Pass || a.consumed || a.stale {
+                if a.verdict != AssessmentVerdict::Pass || a.stale {
+                    continue;
+                }
+                // A consumed receipt still backs an unspent bound authorization; only a changed
+                // context re-marks it (never `force`), and a spent authorization has nothing to protect.
+                if a.consumed && spent_auth.contains(&a.proposal_id) {
                     continue;
                 }
                 if decision_id.is_some_and(|d| d != a.decision_id) {
                     continue;
                 }
                 let changed = digests.get(&a.decision_id) != Some(&a.context_digest);
+                if a.consumed && !changed {
+                    continue;
+                }
                 if changed || force {
                     a.stale = true;
                     a.updated_at = now.clone();
@@ -5057,7 +5071,7 @@ impl<'a> RoEngine<'a> {
         let (new_outcome, new_criteria) = if via_decision {
             let dec_id = input.decision_id.expect("checked");
             let prop_id = input.proposal_id.expect("checked");
-            let payload = check_bound_authorization(&detail, goal_id, dec_id, prop_id, EscalationAction::GoalAmend, goal_id)?;
+            let payload = check_bound_authorization(&goal, &detail, goal_id, dec_id, prop_id, EscalationAction::GoalAmend, goal_id)?;
             if let Some(o) = payload.new_outcome.as_deref() {
                 self.require_confirmed_outcome(o)?;
             }
@@ -6964,6 +6978,7 @@ pub fn is_in_flight(status: GoalStatus) -> bool {
 
 /// Verifies a resolved, consumed, bound, single-use outcome-preserving authorization and returns its payload.
 fn check_bound_authorization<'d>(
+    goal: &GoalRecord,
     detail: &'d GoalDetail,
     goal_id: &str,
     decision_id: &str,
@@ -7004,6 +7019,14 @@ fn check_bound_authorization<'d>(
     }
     if a.stale {
         return Err(CoreError::ApprovalStale { detail: format!("assessment {assessment_id} is stale") });
+    }
+    // The stored stale flag only reflects the last `decide reassess`; recompute against live state
+    // so an outcome/criteria change after `decide resolve` voids the authorization.
+    let current = decision_context_digest(goal, detail, dec);
+    if current != a.context_digest || current != prop.context_digest {
+        return Err(CoreError::ApprovalStale {
+            detail: format!("assessment {assessment_id} context digest no longer matches current state"),
+        });
     }
     if !a.consumed {
         return Err(refuse(format!("assessment {assessment_id} was not consumed by resolving {decision_id}")));
