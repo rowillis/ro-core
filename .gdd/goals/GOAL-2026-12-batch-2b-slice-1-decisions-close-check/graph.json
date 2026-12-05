@@ -1020,7 +1020,7 @@
       "id": "FIND-0008",
       "type": "finding",
       "title": "ro status no longer swallows read errors, but no test fails without that change: nothing feeds status a corrupt, missing or locked store and checks for schema_violation, io_error or lock_contention_timeout",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -1045,10 +1045,28 @@
           },
           "at": "2026-12-05T04:20:49.811Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Status now reads each listed goal's detail.json strictly (read_goal_detail_strict_in), so a missing file gives io_error instead of an empty detail; corrupt gives schema_violation. Added ro-core tests for schema_violation, io_error (missing, unreadable) and lock_contention_timeout, plus a CLI e2e status test."
       },
       "created_at": "2026-12-05T04:20:49.811Z",
-      "updated_at": "2026-12-05T04:20:49.811Z"
+      "updated_at": "2026-12-05T04:26:21.353Z"
+    },
+    {
+      "id": "EVD-0014",
+      "type": "evidence",
+      "title": "test pass for FIND-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0008",
+        "fingerprint": "45a5f73fd95bea8a5999c50d2de2dbdff5ecfa33f656eba4463b2f0acff51213",
+        "summary": "cargo test --offline -p ro-core -p ro-cli -p ro-integration-tests all pass: 4 new ro-core status_refuses_* tests (schema_violation, io_error missing/unreadable detail.json, lock_contention_timeout) and ro_cli_e2e find0008 test. Mutation check: lenient detail read makes the missing-detail test fail.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:26:17.588Z",
+      "updated_at": "2026-12-05T04:26:17.588Z"
     }
   ],
   "edges": [
@@ -1311,15 +1329,15 @@
       "created_at": "2026-12-05T04:20:49.185Z"
     },
     {
-      "source": "SC-0005",
+      "source": "EVD-0014",
       "target": "FIND-0008",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T04:20:49.811Z"
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:26:17.588Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 14,
+    "EVD": 15,
     "FIND": 9,
     "DEC": 1,
     "RISK": 1,

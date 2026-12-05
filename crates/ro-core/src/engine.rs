@@ -214,7 +214,7 @@ impl<'a> RoEngine<'a> {
         for g in &active_goals {
             // governs: B-0bf8e637 — non-swallowing: corrupt or unreadable detail fails closed.
             {
-                let detail = read_goal_detail_in(self.store.ro_dir(), &g.goal_id)?;
+                let detail = read_goal_detail_strict_in(self.store.ro_dir(), &g.goal_id)?;
                 open_work_items += detail
                     .work_items
                     .iter()
@@ -5789,6 +5789,15 @@ fn read_goal_detail_in(ro_dir: &Path, goal_id: &str) -> Result<GoalDetail, CoreE
     if !path.is_file() {
         return Ok(GoalDetail::new(goal_id));
     }
+    Ok(read_json(&path)?)
+}
+
+/// Reads a listed goal's `detail.json` without the lenient empty-detail fallback: a missing
+/// file surfaces as `io_error` and corrupt JSON as `schema_violation`.
+// governs: B-0bf8e637
+fn read_goal_detail_strict_in(ro_dir: &Path, goal_id: &str) -> Result<GoalDetail, CoreError> {
+    validate_safe_id("goal_id", goal_id)?;
+    let path = ro_dir.join("goals").join(goal_id).join("detail.json");
     Ok(read_json(&path)?)
 }
 

@@ -839,3 +839,55 @@ fn close_requires_criterion_evidence() {
     assert_eq!(err.code_str(), "close_gate_refused");
     assert!(err.reasons().iter().any(|r| r.contains("criterion SC-0001")), "{:?}", err.reasons());
 }
+
+// FIND-0008 / SC-0005: `status` fails closed with structured codes instead of swallowing errors.
+#[test]
+fn status_refuses_corrupt_detail_with_schema_violation() {
+    let (_d, _home, eng) = setup(&["GOAL-1"]);
+    let detail = eng.store().ro_dir().join("goals").join("GOAL-1").join("detail.json");
+    fs::write(&detail, "{ this is not json").unwrap();
+    for goal in [None, Some("GOAL-1")] {
+        let err = eng.status(goal).unwrap_err();
+        assert_eq!(err.code_str(), "schema_violation", "goal={goal:?}");
+    }
+}
+
+#[test]
+fn status_refuses_missing_detail_with_io_error() {
+    let (_d, _home, eng) = setup(&["GOAL-1"]);
+    let detail = eng.store().ro_dir().join("goals").join("GOAL-1").join("detail.json");
+    fs::remove_file(&detail).unwrap();
+    for goal in [None, Some("GOAL-1")] {
+        let err = eng.status(goal).unwrap_err();
+        assert_eq!(err.code_str(), "io_error", "goal={goal:?}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn status_refuses_unreadable_detail_with_io_error() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_d, _home, eng) = setup(&["GOAL-1"]);
+    let detail = eng.store().ro_dir().join("goals").join("GOAL-1").join("detail.json");
+    fs::set_permissions(&detail, fs::Permissions::from_mode(0o000)).unwrap();
+    let readable = fs::read(&detail).is_ok(); // running as root ignores mode bits
+    let result = eng.status(None);
+    fs::set_permissions(&detail, fs::Permissions::from_mode(0o644)).unwrap();
+    if readable {
+        return;
+    }
+    assert_eq!(result.unwrap_err().code_str(), "io_error");
+}
+
+#[test]
+fn status_refuses_held_store_lock_with_lock_contention_timeout() {
+    // `status` reaches the store through `RoEngine::open`, which takes `.store.lock` exclusively.
+    let (dir, _home, eng) = setup(&["GOAL-1"]);
+    let guard = eng.store().lock_exclusive(std::time::Duration::from_secs(1)).unwrap();
+    let err = RoEngine::open(dir.path(), &CLOCK)
+        .err()
+        .expect("open must time out under a held lock");
+    assert_eq!(err.code_str(), "lock_contention_timeout");
+    drop(guard);
+    assert!(RoEngine::open(dir.path(), &CLOCK).unwrap().status(None).is_ok());
+}

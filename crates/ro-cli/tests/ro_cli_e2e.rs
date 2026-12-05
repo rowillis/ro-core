@@ -7202,6 +7202,64 @@ fn batch_2a_debt_cleanup_leading_space_subdir_e2e() {
 }
 
 // verifies: B-0bf8e637
+// FIND-0008 / SC-0005: `ro status` exits non-zero with a structured code on a corrupt or missing
+// canonical store file instead of swallowing the read error.
+#[test]
+fn find0008_status_refuses_corrupt_or_missing_store_files_with_structured_codes() {
+    let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let ws = dir.path();
+    let h = home.path();
+
+    assert_ok_json(&run_ro(ws, h, &["init", "--name", "f8", "--repo-id", "repo-f8", "--json"]), "init");
+    assert_ok_json(&run_ro(ws, h, &["area", "add", "--id", "A-1", "--name", "Area 1", "--json"]), "area add");
+    assert_ok_json(
+        &run_ro(ws, h, &["outcome", "add", "--id", "O-1", "--statement", "Outcome 1", "--area", "A-1", "--json"]),
+        "outcome add",
+    );
+    assert_ok_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "goal", "create", "--id", "GOAL-1", "--title", "F8", "--outcome", "O-1", "--provenance",
+                "unlinked", "--owner", "rodney", "--break-glass-reason", "f8", "--criterion", "C1", "--json",
+            ],
+        ),
+        "goal create",
+    );
+    assert_ok_json(&run_ro(ws, h, &["status", "--json"]), "status healthy");
+    assert_ok_json(&run_ro(ws, h, &["status", "--goal", "GOAL-1", "--json"]), "status goal healthy");
+
+    let goal_dir = ws.join(".ro").join("goals").join("GOAL-1");
+    let detail = goal_dir.join("detail.json");
+    let events = goal_dir.join("events.jsonl");
+    let detail_good = fs::read(&detail).unwrap();
+    let events_good = fs::read(&events).unwrap();
+
+    // Corrupt detail.json -> schema_violation (with and without --goal).
+    fs::write(&detail, b"{ not json").unwrap();
+    assert_err_json(&run_ro(ws, h, &["status", "--json"]), "schema_violation", "status corrupt detail");
+    assert_err_json(
+        &run_ro(ws, h, &["status", "--goal", "GOAL-1", "--json"]),
+        "schema_violation",
+        "status --goal corrupt detail",
+    );
+
+    // Missing detail.json -> io_error.
+    fs::remove_file(&detail).unwrap();
+    assert_err_json(&run_ro(ws, h, &["status", "--json"]), "io_error", "status missing detail");
+    fs::write(&detail, &detail_good).unwrap();
+
+    // Corrupt events.jsonl: the acceptance-report half of `status --goal` must refuse, not omit.
+    fs::write(&events, b"{ not json\n").unwrap();
+    let out = run_ro(ws, h, &["status", "--goal", "GOAL-1", "--json"]);
+    assert!(!out.status.success(), "status --goal must not succeed with corrupt events.jsonl");
+    fs::write(&events, &events_good).unwrap();
+    assert_ok_json(&run_ro(ws, h, &["status", "--goal", "GOAL-1", "--json"]), "status restored");
+}
+
+// verifies: B-0bf8e637
 #[test]
 fn staged_ro_bin_concurrent_spawn_no_etxtbsy_property() {
     use std::collections::BTreeSet;
