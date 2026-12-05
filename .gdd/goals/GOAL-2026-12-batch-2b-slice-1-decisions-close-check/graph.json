@@ -17,222 +17,222 @@
       "id": "SC-0001",
       "type": "success_criterion",
       "title": "`ro decide request --goal <G> --question <TEXT> (--option <OPT>... | --options <OPT>...) [--trigger <TRIGGER>] [--human true|false | --no-human | --requires-human]` creates a pending decision with at least two distinct non-empty options (refusing fewer than two distinct options, empty options, or duplicate options with `invalid_argument`; `--option`/`--options` are repeatable multi-value flags without comma splitting so commas inside option text remain intact; conflicting human flags such as `--requires-human` alongside `--no-human` or `--human false`, `--human true` alongside `--no-human`, or mixing `--option` with `--options` refuse with `invalid_argument`, while unrecognized flags such as `--choice` refuse as unrecognized options); `--trigger` accepts `gdd 32.1.3`'s exact 7 closed `HUMAN_TRIGGERS`, partitioned into 4 reserved person-tier triggers (`destructive_or_irreversible_effect`, `trust_boundary_or_regulated_data_change`, `breaking_contract_or_high_blast_radius_migration`, `authority_expansion_or_external_commitment` — forcing `requires_human = true` and refusing `--no-human`/`--no-human=true`/`--human false` with `human_approval_required`) and 3 non-reserved assessment-tier triggers (`material_intent_change`, `risk_acceptance_or_control_waiver`, `high_consequence_unresolved_ambiguity` — defaulting to `requires_human = false` unless explicitly escalated with `--requires-human`/`--human true`/`--no-human=false`), while omitting `--trigger` preserves existing `ro` CLI defaults (`requires_human = true` by default, or `false` when `--no-human`/`--no-human=true`/`--human false` is explicitly passed), and any unrecognized `--trigger` refuses with `invalid_argument`.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro decide request --goal <G> --question <TEXT> (--option <OPT>... | --options <OPT>...) [--trigger <TRIGGER>] [--human true|false | --no-human | --requires-human]` creates a pending decision with at least two distinct non-empty options (refusing fewer than two distinct options, empty options, or duplicate options with `invalid_argument`; `--option`/`--options` are repeatable multi-value flags without comma splitting so commas inside option text remain intact; conflicting human flags such as `--requires-human` alongside `--no-human` or `--human false`, `--human true` alongside `--no-human`, or mixing `--option` with `--options` refuse with `invalid_argument`, while unrecognized flags such as `--choice` refuse as unrecognized options); `--trigger` accepts `gdd 32.1.3`'s exact 7 closed `HUMAN_TRIGGERS`, partitioned into 4 reserved person-tier triggers (`destructive_or_irreversible_effect`, `trust_boundary_or_regulated_data_change`, `breaking_contract_or_high_blast_radius_migration`, `authority_expansion_or_external_commitment` — forcing `requires_human = true` and refusing `--no-human`/`--no-human=true`/`--human false` with `human_approval_required`) and 3 non-reserved assessment-tier triggers (`material_intent_change`, `risk_acceptance_or_control_waiver`, `high_consequence_unresolved_ambiguity` — defaulting to `requires_human = false` unless explicitly escalated with `--requires-human`/`--human true`/`--no-human=false`), while omitting `--trigger` preserves existing `ro` CLI defaults (`requires_human = true` by default, or `false` when `--no-human`/`--no-human=true`/`--human false` is explicitly passed), and any unrecognized `--trigger` refuses with `invalid_argument`."
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:25.506Z"
     },
     {
       "id": "SC-0002",
       "type": "success_criterion",
       "title": "`ro decide propose --goal <G> --decision <DEC-ID> --recommend <OPT> --rationale <TEXT> --actor <WHO> [--action goal_amend|behavior_retire|work_waive|finding_waive --subject <SUBJ-ID>] [--new-outcome <O-ID>] [--new-criterion <TEXT>...]` records an immutable proposal (author actor `<WHO>`, non-empty normalized `rationale`, captured `context_digest` = `sha256:<hex>` over UTF-8 `JSON.stringify([decision_id, decision_options, goal_outcome_id, goal_criteria])` (fixed 4-element JSON array preserving recorded option and criterion order with Unicode NFC and `\\r\\n -> \\n` normalization matching `planApprovalDigest`), optional canonical `escalation: {action, subject, payload}` where `payload` is `{new_outcome, new_criteria, rationale}` binding `new_outcome`/`new_criteria` on `goal_amend` and binding trimmed NFC `rationale` on `behavior_retire`/`work_waive`/`finding_waive`, and `authorization_consumed: false`) against a pending decision (`invalid_argument` if `<OPT>` is invalid or `--action`/`--subject` are inconsistent, `invalid_state_transition` if already resolved); `ro proposal assess --goal <G> --proposal <PROP-NNNN> [--brief-only | --mode ladder | --report <PATH>]` persists fresh `request_id`, `brief_sha256`, and `context_digest` before assessment (with `--mode ladder`, also the default when neither `--brief-only` nor `--report` is passed, dispatching `.ro/models.json`'s `advisor` role ladder under `CON-04`, and refusing any unrecognized `--mode` with `invalid_argument`), accepts framed `ro-proposal-assessment/1` output (`RO_PROPOSAL_ASSESSMENT_BEGIN`..`RO_PROPOSAL_ASSESSMENT_END` JSON bound to unconsumed `request_id` and matching `brief_sha256` with `assessor_actor != proposal.actor`, `approval_self_forbidden` if equal, `invalid_argument` on missing/mismatched binding, leaving `ro-adversarial/1` `RO_REPORT_BEGIN`/`RO_REPORT_END` unchanged), on `verdict: \"pass\"` + `outcome_preserving: true` + matching `recommended_option` issues a single-use unconsumed receipt `PASS-NNNN`, and on `verdict: \"fail\"`, `outcome_preserving: false`, or option mismatch records `FAIL-NNNN`, marks `<PROP-NNNN>` `assessment_failed` (ineligible for `decide resolve`), and escalates `<DEC-ID>` to `requires_human = true` (moving an `Active` goal to `AwaitingHuman` while preserving `Paused`/`Blocked`); `ro decide resolve --goal <G> --id <DEC-ID> (--option <OPT> | --choice <OPT>)` refuses mixed `--option`+`--choice` (`invalid_argument`), refuses when `requires_human == true` (`human_approval_required`), and requires either a non-stale matching unconsumed `PASS-NNNN` receipt (`--proposal` + `--assessment`, atomically setting `PASS-NNNN.consumed = true` and recording `<DEC-ID>` as `Resolved` via `<PROP-NNNN>` + `<PASS-NNNN>`, while leaving `<PROP-NNNN>.authorization_consumed = false` until any follow-on escalated action executes) or live `CON-01` human proof; `ro decide answer --goal <G> --id <DEC-ID> (--option <OPT> | --choice <OPT>)` resolves human-gated decisions with `CON-01` proof; and `ro decide reassess [--goal <G>] [--id <DEC-ID>] [--force]` treats a pending proposal or unconsumed receipt as stale whenever the recomputed `context_digest` differs from its recorded `context_digest`, invalidating stale entries cleanly (and when `--force` is passed, invalidating even non-stale pending proposals and unconsumed receipts within the target `--goal`/`--id` scope so `--force` triggers fresh proposal/assessment and returns `approval_stale` on reuse/resolve).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro decide propose --goal <G> --decision <DEC-ID> --recommend <OPT> --rationale <TEXT> --actor <WHO> [--action goal_amend|behavior_retire|work_waive|finding_waive --subject <SUBJ-ID>] [--new-outcome <O-ID>] [--new-criterion <TEXT>...]` records an immutable proposal (author actor `<WHO>`, non-empty normalized `rationale`, captured `context_digest` = `sha256:<hex>` over UTF-8 `JSON.stringify([decision_id, decision_options, goal_outcome_id, goal_criteria])` (fixed 4-element JSON array preserving recorded option and criterion order with Unicode NFC and `\\r\\n -> \\n` normalization matching `planApprovalDigest`), optional canonical `escalation: {action, subject, payload}` where `payload` is `{new_outcome, new_criteria, rationale}` binding `new_outcome`/`new_criteria` on `goal_amend` and binding trimmed NFC `rationale` on `behavior_retire`/`work_waive`/`finding_waive`, and `authorization_consumed: false`) against a pending decision (`invalid_argument` if `<OPT>` is invalid or `--action`/`--subject` are inconsistent, `invalid_state_transition` if already resolved); `ro proposal assess --goal <G> --proposal <PROP-NNNN> [--brief-only | --mode ladder | --report <PATH>]` persists fresh `request_id`, `brief_sha256`, and `context_digest` before assessment (with `--mode ladder`, also the default when neither `--brief-only` nor `--report` is passed, dispatching `.ro/models.json`'s `advisor` role ladder under `CON-04`, and refusing any unrecognized `--mode` with `invalid_argument`), accepts framed `ro-proposal-assessment/1` output (`RO_PROPOSAL_ASSESSMENT_BEGIN`..`RO_PROPOSAL_ASSESSMENT_END` JSON bound to unconsumed `request_id` and matching `brief_sha256` with `assessor_actor != proposal.actor`, `approval_self_forbidden` if equal, `invalid_argument` on missing/mismatched binding, leaving `ro-adversarial/1` `RO_REPORT_BEGIN`/`RO_REPORT_END` unchanged), on `verdict: \"pass\"` + `outcome_preserving: true` + matching `recommended_option` issues a single-use unconsumed receipt `PASS-NNNN`, and on `verdict: \"fail\"`, `outcome_preserving: false`, or option mismatch records `FAIL-NNNN`, marks `<PROP-NNNN>` `assessment_failed` (ineligible for `decide resolve`), and escalates `<DEC-ID>` to `requires_human = true` (moving an `Active` goal to `AwaitingHuman` while preserving `Paused`/`Blocked`); `ro decide resolve --goal <G> --id <DEC-ID> (--option <OPT> | --choice <OPT>)` refuses mixed `--option`+`--choice` (`invalid_argument`), refuses when `requires_human == true` (`human_approval_required`), and requires either a non-stale matching unconsumed `PASS-NNNN` receipt (`--proposal` + `--assessment`, atomically setting `PASS-NNNN.consumed = true` and recording `<DEC-ID>` as `Resolved` via `<PROP-NNNN>` + `<PASS-NNNN>`, while leaving `<PROP-NNNN>.authorization_consumed = false` until any follow-on escalated action executes) or live `CON-01` human proof; `ro decide answer --goal <G> --id <DEC-ID> (--option <OPT> | --choice <OPT>)` resolves human-gated decisions with `CON-01` proof; and `ro decide reassess [--goal <G>] [--id <DEC-ID>] [--force]` treats a pending proposal or unconsumed receipt as stale whenever the recomputed `context_digest` differs from its recorded `context_digest`, invalidating stale entries cleanly (and when `--force` is passed, invalidating even non-stale pending proposals and unconsumed receipts within the target `--goal`/`--id` scope so `--force` triggers fresh proposal/assessment and returns `approval_stale` on reuse/resolve)."
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:25.506Z"
     },
     {
       "id": "SC-0003",
       "type": "success_criterion",
       "title": "`ro goal amend --goal <G> [--outcome <O-ID> | --criterion <TEXT>... | --criteria <TEXT>... | --decision <DEC-ID> --proposal <PROP-NNNN>]` accepts repeatable non-comma-splitting `--criterion`/`--criteria`, validates confirmed `<O-ID>` outcomes, and restricts outcome/scope edits to either live `CON-01` human proof OR a resolved non-reserved outcome-preserving decision (`--decision` + `--proposal`) where: (i) `<DEC-ID>` under `--goal <G>` is `Resolved` via `<PROP-NNNN>`, (ii) `<PROP-NNNN>`'s `PASS-*` receipt was consumed by that decision resolution (`consumed == true`, non-stale, and bound to `<DEC-ID>`/`<PROP-NNNN>`), (iii) `<PROP-NNNN>`'s `escalation` binds `{action: goal_amend, subject: <G>}`, and (iv) `<PROP-NNNN>.authorization_consumed == false` — applying the updated outcome/criteria strictly from `<PROP-NNNN>`'s `escalation.payload.new_outcome` / `escalation.payload.new_criteria` and atomically marking `<PROP-NNNN>.authorization_consumed = true` (refusing reuse with `approval_stale` and mismatch/unresolved state with `human_approval_required`).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro goal amend --goal <G> [--outcome <O-ID> | --criterion <TEXT>... | --criteria <TEXT>... | --decision <DEC-ID> --proposal <PROP-NNNN>]` accepts repeatable non-comma-splitting `--criterion`/`--criteria`, validates confirmed `<O-ID>` outcomes, and restricts outcome/scope edits to either live `CON-01` human proof OR a resolved non-reserved outcome-preserving decision (`--decision` + `--proposal`) where: (i) `<DEC-ID>` under `--goal <G>` is `Resolved` via `<PROP-NNNN>`, (ii) `<PROP-NNNN>`'s `PASS-*` receipt was consumed by that decision resolution (`consumed == true`, non-stale, and bound to `<DEC-ID>`/`<PROP-NNNN>`), (iii) `<PROP-NNNN>`'s `escalation` binds `{action: goal_amend, subject: <G>}`, and (iv) `<PROP-NNNN>.authorization_consumed == false` — applying the updated outcome/criteria strictly from `<PROP-NNNN>`'s `escalation.payload.new_outcome` / `escalation.payload.new_criteria` and atomically marking `<PROP-NNNN>.authorization_consumed = true` (refusing reuse with `approval_stale` and mismatch/unresolved state with `human_approval_required`)."
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:25.506Z"
     },
     {
       "id": "SC-0004",
       "type": "success_criterion",
       "title": "`ro close-check [--goal <G>] [--head <REV>] [--branch goal/<id>] [--source cli|hook|ci] [--json]` and `ro goal close --goal <G>` discover the target goal from `--goal`, `--branch` (must start with `goal/`, else `invalid_argument`), current git branch matching `^goal/(GOAL-[A-Za-z0-9._-]+)$`, or the `Ro-Goal: <GOAL-ID>` trailer on `REV` (`HEAD` default, failing closed if ambiguous or unrecognized `--source` -> `invalid_argument`); `close-check` judges `Active`, `Paused`, and `Satisfied` goals against `REV` (exiting `0` iff gates pass, else `1` with `close_gate_refused`), fails `Blocked` and `AwaitingHuman` goals with `close_gate_refused` (exit `1`, reporting a `\"status\"` issue) in every `--source` mode, and handles `Accepted` and `Cancelled` goals as `outcome: \"no_goal\"` (exit `0`) in `--source hook|ci` while refusing `invalid_state_transition` (exit `1`) in `--source cli`; `close-check` evaluates strictly read-only without creating locks, SQLite index files, or `.ro/close-attempts/` files — leaving workspace files, `.ro/`, git index, and git refs/`HEAD` untouched while returning `source` and `dry_run: true` in its report output — while `ro goal close` / `ro close` persist immutable non-clobbering `.ro/close-attempts/` receipts, transition ONLY `Active -> Satisfied`, and refuse `Paused` (as well as every other non-`Active` status) with `invalid_state_transition`; `close-check` exits `0` with `outcome: \"no_goal\"` in `--source hook|ci` when no eligible goal applies and skips the local targeted test-run receipt gate (reporting `gates.targeted_run: \"not_evaluated\"` since test runs are local to the clone that ran them), and in `--source cli` (default) + `ro goal close` verifies that targeted test runs and certification receipts match current `HEAD` commit SHA OR an ancestor commit whose entire diff to `HEAD` touches only `.ro/` paths (`close_gate_refused` on non-`.ro/` change or missing/inadmissible/stale criterion/constraint evidence).",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro close-check [--goal <G>] [--head <REV>] [--branch goal/<id>] [--source cli|hook|ci] [--json]` and `ro goal close --goal <G>` discover the target goal from `--goal`, `--branch` (must start with `goal/`, else `invalid_argument`), current git branch matching `^goal/(GOAL-[A-Za-z0-9._-]+)$`, or the `Ro-Goal: <GOAL-ID>` trailer on `REV` (`HEAD` default, failing closed if ambiguous or unrecognized `--source` -> `invalid_argument`); `close-check` judges `Active`, `Paused`, and `Satisfied` goals against `REV` (exiting `0` iff gates pass, else `1` with `close_gate_refused`), fails `Blocked` and `AwaitingHuman` goals with `close_gate_refused` (exit `1`, reporting a `\"status\"` issue) in every `--source` mode, and handles `Accepted` and `Cancelled` goals as `outcome: \"no_goal\"` (exit `0`) in `--source hook|ci` while refusing `invalid_state_transition` (exit `1`) in `--source cli`; `close-check` evaluates strictly read-only without creating locks, SQLite index files, or `.ro/close-attempts/` files — leaving workspace files, `.ro/`, git index, and git refs/`HEAD` untouched while returning `source` and `dry_run: true` in its report output — while `ro goal close` / `ro close` persist immutable non-clobbering `.ro/close-attempts/` receipts, transition ONLY `Active -> Satisfied`, and refuse `Paused` (as well as every other non-`Active` status) with `invalid_state_transition`; `close-check` exits `0` with `outcome: \"no_goal\"` in `--source hook|ci` when no eligible goal applies and skips the local targeted test-run receipt gate (reporting `gates.targeted_run: \"not_evaluated\"` since test runs are local to the clone that ran them), and in `--source cli` (default) + `ro goal close` verifies that targeted test runs and certification receipts match current `HEAD` commit SHA OR an ancestor commit whose entire diff to `HEAD` touches only `.ro/` paths (`close_gate_refused` on non-`.ro/` change or missing/inadmissible/stale criterion/constraint evidence)."
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:25.506Z"
     },
     {
       "id": "SC-0005",
       "type": "success_criterion",
       "title": "`ro status [--goal <G>] [--json]` refuses cleanly with non-zero exit and structured error codes (`schema_violation` on corrupt JSON/schema, `lock_contention_timeout` on lock contention, `io_error` on missing/unreadable canonical store files) instead of silently swallowing errors; `ro audit [--goal <G> | --all [--history]] [--json]` defaults when neither `--goal` nor `--all` is passed to auditing all non-terminal goals (`Active`/`Paused`/`Blocked`/`AwaitingHuman`/`Satisfied`, ordered by `goal_id`), evaluates a single target when `--goal <G>` is passed (preserving `{\"command\": \"audit\", \"report\": <goal-report>}` on pass and failing with `audit_failed` / exit `1` otherwise), evaluates all non-terminal goals (or all goals including terminal `Accepted`/`Cancelled` with `--history`) when `--all` is passed or both `--goal`/`--all` are omitted — emitting `{\"command\": \"audit\", \"ok\": bool, \"goals\": [<goal-report>...]}` sorted by `goal_id` (`goals: []`, `ok: true`, exit `0` when zero eligible goals exist; exiting `0` iff all audited goals pass, else `1`) — skips local test-run and certification receipt checks strictly on migrated closed goals (`status` in `{Satisfied, Accepted, Cancelled}` AND `migrated_from_gdd == true`, while continuing to enforce receipt checks on every native `ro` goal with `migrated_from_gdd == false`), refuses `invalid_argument` if both `--goal` and `--all` are passed together or if `--history` is passed without `--all` (bare `--history` or `--goal` + `--history`), and emits on each goal audit report object its existing fields (`goal_id`, `ok`, `issues`, `checked_paths`, `governed_behaviors`, `verified_behaviors`) alongside additive `status`, `passed` (equal to `ok`), and sorted deduplicated `blocker_categories` drawn strictly from the closed 9-value set `open_work`, `blocking_finding`, `pending_decision`, `missing_evidence`, `certification_missing`, `behavior_integrity`, `goal_integrity`, `test_missing`, and `deferred_runtime`; `ro next [--goal <G>] [--json]` follows Rows 1–19 of the priority table above (with additive `\"plan_slices_pending\": []` until Slice 3 introduces paired plan-slice ledgers) to populate both the preserved/additive action token (`failed`, `retry_work`, `record_evidence`, etc.) and the single concrete recommended CLI command string matching live goal, decision, work, test, evidence, and certification state.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro status [--goal <G>] [--json]` refuses cleanly with non-zero exit and structured error codes (`schema_violation` on corrupt JSON/schema, `lock_contention_timeout` on lock contention, `io_error` on missing/unreadable canonical store files) instead of silently swallowing errors; `ro audit [--goal <G> | --all [--history]] [--json]` defaults when neither `--goal` nor `--all` is passed to auditing all non-terminal goals (`Active`/`Paused`/`Blocked`/`AwaitingHuman`/`Satisfied`, ordered by `goal_id`), evaluates a single target when `--goal <G>` is passed (preserving `{\"command\": \"audit\", \"report\": <goal-report>}` on pass and failing with `audit_failed` / exit `1` otherwise), evaluates all non-terminal goals (or all goals including terminal `Accepted`/`Cancelled` with `--history`) when `--all` is passed or both `--goal`/`--all` are omitted — emitting `{\"command\": \"audit\", \"ok\": bool, \"goals\": [<goal-report>...]}` sorted by `goal_id` (`goals: []`, `ok: true`, exit `0` when zero eligible goals exist; exiting `0` iff all audited goals pass, else `1`) — skips local test-run and certification receipt checks strictly on migrated closed goals (`status` in `{Satisfied, Accepted, Cancelled}` AND `migrated_from_gdd == true`, while continuing to enforce receipt checks on every native `ro` goal with `migrated_from_gdd == false`), refuses `invalid_argument` if both `--goal` and `--all` are passed together or if `--history` is passed without `--all` (bare `--history` or `--goal` + `--history`), and emits on each goal audit report object its existing fields (`goal_id`, `ok`, `issues`, `checked_paths`, `governed_behaviors`, `verified_behaviors`) alongside additive `status`, `passed` (equal to `ok`), and sorted deduplicated `blocker_categories` drawn strictly from the closed 9-value set `open_work`, `blocking_finding`, `pending_decision`, `missing_evidence`, `certification_missing`, `behavior_integrity`, `goal_integrity`, `test_missing`, and `deferred_runtime`; `ro next [--goal <G>] [--json]` follows Rows 1–19 of the priority table above (with additive `\"plan_slices_pending\": []` until Slice 3 introduces paired plan-slice ledgers) to populate both the preserved/additive action token (`failed`, `retry_work`, `record_evidence`, etc.) and the single concrete recommended CLI command string matching live goal, decision, work, test, evidence, and certification state."
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:25.506Z"
     },
     {
       "id": "SC-0006",
       "type": "success_criterion",
       "title": "`ro goal pause --goal <G> --why <TEXT>` and `ro goal block --goal <G> --why <TEXT>` transition `Active` goals cleanly (`invalid_state_transition` otherwise); `ro goal resume --goal <G>` resumes `Paused`, `Blocked`, or orphan `AwaitingHuman` goals (those with zero pending human-required decisions) cleanly, entering `AwaitingHuman` if any pending human-required decision exists and `Active` otherwise; answering a pending human-required decision via `ro decide answer` transitions `AwaitingHuman` to `Active` only when zero pending human-required decisions remain while never leaving `Blocked` or `Paused` (and requesting a human-required decision while `Paused` or `Blocked` preserves `Paused`/`Blocked`); `ro goal cancel --goal <G> --why <TEXT> --approver ... --proof ...` cancels in-flight (`Active`/`Paused`/`Blocked`/`AwaitingHuman`) goals with `CON-01` proof, returns any non-resolved findings carried *into* `<G>` back to `Open` only on originating source goals that are in-flight (`Active`/`Paused`/`Blocked`/`AwaitingHuman`) while leaving already-closed (`Satisfied`/`Accepted`/`Cancelled`) source goals untouched (recording the unresolved-carry note on `<G>`'s cancellation event so `Satisfied`/`Accepted` digests remain immutable), and leaves any behavior-defect carry (`B-f8c74d39`, including findings carried onto a defect behavior or defect-remediation goal) in `Defect` status; `ro goal accept --goal <G> --reviewed <DIGEST> --approver ... --proof ...` transitions `Carried` findings on in-flight source goals whose linked target finding on `<G>` is `Resolved` to `Resolved` while leaving already-closed source goals untouched.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "`ro goal pause --goal <G> --why <TEXT>` and `ro goal block --goal <G> --why <TEXT>` transition `Active` goals cleanly (`invalid_state_transition` otherwise); `ro goal resume --goal <G>` resumes `Paused`, `Blocked`, or orphan `AwaitingHuman` goals (those with zero pending human-required decisions) cleanly, entering `AwaitingHuman` if any pending human-required decision exists and `Active` otherwise; answering a pending human-required decision via `ro decide answer` transitions `AwaitingHuman` to `Active` only when zero pending human-required decisions remain while never leaving `Blocked` or `Paused` (and requesting a human-required decision while `Paused` or `Blocked` preserves `Paused`/`Blocked`); `ro goal cancel --goal <G> --why <TEXT> --approver ... --proof ...` cancels in-flight (`Active`/`Paused`/`Blocked`/`AwaitingHuman`) goals with `CON-01` proof, returns any non-resolved findings carried *into* `<G>` back to `Open` only on originating source goals that are in-flight (`Active`/`Paused`/`Blocked`/`AwaitingHuman`) while leaving already-closed (`Satisfied`/`Accepted`/`Cancelled`) source goals untouched (recording the unresolved-carry note on `<G>`'s cancellation event so `Satisfied`/`Accepted` digests remain immutable), and leaves any behavior-defect carry (`B-f8c74d39`, including findings carried onto a defect behavior or defect-remediation goal) in `Defect` status; `ro goal accept --goal <G> --reviewed <DIGEST> --approver ... --proof ...` transitions `Carried` findings on in-flight source goals whose linked target finding on `<G>` is `Resolved` to `Resolved` while leaving already-closed source goals untouched."
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:25.506Z"
     },
     {
       "id": "SC-0007",
       "type": "success_criterion",
       "title": "Across arbitrary seeded decision (`< 2` distinct options refusal inclusive), assessment, close-check (`hook`/`ci`/`cli` across all 7 goal statuses + `goal close` `Paused` refusal), `ro next` (Rows 1–19 + additive `plan_slices_pending: []`), `ro audit --json` closed `blocker_categories` (verifying native closed goals `migrated_from_gdd == false` still enforce receipt checks while migrated closed goals `migrated_from_gdd == true` skip deferred runtime receipt checks), and goal lifecycle sequences, single-option decisions never persist, pending human-decision counts never fall below zero, `decide resolve` never exits `AwaitingHuman`/`Blocked`, failed assessments always escalate to `requires_human = true`, follow-on bound decision authorizations require resolved `PASS-*` consumption + `proposal.authorization_consumed == false` and remain strictly single-use, `ro close-check` leaves zero persistent changes to workspace files, `.ro/`, the git index, `refs/HEAD`, locks, or SQLite index files (leaving zero lingering temporary worktrees or metadata on every exit path), `.ro/`-only descendant standing holds, closed source goals stay immutable on cancel/accept, and behavior-defect carries stay in `Defect` status.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "Across arbitrary seeded decision (`< 2` distinct options refusal inclusive), assessment, close-check (`hook`/`ci`/`cli` across all 7 goal statuses + `goal close` `Paused` refusal), `ro next` (Rows 1–19 + additive `plan_slices_pending: []`), `ro audit --json` closed `blocker_categories` (verifying native closed goals `migrated_from_gdd == false` still enforce receipt checks while migrated closed goals `migrated_from_gdd == true` skip deferred runtime receipt checks), and goal lifecycle sequences, single-option decisions never persist, pending human-decision counts never fall below zero, `decide resolve` never exits `AwaitingHuman`/`Blocked`, failed assessments always escalate to `requires_human = true`, follow-on bound decision authorizations require resolved `PASS-*` consumption + `proposal.authorization_consumed == false` and remain strictly single-use, `ro close-check` leaves zero persistent changes to workspace files, `.ro/`, the git index, `refs/HEAD`, locks, or SQLite index files (leaving zero lingering temporary worktrees or metadata on every exit path), `.ro/`-only descendant standing holds, closed source goals stay immutable on cancel/accept, and behavior-defect carries stay in `Defect` status."
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:25.506Z"
     },
     {
       "id": "CON-0001",
       "type": "constraint",
       "title": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even when --json is passed.",
         "behavior_id": "B-0d3e225c"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:26.114Z"
     },
     {
       "id": "CON-0002",
       "type": "constraint",
       "title": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine::goal_create rejects duplicate goal identifiers with CoreError::GoalAlreadyExists without overwriting existing goal files.",
         "behavior_id": "B-21d2e70d"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:26.114Z"
     },
     {
       "id": "CON-0003",
       "type": "constraint",
       "title": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro review brief|run and ro certify brief|run (ladder and backwards-compatible command modes) exit non-zero with ok=false on fail verdicts and surface certification notes in BeforeYouAcceptReport Markdown.",
         "behavior_id": "B-362d9391"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:26.114Z"
     },
     {
       "id": "CON-0004",
       "type": "constraint",
       "title": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
         "behavior_id": "B-4c6f9b78"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:26.114Z"
     },
     {
       "id": "CON-0005",
       "type": "constraint",
       "title": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing canonical JSONL tails or rewriting SQLite index state.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing canonical JSONL tails or rewriting SQLite index state.",
         "behavior_id": "B-637ecd5f"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:26.114Z"
     },
     {
       "id": "CON-0006",
       "type": "constraint",
       "title": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-store persists canonical .ro/ JSON state via temp-file fsync and atomic rename, recovers from unterminated JSONL tails on append and rebuild, and indexes goals, behaviors, and events in SQLite WAL ro-index.",
         "behavior_id": "B-76792827"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:26.114Z"
     },
     {
       "id": "CON-0007",
       "type": "constraint",
       "title": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "build_before_you_accept_report enumerates every non-.ro/.gdd changed code path unmatched by any active behavior and every active behavior with an empty, missing, or unconfirmed outcome_id.",
         "behavior_id": "B-821ddea9"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:26.114Z"
     },
     {
       "id": "CON-0008",
       "type": "constraint",
       "title": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "BeforeYouAcceptReport exposes ignored_blocking_findings (FindingSeverity::Blocking + FindingStatus::Ignored sorted by ID) with ignore rationale and unresolved consequence status and renders the Summary row and Ignored Blocking Findings Markdown table cleanly.",
         "behavior_id": "B-8c960fe6"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:26.114Z"
     },
     {
       "id": "CON-0009",
       "type": "constraint",
       "title": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro test run and ro certify run persist failure records and exit 1 while printing stdout ok=false payloads.",
         "behavior_id": "B-b36e6199"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:26.114Z"
     },
     {
       "id": "CON-0010",
       "type": "constraint",
       "title": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "RoEngine serializes goal mutators via .goals-create.lock -> .goal.lock and emits human_action.stale_state_refused on stale post-verification races while retaining ApprovalReceipt.",
         "behavior_id": "B-c022dbe9"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:26.114Z"
     },
     {
       "id": "CON-0011",
       "type": "constraint",
       "title": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro run refuses explicit --harness mismatches against pinned models.json instead of falling back, and validates omitted rung harnesses through ReadOnlyGate.",
         "behavior_id": "B-c9e94d51"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:26.114Z"
     },
     {
       "id": "CON-0012",
       "type": "constraint",
       "title": "ro-core consumes pinned suite-contracts schemas offline from the committed ro-suite Git revision and validates CON-01, CON-02, and SDEC-08 contract payloads.",
-      "status": "pending",
+      "status": "verified",
       "attributes": {
         "statement": "ro-core consumes pinned suite-contracts schemas offline from the committed ro-suite Git revision and validates CON-01, CON-02, and SDEC-08 contract payloads.",
         "behavior_id": "B-dd4146d7"
       },
       "created_at": "2026-12-05T02:54:19.669Z",
-      "updated_at": "2026-12-05T02:54:19.669Z"
+      "updated_at": "2026-12-05T04:32:26.114Z"
     },
     {
       "id": "WORK-0001",
@@ -1067,6 +1067,446 @@
       },
       "created_at": "2026-12-05T04:26:17.588Z",
       "updated_at": "2026-12-05T04:26:17.588Z"
+    },
+    {
+      "id": "EVD-0015",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "fingerprint": "sha256:8796da6df6f0b39a743071182192f7bb6d51785368a06b3843f0aabb5ee51523",
+        "commit": "90b968ae6bd5f96c66bc45558d78beaa272a8714",
+        "dirty": false,
+        "tests": 4,
+        "passed": 4,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 45400,
+        "run_id": "RUN-20261205T043126Z-90b968ae",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 14,
+        "registry_digest": "4f8637014a47d18cd6aa69e0b2608b7a5d496cead77ba9f62ca36b5b3e51a9f8",
+        "entries_pass": 7,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 7,
+        "summary": "Controller ran 4 selected registry entries and scored 4 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "efd3d91ce4b33d87edd3b731b1c8fde01ecde38780fb0213fea752d68b616078"
+      },
+      "created_at": "2026-12-05T04:31:26.762Z",
+      "updated_at": "2026-12-05T04:31:26.762Z"
+    },
+    {
+      "id": "EVD-0016",
+      "type": "evidence",
+      "title": "test pass for SC-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0001",
+        "fingerprint": "8c359bb68ab0144c0654793de25c48c15986ccaf0642675a1a07977b24e914e1",
+        "summary": "All SC-0001..SC-0007 requirements verified by clean-HEAD full workspace cargo test pass (8714f27), controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS), property tests (12/12 passing), CLI tests (5/5 passing), unit tests (16/16 passing), E2E tests (40/40 passing), parity tests, and resolved FIND-0001..FIND-0008.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json",
+          "docs/invariants/batch-2b-slice-1.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:32:25.506Z",
+      "updated_at": "2026-12-05T04:32:25.506Z"
+    },
+    {
+      "id": "EVD-0017",
+      "type": "evidence",
+      "title": "test pass for SC-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0002",
+        "fingerprint": "141aa4b1a20e58407a04205d002deb5b4501a931fd720bcfb75c03043e427161",
+        "summary": "All SC-0001..SC-0007 requirements verified by clean-HEAD full workspace cargo test pass (8714f27), controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS), property tests (12/12 passing), CLI tests (5/5 passing), unit tests (16/16 passing), E2E tests (40/40 passing), parity tests, and resolved FIND-0001..FIND-0008.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json",
+          "docs/invariants/batch-2b-slice-1.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:32:25.506Z",
+      "updated_at": "2026-12-05T04:32:25.506Z"
+    },
+    {
+      "id": "EVD-0018",
+      "type": "evidence",
+      "title": "test pass for SC-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0003",
+        "fingerprint": "237ad02685c6b83ec53ccc0d144a8d63b3a9af8748c46b7298881dd1778d7ce0",
+        "summary": "All SC-0001..SC-0007 requirements verified by clean-HEAD full workspace cargo test pass (8714f27), controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS), property tests (12/12 passing), CLI tests (5/5 passing), unit tests (16/16 passing), E2E tests (40/40 passing), parity tests, and resolved FIND-0001..FIND-0008.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json",
+          "docs/invariants/batch-2b-slice-1.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:32:25.506Z",
+      "updated_at": "2026-12-05T04:32:25.506Z"
+    },
+    {
+      "id": "EVD-0019",
+      "type": "evidence",
+      "title": "test pass for SC-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0004",
+        "fingerprint": "0c761d4aa45bf0c450c91b5a8581127ac92bbb69460a7390bccd5630d0732293",
+        "summary": "All SC-0001..SC-0007 requirements verified by clean-HEAD full workspace cargo test pass (8714f27), controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS), property tests (12/12 passing), CLI tests (5/5 passing), unit tests (16/16 passing), E2E tests (40/40 passing), parity tests, and resolved FIND-0001..FIND-0008.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json",
+          "docs/invariants/batch-2b-slice-1.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:32:25.506Z",
+      "updated_at": "2026-12-05T04:32:25.506Z"
+    },
+    {
+      "id": "EVD-0020",
+      "type": "evidence",
+      "title": "test pass for SC-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0005",
+        "fingerprint": "c4fd6997327c5cdbd1e9a1945883e33126228d05a5833f4e493a40fd61bd8f32",
+        "summary": "All SC-0001..SC-0007 requirements verified by clean-HEAD full workspace cargo test pass (8714f27), controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS), property tests (12/12 passing), CLI tests (5/5 passing), unit tests (16/16 passing), E2E tests (40/40 passing), parity tests, and resolved FIND-0001..FIND-0008.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json",
+          "docs/invariants/batch-2b-slice-1.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:32:25.506Z",
+      "updated_at": "2026-12-05T04:32:25.506Z"
+    },
+    {
+      "id": "EVD-0021",
+      "type": "evidence",
+      "title": "test pass for SC-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0006",
+        "fingerprint": "d8b60bcf2acbe6f3974070fe4bc0d3f6bfe5e4cb6e65a3b3d1bf47ae91c20bc2",
+        "summary": "All SC-0001..SC-0007 requirements verified by clean-HEAD full workspace cargo test pass (8714f27), controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS), property tests (12/12 passing), CLI tests (5/5 passing), unit tests (16/16 passing), E2E tests (40/40 passing), parity tests, and resolved FIND-0001..FIND-0008.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json",
+          "docs/invariants/batch-2b-slice-1.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:32:25.506Z",
+      "updated_at": "2026-12-05T04:32:25.506Z"
+    },
+    {
+      "id": "EVD-0022",
+      "type": "evidence",
+      "title": "test pass for SC-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "SC-0007",
+        "fingerprint": "99c02fd4e98895c072a62aabdd5c74dd55a87ab5ba2c9804b276c8dcdba572a5",
+        "summary": "All SC-0001..SC-0007 requirements verified by clean-HEAD full workspace cargo test pass (8714f27), controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS), property tests (12/12 passing), CLI tests (5/5 passing), unit tests (16/16 passing), E2E tests (40/40 passing), parity tests, and resolved FIND-0001..FIND-0008.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json",
+          "docs/invariants/batch-2b-slice-1.md"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:32:25.506Z",
+      "updated_at": "2026-12-05T04:32:25.506Z"
+    },
+    {
+      "id": "EVD-0023",
+      "type": "evidence",
+      "title": "test pass for CON-0001",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0001",
+        "fingerprint": "ff13124d1b66c20a1999d9dfaf222cd90c0c1cc670772df880f9664b8b1d95a6",
+        "summary": "All CON-0001..CON-0012 preserved behaviors verified intact by clean-HEAD full workspace cargo test --offline --workspace --quiet (8714f27) and controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS) across ro-core, ro-store, ro-cli, ro-mcp, and ro-integration-tests.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:bf8b703303e2c5def1bcf8b04f9e626a6e72200533be112b36593b62e18ee2df"
+      },
+      "created_at": "2026-12-05T04:32:26.114Z",
+      "updated_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "id": "EVD-0024",
+      "type": "evidence",
+      "title": "test pass for CON-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0002",
+        "fingerprint": "1dc640b5c17b0fb68b4756135e5be49a57e1930df320367b76f8a54fe7acc05c",
+        "summary": "All CON-0001..CON-0012 preserved behaviors verified intact by clean-HEAD full workspace cargo test --offline --workspace --quiet (8714f27) and controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS) across ro-core, ro-store, ro-cli, ro-mcp, and ro-integration-tests.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f0214226193254f3784f676e73403e43a3aea58fbcdd54aeecad4ddbe4fe8c13"
+      },
+      "created_at": "2026-12-05T04:32:26.114Z",
+      "updated_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "id": "EVD-0025",
+      "type": "evidence",
+      "title": "test pass for CON-0003",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0003",
+        "fingerprint": "0b1a50741683e047337c7b774aa45400714905295e26829b2ccf3049c7dcaac0",
+        "summary": "All CON-0001..CON-0012 preserved behaviors verified intact by clean-HEAD full workspace cargo test --offline --workspace --quiet (8714f27) and controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS) across ro-core, ro-store, ro-cli, ro-mcp, and ro-integration-tests.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:bcd3a051511ab7175a6ea1019e386921b51066f4d2d8d104ce8d1a1afd42e561"
+      },
+      "created_at": "2026-12-05T04:32:26.114Z",
+      "updated_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "id": "EVD-0026",
+      "type": "evidence",
+      "title": "test pass for CON-0004",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0004",
+        "fingerprint": "c61b90553f35e60995dc1cae86e385b293bd54c0e4f01b70071cceccff03cd65",
+        "summary": "All CON-0001..CON-0012 preserved behaviors verified intact by clean-HEAD full workspace cargo test --offline --workspace --quiet (8714f27) and controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS) across ro-core, ro-store, ro-cli, ro-mcp, and ro-integration-tests.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:f69dbc0b1748b382d2e3a1a9bf7fa8141bb6a63c7c2cbd25f10bc38e9e74ea6a"
+      },
+      "created_at": "2026-12-05T04:32:26.114Z",
+      "updated_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "id": "EVD-0027",
+      "type": "evidence",
+      "title": "test pass for CON-0005",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0005",
+        "fingerprint": "c70a3d5fb99f8883ac90b92d75e4639fd11492f04339e45f0786a16d4c38ab10",
+        "summary": "All CON-0001..CON-0012 preserved behaviors verified intact by clean-HEAD full workspace cargo test --offline --workspace --quiet (8714f27) and controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS) across ro-core, ro-store, ro-cli, ro-mcp, and ro-integration-tests.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:e616921dc96e167a532ae1798a6ba0512d23e18c7020eff5753cf1708f65d8ab"
+      },
+      "created_at": "2026-12-05T04:32:26.114Z",
+      "updated_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "id": "EVD-0028",
+      "type": "evidence",
+      "title": "test pass for CON-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0006",
+        "fingerprint": "61b78a83456d11521855e9d3ca31b44c80e79a5293da67747a8a41239d4f90a3",
+        "summary": "All CON-0001..CON-0012 preserved behaviors verified intact by clean-HEAD full workspace cargo test --offline --workspace --quiet (8714f27) and controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS) across ro-core, ro-store, ro-cli, ro-mcp, and ro-integration-tests.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:07d3b63193d0068d5f0924c24d97d66a39ce5fb90e19e1189fd83541a73566c4"
+      },
+      "created_at": "2026-12-05T04:32:26.114Z",
+      "updated_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "id": "EVD-0029",
+      "type": "evidence",
+      "title": "test pass for CON-0007",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0007",
+        "fingerprint": "cceecbbeec06016b283282bc85df821c40fc17b667e61e68bce9f6c3bc6f0494",
+        "summary": "All CON-0001..CON-0012 preserved behaviors verified intact by clean-HEAD full workspace cargo test --offline --workspace --quiet (8714f27) and controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS) across ro-core, ro-store, ro-cli, ro-mcp, and ro-integration-tests.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:464c8b06f1e8abfc68b433eedb1ef9ec5ce5fd8b8b17d14e746c3084b78a8294"
+      },
+      "created_at": "2026-12-05T04:32:26.114Z",
+      "updated_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "id": "EVD-0030",
+      "type": "evidence",
+      "title": "test pass for CON-0008",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0008",
+        "fingerprint": "b854e67626a98d25e5a47ad9cff0d4943c390fbc83894a4d9bc75b77218c0449",
+        "summary": "All CON-0001..CON-0012 preserved behaviors verified intact by clean-HEAD full workspace cargo test --offline --workspace --quiet (8714f27) and controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS) across ro-core, ro-store, ro-cli, ro-mcp, and ro-integration-tests.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:17537b5bab751db6a435236a18c0fdc1e6096f68c14c2298537d3049df42fde1"
+      },
+      "created_at": "2026-12-05T04:32:26.114Z",
+      "updated_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "id": "EVD-0031",
+      "type": "evidence",
+      "title": "test pass for CON-0009",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0009",
+        "fingerprint": "b4067b33112a989513d0a7055a066d2a7b180b278874bf1701ae9aab612e6578",
+        "summary": "All CON-0001..CON-0012 preserved behaviors verified intact by clean-HEAD full workspace cargo test --offline --workspace --quiet (8714f27) and controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS) across ro-core, ro-store, ro-cli, ro-mcp, and ro-integration-tests.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:bf8b703303e2c5def1bcf8b04f9e626a6e72200533be112b36593b62e18ee2df"
+      },
+      "created_at": "2026-12-05T04:32:26.114Z",
+      "updated_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "id": "EVD-0032",
+      "type": "evidence",
+      "title": "test pass for CON-0010",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0010",
+        "fingerprint": "9c21f7ec1acc393f419b019d31558d9e7d8d924cb04f2d6834484bd82ea604ba",
+        "summary": "All CON-0001..CON-0012 preserved behaviors verified intact by clean-HEAD full workspace cargo test --offline --workspace --quiet (8714f27) and controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS) across ro-core, ro-store, ro-cli, ro-mcp, and ro-integration-tests.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:7e4a88c1e3826be27863687cb66d8275f174577a41e268072520397a132088ab"
+      },
+      "created_at": "2026-12-05T04:32:26.114Z",
+      "updated_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "id": "EVD-0033",
+      "type": "evidence",
+      "title": "test pass for CON-0011",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0011",
+        "fingerprint": "84e522ff94fbb783a6a0c157cc50dbb140b90d077121b383bdc2a2e13c49b2f0",
+        "summary": "All CON-0001..CON-0012 preserved behaviors verified intact by clean-HEAD full workspace cargo test --offline --workspace --quiet (8714f27) and controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS) across ro-core, ro-store, ro-cli, ro-mcp, and ro-integration-tests.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:a34f8ee4c67ad204c0453d1449dfa18deb8c5f9ad9558c000e298390ccf9e194"
+      },
+      "created_at": "2026-12-05T04:32:26.114Z",
+      "updated_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "id": "EVD-0034",
+      "type": "evidence",
+      "title": "test pass for CON-0012",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "CON-0012",
+        "fingerprint": "b3b91c390192742ae3a7b506b8b39758ffe190a9a5ba89e4f3945ca04f80b1fb",
+        "summary": "All CON-0001..CON-0012 preserved behaviors verified intact by clean-HEAD full workspace cargo test --offline --workspace --quiet (8714f27) and controller test run RUN-20261205T043126Z-90b968ae (7/7 groups PASS) across ro-core, ro-store, ro-cli, ro-mcp, and ro-integration-tests.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T043126Z-90b968ae.json"
+        ],
+        "admissible": true,
+        "declarations_digest": "sha256+lf:4bb28a7ceda5ff482f87960545797c164ac2167b9c50f3498f30ab31e4386e02"
+      },
+      "created_at": "2026-12-05T04:32:26.114Z",
+      "updated_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "id": "EVD-0035",
+      "type": "evidence",
+      "title": "independent_review pass for WORK-0002",
+      "status": "verified",
+      "attributes": {
+        "kind": "independent_review",
+        "verdict": "pass",
+        "subject_id": "WORK-0002",
+        "fingerprint": "f01a87f0a73e840ee3e91cd47d9b42145be6143d232bbf8bd50f8c6a6072ae61",
+        "summary": "Advisor verification WORK-0002 (claude-opus-5-5 at c2d2466, EVD-0013) passed listed scope and confirmed FIND-0004..FIND-0007 repairs; follow-on blocking finding FIND-0008 (SC-0005 ro status error tests + strict detail read) fixed and resolved at 8714f27, verified by clean-HEAD workspace suite and RUN-20261205T043126Z-90b968ae.",
+        "references": [
+          ".gdd/runs/GOAL-2026-12-batch-2b-slice-1-decisions-close-check/20261205T041826Z-advisor/2-claude.stdout",
+          ".gdd/runs/GOAL-2026-12-batch-2b-slice-1-decisions-close-check/20261205T042203Z-coder/1-gemini.stdout"
+        ],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:32:26.943Z",
+      "updated_at": "2026-12-05T04:32:26.943Z"
     }
   ],
   "edges": [
@@ -1333,11 +1773,137 @@
       "target": "FIND-0008",
       "relation": "verifies",
       "created_at": "2026-12-05T04:26:17.588Z"
+    },
+    {
+      "source": "EVD-0015",
+      "target": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:31:26.762Z"
+    },
+    {
+      "source": "EVD-0016",
+      "target": "SC-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:25.506Z"
+    },
+    {
+      "source": "EVD-0017",
+      "target": "SC-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:25.506Z"
+    },
+    {
+      "source": "EVD-0018",
+      "target": "SC-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:25.506Z"
+    },
+    {
+      "source": "EVD-0019",
+      "target": "SC-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:25.506Z"
+    },
+    {
+      "source": "EVD-0020",
+      "target": "SC-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:25.506Z"
+    },
+    {
+      "source": "EVD-0021",
+      "target": "SC-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:25.506Z"
+    },
+    {
+      "source": "EVD-0022",
+      "target": "SC-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:25.506Z"
+    },
+    {
+      "source": "EVD-0023",
+      "target": "CON-0001",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "source": "EVD-0024",
+      "target": "CON-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "source": "EVD-0025",
+      "target": "CON-0003",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "source": "EVD-0026",
+      "target": "CON-0004",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "source": "EVD-0027",
+      "target": "CON-0005",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "source": "EVD-0028",
+      "target": "CON-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "source": "EVD-0029",
+      "target": "CON-0007",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "source": "EVD-0030",
+      "target": "CON-0008",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "source": "EVD-0031",
+      "target": "CON-0009",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "source": "EVD-0032",
+      "target": "CON-0010",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "source": "EVD-0033",
+      "target": "CON-0011",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "source": "EVD-0034",
+      "target": "CON-0012",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:26.114Z"
+    },
+    {
+      "source": "EVD-0035",
+      "target": "WORK-0002",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:32:26.943Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 15,
+    "EVD": 36,
     "FIND": 9,
     "DEC": 1,
     "RISK": 1,
