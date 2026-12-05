@@ -740,6 +740,46 @@
       },
       "created_at": "2026-12-05T04:01:27.325Z",
       "updated_at": "2026-12-05T04:01:27.325Z"
+    },
+    {
+      "id": "EVD-0009",
+      "type": "evidence",
+      "title": "Registry test run pass",
+      "status": "verified",
+      "attributes": {
+        "kind": "test_run",
+        "mode": "targeted",
+        "verdict": "pass",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+        "fingerprint": "sha256:f4382308064e0991cbbf61c04901e4465017d63f4a473a36fd37b82680178890",
+        "commit": "476a59821fbd20291802b5eae086964976254804",
+        "dirty": false,
+        "tests": 7,
+        "passed": 7,
+        "failed": 0,
+        "untraced_skipped": [],
+        "duration_ms": 41033,
+        "run_id": "RUN-20261205T040335Z-476a5982",
+        "selected_tests": null,
+        "total_tests": null,
+        "total_from_run": null,
+        "passed_behaviors": [],
+        "passed_behaviors_exit_only": [],
+        "registry_revision": 12,
+        "registry_digest": "7f3cdf8b0a59d44fb9c51bd65f2398a6eb554a20b6f0f0169083c808a0dc4294",
+        "entries_pass": 7,
+        "entries_pending": 0,
+        "entries_fail": 0,
+        "exit_only_entries": 7,
+        "summary": "Controller ran 7 selected registry entries and scored 7 from the run.",
+        "references": [
+          ".gdd/test-runs/RUN-20261205T040335Z-476a5982.json"
+        ],
+        "admissible": true,
+        "subject_fingerprint": "efd3d91ce4b33d87edd3b731b1c8fde01ecde38780fb0213fea752d68b616078"
+      },
+      "created_at": "2026-12-05T04:03:35.462Z",
+      "updated_at": "2026-12-05T04:03:35.462Z"
     }
   ],
   "edges": [
@@ -958,11 +998,17 @@
       "target": "WORK-0003",
       "relation": "verifies",
       "created_at": "2026-12-05T04:01:27.325Z"
+    },
+    {
+      "source": "EVD-0009",
+      "target": "GOAL-2026-12-batch-2b-slice-1-decisions-close-check",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:03:35.462Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 9,
+    "EVD": 10,
     "FIND": 4,
     "DEC": 1,
     "RISK": 1,
