@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "id": "B-a5ec6a00",
+  "statement": "ro validates dual-form shell-free .ro/tests.json (multi-suite and normalized legacy single-command), resolves changed files into targeted vs coarse suites honoring test-paths and test-inputs exclusions, executes ro test registry|configure|all|prune|run, dispatches rotated workspace-guarded ro run ladders (--step, --plan for advisor|planner, --head, --max-steps wait/terminal/cap stops, readonly_harness_violation via CoreError::Exec), installs and runs merge-gate ro hooks (pre-merge-commit, pre-commit, pre-push with # ro-managed-hook, chained pre-push, GITHEAD_<sha>+MERGE_HEAD, WIP skip, and squash detection), and manages pinned models (ro models list|show|check|probe|resolve|set) and .ro/repo.json defaults (ro config show|set) under CON-01 proof.",
+  "status": "active",
+  "applies_to": ["crates/ro-core/src/types.rs","crates/ro-core/src/engine/slice4.rs","crates/ro-core/src/engine.rs","crates/ro-cli/src/acp.rs","crates/ro-cli/src/hooks.rs","crates/ro-cli/src/args.rs","crates/ro-cli/src/commands.rs","crates/ro-cli/src/lib.rs"],
+  "creation": {
+    "at": "2026-12-05T18:32:48.500Z",
+    "head_commit": "d3b173444a6638a5b5930c2658e0c343b8d3b336",
+    "dirty": true,
+    "declarations_digest": "sha256+lf:d2c9e1177f037a7dd0c4f86b5376affe8eea4edcee820b3d4b623a24ebe70802",
+    "declarations": []
+  },
+  "supports": ["O-de55f027"],
+  "source": {
+    "captured_by": "implementation",
+    "goal_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated"
+  },
+  "file_grain": [
+    {
+      "path": "crates/ro-core/src/types.rs",
+      "why": "Rust source not declaration-parsed by controller; RepoDefaults, GoalDetail overrides, TestsConfigFile, TestRunReceiptFile, and ConfigSetKey anchored at file grain."
+    },
+    {
+      "path": "crates/ro-core/src/engine/slice4.rs",
+      "why": "Rust source not declaration-parsed by controller; dual-form tests.json parser, targeted vs coarse suite resolver, test-run receipt store/prune, and CON-01 config/pin writers anchored at file grain."
+    },
+    {
+      "path": "crates/ro-core/src/engine.rs",
+      "why": "Rust source not declaration-parsed by controller; RepoDefaults precedence in work retry limits and test/certification close gates anchored at file grain."
+    },
+    {
+      "path": "crates/ro-cli/src/acp.rs",
+      "why": "Rust source not declaration-parsed by controller; rotated step ladder selection, WorkspaceSnapshot read-only confinement, and models_set_rung anchored at file grain."
+    },
+    {
+      "path": "crates/ro-cli/src/hooks.rs",
+      "why": "Rust source not declaration-parsed by controller; ro-managed git hook installer with chaining/backups and read-only pre-merge-commit/pre-commit/pre-push close-check runner anchored at file grain."
+    },
+    {
+      "path": "crates/ro-cli/src/args.rs",
+      "why": "Rust source not declaration-parsed by controller; closed Slice 4 CLI option and flag tables anchored at file grain."
+    },
+    {
+      "path": "crates/ro-cli/src/commands.rs",
+      "why": "Rust source not declaration-parsed by controller; test, test-paths, test-inputs, hooks, models, config, and multi-step run command dispatchers anchored at file grain."
+    },
+    {
+      "path": "crates/ro-cli/src/lib.rs",
+      "why": "Rust source not declaration-parsed by controller; exposes hooks module alongside acp, args, and commands anchored at file grain."
+    }
+  ],
+  "created_at": "2026-12-05T18:32:48.500Z",
+  "updated_at": "2026-12-05T18:32:48.500Z"
+}

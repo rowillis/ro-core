@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "id": "B-e4708bec",
-  "statement": "parity_32_1_3 builds fresh workspace ro, ro-mcp, and acp_stub_agent binaries via cargo build --offline --locked before running checks.",
+  "statement": "parity_32_1_3 builds fresh workspace ro, ro-mcp, and acp_stub_agent binaries via cargo build --offline --locked before running checks, and wraps staged binary spawns with bounded ExecutableFileBusy (ETXTBSY) exponential-backoff retries (max 5 retries / 6 total attempts) verified via an injectable fault seam.",
   "status": "active",
   "applies_to": ["crates/ro-integration-tests/tests/parity_32_1_3.rs"],
   "creation": {
@@ -23,5 +23,12 @@
     }
   ],
   "created_at": "2026-12-02T21:18:50.256Z",
-  "updated_at": "2026-12-02T21:18:50.256Z"
+  "updated_at": "2026-12-05T18:34:28.221Z",
+  "amended_by": [
+    "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated"
+  ],
+  "last_amended": {
+    "at": "2026-12-05T18:34:28.221Z",
+    "goal_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated"
+  }
 }

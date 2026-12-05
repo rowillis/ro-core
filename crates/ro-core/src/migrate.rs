@@ -303,6 +303,7 @@ pub fn migrate_from_gdd(
         description: "Migrated from .gdd/ via ro migrate-from-gdd".to_string(),
         default_branch: "main".to_string(),
         capabilities: RepoCapabilities::default(),
+        defaults: crate::types::RepoDefaults::default(),
         created_at: now.clone(),
         updated_at: now.clone(),
     };

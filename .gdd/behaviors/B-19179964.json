@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "id": "B-19179964",
-  "statement": "ro dispatches rotated pinned model ladders via BriefTransport and ACP v1 agent_message_chunk extraction with unreachable-only fall-through, preserving strict explicit --harness non-fallback.",
+  "statement": "ro dispatches rotated pinned model ladders (1-based adversarial rounds and 0-based ro run --step modulo rotate[role] or ladder length) via BriefTransport and ACP v1 agent_message_chunk extraction with unreachable-only fall-through, unconditional read-only WorkspaceSnapshot write confinement mapped through ExecError::ReadonlyHarnessViolation -> CoreError::Exec, strict explicit --harness non-fallback, and dual-form shell-free .ro/tests.json multi-suite/legacy single-command execution.",
   "status": "active",
   "applies_to": ["crates/ro-cli/src/acp.rs"],
   "creation": {
@@ -17,7 +17,7 @@
     "goal_id": "GOAL-2026-12-ro-native-adversarial-runner"
   },
   "created_at": "2026-12-03T00:58:27.001Z",
-  "updated_at": "2026-12-03T00:59:44.513Z",
+  "updated_at": "2026-12-05T18:34:29.481Z",
   "file_grain": [
     {
       "path": "crates/ro-cli/src/acp.rs",
@@ -25,10 +25,11 @@
     }
   ],
   "amended_by": [
-    "GOAL-2026-12-ro-native-adversarial-runner"
+    "GOAL-2026-12-ro-native-adversarial-runner",
+    "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated"
   ],
   "last_amended": {
-    "at": "2026-12-03T00:59:44.513Z",
-    "goal_id": "GOAL-2026-12-ro-native-adversarial-runner"
+    "at": "2026-12-05T18:34:29.481Z",
+    "goal_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated"
   }
 }

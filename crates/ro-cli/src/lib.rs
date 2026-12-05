@@ -1,9 +1,11 @@
 //! Ergonomic offline `ro` CLI with JSON parity, `CON-01`/`CON-04` config pinning,
 //! `area`/`decide` commands, and `CON-03` zero-shell ACP runners.
+// governs: B-a5ec6a00
 
 pub mod acp;
 pub mod args;
 pub mod commands;
+pub mod hooks;
 
 use ro_authority::error::AuthorityError;
 use ro_core::error::CoreError;

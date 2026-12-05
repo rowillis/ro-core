@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "id": "B-c85c32f6",
-  "statement": "ro mcp serve ignores JSON-RPC notifications without error frames, fails closed instead of deadlocking on Solo interactive TTY confirm when no TTY reader is present, and includes MCP content arrays and structuredContent in tools/call results; ro run synthesizes and delivers non-empty briefs via Exec and ACP v1, propagates non-zero child exit with ok=false, sends session/set_config_option for configured model and reasoning, and parses standard toolCall/options permission payloads accurately.",
+  "statement": "ro mcp serve ignores JSON-RPC notifications without error frames, fails closed instead of deadlocking on Solo interactive TTY confirm when no TTY reader is present, and includes MCP content arrays and structuredContent in tools/call results; ro run synthesizes and delivers non-empty briefs via Exec and ACP v1 over rotated step ladders (--step, --plan for advisor|planner, --head, --max-steps wait/terminal/cap stops) with unconditional read-only WorkspaceSnapshot confinement (readonly_harness_violation via CoreError::Exec), propagates non-zero child exit with ok=false, sends session/set_config_option for configured model and reasoning, and parses standard toolCall/options permission payloads accurately.",
   "status": "active",
   "applies_to": ["crates/ro-mcp/src/server.rs","crates/ro-cli/src/acp.rs","crates/ro-cli/src/commands.rs"],
   "creation": {
@@ -17,7 +17,7 @@
     "goal_id": "GOAL-2026-12-ro-parity-mcp-and-acp-runner"
   },
   "created_at": "2026-12-03T12:49:19.541Z",
-  "updated_at": "2026-12-03T12:53:35.262Z",
+  "updated_at": "2026-12-05T18:34:28.466Z",
   "file_grain": [
     {
       "path": "crates/ro-mcp/src/server.rs",
@@ -33,10 +33,11 @@
     }
   ],
   "amended_by": [
-    "GOAL-2026-12-ro-parity-mcp-and-acp-runner"
+    "GOAL-2026-12-ro-parity-mcp-and-acp-runner",
+    "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated"
   ],
   "last_amended": {
-    "at": "2026-12-03T12:53:35.262Z",
-    "goal_id": "GOAL-2026-12-ro-parity-mcp-and-acp-runner"
+    "at": "2026-12-05T18:34:28.466Z",
+    "goal_id": "GOAL-2026-12-batch-2b-slice-4-test-registry-rotated"
   }
 }

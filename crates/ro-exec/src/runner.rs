@@ -1,4 +1,5 @@
 //! `CON-03` zero-shell `Command::new(exe).args(argv)` subprocess runner and brief size guard.
+// governs: B-c759af3d
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -321,7 +322,7 @@ impl ZeroShellRunner {
         }
 
         let Some(ref stdin_payload) = spec.stdin_data else {
-            let output = cmd.output()?;
+            let output = retry_on_etxtbsy(|| cmd.output())?;
             return Ok(CommandOutput {
                 exit_code: output.status.code(),
                 success: output.status.success(),
@@ -330,7 +331,7 @@ impl ZeroShellRunner {
             });
         };
 
-        let mut child = cmd.spawn()?;
+        let mut child = retry_on_etxtbsy(|| cmd.spawn())?;
         let mut child_stdin = child.stdin.take();
         let mut child_stdout = child.stdout.take();
         let mut child_stderr = child.stderr.take();
@@ -389,5 +390,141 @@ impl ZeroShellRunner {
             stdout: String::from_utf8_lossy(&stdout_bytes).into_owned(),
             stderr: String::from_utf8_lossy(&stderr_bytes).into_owned(),
         })
+    }
+}
+
+/// Maximum retry count after the initial attempt on transient `ExecutableFileBusy` (`ETXTBSY`).
+pub const ETXTBSY_MAX_RETRIES: usize = 5;
+
+/// Maximum total spawn attempts (`1 initial + 5 retries = 6`).
+pub const ETXTBSY_MAX_ATTEMPTS: usize = ETXTBSY_MAX_RETRIES + 1;
+
+/// Base exponential backoff delay in milliseconds for transient `ETXTBSY` retries.
+pub const ETXTBSY_BASE_BACKOFF_MS: u64 = 10;
+
+/// Maximum cap on a single backoff sleep duration in milliseconds.
+pub const ETXTBSY_MAX_BACKOFF_MS: u64 = 160;
+
+/// Returns true iff `err` represents a transient `ExecutableFileBusy` (`ETXTBSY`, Unix errno 26).
+/// On Windows, Win32 error 26 (`ERROR_NOT_DOS_DISK`) is intentionally excluded.
+pub fn is_etxtbsy(err: &std::io::Error) -> bool {
+    err.kind() == std::io::ErrorKind::ExecutableFileBusy
+        || (cfg!(unix) && err.raw_os_error() == Some(26))
+}
+
+/// Bounded exponential backoff delay for retry index `retry_idx` (`0..ETXTBSY_MAX_RETRIES`).
+pub fn etxtbsy_backoff_delay(retry_idx: usize) -> std::time::Duration {
+    let shift = (retry_idx as u32).min(10);
+    let ms = ETXTBSY_BASE_BACKOFF_MS
+        .saturating_mul(1u64 << shift)
+        .min(ETXTBSY_MAX_BACKOFF_MS);
+    std::time::Duration::from_millis(ms)
+}
+
+/// Retries `op` on transient `ExecutableFileBusy` (`ETXTBSY`) up to `ETXTBSY_MAX_ATTEMPTS` (6)
+/// total attempts with bounded exponential backoff via an injectable sleep seam.
+/// Returns `Ok((val, attempts))` when recovery succeeds within the cap, or `Err((err, attempts))`
+/// immediately on attempt 1 for non-`ETXTBSY` errors or on attempt 6 when exhausted.
+pub fn retry_on_etxtbsy_with_seam<T, F, S>(
+    mut op: F,
+    mut on_sleep: S,
+) -> Result<(T, usize), (std::io::Error, usize)>
+where
+    F: FnMut(usize) -> std::io::Result<T>,
+    S: FnMut(std::time::Duration),
+{
+    for attempt in 0..ETXTBSY_MAX_ATTEMPTS {
+        match op(attempt) {
+            Ok(val) => return Ok((val, attempt + 1)),
+            Err(err) if is_etxtbsy(&err) && attempt + 1 < ETXTBSY_MAX_ATTEMPTS => {
+                on_sleep(etxtbsy_backoff_delay(attempt));
+            }
+            Err(err) => return Err((err, attempt + 1)),
+        }
+    }
+    unreachable!("loop returns on every path by ETXTBSY_MAX_ATTEMPTS - 1")
+}
+
+/// Retries `op` on transient `ExecutableFileBusy` (`ETXTBSY`) using `std::thread::sleep`.
+pub fn retry_on_etxtbsy<T, F>(mut op: F) -> std::io::Result<T>
+where
+    F: FnMut() -> std::io::Result<T>,
+{
+    retry_on_etxtbsy_with_seam(|_| op(), std::thread::sleep)
+        .map(|(v, _)| v)
+        .map_err(|(e, _)| e)
+}
+
+#[cfg(test)]
+mod etxtbsy_tests {
+    use super::*;
+    use std::time::Duration;
+
+    fn synthetic_etxtbsy() -> std::io::Error {
+        std::io::Error::new(std::io::ErrorKind::ExecutableFileBusy, "synthetic ETXTBSY")
+    }
+
+    #[test]
+    fn etxtbsy_retry_recovers_within_cap_and_records_exponential_backoff() {
+        for faults in 0..=ETXTBSY_MAX_RETRIES {
+            let mut sleeps = Vec::new();
+            let res = retry_on_etxtbsy_with_seam(
+                |attempt| {
+                    if attempt < faults {
+                        Err(synthetic_etxtbsy())
+                    } else {
+                        Ok(attempt)
+                    }
+                },
+                |d| sleeps.push(d),
+            );
+            let (ok_attempt, total_attempts) =
+                res.unwrap_or_else(|(e, a)| panic!("expected recovery for {faults} faults, got err={e} attempts={a}"));
+            assert_eq!(ok_attempt, faults);
+            assert_eq!(total_attempts, faults + 1);
+            assert!(total_attempts <= ETXTBSY_MAX_ATTEMPTS);
+            assert_eq!(sleeps.len(), faults);
+            for (idx, d) in sleeps.iter().enumerate() {
+                assert_eq!(*d, etxtbsy_backoff_delay(idx));
+                assert!(*d >= Duration::from_millis(ETXTBSY_BASE_BACKOFF_MS));
+                assert!(*d <= Duration::from_millis(ETXTBSY_MAX_BACKOFF_MS));
+            }
+        }
+    }
+
+    #[test]
+    fn etxtbsy_retry_returns_error_cleanly_upon_cap_exhaustion() {
+        let mut sleeps = Vec::new();
+        let (err, attempts) = retry_on_etxtbsy_with_seam::<(), _, _>(
+            |_| Err(synthetic_etxtbsy()),
+            |d| sleeps.push(d),
+        )
+        .unwrap_err();
+        assert_eq!(attempts, ETXTBSY_MAX_ATTEMPTS);
+        assert_eq!(sleeps.len(), ETXTBSY_MAX_RETRIES);
+        assert!(is_etxtbsy(&err));
+        assert_eq!(
+            sleeps,
+            vec![
+                Duration::from_millis(10),
+                Duration::from_millis(20),
+                Duration::from_millis(40),
+                Duration::from_millis(80),
+                Duration::from_millis(160),
+            ]
+        );
+    }
+
+    #[test]
+    fn non_etxtbsy_error_fails_fast_on_first_attempt_with_zero_retries() {
+        let mut sleeps = Vec::new();
+        let (err, attempts) = retry_on_etxtbsy_with_seam::<(), _, _>(
+            |_| Err(std::io::Error::new(std::io::ErrorKind::NotFound, "missing")),
+            |d| sleeps.push(d),
+        )
+        .unwrap_err();
+        assert_eq!(attempts, 1);
+        assert!(sleeps.is_empty());
+        assert_eq!(err.kind(), std::io::ErrorKind::NotFound);
     }
 }
