@@ -113,3 +113,19 @@ fn nfc_lf_folds_crlf_and_is_idempotent() {
     assert_eq!(once, "Caf\u{00e9}\nA\u{030b}\u{0301}\n\u{0915}\u{093c}\n");
     assert_eq!(nfc_lf(&once), once);
 }
+
+#[test]
+fn without_work_row_owners_leaves_invalid_slice_zero_verbatim() {
+    use ro_store::plan_md::without_work_row_owners;
+
+    let spec = "### Work\n\n- **Valid slice** — implement — `src/a.rs` — slice 1\n- **Invalid slice zero** — implement — `src/b.rs` — slice 0\n";
+    let stripped = without_work_row_owners(spec);
+    assert!(
+        stripped.contains("- **Valid slice** — implement — `src/a.rs`\n"),
+        "valid slice 1 owner must be stripped: {stripped:?}"
+    );
+    assert!(
+        stripped.contains("- **Invalid slice zero** — implement — `src/b.rs` — slice 0"),
+        "invalid slice 0 must NOT be stripped (gdd 32.1.3 parity): {stripped:?}"
+    );
+}

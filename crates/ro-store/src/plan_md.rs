@@ -556,10 +556,14 @@ pub fn without_work_row_owners(specifications_body: &str) -> String {
         let mut has_owner = false;
         let mut owner_count = 0usize;
         for seg in segments.iter().skip(1) {
-            if parse_work_row_owner(seg).is_some() {
+            if let Some(owner) = parse_work_row_owner(seg) {
                 owner_count += 1;
                 if owner_count == 1 {
-                    has_owner = true;
+                    match owner {
+                        WorkRowOwner::Slice(n) if n >= 1 => has_owner = true,
+                        WorkRowOwner::Minted { .. } => has_owner = true,
+                        WorkRowOwner::Slice(_) => {}
+                    }
                 }
             }
         }

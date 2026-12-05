@@ -665,26 +665,27 @@ fn cmd_idea(args: &ParsedArgs) -> Result<CommandOutput, CliError> {
                 .or_else(|| args.opt("description"))
                 .unwrap_or("");
             let tags = args.opt_all("tag");
-            let mut rec = engine.idea_capture(id, title, desc, tags)?;
             let constraints = args.opt_all("constraint");
             let assumptions = args.opt_all("assumption");
             let questions = args.opt_all("question");
             let outcomes = args.opt_all("outcome");
-            if !constraints.is_empty()
+            let has_inline_refine = !constraints.is_empty()
                 || !assumptions.is_empty()
                 || !questions.is_empty()
-                || !outcomes.is_empty()
-            {
-                rec = engine.idea_refine(
-                    &rec.id,
-                    IdeaRefineInput {
-                        assumptions,
-                        questions,
-                        constraints,
-                        outcomes,
-                        ..IdeaRefineInput::default()
-                    },
-                )?;
+                || !outcomes.is_empty();
+            let refine_input = IdeaRefineInput {
+                assumptions,
+                questions,
+                constraints,
+                outcomes,
+                ..IdeaRefineInput::default()
+            };
+            if has_inline_refine {
+                RoEngine::validate_idea_refine_input(&refine_input)?;
+            }
+            let mut rec = engine.idea_capture(id, title, desc, tags)?;
+            if has_inline_refine {
+                rec = engine.idea_refine(&rec.id, refine_input)?;
             }
             Ok(CommandOutput::new(
                 format!("Idea {} active: {}", rec.id, rec.title),

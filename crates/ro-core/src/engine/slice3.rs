@@ -434,14 +434,7 @@ impl<'a> RoEngine<'a> {
         self.read_idea_by_id_or_alias_unlocked(id)
     }
 
-    pub fn idea_refine(
-        &self,
-        id: &str,
-        input: IdeaRefineInput,
-    ) -> Result<IdeaRecord, CoreError> {
-        validate_safe_id("idea_id", id)?;
-        // Validate input syntax fail-closed before acquiring lock.
-        let mut parsed_assumptions = Vec::new();
+    pub fn validate_idea_refine_input(input: &IdeaRefineInput) -> Result<(), CoreError> {
         for raw in &input.assumptions {
             let parts = parse_pipe_fields(raw, 2);
             let stmt = parts.first().copied().unwrap_or("");
@@ -450,11 +443,9 @@ impl<'a> RoEngine<'a> {
                     detail: "--assumption requires non-empty 'statement|assessment'".to_string(),
                 });
             }
-            let assess = match parts.get(1).copied() {
-                None | Some("") => EvaluationAssessment::Uncertain,
-                Some(a) => EvaluationAssessment::parse(a)?,
-            };
-            parsed_assumptions.push((stmt.to_string(), assess));
+            if let Some(a) = parts.get(1).copied().filter(|s| !s.is_empty()) {
+                let _ = EvaluationAssessment::parse(a)?;
+            }
         }
         for q in &input.questions {
             if q.trim().is_empty() {
@@ -463,7 +454,6 @@ impl<'a> RoEngine<'a> {
                 });
             }
         }
-        let mut parsed_answers = Vec::new();
         for raw in &input.answers {
             let parts = parse_pipe_fields(raw, 2);
             let qid = parts.first().copied().unwrap_or("");
@@ -473,7 +463,6 @@ impl<'a> RoEngine<'a> {
                     detail: "--answer requires 'Q-NNNN|answer text'".to_string(),
                 });
             }
-            parsed_answers.push((qid.to_string(), ans.to_string()));
         }
         for c in &input.constraints {
             if c.trim().is_empty() {
@@ -482,7 +471,6 @@ impl<'a> RoEngine<'a> {
                 });
             }
         }
-        let mut parsed_options = Vec::new();
         for raw in &input.options {
             let parts = parse_pipe_fields(raw, 2);
             let title = parts.first().copied().unwrap_or("");
@@ -491,8 +479,6 @@ impl<'a> RoEngine<'a> {
                     detail: "--option requires non-empty 'title|description'".to_string(),
                 });
             }
-            let desc = parts.get(1).copied().filter(|d| !d.is_empty()).unwrap_or(title);
-            parsed_options.push((title.to_string(), desc.to_string()));
         }
         for o in &input.outcomes {
             if o.trim().is_empty() {
@@ -517,6 +503,41 @@ impl<'a> RoEngine<'a> {
                     detail: "--need must not be empty".to_string(),
                 });
             }
+        }
+        Ok(())
+    }
+
+    pub fn idea_refine(
+        &self,
+        id: &str,
+        input: IdeaRefineInput,
+    ) -> Result<IdeaRecord, CoreError> {
+        validate_safe_id("idea_id", id)?;
+        // Validate input syntax fail-closed before acquiring lock.
+        Self::validate_idea_refine_input(&input)?;
+        let mut parsed_assumptions = Vec::new();
+        for raw in &input.assumptions {
+            let parts = parse_pipe_fields(raw, 2);
+            let stmt = parts.first().copied().unwrap_or("");
+            let assess = match parts.get(1).copied() {
+                None | Some("") => EvaluationAssessment::Uncertain,
+                Some(a) => EvaluationAssessment::parse(a)?,
+            };
+            parsed_assumptions.push((stmt.to_string(), assess));
+        }
+        let mut parsed_answers = Vec::new();
+        for raw in &input.answers {
+            let parts = parse_pipe_fields(raw, 2);
+            let qid = parts.first().copied().unwrap_or("");
+            let ans = parts.get(1).copied().unwrap_or("");
+            parsed_answers.push((qid.to_string(), ans.to_string()));
+        }
+        let mut parsed_options = Vec::new();
+        for raw in &input.options {
+            let parts = parse_pipe_fields(raw, 2);
+            let title = parts.first().copied().unwrap_or("");
+            let desc = parts.get(1).copied().filter(|d| !d.is_empty()).unwrap_or(title);
+            parsed_options.push((title.to_string(), desc.to_string()));
         }
 
         let _guard = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
@@ -1338,8 +1359,27 @@ impl<'a> RoEngine<'a> {
                 detail: format!("plan {id:?} is closed or dropped and cannot be specified"),
             });
         }
+        let sets_changed = rec.preserves != preserves || rec.retires != retires;
+        let invalidate_approval = rec.status == PlanStatus::Approved && sets_changed;
+        let now = now_iso8601(self.clock);
         rec.preserves = preserves;
         rec.retires = retires;
+        if invalidate_approval {
+            rec.status = PlanStatus::Draft;
+            rec.approved_v1_digest = None;
+            rec.approved_by = None;
+            rec.approval_receipt_id = None;
+            rec.approved_at = None;
+            for entry in rec.slices.values_mut() {
+                if entry.state != PlanSliceState::Emitted {
+                    entry.ready_v1_digest = None;
+                    entry.ready_by = None;
+                    entry.ready_receipt_id = None;
+                    entry.ready_at = None;
+                    entry.updated_at = Some(now.clone());
+                }
+            }
+        }
         if let Some(md) = self.store.read_plan_markdown(id)? {
             let p_str = if rec.preserves.is_empty() {
                 "—".to_string()
@@ -1351,13 +1391,18 @@ impl<'a> RoEngine<'a> {
             } else {
                 rec.retires.join(", ")
             };
-            let updated_md = upsert_header_callout(&md, "Preserves", &p_str);
-            let updated_md = upsert_header_callout(&updated_md, "Retires", &r_str);
+            let mut updated_md = upsert_header_callout(&md, "Preserves", &p_str);
+            updated_md = upsert_header_callout(&updated_md, "Retires", &r_str);
+            if invalidate_approval {
+                updated_md = upsert_header_callout(&updated_md, "Status", "draft");
+                updated_md = remove_header_callout(&updated_md, "Approved-By");
+                updated_md = remove_header_callout(&updated_md, "Approved");
+            }
             let parsed = parse_plan_markdown(&updated_md)?;
             rec.v1_digest = Some(plan_approval_digest_v1(&parsed));
             self.store.write_plan_markdown_locked(id, &updated_md)?;
         }
-        rec.updated_at = now_iso8601(self.clock);
+        rec.updated_at = now;
         atomic_write_json(&path, &rec)?;
         Ok(rec)
     }
@@ -2234,6 +2279,14 @@ impl<'a> RoEngine<'a> {
             self.validate_plan_preserves_not_retired(&parsed.preserves)?;
 
             let work_list = parse_work_list(&parsed.sections.specifications);
+            if !work_list.problems.is_empty() {
+                return Err(CoreError::InvalidArgument {
+                    detail: format!(
+                        "plan {id:?} ### Work is unreadable: {}",
+                        work_list.problems.join("; ")
+                    ),
+                });
+            }
             let now = now_iso8601(self.clock);
             let mut work_items = Vec::new();
             for (idx, w) in work_list
@@ -2405,31 +2458,55 @@ impl<'a> RoEngine<'a> {
                 ),
             });
         }
-        if let Some(md) = self.store.read_plan_markdown(id)? {
-            if let Ok(parsed) = parse_plan_markdown(&md) {
-                let acceptance = parse_acceptance_contracts(&parsed.sections.specifications);
-                if !acceptance.is_stub && !acceptance.slices.is_empty() {
-                    let pending: Vec<u32> = acceptance
-                        .slices
-                        .keys()
-                        .copied()
-                        .filter(|n| {
-                            rec.slices
-                                .get(n)
-                                .map(|e| e.state == PlanSliceState::Unemitted)
-                                .unwrap_or(true)
-                        })
-                        .collect();
-                    if !pending.is_empty() {
-                        return Err(CoreError::InvalidStateTransition {
-                            detail: format!(
-                                "cannot close plan {id:?}: pending unemitted slices remain ({:?})",
-                                pending
-                            ),
-                        });
-                    }
+        let md_opt = self.store.read_plan_markdown(id)?;
+        if let Some(md) = &md_opt {
+            let parsed = parse_plan_markdown(md)?;
+            let acceptance = parse_acceptance_contracts(&parsed.sections.specifications);
+            if !acceptance.problems.is_empty() {
+                return Err(CoreError::InvalidArgument {
+                    detail: format!(
+                        "plan {id:?} ### Acceptance criteria is unreadable: {}",
+                        acceptance.problems.join("; ")
+                    ),
+                });
+            }
+            if !acceptance.is_stub && !acceptance.slices.is_empty() {
+                let pending: Vec<u32> = acceptance
+                    .slices
+                    .keys()
+                    .copied()
+                    .filter(|n| {
+                        rec.slices
+                            .get(n)
+                            .map(|e| e.state == PlanSliceState::Unemitted)
+                            .unwrap_or(true)
+                    })
+                    .collect();
+                if !pending.is_empty() {
+                    return Err(CoreError::InvalidStateTransition {
+                        detail: format!(
+                            "cannot close plan {id:?}: pending unemitted slices remain ({:?})",
+                            pending
+                        ),
+                    });
                 }
             }
+        }
+        let ledger_pending: Vec<u32> = rec
+            .slices
+            .iter()
+            .filter(|(_, e)| e.state == PlanSliceState::Unemitted)
+            .map(|(&n, _)| n)
+            .collect();
+        if !ledger_pending.is_empty() {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!(
+                    "cannot close plan {id:?}: pending unemitted slices remain in ledger ({:?})",
+                    ledger_pending
+                ),
+            });
+        }
+        if let Some(md) = md_opt {
             let updated_md = upsert_header_callout(&md, "Status", "closed");
             self.store.write_plan_markdown_locked(id, &updated_md)?;
         }
@@ -2477,6 +2554,11 @@ impl<'a> RoEngine<'a> {
             if changed {
                 if plan.status == PlanStatus::Closed && plan.goal_id.is_none() {
                     plan.status = PlanStatus::Approved;
+                    if let Some(md) = self.store.read_plan_markdown(&plan.id)? {
+                        let updated_md = upsert_header_callout(&md, "Status", "approved");
+                        self.store
+                            .write_plan_markdown_locked(&plan.id, &updated_md)?;
+                    }
                 }
                 plan.updated_at = now.clone();
                 let plan_path = self.store.plan_json_path(&plan.id)?;

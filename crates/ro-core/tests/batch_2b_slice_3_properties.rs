@@ -398,8 +398,6 @@ fn plan_lifecycle_digest_staleness_all_or_nothing_constraints_next_and_cancel_re
     let (ws, home, eng) = init_repo(&CLOCK, &TTY);
     setup_confirmed_outcome(&eng, home.path(), "AREA-1", "O-S1", "Outcome for slice one");
     setup_confirmed_outcome(&eng, home.path(), "AREA-1", "O-S2", "Outcome for slice two");
-    eng.outcome_add("O-UNCONF", "Unconfirmed outcome", Some("AREA-1".to_string()), vec![])
-        .unwrap();
     eng.behavior_add("B-KEEP1", "O-S1", "Preserved behavior", vec!["src/**".to_string()])
         .unwrap();
     eng.behavior_add("B-RET1", "O-S1", "Retired behavior", vec!["src/**".to_string()])
@@ -855,7 +853,7 @@ Constraint: Constraint Beta
     let mut total_emitted_goals = 0usize;
 
     for step in 0..80u32 {
-        let op = rng.gen_range(0..10u32);
+        let op = rng.gen_range(0..11u32);
         match op {
             0 => {
                 // Evaluate idea (must succeed iff Active, preserving prior evaluations)
@@ -975,6 +973,30 @@ Constraint: Constraint Beta
                     "invalid_argument"
                 );
             }
+            9 => {
+                // Valid plan_specify changing preserves/retires on an Approved plan MUST
+                // invalidate approval and all unemitted slice ready grants (I4/I5).
+                let (before, _, _) = eng.plan_show(&plan.id).unwrap();
+                let next_preserves = if before.preserves.is_empty() {
+                    vec!["B-P1".to_string()]
+                } else {
+                    vec![]
+                };
+                let next_retires = vec!["B-P2".to_string()];
+                let changed_sets =
+                    before.preserves != next_preserves || before.retires != next_retires;
+                if let Ok(after) = eng.plan_specify(&plan.id, next_preserves, next_retires) {
+                    if before.status == PlanStatus::Approved && changed_sets {
+                        assert_eq!(after.status, PlanStatus::Draft);
+                        assert!(after.approved_v1_digest.is_none());
+                        for entry in after.slices.values() {
+                            if entry.state != PlanSliceState::Emitted {
+                                assert!(entry.ready_v1_digest.is_none());
+                            }
+                        }
+                    }
+                }
+            }
             _ => {
                 // Check ro next consistency
                 let n = eng.next(None).unwrap();
@@ -998,4 +1020,387 @@ Constraint: Constraint Beta
         }
     }
     assert!(total_emitted_goals <= eng.goal_list().unwrap().len());
+}
+
+#[test]
+fn plan_specify_on_approved_plan_invalidates_approval_and_ready_grants() {
+    let (ws, home, eng) = init_repo(&CLOCK, &TTY);
+    setup_confirmed_outcome(&eng, home.path(), "AREA-1", "O-SPEC", "Specify outcome");
+    eng.behavior_add("B-S1", "O-SPEC", "Keep one", vec!["src/**".to_string()])
+        .unwrap();
+    eng.behavior_add("B-S2", "O-SPEC", "Keep two", vec!["src/**".to_string()])
+        .unwrap();
+    eng.behavior_add("B-R1", "O-SPEC", "Retire one", vec!["src/**".to_string()])
+        .unwrap();
+
+    let plan = eng
+        .plan_create_paired(PlanCreateInput {
+            id: "PLAN-SPEC-AUTH".to_string(),
+            title: "Specify Auth Plan".to_string(),
+            idea_id: None,
+            resolves: vec![],
+            summary: "Test".to_string(),
+        })
+        .unwrap();
+
+    let md = r#"Plan: Specify Auth Plan
+===============================================================================
+
+> Status: draft
+> Preserves: —
+> Retires: —
+
+## Concept
+
+Concept body.
+
+## Workflows
+
+Workflow body.
+
+## Specifications
+
+### Acceptance criteria
+
+**Slice 1: One**
+Outcome: O-SPEC
+1. Criterion one.
+
+### Work
+
+- **Work one** — implement — `src/a.rs` — slice 1
+"#;
+    write_plan_md(ws.path(), &plan.id, md);
+    eng.plan_specify(&plan.id, vec!["B-S1".to_string()], vec!["B-R1".to_string()])
+        .unwrap();
+
+    // Approve and ready slice 1 under CON-01.
+    eng.plan_approve(&plan.id, "agent", home.path(), human()).unwrap();
+    eng.plan_ready(&plan.id, 1, "agent", home.path(), human()).unwrap();
+
+    // Mutate preserves/retires via plan_specify without CON-01 proof:
+    // must invalidate approval & unemitted ready grants so no goal can emit under old receipt.
+    let respecified = eng
+        .plan_specify(&plan.id, vec!["B-S2".to_string()], vec![])
+        .unwrap();
+    assert_eq!(respecified.status, PlanStatus::Draft);
+    assert!(respecified.approved_v1_digest.is_none());
+    assert!(respecified.approved_by.is_none());
+    assert!(respecified.approval_receipt_id.is_none());
+    assert!(
+        respecified
+            .slices
+            .get(&1)
+            .and_then(|s| s.ready_v1_digest.as_ref())
+            .is_none(),
+        "unemitted slice ready grant must be cleared when preserves/retires change"
+    );
+    let md_after = read_plan_md(ws.path(), &plan.id);
+    assert!(md_after.contains("> Status: draft"));
+    assert!(!md_after.contains("> Approved:"));
+    assert!(!md_after.contains("> Approved-By:"));
+
+    // plan_ready, plan_emit, and plan_to_goal MUST all refuse human_approval_required with zero goals.
+    assert_eq!(
+        eng.plan_ready(&plan.id, 1, "agent", home.path(), human())
+            .unwrap_err()
+            .code_str(),
+        "human_approval_required"
+    );
+    assert_eq!(
+        eng.plan_emit(&plan.id, Some(1), false, "agent")
+            .unwrap_err()
+            .code_str(),
+        "human_approval_required"
+    );
+    assert_eq!(
+        eng.plan_to_goal(&plan.id, None, "agent")
+            .unwrap_err()
+            .code_str(),
+        "human_approval_required"
+    );
+    assert!(eng.goal_list().unwrap().is_empty());
+
+    // ro next must surface Row 20 approve_plan (unapproved).
+    let next = eng.next(None).unwrap();
+    assert_eq!(next.action, "approve_plan");
+    assert_eq!(next.plan_slices_pending[0]["state"], "unapproved");
+
+    // After fresh human re-approval and re-readiness, emission succeeds with updated preserves.
+    eng.plan_approve(&plan.id, "agent", home.path(), human()).unwrap();
+    eng.plan_ready(&plan.id, 1, "agent", home.path(), human()).unwrap();
+    let emitted = eng.plan_emit(&plan.id, Some(1), false, "agent").unwrap();
+    assert_eq!(emitted.emitted_goals.len(), 1);
+    assert_eq!(emitted.emitted_goals[0].detail.preserved_behaviors, vec!["B-S2"]);
+}
+
+#[test]
+fn plan_close_and_plan_to_goal_fail_closed_on_malformed_md_and_ledger_slices() {
+    let (ws, home, eng) = init_repo(&CLOCK, &TTY);
+    setup_confirmed_outcome(&eng, home.path(), "AREA-1", "O-FC", "Fail closed outcome");
+
+    // 1. plan_close_checked fails closed on unparseable markdown, acceptance.problems, and ledger Unemitted slices.
+    let plan = eng
+        .plan_create_paired(PlanCreateInput {
+            id: "PLAN-FAILCLOSED".to_string(),
+            title: "Fail Closed Plan".to_string(),
+            idea_id: None,
+            resolves: vec![],
+            summary: "Test".to_string(),
+        })
+        .unwrap();
+
+    let valid_md = r#"Plan: Fail Closed Plan
+===============================================================================
+
+> Status: draft
+> Preserves: —
+> Retires: —
+
+## Concept
+
+Concept.
+
+## Workflows
+
+Workflows.
+
+## Specifications
+
+### Acceptance criteria
+
+**Slice 1: Only Slice**
+Outcome: O-FC
+1. Works.
+
+### Work
+
+- **Do work** — implement — `src/lib.rs` — slice 1
+"#;
+    write_plan_md(ws.path(), &plan.id, valid_md);
+    eng.plan_approve(&plan.id, "agent", home.path(), human()).unwrap();
+
+    // 1a. Corrupted markdown (missing `Plan: <name>` underlined by `=` -> parse_plan_markdown error).
+    write_plan_md(ws.path(), &plan.id, "# Corrupted plan without Plan: header\n\nnot a plan\n");
+    assert!(
+        eng.plan_close(&plan.id).is_err(),
+        "plan_close must refuse unparseable markdown instead of failing open"
+    );
+    let after_corrupt = eng
+        .plan_list()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.id == plan.id)
+        .unwrap();
+    assert_eq!(after_corrupt.status, PlanStatus::Approved);
+
+    // 1b. Malformed ### Acceptance criteria (typoed slice heading -> acceptance.problems non-empty).
+    let typo_md = valid_md.replace("**Slice 1: Only Slice**", "Slice 1 typo heading");
+    write_plan_md(ws.path(), &plan.id, &typo_md);
+    assert_eq!(
+        eng.plan_close(&plan.id).unwrap_err().code_str(),
+        "invalid_argument",
+        "plan_close must refuse malformed ### Acceptance criteria"
+    );
+    assert_eq!(eng.plan_show(&plan.id).unwrap().0.status, PlanStatus::Approved);
+
+    // 1c. Restore valid md (still approved at exact digest), emit slice 1, close plan, cancel goal -> reopens Closed -> Approved AND updates markdown `> Status: approved`!
+    write_plan_md(ws.path(), &plan.id, valid_md);
+    eng.plan_ready(&plan.id, 1, "agent", home.path(), human()).unwrap();
+    let emitted = eng.plan_emit(&plan.id, Some(1), false, "agent").unwrap();
+    let gid = emitted.emitted_goals[0].goal.goal_id.clone();
+    let closed = eng.plan_close(&plan.id).unwrap();
+    assert_eq!(closed.status, PlanStatus::Closed);
+    assert!(read_plan_md(ws.path(), &plan.id).contains("> Status: closed"));
+
+    eng.goal_cancel(&gid, "rework", "agent", home.path(), human())
+        .unwrap();
+    let (reopened_plan, _, _) = eng.plan_show(&plan.id).unwrap();
+    assert_eq!(reopened_plan.status, PlanStatus::Approved);
+    assert!(
+        read_plan_md(ws.path(), &plan.id).contains("> Status: approved"),
+        "cancelling a goal from a closed plan must sync > Status: approved in markdown"
+    );
+
+    // 1d. Even if markdown is replaced with a stub/empty acceptance section, rec.slices still has Unemitted slice 1 -> plan_close MUST refuse!
+    let stub_md = valid_md.replace(
+        "**Slice 1: Only Slice**\nOutcome: O-FC\n1. Works.",
+        "_Not drafted yet — placeholder.",
+    );
+    write_plan_md(ws.path(), &plan.id, &stub_md);
+    assert_eq!(
+        eng.plan_close(&plan.id).unwrap_err().code_str(),
+        "invalid_state_transition",
+        "plan_close must check rec.slices for Unemitted entries even if markdown omits the slice"
+    );
+
+    // 2. plan_to_goal must fail closed on work_list.problems (invalid capability / slice 0) with zero goals created.
+    let p_work = eng
+        .plan_create_paired(PlanCreateInput {
+            id: "PLAN-BAD-WORK".to_string(),
+            title: "Bad Work Plan".to_string(),
+            idea_id: None,
+            resolves: vec![],
+            summary: "Test".to_string(),
+        })
+        .unwrap();
+    let bad_work_md = r#"Plan: Bad Work Plan
+===============================================================================
+
+> Status: draft
+> Preserves: —
+> Retires: —
+
+## Concept
+
+Concept.
+
+## Workflows
+
+Workflows.
+
+## Specifications
+
+### Acceptance criteria
+
+Outcome: O-FC
+1. Single criterion.
+
+### Work
+
+- **Bad cap row** — nonexistent_capability — `src/lib.rs`
+"#;
+    write_plan_md(ws.path(), &p_work.id, bad_work_md);
+    eng.plan_approve(&p_work.id, "agent", home.path(), human()).unwrap();
+    let goals_before = eng.goal_list().unwrap().len();
+    assert_eq!(
+        eng.plan_to_goal(&p_work.id, None, "agent")
+            .unwrap_err()
+            .code_str(),
+        "invalid_argument",
+        "plan_to_goal must fail closed on unreadable ### Work rows"
+    );
+    assert_eq!(eng.goal_list().unwrap().len(), goals_before);
+}
+
+#[test]
+fn plan_emit_refuses_unconfirmed_outcomes_and_dropped_deferred_out_of_range_slices() {
+    let (ws, home, eng) = init_repo(&CLOCK, &TTY);
+    setup_confirmed_outcome(&eng, home.path(), "AREA-1", "O-CONF1", "Confirmed outcome");
+    eng.outcome_add(
+        "O-UNCONF",
+        "Unconfirmed outcome",
+        Some("AREA-1".to_string()),
+        vec![],
+    )
+    .unwrap();
+
+    let plan = eng
+        .plan_create_paired(PlanCreateInput {
+            id: "PLAN-EMIT-GUARDS".to_string(),
+            title: "Emit Guards Plan".to_string(),
+            idea_id: None,
+            resolves: vec![],
+            summary: "Guards".to_string(),
+        })
+        .unwrap();
+
+    let md = r#"Plan: Emit Guards Plan
+===============================================================================
+
+> Status: draft
+> Preserves: —
+> Retires: —
+
+## Concept
+
+Concept.
+
+## Workflows
+
+Workflows.
+
+## Specifications
+
+### Acceptance criteria
+
+**Slice 1: Confirmed**
+Outcome: O-CONF1
+1. Confirmed criterion.
+
+**Slice 2: Unconfirmed**
+Outcome: O-UNCONF
+1. Unconfirmed criterion.
+
+**Slice 3: Dropped**
+Outcome: O-CONF1
+1. Dropped criterion.
+
+**Slice 4: Deferred**
+Outcome: O-CONF1
+1. Deferred criterion.
+
+### Work
+
+- **W1** — implement — `src/1.rs` — slice 1
+- **W2** — implement — `src/2.rs` — slice 2
+- **W3** — implement — `src/3.rs` — slice 3
+- **W4** — implement — `src/4.rs` — slice 4
+"#;
+    write_plan_md(ws.path(), &plan.id, md);
+    eng.plan_approve(&plan.id, "agent", home.path(), human()).unwrap();
+    eng.plan_ready(&plan.id, 1, "agent", home.path(), human()).unwrap();
+    eng.plan_ready(&plan.id, 2, "agent", home.path(), human()).unwrap();
+    eng.plan_slice_action(&plan.id, 3, PlanSliceAction::Drop, Some("drop 3"))
+        .unwrap();
+    eng.plan_slice_action(&plan.id, 4, PlanSliceAction::Defer, Some("defer 4"))
+        .unwrap();
+
+    // 1. --slice 2 (unconfirmed outcome) -> invalid_state_transition with zero goals created.
+    assert_eq!(
+        eng.plan_emit(&plan.id, Some(2), false, "agent")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+    assert!(eng.goal_list().unwrap().is_empty());
+
+    // 2. --all (slice 1 confirmed+ready, slice 2 unconfirmed+ready) -> all-or-nothing refusal with ZERO goals created!
+    assert_eq!(
+        eng.plan_emit(&plan.id, None, true, "agent")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+    assert!(
+        eng.goal_list().unwrap().is_empty(),
+        "plan emit --all must emit zero goals when any pending slice has an unconfirmed outcome"
+    );
+
+    // 3. --slice 3 (dropped) -> invalid_state_transition with zero goals created.
+    assert_eq!(
+        eng.plan_emit(&plan.id, Some(3), false, "agent")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+    assert!(eng.goal_list().unwrap().is_empty());
+
+    // 4. --slice 4 (deferred) -> invalid_state_transition with zero goals created.
+    assert_eq!(
+        eng.plan_emit(&plan.id, Some(4), false, "agent")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+    assert!(eng.goal_list().unwrap().is_empty());
+
+    // 5. --slice 99 (out of range) -> invalid_state_transition with zero goals created.
+    assert_eq!(
+        eng.plan_emit(&plan.id, Some(99), false, "agent")
+            .unwrap_err()
+            .code_str(),
+        "invalid_state_transition"
+    );
+    assert!(eng.goal_list().unwrap().is_empty());
 }

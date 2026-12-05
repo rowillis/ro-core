@@ -8413,6 +8413,23 @@ fn batch_2b_slice_3_cli_end_to_end() {
     let bug_id = bug["bug"]["id"].as_str().unwrap().to_string();
 
     // 1. Idea capture -> refine -> evaluate -> rename -> park -> reopen -> to-goal (promote) -> to-plan
+    // Invalid inline --assumption on capture must fail atomically without writing .ro/ideas/<id>.json
+    assert_err_json(
+        &run_ro(
+            ws,
+            h,
+            &[
+                "idea", "capture", "--id", "IDEA-BAD-ASM", "--title", "Bad Capture",
+                "--assumption", "stmt|not_valid_assessment", "--json",
+            ],
+        ),
+        "invalid_argument",
+        "idea capture invalid inline assumption",
+    );
+    assert!(
+        !ws.join(".ro/ideas/IDEA-BAD-ASM.json").exists(),
+        "failed idea capture with invalid inline --assumption must not persist idea file"
+    );
     assert_ok_json(
         &run_ro(ws, h, &["idea", "capture", "--id", "IDEA-RAW", "--title", "Raw Idea", "--need", "Need durable plans", "--json"]),
         "idea capture",
