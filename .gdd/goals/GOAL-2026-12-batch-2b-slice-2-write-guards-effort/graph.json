@@ -993,6 +993,807 @@
       },
       "created_at": "2026-12-05T14:32:11.709Z",
       "updated_at": "2026-12-05T14:32:11.709Z"
+    },
+    {
+      "id": "REV-0001",
+      "type": "review",
+      "title": "Completed reviewer pass for GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+      "status": "verified",
+      "attributes": {
+        "subject_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+        "request": {
+          "protocol": "gdd-certification/1",
+          "phase": "review",
+          "request_id": "40045f14-0f31-4d0e-b215-df2eefead4ea",
+          "subject_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+          "check_ids": [
+            "SC-0001",
+            "SC-0002",
+            "SC-0003",
+            "SC-0004",
+            "SC-0005",
+            "CON-0001",
+            "CON-0002",
+            "CON-0003",
+            "CON-0004",
+            "CON-0005",
+            "CON-0006",
+            "CON-0007",
+            "CON-0008",
+            "CON-0009",
+            "CON-0010",
+            "CON-0011",
+            "O-de55f027",
+            "O-bab8093f",
+            "O-c69e92fb",
+            "O-560e9004",
+            "O-69e18148",
+            "O-8f089489",
+            "O-a58c4099",
+            "O-cc11664f"
+          ],
+          "finding_ids": [],
+          "corrects": null,
+          "evidence_ids": [
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025"
+          ],
+          "record_references": [
+            ".gdd/goals/GOAL-2026-12-batch-2b-slice-2-write-guards-effort/registry.json",
+            "EVD-0001",
+            "EVD-0002",
+            "EVD-0003",
+            "EVD-0004",
+            "EVD-0005",
+            "EVD-0006",
+            "EVD-0007",
+            "EVD-0008",
+            "EVD-0009",
+            "EVD-0010",
+            "EVD-0011",
+            "EVD-0012",
+            "EVD-0013",
+            "EVD-0014",
+            "EVD-0015",
+            "EVD-0016",
+            "EVD-0017",
+            "EVD-0018",
+            "EVD-0019",
+            "EVD-0020",
+            "EVD-0021",
+            "EVD-0022",
+            "EVD-0023",
+            "EVD-0024",
+            "EVD-0025",
+            "Gates at HEAD"
+          ]
+        },
+        "head_commit": "48a9116cea3e3ac4c53725322ebe56bbe3317bf1",
+        "contract_fingerprint": "153e2d26be29a579df8c534674812d922da2a9716e6d0de6cdfe7037cee14f73",
+        "code_fingerprint": "14b2f54faaa38593d19334f1a6579f6802ecb6789b6bd1505936cd06bd92d08f",
+        "adjudication_bindings": [],
+        "brief_fingerprint": "sha256:8399c222ae63aa37d9bc2ebef9c292bcbe516abb51f0d90a4c1a8c48a6b62c35",
+        "transcript_fingerprint": "sha256:7c7d9c2b013c2b2574b2756e01c441fd209d5d35187e2d6bcd11332b5900743a",
+        "report_path": ".gdd/reviews/GOAL-2026-12-batch-2b-slice-2-write-guards-effort/40045f14-0f31-4d0e-b215-df2eefead4ea.report.json",
+        "rung": {
+          "provider": "gemini",
+          "model": "gemini-4-neon-high",
+          "reasoning": "high"
+        },
+        "protocol": "gdd-certification/1",
+        "coverage": [
+          {
+            "check_id": "SC-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "All six write guards (outcome add, goal create|start --preserves with migrated_from_gdd=false, evidence record, finding add, behavior add), adversarial effort_to_fix brief/parser/diagnostic validation, CLI finding add|list|show (--effort, --scope-note, --effort-note), MCP 15-tool allowlist + unchanged ro_status + ro_goal_get detail.findings + ro_finding_add invalid_params (-32602) vs invalid_finding_effort, and conditional BeforeYouAcceptReport Effort to fix rendering preserving legacy digests are implemented fail-closed and verified by passing test groups at HEAD.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:686-732,971-1107,1591-1631,2170-2233,2315-2391",
+                "input_origin": "repository_head",
+                "expected": "Write guards reject invalid areas, unconfirmed outcomes, retired preserved behaviors, closed goals, workspace escapes, and empty rationales before mutating state.",
+                "observed": "All six commands validate preconditions before writing canonical files and set detail.migrated_from_gdd = false on goal create|start."
+              },
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/adversarial.rs:472-510,779-795; crates/ro-core/src/acceptance.rs:647-790; crates/ro-mcp/src/server.rs:533-595,769-780",
+                "input_origin": "repository_head",
+                "expected": "Adversarial reports require effort_to_fix with invalid_finding_effort diagnostic; MCP keeps 15 tools and separates invalid_params (-32602) from invalid_finding_effort; acceptance report preserves legacy digests.",
+                "observed": "Brief includes required effort_to_fix example; parser emits invalid_finding_effort for missing/invalid effort on all finding severities; MCP enforces reject_unknown_keys before build_effort_to_fix and keeps 15 tools; acceptance report emits Effort to fix column only when present."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "Required test groups covering SC-0001 pass on clean commits.",
+                "observed": "7/7 required test groups passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1 including T-f1c42dca, T-b13d67b5, T-12d562c8, T-4d461794, and T-bf361078."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0002",
+            "result": "findings",
+            "finding_refs": [
+              "F-001"
+            ],
+            "rationale": "Dual-route single-use behavior retire (with preserved_behaviors guard and conflict clearing) and bug report input validation work as specified, but bug resolve / defect-status reconciliation breaks across three ordinary cross-store sequences involving migrated defect behaviors and carried findings (F-001).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine/slice2.rs:739-767; crates/ro-core/src/engine.rs:2980-2987,3298-3318; crates/ro-core/src/migrate.rs:693-700",
+                "input_origin": "repository_head",
+                "expected": "bug resolve clears Defect back to Active if and only if no other open bugs, defect carries, or unresolved migrated defects remain, and finding uncarry never clears Defect while an open standalone bug remains.",
+                "observed": "behavior_has_defect_carry ignores migrated 'defect' files (clearing migrated Defect prematurely), finding_uncarry ignores open standalone bugs (clearing Defect while BUG-NNNN is still open), and bug+carry+uncarry+resolve leaves pre_existing_defect:true so behavior is permanently stuck in Defect."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro work done preserves --changed/--claim aliases alongside --changed-paths/--why, refuses empty summary without paths, merges paths cumulatively without duplicates while preserving prior claim when omitted, and refuses closed goals or non-completable/missing work items; work waive and finding waive enforce in-flight source state and dual-route CON-01 or single-use NFC-rationale-bound decision/proposal authorization.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1264-1345; crates/ro-core/src/engine/slice2.rs:316-581; crates/ro-cli/src/commands.rs:1278-1365,2592-2655",
+                "input_origin": "repository_head",
+                "expected": "Justified cumulative work done and dual-route single-use work/finding waive enforce state guards, NFC rationale matching, and approval_stale on reuse.",
+                "observed": "work_done merges normalized deduplicated paths and preserves prior claim; work_waive and finding_waive_authorized verify bound_rationale before subject status and mark authorization_consumed=true atomically."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "Required test groups covering SC-0003 pass.",
+                "observed": "T-f1c42dca and T-12d562c8 passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0004",
+            "result": "findings",
+            "finding_refs": [
+              "F-001",
+              "F-002",
+              "F-003"
+            ],
+            "rationale": "area add|list|rename|merge, outcome reject, and singular --history list subcommands (with no plural aliases) are implemented and tested, but three defects violate SC-0004: ro bugs --stranded drops open behavior-linked bugs whenever the behavior is no longer Defect (F-001), outcome retire ignores detail.secondary_outcomes on non-terminal migrated goals (F-002), and outcome_retire/outcome_amend miss post-lock status/area re-validation (F-003).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine/slice2.rs:802-865,995-997,1029-1042,1093-1129",
+                "input_origin": "repository_head",
+                "expected": "ro bugs --stranded surfaces all stranded open defects, outcome retire refuses non-terminal dependent goals and enforces CON-01 on Confirmed outcomes under lock, and outcome amend re-validates live areas under lock.",
+                "observed": "bugs_report hides open bugs whose linked behavior is Active or Retired; refuse_retire_with_dependent_goals checks only primary goal.outcome_id and ignores detail.secondary_outcomes; outcome_retire fails to check rec.status != pre.status under lock and outcome_amend omits require_live_area under lock."
+              }
+            ]
+          },
+          {
+            "check_id": "SC-0005",
+            "result": "findings",
+            "finding_refs": [
+              "F-003"
+            ],
+            "rationale": "Seeded property tests in batch_2b_slice_2_properties.rs cover write guards, effort_to_fix, area conservation, single-use waive/retire, --history, and work paths, but outcome_amend checks require_live_area only before acquiring .store.lock, permitting a concurrent area rename/merge to persist a dangling or retired area_id on an outcome (F-003).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine/slice2.rs:995-997,1029-1042",
+                "input_origin": "repository_head",
+                "expected": "No dangling or retired area_id link can ever persist on an outcome across interleaved area rename/merge and outcome amend operations.",
+                "observed": "outcome_amend calls require_live_area(a) prior to verify_human_action and .store.lock and writes rec.area_id = Some(a.to_string()) under lock without re-checking that area a is still live."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0001",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro mcp serve still returns CommandOutput::new(...).silent() on EOF even with --json; covered by passing E2E and parity tests.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:3857-3874",
+                "input_origin": "repository_head",
+                "expected": "ro mcp serve suppresses trailing CLI summary output on stdout on EOF even with --json.",
+                "observed": "cmd_mcp returns CommandOutput::new(String::new(), ...).silent()."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "CLI and integration test groups pass.",
+                "observed": "T-12d562c8 and T-4d461794 passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0002",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "RoEngine::goal_create delegates to goal_create_with_preserves, which checks GoalAlreadyExists before referential validation and again under both locks without overwriting existing files.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:971-1044",
+                "input_origin": "repository_head",
+                "expected": "Duplicate goal identifiers fail with CoreError::GoalAlreadyExists without overwriting existing files.",
+                "observed": "goal_path.exists() || detail_path.exists() returns CoreError::GoalAlreadyExists under .goals-create.lock before directory creation or writes."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "Core engine tests pass.",
+                "observed": "T-f1c42dca passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0003",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro review/certify fail verdict handling is preserved and BeforeYouAcceptReport Markdown still renders the Certification Notes section.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/acceptance.rs:634-643",
+                "input_origin": "repository_head",
+                "expected": "Fail verdicts exit non-zero with ok=false and certification notes render in BeforeYouAcceptReport Markdown.",
+                "observed": "render_acceptance_markdown retains the ### Certification Notes rendering block and adversarial_runner.rs tests pass."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "Adversarial integration tests pass.",
+                "observed": "T-4d461794 passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "cmd_area add output formatting is unchanged and preserves exact caller-provided area ID and display name casing.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/commands.rs:300-314",
+                "input_origin": "repository_head",
+                "expected": "ro area add prints exact caller-provided area ID and display name casing on stdout.",
+                "observed": "cmd_area add was untouched by Slice 2 and preserves exact ID/name formatting."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "CLI E2E tests pass.",
+                "observed": "T-12d562c8 passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0005",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "crates/ro-store was not modified by Slice 2; RoIndex::rebuild_from_canonical exclusive .store.lock acquisition is preserved.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/store.rs:256-276",
+                "input_origin": "repository_head",
+                "expected": "RoIndex::rebuild_from_canonical acquires .store.lock exclusively before repairing JSONL tails or rewriting SQLite state.",
+                "observed": "ro-store is unchanged in this goal's diff and exercised by ro-core tests."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "Core test group passes.",
+                "observed": "T-f1c42dca passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0006",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "crates/ro-store was not modified by Slice 2; atomic temp-file fsync/rename, JSONL tail recovery, and SQLite WAL indexing are preserved.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-store/src/store.rs:290-330",
+                "input_origin": "repository_head",
+                "expected": "ro-store persists canonical JSON atomically, recovers JSONL tails, and indexes goals/behaviors/events in SQLite WAL.",
+                "observed": "ro-store is untouched and verified via T-f1c42dca."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "Core test group passes.",
+                "observed": "T-f1c42dca passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0007",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "build_before_you_accept_report retains exact enumeration of uncovered non-.ro/.gdd changed code paths and active behaviors with empty, missing, or unconfirmed outcome_id.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/acceptance.rs:230-249,317-355",
+                "input_origin": "repository_head",
+                "expected": "build_before_you_accept_report enumerates uncovered changed code paths and unlinked active behaviors.",
+                "observed": "Uncovered path matching and unlinked_behaviors logic in acceptance.rs is intact."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "Core test group passes.",
+                "observed": "T-f1c42dca passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0008",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "BeforeYouAcceptReport retains ignored_blocking_findings sorted by ID with ignore rationale and consequence status, and renders the Summary row and Ignored Blocking Findings Markdown table cleanly (with optional Effort to fix column only when present).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/acceptance.rs:291-299,525-529,682-713",
+                "input_origin": "repository_head",
+                "expected": "ignored_blocking_findings sorted by ID with rationale and consequence status renders in Summary and Markdown table.",
+                "observed": "Exact filtering, sorting, Summary row, and Ignored Blocking Findings Markdown table are preserved."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "Core and CLI tests pass.",
+                "observed": "T-f1c42dca and T-12d562c8 passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0009",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro test run and ro certify run failure record persistence, exit 1, and stdout ok=false payload behavior are unchanged and verified by passing tests.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-integration-tests/tests/adversarial_runner.rs:1271-1282",
+                "input_origin": "repository_head",
+                "expected": "ro test run and ro certify run persist failure records and exit 1 with ok=false stdout payloads.",
+                "observed": "Existing test run and certify run failure paths were preserved and passed in CI groups."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "CLI and adversarial runner test groups pass.",
+                "observed": "T-12d562c8 and T-4d461794 passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0010",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Goal mutators preserve .goals-create.lock -> .goal.lock serialization and new goal-scoped human mutators (work_waive, finding_waive_authorized) emit human_action.stale_state_refused on post-verification state changes while retaining ApprovalReceipt.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:1010-1037; crates/ro-core/src/engine/slice2.rs:398-410,530-542",
+                "input_origin": "repository_head",
+                "expected": "Goal mutators serialize via .goals-create.lock -> .goal.lock and emit human_action.stale_state_refused on stale post-verification races.",
+                "observed": "Lock order and record_stale_state_refusal calls are preserved across existing and new goal mutators."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "Core engine tests pass.",
+                "observed": "T-f1c42dca passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "CON-0011",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Explicit --harness mismatch refusal and ReadOnlyGate validation in crates/ro-cli/src/acp.rs are untouched; only run_proposal_assessment_ladder was added.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-cli/src/acp.rs:454",
+                "input_origin": "repository_head",
+                "expected": "ro run refuses explicit --harness mismatches without fallback and validates omitted rung harnesses via ReadOnlyGate.",
+                "observed": "Existing harness mismatch and ReadOnlyGate logic in acp.rs was not weakened."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "CLI and integration test groups pass.",
+                "observed": "T-12d562c8 and T-4d461794 passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "O-de55f027",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Targeted test registries, multi-pattern test suites, ro run ladders, git close-check hooks, model/envelope config, and parity_32_1_3 ETXTBSY-resilient spawns are unaffected by Slice 2.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "CLI and integration test groups covering O-de55f027 pass.",
+                "observed": "T-12d562c8 and T-4d461794 passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "O-bab8093f",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Decision validation, human/advisor gating, close/close-check, non-swallowing status, audit-aware next, and goal lifecycle transitions are preserved.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine.rs:4553-4950,7147-7207",
+                "input_origin": "repository_head",
+                "expected": "Decision/proposal/amend/close-check/audit flows remain intact.",
+                "observed": "Bound authorization and decision resolution flows remain intact and passed all tests."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "Core and CLI test groups pass.",
+                "observed": "T-f1c42dca, T-e305375d, T-8f1a067a, and T-12d562c8 passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "O-c69e92fb",
+            "result": "findings",
+            "finding_refs": [
+              "F-001",
+              "F-002",
+              "F-003"
+            ],
+            "rationale": "Target outcome O-c69e92fb is not fully met due to F-001 (standalone defect resolution and ro bugs --stranded broken across migrated defects and carried findings), F-002 (outcome retire ignores secondary_outcomes on non-terminal goals), and F-003 (missing post-lock re-validation in outcome_retire and outcome_amend).",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine/slice2.rs:739-767,802-865,995-997,1029-1042,1093-1129; crates/ro-core/src/engine.rs:2980-2987,3298-3318",
+                "input_origin": "repository_head",
+                "expected": "Standalone defect reporting/resolution, bugs views, and outcome lifecycle guards hold cleanly across all ordinary workflows.",
+                "observed": "F-001, F-002, and F-003 demonstrate concrete failures in defect resolution/views and outcome retire/amend guards."
+              }
+            ]
+          },
+          {
+            "check_id": "O-560e9004",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Idea and plan lifecycles are preserved, with singular --history filtering added cleanly to idea list and plan list.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/engine/slice2.rs:1205-1220",
+                "input_origin": "repository_head",
+                "expected": "Idea and plan lifecycles remain intact with --history filtering.",
+                "observed": "idea_list_with_history omits Discarded/Promoted by default and plan_list_with_history omits Closed by default without altering lifecycle transitions."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "Core and CLI test groups pass.",
+                "observed": "T-f1c42dca and T-12d562c8 passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "O-69e18148",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro migrate-from-gdd lossless import is preserved; migrate.rs only initializes effort_to_fix: None on imported findings.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "crates/ro-core/src/migrate.rs:2459",
+                "input_origin": "repository_head",
+                "expected": "Migration imports legacy GDD state losslessly.",
+                "observed": "Only effort_to_fix: None initialization was added for FindingRecord compatibility; migration tests pass."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "Core and CLI test groups pass.",
+                "observed": "T-f1c42dca and T-12d562c8 passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "O-8f089489",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "No ro-core source-repository-only history or artifact references were added to adopter-facing code.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "Workspace test groups pass with no adopter-CI regressions.",
+                "observed": "All 7 required test groups passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "O-a58c4099",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "Slice 2 ships docs/invariants/batch-2b-slice-2.md enumerating implicit invariants I1-I12 and deterministic seeded property tests in batch_2b_slice_2_properties.rs, and adversarial briefs enforce effort_to_fix.",
+            "evidence": [
+              {
+                "kind": "code",
+                "reference": "docs/invariants/batch-2b-slice-2.md:1-28; crates/ro-core/tests/batch_2b_slice_2_properties.rs:773-1653",
+                "input_origin": "repository_head",
+                "expected": "Implementation enumerates implicit invariants and adds deterministic seeded property tests for features and bug fixes.",
+                "observed": "Invariants I1-I12 are documented and verified by four deterministic StdRng property tests passing in T-f1c42dca."
+              },
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "Core property test group passes.",
+                "observed": "T-f1c42dca passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          },
+          {
+            "check_id": "O-cc11664f",
+            "result": "met",
+            "finding_refs": [],
+            "rationale": "ro surfaces sync and surfaces check were not altered or regressed by Slice 2.",
+            "evidence": [
+              {
+                "kind": "record",
+                "reference": "Gates at HEAD",
+                "input_origin": "controller_gate",
+                "expected": "CLI and MCP test groups pass.",
+                "observed": "T-12d562c8 and T-b13d67b5 passed at commit 48a9116cea3e3ac4c53725322ebe56bbe3317bf1."
+              }
+            ]
+          }
+        ],
+        "assessments": [],
+        "finding_map": {
+          "F-001": "FIND-0006",
+          "F-002": "FIND-0007",
+          "F-003": "FIND-0008"
+        }
+      },
+      "created_at": "2026-12-05T14:43:58.144Z",
+      "updated_at": "2026-12-05T14:43:58.144Z"
+    },
+    {
+      "id": "FIND-0006",
+      "type": "finding",
+      "title": "Split defect-status bookkeeping between .ro/bugs/ and .ro/behavior-defects/ causes three ordinary-use failures: (1) resolving a standalone bug on a migrated defect behavior clears Defect back to Active despite an unresolved migrated defect in behavior-defects/<B-ID>.json; (2) carrying a finding onto a behavior, reporting a standalone bug on it, then uncarrying the finding flips the behavior back to Active while the bug stays Open and hides that open bug from ro bugs --stranded (also triggered if a behavior with an open bug is retired); (3) reporting a standalone bug on a behavior, carrying a finding onto it, uncarrying the finding, and resolving the bug leaves pre_existing_defect:true in behavior-defects/<B-ID>.json so the behavior is permanently stuck in Defect with no way out. Effort to fix: Medium (2 engine files + 1 test file, ~45-60 min).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Split defect-status bookkeeping between .ro/bugs/ and .ro/behavior-defects/ causes three ordinary-use failures: (1) resolving a standalone bug on a migrated defect behavior clears Defect back to Active despite an unresolved migrated defect in behavior-defects/<B-ID>.json; (2) carrying a finding onto a behavior, reporting a standalone bug on it, then uncarrying the finding flips the behavior back to Active while the bug stays Open and hides that open bug from ro bugs --stranded (also triggered if a behavior with an open bug is retired); (3) reporting a standalone bug on a behavior, carrying a finding onto it, uncarrying the finding, and resolving the bug leaves pre_existing_defect:true in behavior-defects/<B-ID>.json so the behavior is permanently stuck in Defect with no way out. Effort to fix: Medium (2 engine files + 1 test file, ~45-60 min).",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+        "review_id": "REV-0001",
+        "report_key": "F-001",
+        "check_ids": [
+          "SC-0002",
+          "SC-0004",
+          "O-c69e92fb"
+        ],
+        "impact": {
+          "target_id": "O-c69e92fb",
+          "explanation": "Directly breaks SC-0002 (bug resolve clearing/preserving Defect status accurately), SC-0004 (ro bugs --stranded surfacing open stranded defects), and O-c69e92fb by silently dropping active defects or stranding behaviors permanently in Defect during normal bug/finding workflows."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/engine/slice2.rs:739-767,802-865; crates/ro-core/src/engine.rs:2980-2987,3298-3318; crates/ro-core/src/migrate.rs:693-700",
+            "input_origin": "repository_head",
+            "expected": "Standalone bugs (.ro/bugs/), carried findings, and migrated defects (.ro/behavior-defects/) share one consistent Defect-status invariant: Defect clears to Active iff zero open bugs, zero carried findings, and zero unresolved migrated defects remain, and ro bugs --stranded never drops open bugs linked to non-Defect behaviors.",
+            "observed": "behavior_has_defect_carry checks only carried_findings and pre_existing_defect (missing migrated 'defect' files); finding_uncarry ignores open .ro/bugs/ entries; finding_carry_to_behavior writes pre_existing_defect:true when Defect came only from an open standalone bug, which later blocks bug_resolve forever; bugs_report omits open bugs with behavior_id.is_some() from --stranded whenever the behavior is not BehaviorStatus::Defect."
+          },
+          {
+            "kind": "command",
+            "reference": "ro migrate-from-gdd && ro bug report --title extra --description d --behavior B-MIG --json && ro bug resolve --id BUG-0001 --resolution fixed --json && ro behavior list --json",
+            "input_origin": "ordinary_cli_use",
+            "expected": "Migrated defect behavior B-MIG stays in status defect because .ro/behavior-defects/B-MIG.json still records its unresolved migrated defect.",
+            "observed": "behavior_has_defect_carry returns false (no carried_findings or pre_existing_defect key) and bug_resolve silently flips B-MIG to active."
+          },
+          {
+            "kind": "command",
+            "reference": "ro finding carry --goal GOAL-1 --id FIND-0001 --to-behavior B-1 --report r --why defer && ro bug report --title crash --description d --behavior B-1 && ro finding uncarry --goal GOAL-1 --id FIND-0001 --why reopen && ro behavior list --json && ro bugs --stranded --json",
+            "input_origin": "ordinary_cli_use",
+            "expected": "B-1 remains defect while BUG-0001 is open, and ro bugs --stranded reports it.",
+            "observed": "finding_uncarry ignores .ro/bugs/, flips B-1 back to active while BUG-0001 is open, and ro bugs --stranded returns empty defect_behaviors and open_bugs (silently hiding BUG-0001)."
+          },
+          {
+            "kind": "command",
+            "reference": "ro bug report --title crash --description d --behavior B-1 && ro finding carry --goal GOAL-1 --id FIND-0001 --to-behavior B-1 --report r --why defer && ro finding uncarry --goal GOAL-1 --id FIND-0001 --why reopen && ro bug resolve --id BUG-0001 --resolution fixed && ro behavior list --json",
+            "input_origin": "ordinary_cli_use",
+            "expected": "B-1 returns to active once both the carried finding is uncarried and BUG-0001 is resolved.",
+            "observed": "finding_carry_to_behavior writes pre_existing_defect:true into behavior-defects/B-1.json; finding_uncarry leaves that file on disk; bug_resolve sees pre_existing_defect:true and refuses to restore B-1 to active, permanently stranding B-1 in defect."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0002",
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T14:43:58.144Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T14:43:58.144Z",
+      "updated_at": "2026-12-05T14:43:58.144Z"
+    },
+    {
+      "id": "FIND-0007",
+      "type": "finding",
+      "title": "ro outcome retire ignores detail.secondary_outcomes when checking for non-terminal dependent goals in refuse_retire_with_dependent_goals, allowing retirement of an outcome that an active/in-flight migrated multi-outcome goal depends on. Effort to fix: Small (1 engine file + 1 test file, ~15-20 min).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "ro outcome retire ignores detail.secondary_outcomes when checking for non-terminal dependent goals in refuse_retire_with_dependent_goals, allowing retirement of an outcome that an active/in-flight migrated multi-outcome goal depends on. Effort to fix: Small (1 engine file + 1 test file, ~15-20 min).",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+        "review_id": "REV-0001",
+        "report_key": "F-002",
+        "check_ids": [
+          "SC-0004",
+          "O-c69e92fb"
+        ],
+        "impact": {
+          "target_id": "O-c69e92fb",
+          "explanation": "Directly breaks SC-0004 ('ro outcome retire refuses retirements with non-terminal dependent goals') and O-c69e92fb by retiring a confirmed outcome still referenced in detail.secondary_outcomes of a live non-terminal goal."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/engine/slice2.rs:1112-1129; crates/ro-core/src/migrate.rs:1024; crates/ro-core/src/acceptance.rs:206-210; crates/ro-core/src/engine.rs:6035-6039",
+            "input_origin": "repository_head",
+            "expected": "refuse_retire_with_dependent_goals refuses with invalid_state_transition whenever any non-terminal goal references outcome_id in either goal.outcome_id or detail.secondary_outcomes.",
+            "observed": "refuse_retire_with_dependent_goals only filters g.outcome_id == outcome_id and never inspects detail.secondary_outcomes, unlike BeforeYouAcceptReport and conflict scoping."
+          },
+          {
+            "kind": "command",
+            "reference": "ro migrate-from-gdd && ro outcome retire --id O-2 --why done --proof-json <CON01_PROOF> --json",
+            "input_origin": "ordinary_cli_use",
+            "expected": "Refuses with invalid_state_transition because migrated non-terminal goal GOAL-M1 lists O-2 in detail.secondary_outcomes.",
+            "observed": "Retires O-2 to Retired while GOAL-M1 remains Active with O-2 in detail.secondary_outcomes."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0004"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T14:43:58.144Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T14:43:58.144Z",
+      "updated_at": "2026-12-05T14:43:58.144Z"
+    },
+    {
+      "id": "FIND-0008",
+      "type": "finding",
+      "title": "Missing post-lock re-validation in outcome_retire (slice2.rs:1100 checks matches!(Confirmed|Proposed) instead of rec.status != pre.status, allowing a concurrent Proposed->Confirmed race to bypass CON-01 proof) and sibling outcome_amend (slice2.rs:995-997,1029-1042 checks require_live_area only before verify_human_action and .store.lock, allowing a concurrent area_rename/area_merge to persist a dangling or retired area_id on the outcome). Effort to fix: Small (1 engine file + 1 test file, ~15-20 min).",
+      "status": "pending",
+      "attributes": {
+        "classification": "defect",
+        "blocking": false,
+        "summary": "Missing post-lock re-validation in outcome_retire (slice2.rs:1100 checks matches!(Confirmed|Proposed) instead of rec.status != pre.status, allowing a concurrent Proposed->Confirmed race to bypass CON-01 proof) and sibling outcome_amend (slice2.rs:995-997,1029-1042 checks require_live_area only before verify_human_action and .store.lock, allowing a concurrent area_rename/area_merge to persist a dangling or retired area_id on the outcome). Effort to fix: Small (1 engine file + 1 test file, ~15-20 min).",
+        "subject_id": "GOAL-2026-12-batch-2b-slice-2-write-guards-effort",
+        "review_id": "REV-0001",
+        "report_key": "F-003",
+        "check_ids": [
+          "SC-0004",
+          "SC-0005",
+          "O-c69e92fb"
+        ],
+        "impact": {
+          "target_id": "O-c69e92fb",
+          "explanation": "Violates SC-0004 (CON-01 proof required to retire confirmed outcomes), SC-0005 (zero dangling area links ever persist), and O-c69e92fb under concurrent outcome confirm or area rename/merge."
+        },
+        "review_evidence": [
+          {
+            "kind": "code",
+            "reference": "crates/ro-core/src/engine/slice2.rs:995-997,1029-1042,1076-1109",
+            "input_origin": "repository_head",
+            "expected": "outcome_retire rejects any pre-to-locked status change (rec.status != pre.status) as outcome_amend:1032 does, and outcome_amend re-verifies require_live_area under .store.lock before writing rec.area_id.",
+            "observed": "outcome_retire checks only matches!(rec.status, Confirmed | Proposed) after acquiring locks, so a Proposed pre-read (receipt=None) followed by concurrent outcome_confirm retires a Confirmed outcome without CON-01 proof; outcome_amend never re-calls require_live_area under .store.lock before writing rec.area_id."
+          },
+          {
+            "kind": "command",
+            "reference": "ro outcome retire --id O-PROP --why retiring & ro outcome confirm --id O-PROP --proof-json <CON01_PROOF>",
+            "input_origin": "ordinary_cli_use",
+            "expected": "If O-PROP is confirmed before outcome_retire acquires .store.lock, outcome_retire refuses with invalid_state_transition rather than retiring a Confirmed outcome without proof.",
+            "observed": "outcome_retire sees rec.status == Confirmed, passes matches!(Confirmed | Proposed) with receipt == None, and writes status Retired without CON-01 proof."
+          },
+          {
+            "kind": "command",
+            "reference": "ro outcome amend --id O-1 --area AREA-1 --proof-json <CON01_PROOF> & ro area rename --from AREA-1 --to AREA-NEW",
+            "input_origin": "ordinary_cli_use",
+            "expected": "If AREA-1 is renamed or merged before outcome_amend acquires .store.lock, outcome_amend refuses with not_found or invalid_state_transition.",
+            "observed": "outcome_amend skips require_live_area under .store.lock and writes area_id: Some(\"AREA-1\") even after AREA-1 has been renamed away or retired by merge, persisting a dangling/retired area link."
+          }
+        ],
+        "affected_node_ids": [
+          "SC-0004",
+          "SC-0005"
+        ],
+        "blocking_claim": {
+          "reason": "controller rule review: a completed reviewer pass records its findings for adjudication, not blocking",
+          "stance": "non_blocking",
+          "computed": "non_blocking",
+          "agreement": "agreed",
+          "producer": null,
+          "at": "2026-12-05T14:43:58.144Z",
+          "by": "controller"
+        }
+      },
+      "created_at": "2026-12-05T14:43:58.144Z",
+      "updated_at": "2026-12-05T14:43:58.144Z"
     }
   ],
   "edges": [
@@ -1271,12 +2072,30 @@
       "target": "WORK-0002",
       "relation": "verifies",
       "created_at": "2026-12-05T14:32:11.709Z"
+    },
+    {
+      "source": "FIND-0006",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T14:43:58.144Z"
+    },
+    {
+      "source": "FIND-0007",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T14:43:58.144Z"
+    },
+    {
+      "source": "FIND-0008",
+      "target": "REV-0001",
+      "relation": "derived_from",
+      "created_at": "2026-12-05T14:43:58.144Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
     "EVD": 26,
-    "FIND": 6,
+    "FIND": 9,
     "DEC": 1,
     "RISK": 1,
     "HYP": 1,
@@ -1285,7 +2104,7 @@
     "SPEC": 1,
     "SRC": 2,
     "TEST": 1,
-    "REV": 1,
+    "REV": 2,
     "PAU": 1,
     "SC": 6,
     "CON": 12
