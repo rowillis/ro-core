@@ -1847,6 +1847,20 @@ impl<'a> RoEngine<'a> {
         emit_all: bool,
         actor: &str,
     ) -> Result<PlanEmitResult, CoreError> {
+        self.plan_emit_with_before_slice_hook(id, slice, emit_all, actor, |_| Ok(()))
+    }
+
+    fn plan_emit_with_before_slice_hook<F>(
+        &self,
+        id: &str,
+        slice: Option<u32>,
+        emit_all: bool,
+        actor: &str,
+        mut before_slice_create: F,
+    ) -> Result<PlanEmitResult, CoreError>
+    where
+        F: FnMut(u32) -> Result<(), CoreError>,
+    {
         validate_safe_id("plan_id", id)?;
         if slice.is_some() == emit_all {
             return Err(CoreError::InvalidArgument {
@@ -1878,7 +1892,7 @@ impl<'a> RoEngine<'a> {
             from_defect: Option<String>,
         }
 
-        let (prepared, plan_snapshot) = {
+        let (prepared, plan_snapshot, phase1_digest) = {
             let _store = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
             let rec: PlanRecord =
                 read_json_record_exact(&path, "plan", id, |r: &PlanRecord| r.id.as_str())?;
@@ -2079,15 +2093,20 @@ impl<'a> RoEngine<'a> {
                 });
             }
 
-            (prepared, rec)
+            (prepared, rec, live_digest)
         };
 
-        // Phase 2: All validations passed; emit every prepared goal and update plan/idea ledgers.
+        // Phase 2: All validations passed; for each slice, revalidate approval/ready/digest
+        // and persist the slice ledger + idea goal_ids atomically under `.goal.lock` -> `.store.lock`
+        // so concurrent edits/unready are caught before goal creation and mid-loop failures never
+        // lose already-created slice ledger records.
         let mut emitted_goals = Vec::with_capacity(prepared.len());
         let mut resolved_outcomes = Vec::with_capacity(prepared.len());
+        let mut latest_plan = plan_snapshot.clone();
 
         for item in &prepared {
-            let view = self.create_goal_unlocked_with_create_lock(
+            before_slice_create(item.slice)?;
+            let (view, updated_rec) = self.create_goal_with_store_locked_tx(
                 CreateGoalInput {
                     goal_id: item.goal_id.clone(),
                     title: item.title.clone(),
@@ -2112,7 +2131,111 @@ impl<'a> RoEngine<'a> {
                 Some(plan_snapshot.id.clone()),
                 Some(item.slice),
                 item.from_defect.clone(),
+                || {
+                    let rec: PlanRecord = read_json_record_exact(
+                        &path,
+                        "plan",
+                        id,
+                        |r: &PlanRecord| r.id.as_str(),
+                    )?;
+                    if rec.status == PlanStatus::Closed || rec.disposition.is_some() {
+                        return Err(CoreError::InvalidStateTransition {
+                            detail: format!("plan {id:?} is closed, parked, or dropped"),
+                        });
+                    }
+                    if rec.status != PlanStatus::Approved || rec.approved_v1_digest.is_none() {
+                        return Err(CoreError::HumanApprovalRequired {
+                            detail: format!("plan {id:?} has no recorded approval"),
+                        });
+                    }
+                    let md = self.store.read_plan_markdown(id)?.ok_or_else(|| {
+                        CoreError::InvalidStateTransition {
+                            detail: format!("plan {id:?} has no paired markdown document"),
+                        }
+                    })?;
+                    let parsed = parse_plan_markdown(&md)?;
+                    ensure_disjoint_behavior_sets(&parsed.preserves, &parsed.retires)?;
+                    if !headers_match_metadata(&parsed, &rec) {
+                        return Err(CoreError::ApprovalStale {
+                            detail: format!(
+                                "plan {id:?} markdown headers drifted from metadata"
+                            ),
+                        });
+                    }
+                    let live_digest = plan_approval_digest_v1(&parsed);
+                    if live_digest != phase1_digest
+                        || rec.approved_v1_digest.as_deref() != Some(live_digest.as_str())
+                    {
+                        return Err(CoreError::ApprovalStale {
+                            detail: format!(
+                                "plan {id:?} markdown changed after approval digest; re-approve and re-ready"
+                            ),
+                        });
+                    }
+                    let ledger = rec.slices.get(&item.slice);
+                    if let Some(entry) = ledger {
+                        if entry.state != PlanSliceState::Unemitted {
+                            return Err(CoreError::InvalidStateTransition {
+                                detail: format!(
+                                    "plan {id:?} slice {} is no longer unemitted ({:?})",
+                                    item.slice, entry.state
+                                ),
+                            });
+                        }
+                    }
+                    let Some(ready_digest) = ledger.and_then(|e| e.ready_v1_digest.as_deref())
+                    else {
+                        return Err(CoreError::HumanApprovalRequired {
+                            detail: format!(
+                                "plan {id:?} slice {} has no recorded ready grant; run `ro plan ready --plan {id} --slice {}`",
+                                item.slice, item.slice
+                            ),
+                        });
+                    };
+                    if ready_digest != live_digest {
+                        return Err(CoreError::ApprovalStale {
+                            detail: format!(
+                                "plan {id:?} slice {} ready grant is stale for current markdown digest",
+                                item.slice
+                            ),
+                        });
+                    }
+                    Ok(())
+                },
+                |created_goal| {
+                    let mut rec: PlanRecord = read_json_record_exact(
+                        &path,
+                        "plan",
+                        id,
+                        |r: &PlanRecord| r.id.as_str(),
+                    )?;
+                    let now = now_iso8601(self.clock);
+                    let entry = rec.slices.entry(item.slice).or_default();
+                    entry.state = PlanSliceState::Emitted;
+                    entry.goal_id = Some(created_goal.goal_id.clone());
+                    entry.cancelled_goal = None;
+                    entry.updated_at = Some(now.clone());
+                    rec.updated_at = now.clone();
+                    atomic_write_json(&path, &rec)?;
+
+                    if let Some(idea_id) = rec.idea_id.as_deref() {
+                        if let Ok(mut idea) = self.read_idea_by_id_or_alias_unlocked(idea_id) {
+                            if !idea.goal_ids.contains(&created_goal.goal_id) {
+                                idea.goal_ids.push(created_goal.goal_id.clone());
+                            }
+                            idea.updated_at = now;
+                            let idea_path = self
+                                .store
+                                .ro_dir()
+                                .join("ideas")
+                                .join(format!("{}.json", idea.id));
+                            atomic_write_json(&idea_path, &idea)?;
+                        }
+                    }
+                    Ok(rec)
+                },
             )?;
+            latest_plan = updated_rec;
             emitted_goals.push(view);
             resolved_outcomes.push((
                 item.primary_outcome_id.clone(),
@@ -2120,43 +2243,8 @@ impl<'a> RoEngine<'a> {
             ));
         }
 
-        // Update `.ro/plans/<plan-id>.json` and linked idea's `goal_ids` atomically.
-        let updated_plan = {
-            let _store = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
-            let mut rec: PlanRecord =
-                read_json_record_exact(&path, "plan", id, |r: &PlanRecord| r.id.as_str())?;
-            let now = now_iso8601(self.clock);
-            for item in &prepared {
-                let entry = rec.slices.entry(item.slice).or_default();
-                entry.state = PlanSliceState::Emitted;
-                entry.goal_id = Some(item.goal_id.clone());
-                entry.cancelled_goal = None;
-                entry.updated_at = Some(now.clone());
-            }
-            rec.updated_at = now.clone();
-            atomic_write_json(&path, &rec)?;
-
-            if let Some(idea_id) = rec.idea_id.as_deref() {
-                if let Ok(mut idea) = self.read_idea_by_id_or_alias_unlocked(idea_id) {
-                    for item in &prepared {
-                        if !idea.goal_ids.contains(&item.goal_id) {
-                            idea.goal_ids.push(item.goal_id.clone());
-                        }
-                    }
-                    idea.updated_at = now;
-                    let idea_path = self
-                        .store
-                        .ro_dir()
-                        .join("ideas")
-                        .join(format!("{}.json", idea.id));
-                    atomic_write_json(&idea_path, &idea)?;
-                }
-            }
-            rec
-        };
-
         Ok(PlanEmitResult {
-            plan: updated_plan,
+            plan: latest_plan,
             emitted_goals,
             resolved_outcomes,
         })
@@ -2183,6 +2271,7 @@ impl<'a> RoEngine<'a> {
             work_items,
             idea_id,
             from_defect,
+            phase1_digest,
         ) = {
             let _store = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
             let rec: PlanRecord =
@@ -2336,10 +2425,11 @@ impl<'a> RoEngine<'a> {
                 work_items,
                 rec.idea_id.clone(),
                 rec.resolves.first().cloned(),
+                live_digest,
             )
         };
 
-        let view = self.create_goal_unlocked_with_create_lock(
+        let (view, updated_plan) = self.create_goal_with_store_locked_tx(
             CreateGoalInput {
                 goal_id: goal_id.clone(),
                 title,
@@ -2364,38 +2454,82 @@ impl<'a> RoEngine<'a> {
             Some(id.to_string()),
             None,
             from_defect,
-        )?;
-
-        let updated_plan = {
-            let _store = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
-            let mut rec: PlanRecord =
-                read_json_record_exact(&path, "plan", id, |r: &PlanRecord| r.id.as_str())?;
-            let now = now_iso8601(self.clock);
-            rec.goal_id = Some(view.goal.goal_id.clone());
-            rec.status = PlanStatus::Closed;
-            rec.updated_at = now.clone();
-            if let Some(md) = self.store.read_plan_markdown(id)? {
-                let updated_md = upsert_header_callout(&md, "Status", "closed");
-                self.store.write_plan_markdown_locked(id, &updated_md)?;
-            }
-            atomic_write_json(&path, &rec)?;
-
-            if let Some(iid) = rec.idea_id.as_deref() {
-                if let Ok(mut idea) = self.read_idea_by_id_or_alias_unlocked(iid) {
-                    if !idea.goal_ids.contains(&view.goal.goal_id) {
-                        idea.goal_ids.push(view.goal.goal_id.clone());
-                    }
-                    idea.updated_at = now;
-                    let idea_path = self
-                        .store
-                        .ro_dir()
-                        .join("ideas")
-                        .join(format!("{}.json", idea.id));
-                    atomic_write_json(&idea_path, &idea)?;
+            || {
+                let rec: PlanRecord =
+                    read_json_record_exact(&path, "plan", id, |r: &PlanRecord| r.id.as_str())?;
+                if rec.status == PlanStatus::Closed
+                    || rec.disposition.is_some()
+                    || rec.goal_id.is_some()
+                    || rec
+                        .slices
+                        .values()
+                        .any(|s| s.state == PlanSliceState::Emitted)
+                {
+                    return Err(CoreError::InvalidStateTransition {
+                        detail: format!(
+                            "plan {id:?} is closed, parked, dropped, or already converted/emitted"
+                        ),
+                    });
                 }
-            }
-            rec
-        };
+                if rec.status != PlanStatus::Approved || rec.approved_v1_digest.is_none() {
+                    return Err(CoreError::HumanApprovalRequired {
+                        detail: format!("plan {id:?} must be approved before `plan to-goal`"),
+                    });
+                }
+                let md = self.store.read_plan_markdown(id)?.ok_or_else(|| {
+                    CoreError::InvalidStateTransition {
+                        detail: format!("plan {id:?} has no paired markdown document"),
+                    }
+                })?;
+                let parsed = parse_plan_markdown(&md)?;
+                ensure_disjoint_behavior_sets(&parsed.preserves, &parsed.retires)?;
+                if !headers_match_metadata(&parsed, &rec) {
+                    return Err(CoreError::ApprovalStale {
+                        detail: format!("plan {id:?} markdown headers drifted from metadata"),
+                    });
+                }
+                let live_digest = plan_approval_digest_v1(&parsed);
+                if live_digest != phase1_digest
+                    || rec.approved_v1_digest.as_deref() != Some(live_digest.as_str())
+                {
+                    return Err(CoreError::ApprovalStale {
+                        detail: format!(
+                            "plan {id:?} markdown changed after approval digest; re-approve before `plan to-goal`"
+                        ),
+                    });
+                }
+                Ok(())
+            },
+            |created_goal| {
+                let mut rec: PlanRecord =
+                    read_json_record_exact(&path, "plan", id, |r: &PlanRecord| r.id.as_str())?;
+                let now = now_iso8601(self.clock);
+                rec.goal_id = Some(created_goal.goal_id.clone());
+                rec.status = PlanStatus::Closed;
+                rec.updated_at = now.clone();
+                if let Some(md) = self.store.read_plan_markdown(id)? {
+                    let updated_md = upsert_header_callout(&md, "Status", "closed");
+                    self.store.write_plan_markdown_locked(id, &updated_md)?;
+                }
+                atomic_write_json(&path, &rec)?;
+
+                if let Some(iid) = rec.idea_id.as_deref() {
+                    if let Ok(mut idea) = self.read_idea_by_id_or_alias_unlocked(iid) {
+                        if !idea.goal_ids.contains(&created_goal.goal_id) {
+                            idea.goal_ids.push(created_goal.goal_id.clone());
+                        }
+                        idea.updated_at = now;
+                        let idea_path = self
+                            .store
+                            .ro_dir()
+                            .join("ideas")
+                            .join(format!("{}.json", idea.id));
+                        atomic_write_json(&idea_path, &idea)?;
+                    }
+                }
+                Ok(rec)
+            },
+        )?;
 
         Ok((updated_plan, view))
     }
@@ -2459,6 +2593,11 @@ impl<'a> RoEngine<'a> {
             });
         }
         let md_opt = self.store.read_plan_markdown(id)?;
+        if md_opt.is_none() && rec.markdown_path.is_some() {
+            return Err(CoreError::InvalidStateTransition {
+                detail: format!("plan {id:?} is missing its paired markdown document"),
+            });
+        }
         if let Some(md) = &md_opt {
             let parsed = parse_plan_markdown(md)?;
             let acceptance = parse_acceptance_contracts(&parsed.sections.specifications);
@@ -2579,28 +2718,59 @@ impl<'a> RoEngine<'a> {
             {
                 continue;
             }
+            let ledger_unemitted: BTreeSet<u32> = plan
+                .slices
+                .iter()
+                .filter(|(_, e)| e.state == PlanSliceState::Unemitted)
+                .map(|(&n, _)| n)
+                .collect();
+
             let Some(md) = self.store.read_plan_markdown(&plan.id)? else {
+                if plan.markdown_path.is_some() || !ledger_unemitted.is_empty() {
+                    return Err(CoreError::InvalidStateTransition {
+                        detail: format!(
+                            "plan {:?} is missing its paired markdown document",
+                            plan.id
+                        ),
+                    });
+                }
                 continue;
             };
-            let Ok(parsed) = parse_plan_markdown(&md) else {
-                continue;
-            };
+            let parsed = parse_plan_markdown(&md)?;
             let acceptance = parse_acceptance_contracts(&parsed.sections.specifications);
-            if acceptance.is_stub || acceptance.slices.is_empty() {
+            if !acceptance.problems.is_empty() {
+                return Err(CoreError::InvalidArgument {
+                    detail: format!(
+                        "plan {:?} ### Acceptance criteria is unreadable: {}",
+                        plan.id,
+                        acceptance.problems.join("; ")
+                    ),
+                });
+            }
+
+            let mut candidate_slices: BTreeSet<u32> = BTreeSet::new();
+            if !acceptance.is_stub {
+                candidate_slices.extend(acceptance.slices.keys().copied());
+            }
+            candidate_slices.extend(ledger_unemitted.iter().copied());
+            if candidate_slices.is_empty() {
                 continue;
             }
+
             let live_digest = plan_approval_digest_v1(&parsed);
             let plan_approved_current = plan.status == PlanStatus::Approved
                 && plan.approved_v1_digest.as_deref() == Some(live_digest.as_str())
                 && headers_match_metadata(&parsed, &plan);
 
-            for &slice_num in acceptance.slices.keys() {
+            for slice_num in candidate_slices {
                 let ledger = plan.slices.get(&slice_num);
                 let slice_state = ledger.map(|e| e.state).unwrap_or(PlanSliceState::Unemitted);
                 if slice_state != PlanSliceState::Unemitted {
                     continue;
                 }
-                let state_token = if !plan_approved_current {
+                let in_markdown =
+                    !acceptance.is_stub && acceptance.slices.contains_key(&slice_num);
+                let state_token = if !plan_approved_current || !in_markdown {
                     "unapproved"
                 } else if ledger.and_then(|e| e.ready_v1_digest.as_deref())
                     != Some(live_digest.as_str())
@@ -2619,5 +2789,240 @@ impl<'a> RoEngine<'a> {
             }
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod slice3_atomicity_tests {
+    use super::*;
+    use crate::clock::Clock;
+    use crate::types::RepoCapabilities;
+    use ro_authority::tty::{InteractiveConfirmationReader, TtyPromptRequest};
+    use suite_contracts::approval::ApprovalProof;
+    use tempfile::TempDir;
+
+    struct TestClock(u64);
+    impl Clock for TestClock {
+        fn now_unix_secs(&self) -> u64 {
+            self.0
+        }
+    }
+
+    struct OkTty;
+    impl InteractiveConfirmationReader for OkTty {
+        fn confirm(
+            &self,
+            req: &TtyPromptRequest<'_>,
+            now_unix_secs: u64,
+        ) -> Result<ApprovalProof, ro_authority::error::AuthorityError> {
+            Ok(ApprovalProof::TtyInteractiveAck {
+                approver_id: req.approver_id.to_string(),
+                ack_at: now_unix_secs,
+            })
+        }
+    }
+
+    static CLOCK: TestClock = TestClock(1_800_000_000);
+    static TTY: OkTty = OkTty;
+
+    fn human() -> ApprovalSubmission {
+        ApprovalSubmission::InteractiveTty {
+            approver_id: "rodney".to_string(),
+        }
+    }
+
+    fn setup_two_slice_plan() -> (TempDir, TempDir, RoEngine<'static>, String, String) {
+        let ws = TempDir::new().unwrap();
+        let home = TempDir::new().unwrap();
+        let eng = RoEngine::init(
+            ws.path(),
+            "s3-atomicity",
+            Some("s3-atomicity".to_string()),
+            RepoCapabilities::default(),
+            &CLOCK,
+        )
+        .unwrap()
+        .with_tty_reader(&TTY);
+        eng.area_add("AREA-1", "Area 1", "Area 1").unwrap();
+        eng.outcome_add("O-ATOM", "Atomic emit outcome", Some("AREA-1".to_string()), vec![])
+            .unwrap();
+        eng.outcome_confirm("O-ATOM", "agent", home.path(), human())
+            .unwrap();
+        let idea = eng
+            .idea_capture("IDEA-ATOM", "Atomic Idea", "Need atomic emit", vec![])
+            .unwrap();
+        let (_, plan) = eng
+            .idea_to_plan(&idea.id, Some("PLAN-ATOM"), None, Some("Atomic Plan"))
+            .unwrap();
+        let md = r#"Plan: Atomic Plan
+===============================================================================
+
+> Status: draft
+> Idea: IDEA-ATOM
+> Preserves: —
+> Retires: —
+
+## Concept
+
+Concept body.
+
+## Workflows
+
+Workflow body.
+
+## Specifications
+
+### Acceptance criteria
+
+**Slice 1: First Slice**
+Outcome: O-ATOM
+1. First criterion.
+
+**Slice 2: Second Slice**
+Outcome: O-ATOM
+1. Second criterion.
+
+### Work
+
+- **Work one** — implement — `src/one.rs` — slice 1
+- **Work two** — implement — `src/two.rs` — slice 2
+"#;
+        fs::write(ws.path().join(".ro/plans").join(format!("{}.md", plan.id)), md).unwrap();
+        eng.plan_approve(&plan.id, "agent", home.path(), human())
+            .unwrap();
+        eng.plan_ready(&plan.id, 1, "agent", home.path(), human())
+            .unwrap();
+        eng.plan_ready(&plan.id, 2, "agent", home.path(), human())
+            .unwrap();
+        (ws, home, eng, idea.id, plan.id)
+    }
+
+    #[test]
+    fn plan_emit_all_persists_each_slice_before_mid_loop_failure_preventing_duplicate_on_retry() {
+        let (_ws, _home, eng, idea_id, plan_id) = setup_two_slice_plan();
+
+        // Inject a mid-loop failure on slice 2 after slice 1 has already been emitted.
+        let err = eng
+            .plan_emit_with_before_slice_hook(&plan_id, None, true, "agent", |slice_num| {
+                if slice_num == 2 {
+                    return Err(CoreError::InvalidStateTransition {
+                        detail: "injected mid-loop failure before slice 2".to_string(),
+                    });
+                }
+                Ok(())
+            })
+            .unwrap_err();
+        assert_eq!(err.code_str(), "invalid_state_transition");
+
+        // Slice 1 MUST already be persisted in the slice ledger & idea.goal_ids!
+        let goals_after_fail = eng.goal_list().unwrap();
+        assert_eq!(goals_after_fail.len(), 1);
+        let g1_id = goals_after_fail[0].goal_id.clone();
+
+        let (plan_after_fail, _, _) = eng.plan_show(&plan_id).unwrap();
+        assert_eq!(
+            plan_after_fail.slices.get(&1).map(|s| s.state),
+            Some(PlanSliceState::Emitted),
+            "slice 1 must be recorded as Emitted in ledger immediately on creation"
+        );
+        assert_eq!(
+            plan_after_fail.slices.get(&1).and_then(|s| s.goal_id.as_deref()),
+            Some(g1_id.as_str())
+        );
+        assert_eq!(
+            plan_after_fail.slices.get(&2).map(|s| s.state),
+            Some(PlanSliceState::Unemitted)
+        );
+        let idea_after_fail = eng.idea_show(&idea_id).unwrap();
+        assert_eq!(idea_after_fail.goal_ids, vec![g1_id.clone()]);
+
+        // Retrying `plan emit --all` MUST emit ONLY slice 2 and produce ZERO duplicate goals!
+        let retry = eng.plan_emit(&plan_id, None, true, "agent").unwrap();
+        assert_eq!(
+            retry.emitted_goals.len(),
+            1,
+            "retry must emit only the remaining unemitted slice 2"
+        );
+        let all_goals = eng.goal_list().unwrap();
+        assert_eq!(
+            all_goals.len(),
+            2,
+            "retry must not emit a duplicate goal for slice 1"
+        );
+        assert_eq!(
+            retry.plan.slices.get(&1).and_then(|s| s.goal_id.as_deref()),
+            Some(g1_id.as_str())
+        );
+        assert_eq!(
+            retry.plan.slices.get(&2).map(|s| s.state),
+            Some(PlanSliceState::Emitted)
+        );
+    }
+
+    #[test]
+    fn plan_emit_revalidates_ready_grant_under_lock_before_creating_goal() {
+        let (ws, _home, eng, _idea_id, plan_id) = setup_two_slice_plan();
+
+        // Simulate concurrent `plan unready` between Phase 1 validation and Phase 2 creation.
+        let err = eng
+            .plan_emit_with_before_slice_hook(&plan_id, Some(1), false, "agent", |slice_num| {
+                assert_eq!(slice_num, 1);
+                eng.plan_unready(&plan_id, Some(1))?;
+                Ok(())
+            })
+            .unwrap_err();
+        assert_eq!(
+            err.code_str(),
+            "human_approval_required",
+            "concurrent plan unready before goal creation must be refused under lock"
+        );
+        assert!(
+            eng.goal_list().unwrap().is_empty(),
+            "zero goals may be created when ready grant disappears before creation"
+        );
+        let goals_dir = ws.path().join(".ro/goals");
+        let stray_goal_dirs: Vec<_> = fs::read_dir(&goals_dir)
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
+            .collect();
+        assert!(
+            stray_goal_dirs.is_empty(),
+            "refused pre-create revalidation must leave zero stray goal directories"
+        );
+    }
+
+    #[test]
+    fn plan_emit_revalidates_markdown_digest_under_lock_before_creating_goal() {
+        let (ws, _home, eng, _idea_id, plan_id) = setup_two_slice_plan();
+        let md_path = ws.path().join(".ro/plans").join(format!("{plan_id}.md"));
+
+        // Simulate concurrent markdown edit between Phase 1 validation and Phase 2 creation.
+        let err = eng
+            .plan_emit_with_before_slice_hook(&plan_id, None, true, "agent", |slice_num| {
+                if slice_num == 2 {
+                    let cur = fs::read_to_string(&md_path).unwrap();
+                    fs::write(&md_path, format!("{cur}\n<!-- edited mid-emit -->\n")).unwrap();
+                }
+                Ok(())
+            })
+            .unwrap_err();
+        assert_eq!(
+            err.code_str(),
+            "approval_stale",
+            "concurrent markdown edit before slice 2 creation must refuse approval_stale"
+        );
+        // Slice 1 was valid and recorded; slice 2 was NOT created.
+        let goals = eng.goal_list().unwrap();
+        assert_eq!(goals.len(), 1);
+        let (plan_after, _, _) = eng.plan_show(&plan_id).unwrap();
+        assert_eq!(
+            plan_after.slices.get(&1).map(|s| s.state),
+            Some(PlanSliceState::Emitted)
+        );
+        assert_eq!(
+            plan_after.slices.get(&2).map(|s| s.state),
+            Some(PlanSliceState::Unemitted)
+        );
     }
 }

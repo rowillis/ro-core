@@ -288,8 +288,12 @@ impl RoStore {
     }
 
     pub fn write_goal(&self, goal: &GoalRecord) -> Result<(), StoreError> {
-        goal.validate()?;
         let _guard = self.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        self.write_goal_locked(goal)
+    }
+
+    pub fn write_goal_locked(&self, goal: &GoalRecord) -> Result<(), StoreError> {
+        goal.validate()?;
         let goal_path = self.ro_dir.join("goals").join(&goal.goal_id).join("goal.json");
         atomic_write_json(&goal_path, goal)?;
         self.index.upsert_goal(goal)?;

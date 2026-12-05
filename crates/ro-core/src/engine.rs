@@ -1153,6 +1153,42 @@ impl<'a> RoEngine<'a> {
         source_plan_slice: Option<u32>,
         from_defect: Option<String>,
     ) -> Result<GoalView, CoreError> {
+        let (view, ()) = self.create_goal_with_store_locked_tx(
+            input,
+            preserves,
+            secondary_outcomes,
+            work_items,
+            source_idea_id,
+            source_plan_id,
+            source_plan_slice,
+            from_defect,
+            || Ok(()),
+            |_| Ok(()),
+        )?;
+        Ok(view)
+    }
+
+    /// Creates a goal when the caller already holds `.goals-create.lock`, running
+    /// `pre_validate_locked` before writing goal files and `post_commit_locked` immediately
+    /// after writing goal files under a single `.goal.lock` -> `.store.lock` critical section.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn create_goal_with_store_locked_tx<T, Pre, Post>(
+        &self,
+        input: CreateGoalInput,
+        preserves: Vec<String>,
+        secondary_outcomes: Vec<String>,
+        work_items: Vec<WorkItemRecord>,
+        source_idea_id: Option<String>,
+        source_plan_id: Option<String>,
+        source_plan_slice: Option<u32>,
+        from_defect: Option<String>,
+        pre_validate_locked: Pre,
+        post_commit_locked: Post,
+    ) -> Result<(GoalView, T), CoreError>
+    where
+        Pre: FnOnce() -> Result<(), CoreError>,
+        Post: FnOnce(&GoalRecord) -> Result<T, CoreError>,
+    {
         validate_safe_id("goal_id", &input.goal_id)?;
         if input.title.trim().is_empty() {
             return Err(CoreError::InvalidArgument {
@@ -1170,8 +1206,9 @@ impl<'a> RoEngine<'a> {
         }
 
         let goal_dir = self.store.ro_dir().join("goals").join(&input.goal_id);
+        let created_dir = !goal_dir.exists();
         fs::create_dir_all(&goal_dir)?;
-        let _goal_lock = OsLockHandle::acquire_exclusive(
+        let goal_lock = OsLockHandle::acquire_exclusive(
             self.goal_lock_path(&input.goal_id),
             DEFAULT_LOCK_TIMEOUT,
         )?;
@@ -1179,6 +1216,17 @@ impl<'a> RoEngine<'a> {
             return Err(CoreError::GoalAlreadyExists {
                 detail: format!("goal {:?} already exists in .ro/goals/", input.goal_id),
             });
+        }
+
+        // Strict lock order: `.goals-create.lock` (held by caller) -> `.goal.lock` -> `.store.lock`.
+        let store_lock = self.store.lock_exclusive(DEFAULT_LOCK_TIMEOUT)?;
+        if let Err(err) = pre_validate_locked() {
+            drop(store_lock);
+            drop(goal_lock);
+            if created_dir && !goal_path.exists() && !detail_path.exists() {
+                let _ = fs::remove_dir_all(&goal_dir);
+            }
+            return Err(err);
         }
 
         let now = now_iso8601(self.clock);
@@ -1215,7 +1263,7 @@ impl<'a> RoEngine<'a> {
             detail.work_items.push(w);
         }
 
-        self.store.write_goal(&goal)?;
+        self.store.write_goal_locked(&goal)?;
         self.write_goal_detail(&detail)?;
         let created_payload = json!({
             "title": goal.title,
@@ -1226,9 +1274,12 @@ impl<'a> RoEngine<'a> {
             "source_plan_slice": detail.source_plan_slice,
             "from_defect": detail.from_defect,
         });
-        self.emit_event(&mut detail, "goal.created", &input.actor, created_payload)?;
+        self.emit_event_locked(&mut detail, "goal.created", &input.actor, created_payload)?;
         self.write_goal_detail(&detail)?;
-        Ok(GoalView { goal, detail })
+        let post_result = post_commit_locked(&goal)?;
+        drop(store_lock);
+        drop(goal_lock);
+        Ok((GoalView { goal, detail }, post_result))
     }
 
     pub fn goal_list(&self) -> Result<Vec<GoalRecord>, CoreError> {

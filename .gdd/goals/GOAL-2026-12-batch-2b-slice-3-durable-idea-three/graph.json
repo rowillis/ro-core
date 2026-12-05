@@ -616,7 +616,7 @@
       "id": "FIND-0006",
       "type": "finding",
       "title": "test failure for WORK-0002",
-      "status": "blocked",
+      "status": "resolved",
       "attributes": {
         "classification": "verification_failure",
         "summary": "Re-review at 45fb3c3: registry 7/7 pass (exit-only); FIND-0002..0005 repairs in 1523bc6 rechecked by reading code + new tests: correct and covered. Fails: collect_plan_slices_pending silently skips missing/unparseable plan markdown, ignores acceptance problems, omits ledger-only Unemitted slices, so ro next can report idle while plan close refuses; no rule-17 test. gdd reference digest not re-run (node needs approval here).",
@@ -634,16 +634,17 @@
           "producer": null,
           "at": "2026-12-05T17:30:09.185Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Fixed root cause (FIND-0007) and sibling risk (FIND-0008) from WORK-0002 re-review: collect_plan_slices_pending and plan_close_checked fail closed on missing/corrupt plan markdown and acceptance.problems and union ledger Unemitted slices into plan_slices_pending; plan_emit and plan_to_goal atomically revalidate digests/ready grants and commit slice ledgers under .goal.lock -> .store.lock; added failing-first Rule-17 and atomicity tests."
       },
       "created_at": "2026-12-05T17:30:09.185Z",
-      "updated_at": "2026-12-05T17:30:09.185Z"
+      "updated_at": "2026-12-05T17:40:08.453Z"
     },
     {
       "id": "FIND-0007",
       "type": "finding",
       "title": "ro next / plan_slices_pending fail open: collect_plan_slices_pending skips a plan whose paired markdown is missing or fails parse_plan_markdown, never checks acceptance.problems (a typoed slice heading drops that slice, or the whole plan if none remain), and lists only slices present in markdown, so a ledger Unemitted slice (e.g. reopened by goal cancel, then removed from markdown) is invisible. ro next then returns idle while ro plan close refuses invalid_argument/invalid_state_transition. Effort to fix: Small (~20 min; surface unreadable plans as a refusal or an explicit pending entry, union ledger Unemitted slices, add rule-17 tests feeding corrupted md, acceptance typo, and ledger-only slice to ro next).",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -668,16 +669,17 @@
           },
           "at": "2026-12-05T17:30:14.692Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Updated collect_plan_slices_pending and plan_close_checked (crates/ro-core/src/engine/slice3.rs) to refuse missing paired md (invalid_state_transition), propagate parse_plan_markdown errors, refuse acceptance.problems (invalid_argument), and union ledger Unemitted slices into plan_slices_pending (state=unapproved if absent from md). Added ro_next_fails_closed_on_missing_corrupt_typo_md_and_surfaces_ledger_unemitted_slices and updated docs/invariants/batch-2b-slice-3.md."
       },
       "created_at": "2026-12-05T17:30:14.692Z",
-      "updated_at": "2026-12-05T17:30:14.692Z"
+      "updated_at": "2026-12-05T17:40:33.142Z"
     },
     {
       "id": "FIND-0008",
       "type": "finding",
       "title": "plan emit is not atomic across its two phases: the store lock is released after all-or-nothing validation and is not re-taken to revalidate approval/ready digests before goal creation (plan unready or a markdown edit in between is not seen), and if goal creation fails partway through --all, already-created goals are never written to the slice ledger, so a retry emits duplicate goals for those slices. Effort to fix: Small (~20 min; revalidate live/ready digests under the lock before each create, and record each emitted slice in the ledger as it is created, with a test injecting a mid-loop failure).",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "risk",
         "blocking": false,
@@ -702,10 +704,28 @@
           },
           "at": "2026-12-05T17:30:19.547Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Extracted RoStore::write_goal_locked (store.rs) and RoEngine::create_goal_with_store_locked_tx (engine.rs) holding .goals-create.lock -> .goal.lock -> .store.lock across pre-create digest/ready revalidation, goal persistence, and immediate per-slice ledger + idea.goal_ids commit in plan_emit and plan_to_goal (cleaning empty goal dirs on refusal). Added 3 slice3_atomicity_tests proving zero duplicates on mid-loop failure retry and refusal on concurrent unready/md edit."
       },
       "created_at": "2026-12-05T17:30:19.547Z",
-      "updated_at": "2026-12-05T17:30:19.547Z"
+      "updated_at": "2026-12-05T17:40:42.635Z"
+    },
+    {
+      "id": "EVD-0007",
+      "type": "evidence",
+      "title": "test pass for FIND-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0006",
+        "fingerprint": "bdd7c155a561451e1a37bd367004999e6712ba029fc9ef825c72e815c63758b8",
+        "summary": "Fixed FIND-0006/0007/0008 with failing-first TDD tests: ro-core batch_2b_slice_3_properties (9/9), ro-core --lib (50/50 incl. 3 slice3_atomicity_tests), ro-store --lib (3/3), ro-core ro_core_engine (29/29), ro-cli ro_cli_e2e batch_2b_slice_3 (1/1), cargo check --tests (0 warnings), surfaces check (0 drift).",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T17:39:44.807Z",
+      "updated_at": "2026-12-05T17:39:44.807Z"
     }
   ],
   "edges": [
@@ -866,27 +886,15 @@
       "created_at": "2026-12-05T17:30:09.185Z"
     },
     {
-      "source": "WORK-0002",
+      "source": "EVD-0007",
       "target": "FIND-0006",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T17:30:09.185Z"
-    },
-    {
-      "source": "WORK-0002",
-      "target": "FIND-0007",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T17:30:14.692Z"
-    },
-    {
-      "source": "SC-0003",
-      "target": "FIND-0007",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T17:30:14.692Z"
+      "relation": "verifies",
+      "created_at": "2026-12-05T17:39:44.807Z"
     }
   ],
   "next_sequences": {
     "WORK": 3,
-    "EVD": 7,
+    "EVD": 8,
     "FIND": 9,
     "DEC": 1,
     "RISK": 1,

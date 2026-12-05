@@ -1404,3 +1404,178 @@ Outcome: O-CONF1
     );
     assert!(eng.goal_list().unwrap().is_empty());
 }
+
+#[test]
+fn ro_next_fails_closed_on_missing_corrupt_typo_md_and_surfaces_ledger_unemitted_slices() {
+    let (ws, home, eng) = init_repo(&CLOCK, &TTY);
+    setup_confirmed_outcome(&eng, home.path(), "AREA-1", "O-NEXT", "Next fail closed outcome");
+
+    let plan = eng
+        .plan_create_paired(PlanCreateInput {
+            id: "PLAN-NEXT-FC".to_string(),
+            title: "Next Fail Closed Plan".to_string(),
+            idea_id: None,
+            resolves: vec![],
+            summary: "Test".to_string(),
+        })
+        .unwrap();
+
+    // Baseline: untouched `_Not drafted yet` stub with zero ledger slices stays `idle`.
+    let n_stub = eng.next(None).unwrap();
+    assert_eq!(n_stub.action, "idle");
+    assert!(n_stub.plan_slices_pending.is_empty());
+
+    let valid_md = r#"Plan: Next Fail Closed Plan
+===============================================================================
+
+> Status: draft
+> Preserves: —
+> Retires: —
+
+## Concept
+
+Concept.
+
+## Workflows
+
+Workflows.
+
+## Specifications
+
+### Acceptance criteria
+
+**Slice 1: First Slice**
+Outcome: O-NEXT
+1. First criterion.
+
+**Slice 2: Second Slice**
+Outcome: O-NEXT
+1. Second criterion.
+
+### Work
+
+- **Work one** — implement — `src/one.rs` — slice 1
+- **Work two** — implement — `src/two.rs` — slice 2
+"#;
+    write_plan_md(ws.path(), &plan.id, valid_md);
+    eng.plan_approve(&plan.id, "agent", home.path(), human()).unwrap();
+
+    // 1. Missing paired markdown: ro next MUST refuse (not return idle), and plan_close must refuse.
+    let md_path = ws.path().join(".ro/plans").join(format!("{}.md", plan.id));
+    fs::remove_file(&md_path).unwrap();
+    assert_eq!(
+        eng.next(None).unwrap_err().code_str(),
+        "invalid_state_transition",
+        "ro next must refuse when a paired plan is missing its markdown file"
+    );
+    assert_eq!(
+        eng.plan_close(&plan.id).unwrap_err().code_str(),
+        "invalid_state_transition",
+        "plan_close must refuse when a paired plan is missing its markdown file"
+    );
+
+    // 2. Corrupted markdown (unparseable header): ro next MUST refuse instead of returning idle.
+    write_plan_md(ws.path(), &plan.id, "# Not a Plan header\n\ngarbage\n");
+    assert!(
+        eng.next(None).is_err(),
+        "ro next must refuse corrupted plan markdown instead of silently reporting idle"
+    );
+
+    // 3a. Typoed slice heading when it drops ALL slices (acceptance.problems non-empty):
+    // ro next MUST refuse invalid_argument instead of returning idle.
+    let all_typo_md = r#"Plan: Next Fail Closed Plan
+===============================================================================
+
+> Status: approved
+> Preserves: —
+> Retires: —
+
+## Concept
+
+Concept.
+
+## Workflows
+
+Workflows.
+
+## Specifications
+
+### Acceptance criteria
+
+Slice 1 typo heading
+Outcome: O-NEXT
+1. First criterion.
+
+### Work
+
+- **Work one** — implement — `src/one.rs` — slice 1
+"#;
+    write_plan_md(ws.path(), &plan.id, all_typo_md);
+    assert_eq!(
+        eng.next(None).unwrap_err().code_str(),
+        "invalid_argument",
+        "ro next must refuse acceptance.problems when a typoed slice heading hides all slices"
+    );
+
+    // 3b. Typoed slice heading alongside a valid slice (would silently drop Slice 2 if ignored):
+    let partial_typo_md = valid_md.replace("**Slice 2: Second Slice**", "Slice 2 typo heading");
+    write_plan_md(ws.path(), &plan.id, &partial_typo_md);
+    assert_eq!(
+        eng.next(None).unwrap_err().code_str(),
+        "invalid_argument",
+        "ro next must refuse acceptance.problems even when another slice parses cleanly"
+    );
+
+    // 4. Ledger-only Unemitted slice: emit Slice 1, drop Slice 2, cancel Slice 1's goal so
+    // rec.slices[1] is Unemitted with cancelled_goal = g1; then replace markdown acceptance
+    // with a stub (or remove Slice 1 from markdown). ro next MUST still surface Slice 1 in
+    // plan_slices_pending (never idle) matching plan_close refusal!
+    write_plan_md(ws.path(), &plan.id, valid_md);
+    eng.plan_ready(&plan.id, 1, "agent", home.path(), human()).unwrap();
+    eng.plan_slice_action(&plan.id, 2, PlanSliceAction::Drop, Some("not needed"))
+        .unwrap();
+    let emitted = eng.plan_emit(&plan.id, Some(1), false, "agent").unwrap();
+    let g1_id = emitted.emitted_goals[0].goal.goal_id.clone();
+    eng.goal_cancel(&g1_id, "rework", "agent", home.path(), human())
+        .unwrap();
+
+    // 4a. Stubbed markdown after goal cancel: ledger still has Unemitted slice 1.
+    let stub_after_cancel = valid_md.replace(
+        "**Slice 1: First Slice**\nOutcome: O-NEXT\n1. First criterion.\n\n**Slice 2: Second Slice**\nOutcome: O-NEXT\n1. Second criterion.",
+        "_Not drafted yet — placeholder.",
+    );
+    write_plan_md(ws.path(), &plan.id, &stub_after_cancel);
+    let n_ledger_stub = eng.next(None).unwrap();
+    assert_eq!(
+        n_ledger_stub.action, "approve_plan",
+        "ro next must not return idle when a ledger Unemitted slice remains"
+    );
+    assert!(n_ledger_stub.human_authorization_required);
+    assert_eq!(n_ledger_stub.plan_slices_pending.len(), 1);
+    assert_eq!(n_ledger_stub.plan_slices_pending[0]["plan"], plan.id);
+    assert_eq!(n_ledger_stub.plan_slices_pending[0]["slice"], 1);
+    assert_eq!(n_ledger_stub.plan_slices_pending[0]["state"], "unapproved");
+    assert_eq!(n_ledger_stub.plan_slices_pending[0]["cancelled_goal"], g1_id);
+    assert_eq!(
+        eng.plan_close(&plan.id).unwrap_err().code_str(),
+        "invalid_state_transition"
+    );
+
+    // 4b. Markdown retains only dropped Slice 2 (Slice 1 removed from markdown):
+    // ledger Unemitted Slice 1 must STILL appear in plan_slices_pending!
+    let slice1_removed_md = valid_md.replace(
+        "**Slice 1: First Slice**\nOutcome: O-NEXT\n1. First criterion.\n\n",
+        "",
+    );
+    write_plan_md(ws.path(), &plan.id, &slice1_removed_md);
+    let n_ledger_removed = eng.next(None).unwrap();
+    assert_eq!(n_ledger_removed.action, "approve_plan");
+    assert_eq!(n_ledger_removed.plan_slices_pending.len(), 1);
+    assert_eq!(n_ledger_removed.plan_slices_pending[0]["slice"], 1);
+    assert_eq!(n_ledger_removed.plan_slices_pending[0]["state"], "unapproved");
+    assert_eq!(n_ledger_removed.plan_slices_pending[0]["cancelled_goal"], g1_id);
+    assert_eq!(
+        eng.plan_close(&plan.id).unwrap_err().code_str(),
+        "invalid_state_transition"
+    );
+}
