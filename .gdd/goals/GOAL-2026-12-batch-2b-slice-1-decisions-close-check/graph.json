@@ -857,7 +857,7 @@
       "id": "FIND-0006",
       "type": "finding",
       "title": "goal accept carried-finding fan-out (Carried to Resolved on in-flight sources, closed sources untouched) and behavior-defect carry preservation on cancel/accept have no test",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": true,
@@ -883,16 +883,17 @@
           },
           "at": "2026-12-05T04:06:37.540Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Added two tests in crates/ro-core/src/tests/batch_2b_slice_1.rs: accept fan-out resolves Carried findings only on in-flight sources with a Resolved target (closed source and unresolved target untouched), and cancel/accept leave behavior-defect carries Carried with behaviors in Defect. Production code needed no change."
       },
       "created_at": "2026-12-05T04:06:37.540Z",
-      "updated_at": "2026-12-05T04:06:37.540Z"
+      "updated_at": "2026-12-05T04:15:10.723Z"
     },
     {
       "id": "FIND-0007",
       "type": "finding",
       "title": "docs/invariants/batch-2b-slice-1.md still says NFC is not applied, but engine.rs now normalizes with unicode_nfc; I14 cites a test that covers only 3 of 19 rows",
-      "status": "pending",
+      "status": "resolved",
       "attributes": {
         "classification": "defect",
         "blocking": false,
@@ -917,10 +918,11 @@
           },
           "at": "2026-12-05T04:06:38.120Z",
           "by": "controller"
-        }
+        },
+        "resolution": "Updated docs/invariants/batch-2b-slice-1.md to reflect standalone unicode_nfc.rs normalization in normalize_bound_text, removed the obsolete NFC gap note, and updated I7/I8/I9/I11/I14 to cite all new ro next, close-check, and carried-finding tests."
       },
       "created_at": "2026-12-05T04:06:38.120Z",
-      "updated_at": "2026-12-05T04:06:38.120Z"
+      "updated_at": "2026-12-05T04:15:51.025Z"
     },
     {
       "id": "EVD-0010",
@@ -955,6 +957,23 @@
       },
       "created_at": "2026-12-05T04:13:06.030Z",
       "updated_at": "2026-12-05T04:13:06.030Z"
+    },
+    {
+      "id": "EVD-0012",
+      "type": "evidence",
+      "title": "test pass for FIND-0006",
+      "status": "verified",
+      "attributes": {
+        "kind": "test",
+        "verdict": "pass",
+        "subject_id": "FIND-0006",
+        "fingerprint": "6da75e8cfe10cf39c04a4233a65f779d1180482a0def2121cad801a8f0d7ed8d",
+        "summary": "cargo test --offline -p ro-core --lib batch_2b_slice_1: 16/16 passed, including new accept_resolves_carried_findings_only_on_in_flight_sources_with_resolved_target and cancel_and_accept_leave_behavior_defect_carries_in_defect (crates/ro-core/src/tests/batch_2b_slice_1.rs). Production code already correct; tests added only. Mutation probe was not run.",
+        "references": [],
+        "admissible": true
+      },
+      "created_at": "2026-12-05T04:15:05.956Z",
+      "updated_at": "2026-12-05T04:15:05.956Z"
     }
   ],
   "edges": [
@@ -1181,24 +1200,6 @@
       "created_at": "2026-12-05T04:03:35.462Z"
     },
     {
-      "source": "WORK-0002",
-      "target": "FIND-0006",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T04:06:37.540Z"
-    },
-    {
-      "source": "SC-0006",
-      "target": "FIND-0006",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T04:06:37.540Z"
-    },
-    {
-      "source": "SC-0007",
-      "target": "FIND-0006",
-      "relation": "blocked_by",
-      "created_at": "2026-12-05T04:06:37.540Z"
-    },
-    {
       "source": "EVD-0010",
       "target": "FIND-0004",
       "relation": "verifies",
@@ -1209,11 +1210,17 @@
       "target": "FIND-0005",
       "relation": "verifies",
       "created_at": "2026-12-05T04:13:06.030Z"
+    },
+    {
+      "source": "EVD-0012",
+      "target": "FIND-0006",
+      "relation": "verifies",
+      "created_at": "2026-12-05T04:15:05.956Z"
     }
   ],
   "next_sequences": {
     "WORK": 4,
-    "EVD": 12,
+    "EVD": 13,
     "FIND": 8,
     "DEC": 1,
     "RISK": 1,

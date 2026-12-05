@@ -17,7 +17,7 @@ use crate::types::{
     AssessmentVerdict, CloseCheckSource, EvidenceKind, EvidenceVerdict, FindingSeverity,
     FindingStatus, ProposalStatus, RepoCapabilities, WorkItemStatus, AUDIT_BLOCKER_CATEGORIES,
 };
-use ro_store::store::GoalStatus;
+use ro_store::store::{BehaviorStatus, GoalStatus};
 use suite_contracts::approval::ApprovalProof;
 use suite_contracts::provenance::{GoalProvenance, GoalProvenanceKind};
 use tempfile::TempDir;
@@ -600,6 +600,100 @@ fn cancel_reopens_carried_findings_only_on_in_flight_sources() {
     let notes = cancel.payload["carried_fanout"].as_array().unwrap();
     assert!(notes.iter().any(|n| n["action"] == "unchanged_closed_source"));
     assert!(notes.iter().any(|n| n["action"] == "reopened"));
+}
+
+fn set_status(eng: &RoEngine<'_>, goal: &str, status: GoalStatus) {
+    let mut rec = eng.store().read_goal(goal).unwrap();
+    rec.status = status;
+    eng.store().write_goal(&rec).unwrap();
+}
+
+#[test]
+fn accept_resolves_carried_findings_only_on_in_flight_sources_with_resolved_target() {
+    let (_d, home, eng) = setup(&["GOAL-A", "GOAL-B", "GOAL-C", "GOAL-T"]);
+    let mut carried = Vec::new();
+    for g in ["GOAL-A", "GOAL-B", "GOAL-C"] {
+        let f = eng
+            .finding_add(g, "advisory", FindingSeverity::Advisory, "why", "agent")
+            .unwrap();
+        let (_src, dst) = eng.finding_carry_to_goal(g, &f.id, "GOAL-T", "later", "agent").unwrap();
+        carried.push((g, f.id, dst.id));
+    }
+    // Source B closes before T is accepted: it must stay untouched.
+    eng.goal_cancel("GOAL-B", "closed source", "lead", home.path(), human().unwrap())
+        .unwrap();
+    let before_b = eng.goal_get("GOAL-B").unwrap().detail.findings;
+    // Resolve the target findings for A and B; C's target stays unresolved.
+    eng.finding_resolve("GOAL-T", &carried[0].2, "done a", "agent").unwrap();
+    eng.finding_resolve("GOAL-T", &carried[1].2, "done b", "agent").unwrap();
+
+    set_status(&eng, "GOAL-T", GoalStatus::Satisfied);
+    eng.goal_accept("GOAL-T", "lead", home.path(), human().unwrap()).unwrap();
+
+    let a = eng.goal_get("GOAL-A").unwrap().detail.findings;
+    assert_eq!(a[0].status, FindingStatus::Resolved);
+    assert!(a[0].resolution.as_deref().unwrap().contains("GOAL-T"));
+    assert_eq!(eng.goal_get("GOAL-B").unwrap().detail.findings, before_b);
+    assert_eq!(before_b[0].status, FindingStatus::Carried);
+    let c = eng.goal_get("GOAL-C").unwrap().detail.findings;
+    assert_eq!(c[0].status, FindingStatus::Carried, "unresolved target stays carried");
+    let events = eng.goal_events("GOAL-T").unwrap();
+    let accepted = events.iter().rev().find(|e| e.event_type == "goal.accepted").unwrap();
+    let notes = accepted.payload["carried_fanout"].as_array().unwrap();
+    assert!(notes.iter().any(|n| n["action"] == "resolved" && n["source_goal_id"] == "GOAL-A"));
+    assert!(notes.iter().any(|n| n["action"] == "unchanged_closed_source" && n["source_goal_id"] == "GOAL-B"));
+    assert!(!notes.iter().any(|n| n["source_goal_id"] == "GOAL-C"));
+}
+
+#[test]
+fn cancel_and_accept_leave_behavior_defect_carries_in_defect() {
+    for accept in [false, true] {
+        let (_d, home, eng) = setup(&["GOAL-A", "GOAL-T"]);
+        for b in ["B-1", "B-2"] {
+            eng.behavior_add(b, "O-1", "governed behavior", vec!["src/**".to_string()]).unwrap();
+        }
+        // A finding on the target goal and one on a source goal, each carried onto a behavior.
+        let ft = eng
+            .finding_add("GOAL-T", "t defect", FindingSeverity::Advisory, "why", "agent")
+            .unwrap();
+        eng.finding_carry_to_behavior("GOAL-T", &ft.id, "B-1", "report t", "why t", "agent").unwrap();
+        let fa = eng
+            .finding_add("GOAL-A", "a defect", FindingSeverity::Advisory, "why", "agent")
+            .unwrap();
+        eng.finding_carry_to_behavior("GOAL-A", &fa.id, "B-2", "report a", "why a", "agent").unwrap();
+        // A goal carry from A to T that the fan-out is allowed to touch.
+        let fg = eng
+            .finding_add("GOAL-A", "goal carry", FindingSeverity::Advisory, "why", "agent")
+            .unwrap();
+        let (_s, dst) = eng.finding_carry_to_goal("GOAL-A", &fg.id, "GOAL-T", "later", "agent").unwrap();
+        let before_t = eng.goal_get("GOAL-T").unwrap().detail.findings;
+        let before_a_behavior = eng.goal_get("GOAL-A").unwrap().detail.findings[0].clone();
+
+        if accept {
+            eng.finding_resolve("GOAL-T", &dst.id, "done", "agent").unwrap();
+            set_status(&eng, "GOAL-T", GoalStatus::Satisfied);
+            eng.goal_accept("GOAL-T", "lead", home.path(), human().unwrap()).unwrap();
+        } else {
+            eng.goal_cancel("GOAL-T", "abandon", "lead", home.path(), human().unwrap()).unwrap();
+        }
+
+        for b in ["B-1", "B-2"] {
+            assert_eq!(eng.store().read_behavior(b).unwrap().status, BehaviorStatus::Defect, "{b} accept={accept}");
+        }
+        let a = eng.goal_get("GOAL-A").unwrap().detail.findings;
+        assert_eq!(a[0], before_a_behavior, "behavior carry on source untouched");
+        let goal_carry = a.iter().find(|f| f.id == fg.id).unwrap();
+        assert_eq!(
+            goal_carry.status,
+            if accept { FindingStatus::Resolved } else { FindingStatus::Open },
+            "accept={accept}"
+        );
+        let t = eng.goal_get("GOAL-T").unwrap().detail.findings;
+        let t_behavior = t.iter().find(|f| f.id == ft.id).unwrap();
+        assert_eq!(t_behavior, before_t.iter().find(|f| f.id == ft.id).unwrap());
+        assert_eq!(t_behavior.status, FindingStatus::Carried);
+        assert_eq!(t_behavior.carried_to_behavior_id.as_deref(), Some("B-1"));
+    }
 }
 
 #[test]
