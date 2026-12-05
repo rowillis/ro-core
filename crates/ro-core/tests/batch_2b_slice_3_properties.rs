@@ -1579,3 +1579,80 @@ Outcome: O-NEXT
         "invalid_state_transition"
     );
 }
+
+#[test]
+fn migrate_from_gdd_preserves_markdown_plan_status_and_goal_headers() {
+    let dir = TempDir::new().unwrap();
+    let gdd_dir = dir.path().join(".gdd");
+    fs::create_dir_all(gdd_dir.join("plans")).unwrap();
+
+    // Legacy converted non-stream plan (plain bullets under ### Acceptance criteria).
+    let converted_md = r#"Plan: Converted legacy plan
+===============================================================================
+
+> Status: Converted
+> Goal: GOAL-2026-08-example
+> Goals: GOAL-2026-08-example
+> Created: 2026-08-25
+
+## Concept
+
+Concept body.
+
+## Workflows
+
+Workflows body.
+
+## Specifications
+
+### Acceptance criteria
+
+- Legacy plain bullet criterion without Slice headings.
+"#;
+    fs::write(
+        gdd_dir.join("plans").join("2026-08-example.md"),
+        converted_md,
+    )
+    .unwrap();
+
+    let report = ro_core::migrate::migrate_from_gdd(dir.path(), None, &CLOCK).unwrap();
+    assert_eq!(report.plans_imported, 1);
+
+    let eng = RoEngine::open(dir.path(), &CLOCK).unwrap();
+    let (imported, _, _) = eng.plan_show("2026-08-example").unwrap();
+    assert_eq!(imported.status, PlanStatus::Closed);
+    assert_eq!(imported.goal_id.as_deref(), Some("GOAL-2026-08-example"));
+
+    let _st = eng.status(None).unwrap();
+    let nxt = eng.next(None).unwrap();
+    assert_eq!(nxt.action, "idle");
+    assert!(nxt.plan_slices_pending.is_empty());
+
+    // Rule-17 default branch: unrecognized > Status: fails closed with migration_source_invalid.
+    let bad_status_dir = TempDir::new().unwrap();
+    fs::create_dir_all(bad_status_dir.path().join(".gdd/plans")).unwrap();
+    fs::write(
+        bad_status_dir.path().join(".gdd/plans/2026-08-bad-status.md"),
+        converted_md.replace("> Status: Converted", "> Status: bogus"),
+    )
+    .unwrap();
+    let bad_status_err =
+        ro_core::migrate::migrate_from_gdd(bad_status_dir.path(), None, &CLOCK).unwrap_err();
+    assert_eq!(bad_status_err.code_str(), "migration_source_invalid");
+
+    // Rule-17 default branch: unrecognized > Disposition: fails closed with migration_source_invalid.
+    let bad_disp_dir = TempDir::new().unwrap();
+    fs::create_dir_all(bad_disp_dir.path().join(".gdd/plans")).unwrap();
+    fs::write(
+        bad_disp_dir.path().join(".gdd/plans/2026-08-bad-disp.md"),
+        converted_md.replace(
+            "> Status: Converted",
+            "> Status: draft\n> Disposition: bogus",
+        ),
+    )
+    .unwrap();
+    let bad_disp_err =
+        ro_core::migrate::migrate_from_gdd(bad_disp_dir.path(), None, &CLOCK).unwrap_err();
+    assert_eq!(bad_disp_err.code_str(), "migration_source_invalid");
+}
+

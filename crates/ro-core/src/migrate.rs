@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 
 use ro_authority::verifier::AuthorityVerifier;
 use ro_store::atomic::{atomic_write_bytes, atomic_write_json};
+use ro_store::plan_md::parse_plan_markdown;
 use ro_store::store::{
     BehaviorRecord, BehaviorStatus, EventRecord, GoalRecord, GoalStatus, RoStore,
     STORE_SCHEMA_VERSION,
@@ -34,7 +35,8 @@ use crate::types::{
     validate_optional_consequence, AreaRecord, CertificationRecord, CriterionRecord,
     DecisionRecord, DecisionStatus, EvidenceKind, EvidenceRecord, EvidenceVerdict,
     FindingRecord, FindingSeverity, FindingStatus, GoalDetail, IdeaRecord, IdeaStatus,
-    LifecycleStatus, MigrationReport, OutcomeRecord, PlanRecord, PlanStatus, RepoCapabilities,
+    LifecycleStatus, MigrationReport, OutcomeRecord, PlanDisposition, PlanRecord, PlanStatus,
+    RepoCapabilities,
     RepoConfig, TestRunRecord, WorkItemRecord, WorkItemStatus,
 };
 
@@ -869,6 +871,34 @@ fn stage_ideas(dir: &Path, now: &str, out: &mut Vec<IdeaRecord>) -> Result<(), C
     Ok(())
 }
 
+fn extract_plan_goal_callout(text: &str) -> Option<String> {
+    for raw in text.lines() {
+        let trimmed = raw.trim();
+        if trimmed.starts_with("## ") {
+            break;
+        }
+        let Some(rest) = trimmed.strip_prefix('>') else {
+            continue;
+        };
+        let rest = rest.trim_start();
+        let Some((key, val)) = rest.split_once(':') else {
+            continue;
+        };
+        if key.trim().eq_ignore_ascii_case("goal") {
+            let cleaned = val.trim().trim_matches('`').trim();
+            if !cleaned.is_empty()
+                && cleaned != "-"
+                && cleaned != "—"
+                && !cleaned.eq_ignore_ascii_case("none")
+            {
+                return Some(cleaned.to_string());
+            }
+            return None;
+        }
+    }
+    None
+}
+
 fn stage_plans(
     dir: &Path,
     now: &str,
@@ -886,23 +916,92 @@ fn stage_plans(
                 }
             })?;
             let id = name.trim_end_matches(".md").to_string();
-            let title = text
-                .lines()
-                .find(|l| l.starts_with("# "))
-                .map(|l| l.trim_start_matches("# ").trim().to_string())
-                .unwrap_or_else(|| id.clone());
+            let fallback_title = || {
+                text.lines()
+                    .find(|l| l.starts_with("# "))
+                    .map(|l| l.trim_start_matches("# ").trim().to_string())
+                    .unwrap_or_else(|| id.clone())
+            };
+            let (title, status, disposition, idea_id, resolves, preserves, retires, goal_id) =
+                match parse_plan_markdown(text) {
+                    Ok(parsed) => {
+                        let status = match parsed
+                            .status
+                            .as_deref()
+                            .map(|s| s.trim().to_ascii_lowercase())
+                            .as_deref()
+                        {
+                            Some("converted") | Some("closed") => PlanStatus::Closed,
+                            Some("planning") | Some("specifying") | Some("draft") => {
+                                PlanStatus::Draft
+                            }
+                            Some("approved") | None => PlanStatus::Approved,
+                            Some(other) => {
+                                return Err(CoreError::MigrationSourceInvalid {
+                                    detail: format!(
+                                        "unrecognized plan status {other:?} in {}",
+                                        path.display()
+                                    ),
+                                });
+                            }
+                        };
+                        let disposition = match parsed
+                            .disposition
+                            .as_deref()
+                            .map(|s| s.trim().to_ascii_lowercase())
+                            .as_deref()
+                        {
+                            Some("dropped") => Some(PlanDisposition::Dropped),
+                            Some("parked") => Some(PlanDisposition::Parked),
+                            None => None,
+                            Some(other) => {
+                                return Err(CoreError::MigrationSourceInvalid {
+                                    detail: format!(
+                                        "unrecognized plan disposition {other:?} in {}",
+                                        path.display()
+                                    ),
+                                });
+                            }
+                        };
+                        let title = if parsed.title.trim().is_empty() {
+                            fallback_title()
+                        } else {
+                            parsed.title
+                        };
+                        (
+                            title,
+                            status,
+                            disposition,
+                            parsed.idea_id,
+                            parsed.resolves,
+                            parsed.preserves,
+                            parsed.retires,
+                            extract_plan_goal_callout(text),
+                        )
+                    }
+                    Err(_) => (
+                        fallback_title(),
+                        PlanStatus::Approved,
+                        None,
+                        None,
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        None,
+                    ),
+                };
             let rec = PlanRecord {
                 schema_version: STORE_SCHEMA_VERSION.to_string(),
                 id: id.clone(),
                 title,
-                idea_id: None,
-                status: PlanStatus::Approved,
+                idea_id,
+                status,
                 summary: format!("Imported legacy plan {name}"),
                 markdown_path: Some(format!(".ro/plans/{name}")),
-                resolves: Vec::new(),
-                preserves: Vec::new(),
-                retires: Vec::new(),
-                disposition: None,
+                resolves,
+                preserves,
+                retires,
+                disposition,
                 drop_reason: None,
                 v1_digest: None,
                 approved_v1_digest: None,
@@ -910,7 +1009,7 @@ fn stage_plans(
                 approval_receipt_id: None,
                 approved_at: None,
                 slices: BTreeMap::new(),
-                goal_id: None,
+                goal_id,
                 legacy_ready_grants: Vec::new(),
                 created_at: now.to_string(),
                 updated_at: now.to_string(),
