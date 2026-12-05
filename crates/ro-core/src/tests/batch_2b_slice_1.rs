@@ -503,7 +503,7 @@ fn reassess_invalidates_stale_and_forced_receipts() {
     assert_eq!(err.code_str(), "approval_stale");
 }
 
-// governs: B-21f4df25
+// verifies: B-21f4df25
 #[test]
 fn assessment_report_for_force_invalidated_proposal_is_approval_stale() {
     let (_d, _home, eng) = setup(&["GOAL-1"]);
@@ -531,7 +531,7 @@ fn assessment_report_for_force_invalidated_proposal_is_approval_stale() {
     assert_eq!(err.code_str(), "approval_stale", "{err:?}");
 }
 
-// governs: B-21f4df25
+// verifies: B-21f4df25
 #[test]
 fn bound_amend_is_stale_when_context_changes_after_resolve() {
     for remark_first in [false, true] {
